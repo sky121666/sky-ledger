@@ -95,7 +95,7 @@ export function CleanRow({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex min-h-[54px] w-full items-center gap-3 border-b border-[var(--edge)] py-2.5 text-left last:border-b-0 last:pb-0.5",
+        "flex min-h-[54px] w-full items-center gap-3 border-b border-[var(--edge)] py-2.5 text-left last:border-b-0",
         onClick && "cursor-pointer rounded-xl px-2 transition-colors hover:bg-[var(--slot)]/70",
         className,
       )}

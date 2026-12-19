@@ -2,11 +2,12 @@ import { useState, type FormEvent } from "react"
 import { Pencil, Plus } from "lucide-react"
 import { save, useApiList } from "@/core"
 import type { Category, Tag } from "@/types/api"
-import { BentoCard, CleanRow, EntityIcon, IconPicker } from "@/components/bento"
+import { BentoCard, EntityIcon, IconPicker } from "@/components/bento"
 import { Button, Field, Input, ResponsiveModal, SegmentedControl } from "@/components/ui"
 import { useDeleteEntry } from "./api"
 
-const tabs = { expense: "支出", income: "收入", tags: "标签" }
+const tabs = { expense: "支出分类", income: "收入分类", tags: "标签" }
+
 export function CatalogIconManager() {
   const [tab, setTab] = useState<keyof typeof tabs>("expense")
   const [editor, show] = useState<Partial<Category>>()
@@ -16,56 +17,63 @@ export function CatalogIconManager() {
   const rows = useApiList<Category | Tag>(tags ? path : path + "?type=" + tab)
   const remove = useDeleteEntry()
   const close = () => show(undefined)
+
   function open(row?: Category | Tag) {
     setIcon(row && "icon" in row ? row.icon : "tag")
     show(row ?? {})
   }
+
   const target = path + (editor?.id ? "/" + editor.id : "")
+
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const data = new FormData(e.currentTarget)
-    const name = String(data.get("name")).trim()
-    const body = tags
-      ? { name }
-      : { name, icon, sort_order: Number(data.get("sort_order")), type: editor?.id ? undefined : tab }
+    const name = String(new FormData(e.currentTarget).get("name")).trim()
+    const sortOrder = editor?.id ? (editor.sort_order ?? 0) : rows.length
+    const body = tags ? { name } : { name, icon, sort_order: sortOrder, type: editor?.id ? undefined : tab }
     void save(target, body, editor?.id ? "PUT" : "POST", close)
   }
+
   return (
     <BentoCard
-      span={6}
-      title="分类与标签"
+      span={12}
+      title={<SegmentedControl value={tab} items={tabs} onChange={setTab} />}
       action={
-        <Button size="sm" onClick={() => open()}>
+        <Button variant="primary" size="sm" onClick={() => open()}>
           <Plus size={14} />
           新增
         </Button>
       }
     >
-      <SegmentedControl value={tab} items={tabs} onChange={setTab} />
-      <div className="mt-2 max-h-80 overflow-y-auto">
-        {rows.map((row) => (
-          <CleanRow key={row.id} title={row.name} icon={<EntityIcon name={"icon" in row ? row.icon : "tag"} />}>
-            <Button variant="icon" size="icon-sm" aria-label={"编辑" + row.name} onClick={() => open(row)}>
-              <Pencil size={15} />
-            </Button>
-          </CleanRow>
-        ))}
-      </div>
+      {rows.length === 0 ? (
+        <p className="py-12 text-center text-[13px] text-[var(--muted)]">暂无项目</p>
+      ) : (
+        <div className="grid grid-cols-4 gap-2.5 max-lg:grid-cols-3 max-md:grid-cols-2">
+          {rows.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              aria-label={"编辑" + row.name}
+              onClick={() => open(row)}
+              className="group flex min-h-[58px] cursor-pointer items-center gap-2.5 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/55 px-3 py-2 text-left transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]"
+            >
+              <EntityIcon name={"icon" in row ? row.icon : "tag"} size="sm" className="bg-[var(--card)]" />
+              <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[var(--ink)]">{row.name}</span>
+              <Pencil size={13} className="shrink-0 text-[var(--muted)] opacity-45 transition-opacity group-hover:opacity-100" />
+            </button>
+          ))}
+        </div>
+      )}
+
       {editor && (
         <ResponsiveModal title={(editor.id ? "编辑" : "新增") + (tags ? "标签" : "分类")} onClose={close}>
-          <form className="grid gap-3" onSubmit={submit}>
+          <form className="grid gap-3.5" onSubmit={submit}>
             <Field label="名称">
-              <Input required name="name" defaultValue={editor.name} />
+              <Input required name="name" autoFocus defaultValue={editor.name} />
             </Field>
             {!tags && (
-              <>
-                <Field label="图标">
-                  <IconPicker value={icon} onChange={setIcon} />
-                </Field>
-                <Field label="排序">
-                  <Input required type="number" name="sort_order" defaultValue={editor.sort_order ?? 0} />
-                </Field>
-              </>
+              <Field label="图标">
+                <IconPicker value={icon} onChange={setIcon} />
+              </Field>
             )}
             <div className="flex justify-end gap-2 pt-2">
               {editor.id && (

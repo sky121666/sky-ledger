@@ -397,3 +397,32 @@ func TestBudgetBoundaries(t *testing.T) {
 		eq(t, r[0].(object)["status"], status)
 	}
 }
+
+func TestSeedDemoAndClearData(t *testing.T) {
+	f := setup(t)
+	res := f.request("POST", "/backup/seed-demo", object{}, 200, "")
+	eq(t, res["ok"], true)
+	eq(t, res["months"], 12)
+	txCount, err := res["transactions"].(json.Number).Int64()
+	if err != nil || txCount < 300 {
+		t.Fatalf("expected >=300 demo transactions, got %d (%v)", txCount, err)
+	}
+	for _, a := range rows(f.get("/accounts")) {
+		m := a.(object)
+		if m["type"] == "credit" || m["type"] == "loan" {
+			continue
+		}
+		bal, err := m["balance_cents"].(json.Number).Int64()
+		if err != nil || bal <= 0 {
+			t.Fatalf("expected positive demo balance for %v, got %v (%v)", m["name"], m["balance_cents"], err)
+		}
+	}
+	yearTrend := rows(f.get("/analytics/trend?period=year&value=" + time.Now().Format("2006")))
+	eq(t, len(yearTrend), 12)
+	backup := f.get("/backup/export")
+	f.request("POST", "/backup/restore", backup, 200, "")
+	f.request("POST", "/backup/clear-data", object{}, 200, "")
+	eq(t, f.get("/net-worth")["net_assets_cents"], 0)
+	eq(t, len(rows(f.get("/transactions"))), 0)
+	eq(t, f.get("/auth/profile")["username"], "Sky")
+}

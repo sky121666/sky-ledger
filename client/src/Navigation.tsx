@@ -1,4 +1,4 @@
-import { useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, NavLink, useLocation } from "react-router-dom"
 import {
   ChevronDown,
@@ -41,14 +41,28 @@ const moreLinks = [
   { path: "/budgets", label: "预算", Icon: Target, mobileOnly: true },
   { path: "/liabilities", label: "负债借贷", Icon: CreditCard, mobileOnly: false },
   { path: "/inventory", label: "物品药箱", Icon: Package, mobileOnly: false },
-  { path: "/settings", label: "设置外观", Icon: Settings, mobileOnly: false },
+  { path: "/settings", label: "设置外观", Icon: Settings, mobileOnly: true },
 ]
 
-const morePathSet = new Set(["/liabilities", "/inventory", "/settings"])
+const desktopMorePaths = new Set(["/liabilities", "/inventory"])
+const mobileMorePaths = new Set(["/analytics", "/budgets", "/liabilities", "/inventory", "/settings"])
 const moreLabels: Record<string, string> = {
   "/liabilities": "负债",
   "/inventory": "物品",
-  "/settings": "设置",
+}
+
+function useIsMobile() {
+  const [mobile, setMobile] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)").matches : false,
+  )
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 767px)")
+    const onChange = (e: MediaQueryListEvent) => setMobile(e.matches)
+    setMobile(mq.matches)
+    mq.addEventListener("change", onChange)
+    return () => mq.removeEventListener("change", onChange)
+  }, [])
+  return mobile
 }
 
 export function Navigation({
@@ -61,8 +75,9 @@ export function Navigation({
   const { prefs, update, quick } = useApp()
   const { pathname } = useLocation()
   const navRef = useRef<HTMLElement>(null)
-  const isMoreActive = morePathSet.has(pathname)
-  const pill = useSlidingPill(navRef, `${pathname}:${prefs.nav_mode}`)
+  const isMobile = useIsMobile()
+  const isMoreActive = (isMobile ? mobileMorePaths : desktopMorePaths).has(pathname)
+  const pill = useSlidingPill(navRef, `${pathname}:${prefs.nav_mode}:${isMobile}`)
 
   return (
     <div className="sky-header-wrap">
@@ -165,7 +180,11 @@ export function Navigation({
           <Link
             to="/settings"
             aria-label="设置与外观"
-            className={cn(buttonVariants({ variant: "icon", size: "icon" }), "sky-desktop-only no-underline")}
+            className={cn(
+              buttonVariants({ variant: "icon", size: "icon" }),
+              "sky-desktop-only no-underline",
+              pathname === "/settings" && "bg-[var(--slot)] text-[var(--ink)]",
+            )}
           >
             <Settings size={17} />
           </Link>

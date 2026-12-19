@@ -11,8 +11,9 @@ export function useSlidingPill(
     const root = containerRef.current
     if (!root) return
     const measure = () => {
-      const target = root.querySelector<HTMLElement>(selector)
-      if (!target || target.offsetWidth === 0) {
+      const target =
+        Array.from(root.querySelectorAll<HTMLElement>(selector)).find((el) => el.offsetWidth > 0) ?? null
+      if (!target) {
         setRect(null)
         return
       }

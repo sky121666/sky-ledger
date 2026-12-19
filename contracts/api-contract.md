@@ -183,3 +183,5 @@ Response `200`: `{ "ok": true }`
 ## 11. Backup & Restore
 - `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "sky-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... } }`）
 - `POST /api/v1/backup/restore` -> 接收导出 JSON，校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码或明确按需处理），返回各表导入计数。
+- `POST /api/v1/backup/seed-demo` -> 单事务重置业务账务表并填充过去 12 个月（截至今日）严格平账的演示数据（保留 `users`、`preferences` 与 `providers`），返回 `{ "ok": true, "months": 12, "transactions": int }`。
+- `POST /api/v1/backup/clear-data` -> 单事务清空业务账务表（保留 `users`、`preferences`、`providers` 与默认收支分类），返回 `{ "ok": true }`。

@@ -4,83 +4,133 @@ import { BentoCard, CleanRow } from "@/components/bento"
 import { Button, Field, Input, Switch, useConfirm } from "@/components/ui"
 import { Connection } from "@/features/identity"
 import { api, download, mobile, unlock } from "@/platform/bridge"
+import { logout } from "./api"
 
 export function BackupSecurityCard() {
   const picker = useRef<HTMLInputElement>(null)
   const ask = useConfirm()
   const [bio, setBio] = useState(localStorage.bio === "on")
   const [busy, setBusy] = useState(false)
+
   async function restore(file: File) {
     setBusy(true)
     await run(async () => {
       const data = JSON.parse(await file.text())
       if (data?.format !== "sky-ledger-v2" || data.schema_version !== 1) throw Error("无效的备份格式或版本")
-      if (
-        !(await ask({
-          title: "恢复备份？",
-          description: "恢复将原子替换全部账务数据，此操作不可撤销。",
-          confirmLabel: "替换并恢复",
-          destructive: true,
-        }))
-      )
-        return "已取消"
+      const ok = await ask({
+        title: "恢复备份？",
+        description: "将原子替换全部账务数据，此操作不可撤销。",
+        confirmLabel: "替换并恢复",
+        destructive: true,
+      })
+      if (!ok) return "已取消"
       await api("backup/restore", "POST", file)
       location.reload()
     })
     setBusy(false)
   }
-  function toggle(next: boolean) {
+
+  async function fillDemo() {
+    const ok = await ask({
+      title: "填充 1 年演示数据？",
+      description: "将重置当前账务表并生成过去 12 个月的演示流水、预算、分期与药箱。",
+      confirmLabel: "立即填充",
+    })
+    if (!ok) return
+    setBusy(true)
+    await run(async () => {
+      const res = await api("backup/seed-demo", "POST", {})
+      return `已生成 ${res.months} 个月 · ${res.transactions} 笔演示交易`
+    })
+    setBusy(false)
+  }
+
+  async function resetLedger() {
+    const ok = await ask({
+      title: "清空账务数据？",
+      description: "仅保留账号、外观偏好、AI 服务商与默认分类。",
+      confirmLabel: "确认清空",
+      destructive: true,
+    })
+    if (!ok) return
+    setBusy(true)
+    await run(() => api("backup/clear-data", "POST", {}))
+    setBusy(false)
+  }
+
+  function toggleBio(next: boolean) {
     return run(async () => {
       if (!(await unlock())) throw Error("验证失败")
       localStorage.bio = next ? "on" : "off"
       setBio(next)
     })
   }
+
   function password(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const form = e.currentTarget
     void save("auth/password", Object.fromEntries(new FormData(form)), "POST", () => form.reset())
   }
+
   return (
     <>
-      <BentoCard span={6} title="备份与恢复">
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => run(() => download("backup/export", "sky-ledger.json"))}>导出 JSON 备份</Button>
-          <input
-            type="file"
-            className="sr-only"
-            tabIndex={-1}
-            aria-label="选择备份"
-            ref={picker}
-            accept=".json,application/json"
-            onChange={(e) => {
-              const file = e.currentTarget.files?.[0]
-              e.currentTarget.value = ""
-              if (file) void restore(file)
-            }}
-          />
-          <Button variant="secondary" disabled={busy} onClick={() => picker.current?.click()}>
-            从 JSON 恢复
-          </Button>
+      <BentoCard span={6} title="数据与演示">
+        <div className="flex flex-col">
+          <CleanRow title="全量备份">
+            <Button size="sm" onClick={() => run(() => download("backup/export", "sky-ledger.json"))}>
+              导出
+            </Button>
+            <input
+              type="file"
+              className="sr-only"
+              tabIndex={-1}
+              aria-label="选择备份"
+              ref={picker}
+              accept=".json,application/json"
+              onChange={(e) => {
+                const file = e.currentTarget.files?.[0]
+                e.currentTarget.value = ""
+                if (file) void restore(file)
+              }}
+            />
+            <Button size="sm" variant="soft" disabled={busy} onClick={() => picker.current?.click()}>
+              恢复
+            </Button>
+          </CleanRow>
+          <CleanRow title="演示数据">
+            <Button size="sm" variant="primary" disabled={busy} onClick={() => void fillDemo()}>
+              填充 1 年数据
+            </Button>
+          </CleanRow>
+          <CleanRow title="重置账本">
+            <Button size="sm" variant="danger" disabled={busy} onClick={() => void resetLedger()}>
+              清空账务
+            </Button>
+          </CleanRow>
         </div>
       </BentoCard>
-      <BentoCard span={6} title="安全与连接">
+      <BentoCard span={6} title="账号与安全">
         <Connection />
         {mobile && (
           <CleanRow title="生物识别">
-            <Switch checked={bio} aria-label="生物识别" onCheckedChange={toggle} />
+            <Switch checked={bio} aria-label="生物识别" onCheckedChange={toggleBio} />
           </CleanRow>
         )}
-        <form className="mt-3 grid gap-3" onSubmit={password}>
+        <form className="grid gap-3 pt-1" onSubmit={password}>
           <Field label="当前密码">
             <Input required name="current_password" type="password" autoComplete="current-password" />
           </Field>
           <Field label="新密码">
-            <Input required minLength={6} name="new_password" type="password" autoComplete="new-password" />
+            <Input required minLength={6} name="new_password" type="password" autoComplete="new-password" placeholder="至少 6 位" />
           </Field>
-          <Button className="justify-self-end" type="submit">
-            修改密码
-          </Button>
+          <div className="flex items-center justify-between pt-2">
+            <Button variant="ghost" onClick={logout}>
+              退出登录
+            </Button>
+            <Button variant="primary" type="submit">
+              修改密码
+            </Button>
+          </div>
         </form>
       </BentoCard>
     </>

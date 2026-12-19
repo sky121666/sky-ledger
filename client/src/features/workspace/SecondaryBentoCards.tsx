@@ -52,13 +52,13 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
       {list.map((acc) => (
         <div
           key={acc.id}
-          className="flex min-w-0 items-center justify-between gap-2.5 rounded-[14px] border border-[var(--edge)] bg-[var(--slot)]/75 px-3 py-2.5"
+          className="flex min-w-0 items-center gap-2.5 rounded-[14px] border border-[var(--edge)] bg-[var(--slot)]/75 px-3 py-2.5"
         >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <EntityIcon name={acc.icon} size="sm" className="bg-[var(--card)]" />
-            <span className="truncate text-[13.5px] font-medium text-[var(--ink)]">{acc.name}</span>
+          <EntityIcon name={acc.icon} size="sm" className="shrink-0 bg-[var(--card)]" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[12px] font-medium text-[var(--muted)]">{acc.name}</div>
+            <MoneyText value={acc.balance_cents} className="mt-0.5 block truncate text-[13.5px] text-[var(--ink)]" />
           </div>
-          <MoneyText value={acc.balance_cents} className="shrink-0 text-[13.5px] text-[var(--ink)]" />
         </div>
       ))}
     </div>

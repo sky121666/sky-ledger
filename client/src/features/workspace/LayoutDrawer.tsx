@@ -6,9 +6,8 @@ import { useApp } from "@/core"
 import type { WidgetId } from "@/types/api"
 import { ALL_WIDGET_IDS, WIDGET_TITLES } from "./api"
 
-export function Layout() {
+export function WidgetLayoutList() {
   const { prefs, update } = useApp()
-  const [open, setOpen] = useState(false)
   const ids = prefs.bento_widgets
   const ordered: WidgetId[] = [...ids, ...ALL_WIDGET_IDS.filter((k) => !ids.includes(k))]
 
@@ -26,6 +25,48 @@ export function Layout() {
   }
 
   return (
+    <div className="flex flex-col">
+      {ordered.map((id, i) => {
+        const enabled = ids.includes(id)
+        return (
+          <CleanRow key={id} title={WIDGET_TITLES[id]}>
+            {enabled && (
+              <div className="flex items-center gap-0.5">
+                <Button
+                  variant="icon"
+                  size="icon-sm"
+                  aria-label={`上移${WIDGET_TITLES[id]}`}
+                  disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                >
+                  <ChevronUp size={15} />
+                </Button>
+                <Button
+                  variant="icon"
+                  size="icon-sm"
+                  aria-label={`下移${WIDGET_TITLES[id]}`}
+                  disabled={i === ids.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  <ChevronDown size={15} />
+                </Button>
+              </div>
+            )}
+            <Switch
+              aria-label={WIDGET_TITLES[id]}
+              checked={enabled}
+              onCheckedChange={(checked) => toggle(id, checked)}
+            />
+          </CleanRow>
+        )
+      })}
+    </div>
+  )
+}
+
+export function Layout() {
+  const [open, setOpen] = useState(false)
+  return (
     <>
       <Button variant="soft" size="sm" onClick={() => setOpen(true)}>
         <SlidersHorizontal size={14} />
@@ -33,42 +74,7 @@ export function Layout() {
       </Button>
       {open && (
         <ResponsiveModal title="首页布局" onClose={() => setOpen(false)}>
-          <div className="flex flex-col">
-            {ordered.map((id, i) => {
-              const enabled = ids.includes(id)
-              return (
-                <CleanRow key={id} title={WIDGET_TITLES[id]}>
-                  {enabled && (
-                    <div className="flex items-center gap-0.5">
-                      <Button
-                        variant="icon"
-                        size="icon-sm"
-                        aria-label={`上移${WIDGET_TITLES[id]}`}
-                        disabled={i === 0}
-                        onClick={() => move(i, -1)}
-                      >
-                        <ChevronUp size={15} />
-                      </Button>
-                      <Button
-                        variant="icon"
-                        size="icon-sm"
-                        aria-label={`下移${WIDGET_TITLES[id]}`}
-                        disabled={i === ids.length - 1}
-                        onClick={() => move(i, 1)}
-                      >
-                        <ChevronDown size={15} />
-                      </Button>
-                    </div>
-                  )}
-                  <Switch
-                    aria-label={WIDGET_TITLES[id]}
-                    checked={enabled}
-                    onCheckedChange={(checked) => toggle(id, checked)}
-                  />
-                </CleanRow>
-              )
-            })}
-          </div>
+          <WidgetLayoutList />
         </ResponsiveModal>
       )}
     </>

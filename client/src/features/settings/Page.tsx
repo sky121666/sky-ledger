@@ -1,22 +1,32 @@
+import { useState } from "react"
 import { BentoGrid, PageTopBar } from "@/components/bento"
-import { Button } from "@/components/ui"
-import { logout } from "./api"
+import { SegmentedControl } from "@/components/ui"
 import { AppearanceBentoCard } from "./AppearanceBentoCard"
 import { CatalogIconManager } from "./CatalogIconManager"
 import { AiProviderCard } from "./AiProviderCard"
 import { BackupSecurityCard } from "./BackupSecurityCard"
 
+type SettingsTab = "appearance" | "catalog" | "ai" | "data"
+
+const TAB_ITEMS: Record<SettingsTab, string> = {
+  appearance: "外观与首页",
+  catalog: "分类与标签",
+  ai: "AI 快记",
+  data: "数据与安全",
+}
+
 export function Settings() {
+  const [tab, setTab] = useState<SettingsTab>("appearance")
   return (
     <>
-      <PageTopBar title="设置与外观">
-        <Button onClick={logout}>退出登录</Button>
+      <PageTopBar title="设置">
+        <SegmentedControl value={tab} items={TAB_ITEMS} onChange={setTab} />
       </PageTopBar>
       <BentoGrid>
-        <AppearanceBentoCard />
-        <CatalogIconManager />
-        <AiProviderCard />
-        <BackupSecurityCard />
+        {tab === "appearance" && <AppearanceBentoCard />}
+        {tab === "catalog" && <CatalogIconManager />}
+        {tab === "ai" && <AiProviderCard />}
+        {tab === "data" && <BackupSecurityCard />}
       </BentoGrid>
     </>
   )
