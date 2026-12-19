@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
-import { Button } from "@/components/ui"
+import { Button, useDelayedFlag } from "@/components/ui"
 import { formatMonthHeading, monthISO, useApp } from "@/core"
 import type { WidgetId, WidgetsBundle } from "@/types/api"
 import { getWidgetSpan, useWorkspaceBundle, WIDGET_LINKS, WIDGET_TITLES } from "./api"
@@ -35,14 +35,17 @@ export function Workspace() {
   const { prefs } = useApp()
   const ym = monthISO()
   const { data, isLoading, isError, refetch } = useWorkspaceBundle(ym)
+  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
   return (
     <>
       <PageTopBar title={formatMonthHeading(ym)}>
         <Layout />
       </PageTopBar>
-      {isLoading ? (
+      {showSkeleton ? (
         <BentoSkeleton />
+      ) : isLoading && !data ? (
+        <div className="min-h-[360px]" />
       ) : isError || !data ? (
         <BentoGrid>
           <BentoCard span={12}>

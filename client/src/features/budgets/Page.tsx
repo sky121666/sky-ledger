@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Plus } from "lucide-react"
 import { monthISO } from "@/core"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
-import { Button, MonthPicker } from "@/components/ui"
+import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { useBudgets, useExpenseCategories } from "./api"
 import { BudgetModal, type BudgetEditTarget } from "./BudgetModal"
 import { CategoryBudgetGrid } from "./CategoryBudgetGrid"
@@ -11,10 +11,10 @@ import { MonthlyBudgetCard } from "./MonthlyBudgetCard"
 export function Budgets() {
   const [monthValue, setMonthValue] = useState(monthISO)
   const [target, setTarget] = useState<BudgetEditTarget | null>(null)
-  const budgetsQuery = useBudgets(monthValue)
+  const { data, isLoading } = useBudgets(monthValue)
   const expenseCategories = useExpenseCategories()
-  const data = budgetsQuery.data
   const categoryItems = data?.categories ?? []
+  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
   return (
     <>
@@ -26,8 +26,10 @@ export function Budgets() {
         </Button>
       </PageTopBar>
 
-      {budgetsQuery.isLoading && !data ? (
+      {showSkeleton ? (
         <BentoSkeleton compact />
+      ) : isLoading && !data ? (
+        <div className="min-h-[360px]" />
       ) : (
         <BentoGrid>
           {data?.monthly && (

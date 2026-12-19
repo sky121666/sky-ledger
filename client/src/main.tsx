@@ -1,43 +1,32 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom"
 import { QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { Toaster } from "sonner"
 import { AppContext, client, defaultPreferences, monthISO, notify, run, useApiData } from "@/core"
 import { api, flush, mobile, native, onQuick, server, syncWidgetBundle, unlock } from "@/platform/bridge"
-import { Button, ConfirmProvider, TipProvider } from "@/components/ui"
-import { BentoSkeleton, CommandPalette } from "@/components/bento"
+import { Button, ConfirmProvider, TipProvider, useDelayedFlag } from "@/components/ui"
+import { CommandPalette } from "@/components/bento"
 import { Identity, LockScreen } from "@/features/identity"
 import { Workspace } from "@/features/workspace"
 import type { AuthStatus, Preferences, WidgetsBundle } from "@/types/api"
 import { Navigation } from "./Navigation"
+import { clearBootSession, readBootAuth, readBootPrefs, writeBootAuth, writeBootPrefs } from "@/lib/bootCache"
+import { Ledger, Quick } from "@/features/ledger"
+import { Accounts } from "@/features/accounts"
+import { Analytics } from "@/features/analytics"
+import { Budgets } from "@/features/budgets"
+import { Inventory } from "@/features/inventory"
+import { Liabilities } from "@/features/liabilities"
+import { Settings } from "@/features/settings"
 import "./style.css"
-
-const Quick = lazy(() => import("@/features/ledger").then((m) => ({ default: m.Quick })))
-const Ledger = lazy(() => import("@/features/ledger").then((m) => ({ default: m.Ledger })))
-const Accounts = lazy(() => import("@/features/accounts").then((m) => ({ default: m.Accounts })))
-const Analytics = lazy(() => import("@/features/analytics").then((m) => ({ default: m.Analytics })))
-const Budgets = lazy(() => import("@/features/budgets").then((m) => ({ default: m.Budgets })))
-const Inventory = lazy(() => import("@/features/inventory").then((m) => ({ default: m.Inventory })))
-const Liabilities = lazy(() => import("@/features/liabilities").then((m) => ({ default: m.Liabilities })))
-const Settings = lazy(() => import("@/features/settings").then((m) => ({ default: m.Settings })))
-
-const routes = [
-  ["/", Workspace],
-  ["/ledger", Ledger],
-  ["/accounts", Accounts],
-  ["/analytics", Analytics],
-  ["/budgets", Budgets],
-  ["/inventory", Inventory],
-  ["/liabilities", Liabilities],
-  ["/settings", Settings],
-] as const
 
 const media = matchMedia("(prefers-color-scheme: dark)")
 
-function Shell({ user }: { user: number }) {
-  const { data, isLoading } = useQuery<Preferences>({
+function Shell({ user, verified }: { user: number; verified: boolean }) {
+  const { data, isPlaceholderData } = useQuery<Preferences>({
     queryKey: ["preferences"],
+    placeholderData: () => readBootPrefs() ?? defaultPreferences,
     queryFn: () => api("auth/preferences") as Promise<Preferences>,
   })
   const [local, setLocal] = useState<Preferences>()
@@ -47,9 +36,7 @@ function Shell({ user }: { user: number }) {
 
   const prefs = local || data || defaultPreferences
   const dark = prefs.color_mode === "system" ? systemDark : prefs.color_mode === "dark"
-  const openQuick = useCallback((text?: string) => {
-    setQuickState((p) => ({ open: true, text, seq: p.seq + 1 }))
-  }, [])
+  const openQuick = useCallback((text?: string) => setQuickState((p) => ({ open: true, text, seq: p.seq + 1 })), [])
 
   useApiData("accounts")
   useApiData("categories?type=expense")
@@ -57,25 +44,27 @@ function Shell({ user }: { user: number }) {
   useApiData("tags")
 
   useEffect(() => {
-    void import("@/features/ledger").catch(() => undefined)
-  }, [])
+    if (data && !isPlaceholderData && !local) writeBootPrefs(data)
+  }, [data, isPlaceholderData, local])
 
   const bundle = useApiData<WidgetsBundle>(native ? `widgets/bundle?month=${monthISO()}` : "")
   useEffect(() => {
-    if (native && data && bundle?.month) void syncWidgetBundle(prefs.hide_amounts ? null : bundle)
-  }, [data, bundle, prefs.hide_amounts])
+    if (native && verified && !isPlaceholderData && data && bundle?.month) void syncWidgetBundle(prefs.hide_amounts ? null : bundle)
+  }, [verified, isPlaceholderData, data, bundle, prefs.hide_amounts])
 
   const pending = useRef(Promise.resolve())
   const update = useCallback(
     (patch: Partial<Preferences>) => {
       const next = { ...prefs, ...patch }
       setLocal(next)
+      writeBootPrefs(next)
       pending.current = pending.current.then(async () => {
         try {
           client.setQueryData(["preferences"], await api("auth/preferences", "PUT", next))
         } catch (e) {
-          setLocal((p) => (p === next ? undefined : p))
           notify(e instanceof Error ? e.message : String(e))
+        } finally {
+          setLocal((p) => (p === next ? undefined : p))
         }
       })
     },
@@ -84,6 +73,7 @@ function Shell({ user }: { user: number }) {
 
   useEffect(() => {
     Object.assign(document.documentElement.dataset, { theme: prefs.theme, accent: prefs.accent, dark: String(dark) })
+    document.documentElement.style.colorScheme = dark ? "dark" : "light"
     document.title = prefs.brand_title
   }, [prefs, dark])
 
@@ -95,7 +85,7 @@ function Shell({ user }: { user: number }) {
         setCmdOpen((v) => !v)
       }
     }
-    const sync = () =>
+    const sync = () => verified &&
       flush(user)
         .then(() => client.invalidateQueries())
         .catch(() => notify("离线记录尚未同步，联网后重试"))
@@ -110,9 +100,8 @@ function Shell({ user }: { user: number }) {
       media.removeEventListener("change", onTheme)
       window.removeEventListener("keydown", onKey)
     }
-  }, [user, openQuick])
+  }, [verified, user, openQuick])
 
-  if (isLoading) return <main className="sky-main"><BentoSkeleton /></main>
   if (!data) {
     return (
       <main className="flex min-h-dvh items-center justify-center p-6">
@@ -126,25 +115,26 @@ function Shell({ user }: { user: number }) {
       <div className={`${prefs.nav_mode === "rail" ? "rail-shell " : ""}app-shell`}>
         <Navigation dark={dark} onOpenCommand={() => setCmdOpen(true)} />
         <main className="sky-main">
-          <Suspense fallback={<BentoSkeleton compact />}>
-            <Routes>
-              {routes.map(([path, Page]) => (
-                <Route key={path} path={path} element={<Page />} />
-              ))}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
+          <Routes>
+            <Route path="/" element={<Workspace />} />
+            <Route path="/ledger" element={<Ledger />} />
+            <Route path="/accounts" element={<Accounts />} />
+            <Route path="/analytics" element={<Analytics />} />
+            <Route path="/budgets" element={<Budgets />} />
+            <Route path="/inventory" element={<Inventory />} />
+            <Route path="/liabilities" element={<Liabilities />} />
+            <Route path="/settings" element={<Settings />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </main>
       </div>
       <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} onQuickAdd={openQuick} dark={dark} />
       {quickState.open && (
-        <Suspense fallback={null}>
-          <Quick
-            key={quickState.seq}
-            prefillText={quickState.text}
-            close={() => setQuickState((p) => ({ ...p, open: false }))}
-          />
-        </Suspense>
+        <Quick
+          key={quickState.seq}
+          prefillText={quickState.text}
+          close={() => setQuickState((p) => ({ ...p, open: false }))}
+        />
       )}
     </AppContext.Provider>
   )
@@ -152,15 +142,24 @@ function Shell({ user }: { user: number }) {
 
 function App() {
   const [locked, setLocked] = useState(mobile && localStorage.bio === "on")
-  const { data, isLoading } = useQuery<AuthStatus>({
+  const { data, isLoading, isPlaceholderData } = useQuery<AuthStatus>({
     queryKey: ["status"],
+    placeholderData: () => (!native || server() ? readBootAuth() : undefined),
     queryFn: () => api("auth/status") as Promise<AuthStatus>,
     enabled: !locked && (!native || !!server()),
   })
 
+  const showLoading = useDelayedFlag(isLoading && !data, 240, 360)
+  useEffect(() => {
+    if (!data || isPlaceholderData) return
+    writeBootAuth(data)
+    if (!data.authenticated) client.removeQueries({ type: "inactive" })
+  }, [data, isPlaceholderData])
   useEffect(() => {
     const expired = () => {
       sessionStorage.removeItem("token")
+      clearBootSession()
+      void client.cancelQueries({ queryKey: ["status"] })
       void syncWidgetBundle(null)
       client.setQueryData(["status"], { initialized: true, authenticated: false, user: null })
       client.removeQueries({ type: "inactive" })
@@ -180,13 +179,15 @@ function App() {
         }
         onFallback={() => {
           sessionStorage.removeItem("token")
+          clearBootSession()
           setLocked(false)
         }}
       />
     )
   }
-  if (isLoading) return <main className="sky-main"><BentoSkeleton /></main>
-  if (data?.authenticated && data.user) return <Shell user={data.user.id} />
+  if (showLoading) return <main role="status" className="grid min-h-dvh place-items-center text-sm text-[var(--muted)]">正在加载…</main>
+  if (isLoading && !data) return <main className="min-h-dvh bg-[var(--bg)]" />
+  if (data?.authenticated && data.user) return <Shell key={data.user.id} user={data.user.id} verified={!isPlaceholderData} />
   return <Identity initialized={data?.initialized} />
 }
 

@@ -285,17 +285,17 @@ body:has([data-slot="dialog-content"][data-state="open"]) .app-shell {
 
 /* Bento Animations & Satin Micro-tilt */
 .bento-card-anim {
-  animation: bento-enter 320ms var(--ease) both;
+  animation: bento-enter 180ms var(--ease-out-strong) both;
 }
-.bento-grid > .bento-card-anim:nth-child(2) { animation-delay: 26ms; }
-.bento-grid > .bento-card-anim:nth-child(3) { animation-delay: 52ms; }
-.bento-grid > .bento-card-anim:nth-child(4) { animation-delay: 78ms; }
-.bento-grid > .bento-card-anim:nth-child(5) { animation-delay: 104ms; }
-.bento-grid > .bento-card-anim:nth-child(6) { animation-delay: 130ms; }
-.bento-grid > .bento-card-anim:nth-child(7) { animation-delay: 156ms; }
-.bento-grid > .bento-card-anim:nth-child(8) { animation-delay: 182ms; }
+.bento-grid > .bento-card-anim:nth-child(2) { animation-delay: 14ms; }
+.bento-grid > .bento-card-anim:nth-child(3) { animation-delay: 28ms; }
+.bento-grid > .bento-card-anim:nth-child(4) { animation-delay: 42ms; }
+.bento-grid > .bento-card-anim:nth-child(5) { animation-delay: 56ms; }
+.bento-grid > .bento-card-anim:nth-child(6) { animation-delay: 70ms; }
+.bento-grid > .bento-card-anim:nth-child(7) { animation-delay: 84ms; }
+.bento-grid > .bento-card-anim:nth-child(8) { animation-delay: 98ms; }
 @keyframes bento-enter {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .satin-card {

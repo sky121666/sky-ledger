@@ -1,10 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
-import { act, cleanup, render, screen } from "@testing-library/react"
-import { Button, EmptyState, useDelayedFlag } from "./components/ui"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { Button, EmptyState, TipProvider, useDelayedFlag } from "./components/ui"
+import { defaultPreferences } from "./core"
+import { Identity } from "./features/identity"
+import { clearBootSession, readBootAuth, readBootPrefs, writeBootAuth, writeBootPrefs } from "./lib/bootCache"
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
+  document.documentElement.dataset.dark = "false"
+  document.documentElement.style.colorScheme = ""
   vi.useRealTimers()
 })
 
@@ -69,4 +75,59 @@ it("useDelayedFlag 短延迟不闪烁，出现后至少维持最小显示时长"
     vi.advanceTimersByTime(250)
   })
   expect(screen.getByTestId("probe").textContent).toBe("hidden")
+})
+
+it("bootCache 读写校验偏好与认证缓存，退出时保留 initialized", () => {
+  writeBootPrefs({ ...defaultPreferences, theme: "zinc", color_mode: "dark" })
+  expect(readBootPrefs()).toEqual({ ...defaultPreferences, theme: "zinc", color_mode: "dark" })
+
+  localStorage.setItem("sky_prefs_v2", "{bad-json")
+  expect(readBootPrefs()).toBeUndefined()
+  localStorage.setItem("sky_prefs_v2", JSON.stringify({ color_mode: "dark" }))
+  expect(readBootPrefs()).toBeUndefined()
+
+  const user = { id: 1, username: "sky", display_name: "Sky", created_at: "2026-01-01T00:00:00Z" }
+  writeBootAuth({ initialized: true, authenticated: true, user })
+  expect(readBootAuth()).toEqual({ initialized: true, authenticated: true, user })
+
+  clearBootSession()
+  expect(readBootAuth()).toEqual({ initialized: true, authenticated: false, user: null })
+
+  localStorage.setItem("sky_auth_v2", JSON.stringify({ initialized: true, authenticated: true, user: null }))
+  expect(readBootAuth()).toBeUndefined()
+})
+
+it("Identity 登录态支持深色切换持久化与密码显隐", () => {
+  render(
+    <TipProvider>
+      <Identity initialized={true} />
+    </TipProvider>,
+  )
+
+  fireEvent.click(screen.getByRole("button", { name: "切换深色" }))
+  expect(document.documentElement.dataset.dark).toBe("true")
+  expect(readBootPrefs()?.color_mode).toBe("dark")
+  expect(screen.getByRole("button", { name: "切换浅色" })).not.toBeNull()
+
+  const pwdInput = screen.getByLabelText("密码") as HTMLInputElement
+  expect(pwdInput.type).toBe("password")
+  fireEvent.click(screen.getByRole("button", { name: "显示密码" }))
+  expect(pwdInput.type).toBe("text")
+  expect(screen.getByRole("button", { name: "隐藏密码" })).not.toBeNull()
+})
+
+it("Identity 首次初始化确认密码不一致时显示行内错误", () => {
+  render(
+    <TipProvider>
+      <Identity initialized={false} />
+    </TipProvider>,
+  )
+
+  fireEvent.change(screen.getByLabelText("用户名"), { target: { value: "sky" } })
+  fireEvent.change(screen.getByLabelText("密码"), { target: { value: "secret123" } })
+  fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: "secret456" } })
+  fireEvent.click(screen.getByRole("button", { name: "创建账本" }))
+
+  const alert = screen.getByRole("alert")
+  expect(alert.textContent).toContain("两次输入的密码不一致")
 })

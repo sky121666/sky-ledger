@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Plus } from "lucide-react"
 import { accountKindLabels, cn } from "@/core"
 import { BentoCard, BentoGrid, BentoSkeleton, EntityIcon, MoneyText, PageTopBar } from "@/components/bento"
-import { Badge, Button, EmptyState, Switch } from "@/components/ui"
+import { Badge, Button, EmptyState, Switch, useDelayedFlag } from "@/components/ui"
 import { AccountDetailPanel } from "./AccountDetailPanel"
 import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
 import { useAccounts } from "./api"
@@ -19,6 +19,7 @@ export function Accounts() {
   const items = data?.items ?? []
   const activeAccount = items.find((r) => r.id === selectedId) ?? items[0]
   const closeModal = () => setModal(null)
+  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
   return (
     <>
@@ -29,8 +30,10 @@ export function Accounts() {
         </Button>
       </PageTopBar>
 
-      {isLoading && !data ? (
+      {showSkeleton ? (
         <BentoSkeleton />
+      ) : isLoading && !data ? (
+        <div className="min-h-[360px]" />
       ) : (
         <BentoGrid>
           <NetWorthBanner netWorth={data?.net_worth} />

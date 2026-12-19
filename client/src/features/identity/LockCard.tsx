@@ -1,0 +1,122 @@
+import { useId, useState, type FormEvent } from "react"
+import { CircleAlert, Fingerprint, Link2, ShieldCheck } from "lucide-react"
+import { Button, Input } from "@/components/ui"
+import { native } from "@/platform/bridge"
+import { getSavedServer, readBrandTitle, saveServer } from "./api"
+
+export function ConnectionForm() {
+  const inputId = useId()
+  const [url, setUrl] = useState(() => getSavedServer())
+  const [error, setError] = useState("")
+
+  if (!native) return null
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setError("")
+    try {
+      saveServer(url)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "请输入有效的服务器地址")
+    }
+  }
+
+  return (
+    <form
+      className="mt-5 grid gap-3 border-t border-[var(--edge)] pt-5"
+      onSubmit={handleSubmit}
+    >
+      <div className="grid min-w-0 gap-1.5">
+        <label htmlFor={inputId} className="text-[12.5px] font-medium text-[var(--muted)]">
+          服务器地址
+        </label>
+        <div className="group relative">
+          <Link2
+            aria-hidden
+            size={15}
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] transition-colors group-focus-within:text-[var(--ink)]"
+          />
+          <Input
+            id={inputId}
+            type="url"
+            value={url}
+            onChange={(e) => {
+              setUrl(e.target.value)
+              if (error) setError("")
+            }}
+            placeholder="https://ledger.example.com"
+            className="h-11 pl-9 text-[14px]"
+            required
+          />
+        </div>
+      </div>
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]"
+        >
+          <CircleAlert aria-hidden size={14} className="shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+      <Button type="submit" variant="soft" size="lg" className="w-full">
+        连接服务器
+      </Button>
+    </form>
+  )
+}
+
+export function LockCard({
+  onUnlock,
+  onFallback,
+  title,
+}: {
+  onUnlock: () => Promise<unknown>
+  onFallback: () => void
+  title?: string
+}) {
+  const [busy, setBusy] = useState(false)
+  const heading = title ?? readBrandTitle()
+
+  const handleUnlock = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await onUnlock()
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-center">
+      <div className="mx-auto grid size-12 place-items-center rounded-[14px] btn-keycap">
+        <ShieldCheck aria-hidden size={22} className="text-[var(--ink)]" />
+      </div>
+      <h1 className="mt-3.5 text-[19px] font-semibold tracking-[-0.025em] text-[var(--ink)]">
+        {heading}
+      </h1>
+      <div className="mt-6 grid w-full gap-2.5">
+        <Button
+          variant="primary"
+          size="lg"
+          loading={busy}
+          className="w-full"
+          onClick={() => void handleUnlock()}
+        >
+          <Fingerprint aria-hidden size={16} />
+          <span>生物识别解锁</span>
+        </Button>
+        <Button
+          variant="soft"
+          size="lg"
+          disabled={busy}
+          className="w-full"
+          onClick={onFallback}
+        >
+          使用密码登录
+        </Button>
+      </div>
+    </div>
+  )
+}

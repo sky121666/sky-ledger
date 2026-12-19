@@ -18,6 +18,27 @@
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='2' y='2' width='20' height='20' rx='6' fill='%231c1917'/%3E%3Crect x='5.5' y='5.75' width='13' height='12.5' rx='3.75' stroke='%23ffffff' stroke-width='1.5'/%3E%3Cpath d='M10.25 5.75v12.5M10.25 12h8.25' stroke='%23ffffff' stroke-width='1.5'/%3E%3Ccircle cx='14.4' cy='8.9' r='1.05' fill='%2334d399'/%3E%3C/svg%3E"
     />
     <title>sky账本</title>
+    <style>
+      html { background: #f5f5f3; color: #1c1917; }
+      html[data-theme="zinc"] { background: #f4f4f5; color: #18181b; }
+      html[data-dark="true"] { background: #0c0a09; color: #fafaf9; }
+      html[data-dark="true"][data-theme="zinc"] { background: #09090b; color: #fafafa; }
+    </style>
+    <script>
+      (() => {
+        try {
+          const prefs = JSON.parse(localStorage.getItem("sky_prefs_v2") || "{}")
+          const root = document.documentElement
+          const mode = prefs.color_mode
+          const dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches)
+          root.dataset.theme = prefs.theme === "zinc" ? "zinc" : "stone"
+          root.dataset.accent = ["emerald", "indigo", "mono"].includes(prefs.accent) ? prefs.accent : "emerald"
+          root.dataset.dark = String(dark)
+          root.style.colorScheme = dark ? "dark" : "light"
+          if (typeof prefs.brand_title === "string" && prefs.brand_title.trim()) document.title = prefs.brand_title
+        } catch {}
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

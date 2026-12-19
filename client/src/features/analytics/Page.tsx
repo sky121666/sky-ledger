@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { monthISO } from "@/core"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
-import { MonthPicker, SegmentedControl, Select } from "@/components/ui"
+import { MonthPicker, SegmentedControl, Select, useDelayedFlag } from "@/components/ui"
 import { AnalyticsSummaryRow } from "./AnalyticsSummaryRow"
 import {
   getYearOptions,
@@ -24,10 +24,11 @@ export function Analytics() {
   const [monthValue, setMonthValue] = useState(monthISO)
   const [flowType, setFlowType] = useState<AnalyticsFlowType>("expense")
 
-  const overviewQuery = useAnalyticsOverview(period, monthValue)
+  const { data, isLoading } = useAnalyticsOverview(period, monthValue)
   const trendRows = useAnalyticsTrend(period, monthValue)
   const categoryData = useAnalyticsCategories(period, monthValue, flowType)
   const yearOptions = getYearOptions(monthValue.slice(0, 4))
+  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
   return (
     <>
@@ -46,12 +47,14 @@ export function Analytics() {
         )}
       </PageTopBar>
 
-      {overviewQuery.isLoading && !overviewQuery.data ? (
+      {showSkeleton ? (
         <BentoSkeleton />
+      ) : isLoading && !data ? (
+        <div className="min-h-[360px]" />
       ) : (
         <BentoGrid>
-          <AnalyticsSummaryRow overview={overviewQuery.data} period={period} />
-          <TrendBentoCard rows={trendRows} overview={overviewQuery.data} />
+          <AnalyticsSummaryRow overview={data} period={period} />
+          <TrendBentoCard rows={trendRows} overview={data} />
           <CategoryDonutCard
             rows={categoryData.items}
             totalCents={categoryData.total_cents}

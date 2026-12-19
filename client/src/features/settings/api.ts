@@ -1,4 +1,5 @@
-import { save, run } from "@/core"
+import { clearBootSession } from "@/lib/bootCache"
+import { client, save, run } from "@/core"
 import { api, syncWidgetBundle } from "@/platform/bridge"
 import { useConfirm } from "@/components/ui"
 
@@ -6,8 +7,11 @@ export function logout() {
   return run(async () => {
     await api("auth/logout", "POST")
     sessionStorage.removeItem("token")
+    clearBootSession()
+    void client.cancelQueries({ queryKey: ["status"] })
+    client.setQueryData(["status"], { initialized: true, authenticated: false, user: null })
+    client.removeQueries({ type: "inactive" })
     await syncWidgetBundle(null)
-    location.reload()
   })
 }
 export function useDeleteEntry() {

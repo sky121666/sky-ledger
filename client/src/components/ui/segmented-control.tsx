@@ -41,12 +41,23 @@ export function SlidingPill({
   rect: { x: number; y: number; w: number; h: number } | null
   className?: string
 }) {
+  const measured = rect !== null
+  const [ready, setReady] = useState(false)
+  useLayoutEffect(() => {
+    if (!measured) {
+      setReady(false)
+      return
+    }
+    const frame = requestAnimationFrame(() => setReady(true))
+    return () => cancelAnimationFrame(frame)
+  }, [measured])
   if (!rect) return null
   return (
     <span
       aria-hidden="true"
       className={className}
       style={{
+        transition: ready ? undefined : "none",
         width: `${rect.w}px`,
         height: `${rect.h}px`,
         transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`,
