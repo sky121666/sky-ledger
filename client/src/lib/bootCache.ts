@@ -4,6 +4,7 @@ import type { AuthStatus, Preferences } from "@/types/api"
 
 const PREFS = "sky_prefs_v2"
 const AUTH = "sky_auth_v2"
+const LAST_USER = "sky_last_user_v2"
 const widgets = new Set([
   "monthly_flow", "budget", "spending", "recent", "net_worth", "accounts", "inventory_alerts", "liabilities_due",
 ])
@@ -59,12 +60,34 @@ export function writeBootPrefs(prefs: Preferences): void {
   write(PREFS, prefs, preferences)
 }
 
+export function readLastUsername(): string {
+  try {
+    const trimmed = (localStorage.getItem(LAST_USER) ?? "").trim()
+    return trimmed.length >= 1 && trimmed.length <= 32 ? trimmed : ""
+  } catch {
+    return ""
+  }
+}
+
+export function writeLastUsername(username: string): void {
+  try {
+    const trimmed = username.trim()
+    if (!trimmed) localStorage.removeItem(LAST_USER)
+    else if (trimmed.length <= 32) localStorage.setItem(LAST_USER, trimmed)
+  } catch {
+    // Storage can be unavailable in private browsing.
+  }
+}
+
 export function readBootAuth(): AuthStatus | undefined {
   return read(AUTH, auth)
 }
 
 export function writeBootAuth(status: AuthStatus): void {
   write(AUTH, status, auth)
+  if (status.authenticated && status.user?.username) {
+    writeLastUsername(status.user.username)
+  }
 }
 
 export function clearBootSession(): void {

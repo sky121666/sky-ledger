@@ -1,76 +1,11 @@
-import { useEffect, useState, type ReactNode } from "react"
-import { Moon, RefreshCw, Sun } from "lucide-react"
-import { Badge, Button, Tip } from "@/components/ui"
+import { useState } from "react"
+import { RefreshCw } from "lucide-react"
+import { Badge, Button } from "@/components/ui"
 import { client } from "@/core"
-import { applyThemeDom } from "@/lib/bootCache"
-import { readBrandTitle, writeColorMode } from "./api"
+import { readBrandTitle } from "./api"
 import { AuthCardForm } from "./AuthCard"
+import { AuthTray, LedgerMark } from "./AuthChrome"
 import { ConnectionForm, LockCard } from "./LockCard"
-
-function LedgerMark() {
-  return (
-    <div className="mx-auto grid size-12 place-items-center rounded-[14px] btn-keycap">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <rect
-          x="3"
-          y="3.5"
-          width="18"
-          height="17"
-          rx="5.5"
-          stroke="var(--ink)"
-          strokeWidth="1.75"
-        />
-        <path d="M9.5 3.5v17M9.5 12H21" stroke="var(--ink)" strokeWidth="1.75" />
-        <circle cx="15.25" cy="7.75" r="1.3" fill="var(--accent)" />
-      </svg>
-    </div>
-  )
-}
-
-function AuthTray({ children }: { children: ReactNode }) {
-  const [dark, setDark] = useState(
-    () => typeof document !== "undefined" && document.documentElement.dataset.dark === "true",
-  )
-
-  useEffect(() => {
-    if (typeof document === "undefined" || typeof MutationObserver === "undefined") return
-    const root = document.documentElement
-    const observer = new MutationObserver(() => {
-      setDark(root.dataset.dark === "true")
-    })
-    observer.observe(root, { attributes: true, attributeFilter: ["data-dark"] })
-    return () => observer.disconnect()
-  }, [])
-
-  const toggleDark = () => {
-    const nextDark = !dark
-    applyThemeDom({ dark: nextDark })
-    writeColorMode(nextDark)
-    setDark(nextDark)
-  }
-
-  return (
-    <main className="relative flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] px-5 py-10">
-      <div className="fixed top-4 right-5 z-10">
-        <Tip label={dark ? "切换浅色" : "切换深色"}>
-          <Button
-            variant="icon"
-            size="icon"
-            aria-label={dark ? "切换浅色" : "切换深色"}
-            onClick={toggleDark}
-          >
-            {dark ? <Sun size={17} /> : <Moon size={17} />}
-          </Button>
-        </Tip>
-      </div>
-      <div className="w-full max-w-[404px] rounded-[26px] border border-[var(--edge)] bg-[var(--slot)]/80 p-1.5 shadow-[var(--shadow-card)] sky-squircle">
-        <div className="rounded-[20px] border border-[var(--edge)] bg-[var(--card)] px-7 py-7 max-sm:px-5 max-sm:py-6 sky-squircle">
-          {children}
-        </div>
-      </div>
-    </main>
-  )
-}
 
 export function Connection() {
   return <ConnectionForm />
@@ -86,7 +21,7 @@ export function LockScreen({
   const [brandTitle] = useState(() => readBrandTitle())
 
   return (
-    <AuthTray>
+    <AuthTray statusLabel="已锁定 · 本地安全保护" statusTone="locked">
       <LockCard title={brandTitle} onUnlock={onUnlock} onFallback={onFallback} />
     </AuthTray>
   )
@@ -102,11 +37,20 @@ export function Identity({ initialized }: { initialized?: boolean }) {
     void client.invalidateQueries().finally(() => setRetrying(false))
   }
 
+  const statusLabel =
+    initialized === undefined
+      ? "等待服务响应"
+      : initialized
+        ? "服务在线 · 本地加密会话"
+        : "初始化向导 · 整数分账本"
+  const statusTone = initialized === undefined ? "offline" : "ready"
+  const enterHint = initialized === undefined ? undefined : initialized ? "登录" : "创建"
+
   return (
-    <AuthTray>
+    <AuthTray statusLabel={statusLabel} statusTone={statusTone} enterHint={enterHint}>
       <div className="mb-6 flex flex-col items-center text-center">
         <LedgerMark />
-        <h1 className="mt-3.5 text-[19px] font-semibold tracking-[-0.025em] text-[var(--ink)]">
+        <h1 className="mt-3.5 text-[20px] font-semibold tracking-[-0.025em] text-[var(--ink)]">
           {brandTitle}
         </h1>
         {initialized === false && (

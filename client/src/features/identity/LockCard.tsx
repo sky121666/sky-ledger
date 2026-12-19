@@ -1,8 +1,8 @@
 import { useId, useState, type FormEvent } from "react"
-import { CircleAlert, Fingerprint, Link2, ShieldCheck } from "lucide-react"
-import { Button, Input } from "@/components/ui"
+import { Check, CircleAlert, Fingerprint, Link2, ShieldCheck } from "lucide-react"
+import { Badge, Button, Input } from "@/components/ui"
 import { native } from "@/platform/bridge"
-import { getSavedServer, readBrandTitle, saveServer } from "./api"
+import { getSavedServer, readBrandTitle, readLastUsername, saveServer } from "./api"
 
 export function ConnectionForm() {
   const inputId = useId()
@@ -76,13 +76,16 @@ export function LockCard({
   title?: string
 }) {
   const [busy, setBusy] = useState(false)
+  const [unlocked, setUnlocked] = useState(false)
+  const [lastUser] = useState(() => readLastUsername())
   const heading = title ?? readBrandTitle()
 
   const handleUnlock = async () => {
-    if (busy) return
+    if (busy || unlocked) return
     setBusy(true)
     try {
       await onUnlock()
+      setUnlocked(true)
     } finally {
       setBusy(false)
     }
@@ -90,12 +93,19 @@ export function LockCard({
 
   return (
     <div className="flex flex-col items-center">
-      <div className="mx-auto grid size-12 place-items-center rounded-[14px] btn-keycap">
-        <ShieldCheck aria-hidden size={22} className="text-[var(--ink)]" />
+      <div className="mx-auto grid size-14 place-items-center rounded-[18px] border border-[var(--edge)] bg-[var(--slot)] p-1.5 shadow-[var(--shadow-card)] sky-squircle">
+        <div className="grid size-full place-items-center rounded-[13px] btn-keycap">
+          <ShieldCheck aria-hidden size={22} className="text-[var(--ink)]" />
+        </div>
       </div>
-      <h1 className="mt-3.5 text-[19px] font-semibold tracking-[-0.025em] text-[var(--ink)]">
+      <h1 className="mt-3.5 text-[20px] font-semibold tracking-[-0.025em] text-[var(--ink)]">
         {heading}
       </h1>
+      {lastUser && (
+        <Badge tone="neutral" className="mt-2">
+          {lastUser}
+        </Badge>
+      )}
       <div className="mt-6 grid w-full gap-2.5">
         <Button
           variant="primary"
@@ -104,13 +114,22 @@ export function LockCard({
           className="w-full"
           onClick={() => void handleUnlock()}
         >
-          <Fingerprint aria-hidden size={16} />
-          <span>生物识别解锁</span>
+          {unlocked ? (
+            <>
+              <Check aria-hidden size={16} className="check-pop" />
+              <span>已解锁</span>
+            </>
+          ) : (
+            <>
+              <Fingerprint aria-hidden size={16} />
+              <span>生物识别解锁</span>
+            </>
+          )}
         </Button>
         <Button
           variant="soft"
           size="lg"
-          disabled={busy}
+          disabled={busy || unlocked}
           className="w-full"
           onClick={onFallback}
         >
