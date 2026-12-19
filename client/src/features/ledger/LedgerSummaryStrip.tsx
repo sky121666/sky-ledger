@@ -66,32 +66,29 @@ export function LedgerSummaryStrip({
   const net = income - expense
 
   return (
-    <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[18px] border border-[var(--edge)] bg-[var(--card)] px-5 py-3 shadow-[var(--shadow-card)] max-md:px-4">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[13.5px]">
-        <span className="inline-flex items-baseline gap-1.5">
-          <span className="text-[12px] font-medium text-[var(--muted)]">收入</span>
-          <MoneyText value={income} signed className="font-semibold text-[var(--accent-ink)]" />
-        </span>
-        <span className="inline-flex items-baseline gap-1.5">
-          <span className="text-[12px] font-medium text-[var(--muted)]">支出</span>
-          <MoneyText value={-expense} className="font-semibold text-[var(--ink)]" />
-        </span>
-        <span className="inline-flex items-baseline gap-1.5">
-          <span className="text-[12px] font-medium text-[var(--muted)]">结余</span>
-          <MoneyText value={net} signed className="font-semibold text-[var(--ink)]" />
-        </span>
+    <div className="mb-3.5 overflow-hidden rounded-[18px] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]">
+      <div className="grid grid-cols-3 divide-x divide-[var(--edge)] py-3.5">
+        <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
+          <span className="text-[11.5px] font-medium text-[var(--muted)]">收入</span>
+          <MoneyText value={income} signed className="text-[15.5px] font-bold tracking-[-0.02em] text-[var(--income)] max-sm:text-[14px]" />
+        </div>
+        <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
+          <span className="text-[11.5px] font-medium text-[var(--muted)]">支出</span>
+          <MoneyText value={-expense} className="text-[15.5px] font-bold tracking-[-0.02em] text-[var(--ink)] max-sm:text-[14px]" />
+        </div>
+        <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
+          <span className="truncate text-[11.5px] font-medium text-[var(--muted)]">结余 · 共 {totalCount ?? 0} 笔</span>
+          <MoneyText value={net} signed className="text-[15.5px] font-bold tracking-[-0.02em] text-[var(--ink)] max-sm:text-[14px]" />
+        </div>
       </div>
-
-      {selectedCount > 0 ? (
-        <div className="flex items-center gap-2.5">
+      {selectedCount > 0 && (
+        <div className="flex items-center justify-between border-t border-[var(--edge)] bg-[var(--slot)]/55 px-4 py-2">
           <span className="text-[12.5px] font-medium tabular-nums text-[var(--muted)]">已选 {selectedCount} 笔</span>
           <Button variant="danger" size="sm" onClick={onBatchDelete}>
             <Trash2 size={13} />
             <span>删除所选</span>
           </Button>
         </div>
-      ) : (
-        <span className="text-[12.5px] font-medium tabular-nums text-[var(--muted)]">共 {totalCount ?? 0} 笔</span>
       )}
     </div>
   )

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import {
   ArrowLeftRight,
   Banknote,
@@ -94,6 +95,48 @@ const aliases: Record<string, string> = {
   "💼": "briefcase",
 }
 
+const CATEGORY_TONES: Record<string, string> = {
+  utensils: "#ea580c",
+  coffee: "#ea580c",
+  car: "#0284c7",
+  bus: "#0284c7",
+  fuel: "#0284c7",
+  plane: "#0284c7",
+  home: "#4f46e5",
+  zap: "#4f46e5",
+  wifi: "#4f46e5",
+  phone: "#4f46e5",
+  smartphone: "#4f46e5",
+  "shopping-bag": "#d97706",
+  "shopping-cart": "#d97706",
+  shirt: "#d97706",
+  "paw-print": "#d97706",
+  gift: "#d97706",
+  stethoscope: "#e11d48",
+  pill: "#e11d48",
+  heart: "#e11d48",
+  dumbbell: "#e11d48",
+  "gamepad-2": "#7c3aed",
+  film: "#7c3aed",
+  music: "#7c3aed",
+  "book-open": "#7c3aed",
+  "graduation-cap": "#7c3aed",
+  briefcase: "#059669",
+  "trending-up": "#059669",
+  wallet: "#059669",
+  banknote: "#059669",
+  landmark: "#059669",
+  coins: "#059669",
+  "credit-card": "#475569",
+  transfer: "#475569",
+  tag: "#475569",
+}
+
+export function resolveIconColor(name = ""): string {
+  const clean = name.replace(/\ufe0f/g, "")
+  return CATEGORY_TONES[aliases[clean] || clean] || "#475569"
+}
+
 export function resolveIcon(name = "") {
   const clean = name.replace(/\ufe0f/g, "")
   return iconMap[aliases[clean] || clean] || Tag
@@ -109,15 +152,13 @@ export function EntityIcon({
   className?: string
 }) {
   const Icon = resolveIcon(name || "")
+  const color = resolveIconColor(name || "")
   const box = size === "sm" ? "h-8 w-8 rounded-[10px]" : size === "lg" ? "h-11 w-11 rounded-[14px]" : "h-9 w-9 rounded-[11px]"
   const px = size === "sm" ? 15 : size === "lg" ? 20 : 17
   return (
     <span
-      className={cn(
-        "inline-flex shrink-0 items-center justify-center border border-[var(--edge)] bg-[var(--slot)] text-[var(--ink)]",
-        box,
-        className,
-      )}
+      style={{ "--icon-tint": color } as CSSProperties}
+      className={cn("entity-icon inline-flex shrink-0 items-center justify-center", box, className)}
     >
       <Icon size={px} />
     </span>

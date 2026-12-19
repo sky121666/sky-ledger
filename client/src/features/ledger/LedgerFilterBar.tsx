@@ -70,7 +70,7 @@ export function LedgerFilterBar({
         <SearchPillInput
           value={filters.q}
           onChange={(q) => onChange({ q })}
-          placeholder="搜索备注、分类或账户"
+          placeholder="搜索备注或分类"
           className="max-w-[260px] max-sm:max-w-full"
         />
         <MonthPicker

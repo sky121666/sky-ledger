@@ -3,6 +3,7 @@ import { Area, AreaChart, Bar, BarChart, Cell, Pie, PieChart, Tooltip, XAxis } f
 import { useApp } from "@/core"
 import { formatMoney } from "@/lib/utils"
 import type { CategoryRank, TrendPoint } from "@/types/api"
+import { resolveIconColor } from "./EntityIcon"
 
 function useBoxWidth() {
   const ref = useRef<HTMLDivElement>(null)
@@ -128,15 +129,13 @@ export const RoundedBarChart = memo(function RoundedBarChart({
         <BarChart width={width} height={height} data={data} margin={{ top: 8, right: 12, left: 12, bottom: 0 }} barGap={3} onMouseMove={handleMove} onMouseLeave={handleLeave}>
           <XAxis dataKey="x" axisLine={false} tickLine={false} padding={{ left: 8, right: 8 }} minTickGap={28} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(v: string) => (v.length === 10 ? v.slice(5) : v)} />
           <Tooltip content={<ChartTooltipBox />} cursor={{ fill: "var(--slot)", radius: 8 }} />
-          <Bar dataKey="收入" fill="var(--accent)" radius={[5, 5, 5, 5]} maxBarSize={14} isAnimationActive={false} />
-          <Bar dataKey="支出" fill="var(--ink)" fillOpacity={0.28} radius={[5, 5, 5, 5]} maxBarSize={14} isAnimationActive={false} />
+          <Bar dataKey="收入" fill="var(--income)" radius={[5, 5, 5, 5]} maxBarSize={14} isAnimationActive={false} />
+          <Bar dataKey="支出" fill="var(--chart-expense)" radius={[5, 5, 5, 5]} maxBarSize={14} isAnimationActive={false} />
         </BarChart>
       )}
     </div>
   )
 })
-
-const donutShades = [1, 0.78, 0.58, 0.42, 0.28, 0.18]
 
 export const RoundedDonutChart = memo(function RoundedDonutChart({
   rows = EMPTY_CATS,
@@ -156,7 +155,7 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
     const sum = rows.reduce((acc, r) => acc + Number(r.amount_cents || 0), 0)
     return {
       total: sum,
-      data: rows.slice(0, 6).map((r) => ({ name: r.name, value: Number(r.amount_cents) })),
+      data: rows.slice(0, 6).map((r) => ({ name: r.name, value: Number(r.amount_cents), icon: r.icon })),
     }
   }, [rows])
   if (!rows.length || total <= 0) return null
@@ -165,7 +164,7 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
       <PieChart width={size} height={size}>
         <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius="68%" outerRadius="92%" paddingAngle={3} cornerRadius={6} stroke="none" isAnimationActive={false}>
           {data.map((d, i) => (
-            <Cell key={d.name} fill="var(--accent)" fillOpacity={activeIndex === i ? 1 : (donutShades[i] ?? 0.18) * (activeIndex != null ? 0.45 : 1)} />
+            <Cell key={d.name} fill={resolveIconColor(d.icon)} fillOpacity={activeIndex === null || activeIndex === i ? 0.94 : 0.35} />
           ))}
         </Pie>
         <Tooltip content={<ChartTooltipBox />} />

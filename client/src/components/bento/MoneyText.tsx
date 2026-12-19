@@ -3,7 +3,7 @@ import { useApp } from "@/core"
 import { cn, decimal } from "@/lib/utils"
 import type { BudgetStatus, BudgetSummary, CategoryRank } from "@/types/api"
 import { Badge } from "@/components/ui"
-import { EntityIcon } from "./EntityIcon"
+import { EntityIcon, resolveIconColor } from "./EntityIcon"
 
 function RollingPart({ text, offset, fullLen, prevStr, value, rollCls }: { text: string; offset: number; fullLen: number; prevStr: string; value: number; rollCls: string }) {
   return (
@@ -138,7 +138,7 @@ export function RankList({
                 </span>
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--slot)]">
-                <div className="h-full rounded-full bg-[var(--accent)] transition-all duration-500" style={{ width: `${Math.min(100, Math.max(0, r.percent))}%`, opacity: Math.max(0.32, 1 - i * 0.14) }} />
+                <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, Math.max(0, r.percent))}%`, background: resolveIconColor(r.icon), opacity: 0.9 }} />
               </div>
             </div>
           </>

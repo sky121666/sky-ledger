@@ -35,7 +35,7 @@ export function TrendBentoCard({
     : metric === "income"
       ? overview?.income_cents
       : overview?.expense_cents
-  const activeColor = "var(--accent)"
+  const activeColor = metric === "income" ? "var(--income)" : "var(--chart-expense)"
 
   return (
     <BentoCard
@@ -69,7 +69,7 @@ export function TrendBentoCard({
               </span>
               <MoneyText
                 value={activeValue}
-                className={metric === "income" ? "text-[16px] text-[var(--accent-ink)]" : "text-[16px] text-[var(--ink)]"}
+                className={metric === "income" ? "text-[16px] text-[var(--income)]" : "text-[16px] text-[var(--ink)]"}
               />
             </div>
           </div>
@@ -87,12 +87,12 @@ export function TrendBentoCard({
             <span className="tabular-nums">{hovered ? hovered.label || hovered.date : "划过柱体查看明细"}</span>
             <div className="flex items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                <span className="h-2 w-2 rounded-full bg-[var(--income)]" aria-hidden="true" />
                 <span>收入</span>
-                {hovered && <MoneyText value={hovered.income_cents} className="text-[var(--accent-ink)]" />}
+                {hovered && <MoneyText value={hovered.income_cents} className="text-[var(--income)]" />}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[var(--ink)]/28" aria-hidden="true" />
+                <span className="h-2 w-2 rounded-full bg-[var(--chart-expense)]" aria-hidden="true" />
                 <span>支出</span>
                 {hovered && <MoneyText value={hovered.expense_cents} className="text-[var(--ink)]" />}
               </span>
