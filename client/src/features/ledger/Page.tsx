@@ -1,10 +1,11 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { BentoCard, MoneyText, PageTopBar, Pager } from "@/components/bento"
 import { Button, EmptyState, RowSkeletonList, useConfirm, useDelayedFlag } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
-import { batchDeleteTransactions, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
+import { batchDeleteTransactions, filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
 import { CsvModal } from "./CsvModal"
 import { LedgerFilterBar } from "./LedgerFilterBar"
 import { LedgerRow } from "./LedgerRow"
@@ -14,23 +15,23 @@ import { TemplatesModal } from "./TemplatesModal"
 
 export { Quick }
 
-const defaultFilters = (): LedgerFilters => ({
-  month: monthISO(),
-  q: "",
-  type: "",
-  account_id: "",
-  category_id: "",
-  tag: "",
-  start: "",
-  end: "",
-})
+const defaultFilters = (): LedgerFilters => filtersFromParams(new URLSearchParams(), monthISO())
 
 export function Ledger() {
   const { quick } = useApp()
   const confirm = useConfirm()
-  const [filters, setFilters] = useState<LedgerFilters>(defaultFilters)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const paramsKey = searchParams.toString()
+  const [prevKey, setPrevKey] = useState(paramsKey)
+  const [filters, setFilters] = useState<LedgerFilters>(() => filtersFromParams(searchParams, monthISO()))
   const [page, setPage] = useState(1)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
+  if (prevKey !== paramsKey) {
+    setPrevKey(paramsKey)
+    setFilters(filtersFromParams(searchParams, monthISO()))
+    setPage(1)
+    setSelectedIds([])
+  }
   const [editing, setEditing] = useState<Transaction | undefined>()
   const [modalMode, setModalMode] = useState<LedgerModalMode>("")
 
@@ -53,6 +54,7 @@ export function Ledger() {
     setFilters(defaultFilters())
     setPage(1)
     setSelectedIds([])
+    if (searchParams.size) setSearchParams({}, { replace: true })
   }
 
   const toggleId = (id: number) => {

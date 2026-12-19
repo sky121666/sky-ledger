@@ -201,15 +201,11 @@ export function Navigation({
               <Settings size={17} />
             </Link>
           </Tip>
-          <Button
-            variant="primary"
-            size="md"
-            onClick={() => quick()}
-            className="sky-desktop-only ml-1"
-          >
-            <Plus size={16} />
-            <span>记一笔</span>
-          </Button>
+          <Tip label="快速记一笔" shortcut="N">
+            <Button variant="primary" size="md" onClick={() => quick()} className="sky-desktop-only ml-1">
+              <Plus size={16} /><span>记一笔</span>
+            </Button>
+          </Tip>
         </div>
       </div>
     </div>

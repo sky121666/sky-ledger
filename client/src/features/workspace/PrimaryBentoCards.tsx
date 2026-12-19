@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom"
+import { useState } from "react"
+import { Link, useNavigate } from "react-router-dom"
 import {
   BudgetTrack,
   CleanRow,
@@ -9,32 +10,55 @@ import {
   SmoothAreaChart,
 } from "@/components/bento"
 import { Badge } from "@/components/ui"
-import type { WidgetsBundle } from "@/types/api"
+import type { TrendPoint, WidgetsBundle } from "@/types/api"
 
 export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
+  const [hovered, setHovered] = useState<TrendPoint | null>(null)
   const rate =
     typeof data.savings_rate_bps === "number"
       ? `${(data.savings_rate_bps / 100).toFixed(1)}%`
       : null
+
   return (
     <div className="flex flex-1 flex-col justify-between gap-4">
-      <MetricHero
-        value={data.month_balance_cents}
-        badge={rate ? <Badge tone="accent">结余率 {rate}</Badge> : undefined}
-        meta={
-          <div className="flex w-full flex-wrap gap-2">
-            <div className="flex flex-1 min-w-[120px] items-center justify-between gap-2 rounded-[12px] bg-[var(--slot)] px-3 py-2">
-              <span className="text-[12px] font-medium text-[var(--muted)]">收入</span>
-              <MoneyText value={data.month_income_cents} className="text-[13.5px] text-[var(--accent-ink)]" />
+      <div>
+        <div className="mb-1 flex flex-wrap items-center gap-2 text-[12px] font-medium text-[var(--muted)]">
+          <span>本月净结余</span>
+          <Badge tone="neutral">{data.tx_count ?? 0} 笔</Badge>
+        </div>
+        <MetricHero
+          value={data.month_balance_cents}
+          badge={rate ? <Badge tone="accent">结余率 {rate}</Badge> : undefined}
+          meta={
+            <div className="flex w-full flex-wrap gap-2">
+              <div className="flex min-w-[120px] flex-1 items-center justify-between gap-2 rounded-[12px] bg-[var(--slot)] px-3 py-2">
+                <span className="text-[12px] font-medium text-[var(--muted)]">收入</span>
+                <MoneyText value={data.month_income_cents} className="text-[13.5px] text-[var(--accent-ink)]" />
+              </div>
+              <div className="flex min-w-[120px] flex-1 items-center justify-between gap-2 rounded-[12px] bg-[var(--slot)] px-3 py-2">
+                <span className="text-[12px] font-medium text-[var(--muted)]">支出</span>
+                <MoneyText value={data.month_expense_cents} className="text-[13.5px] text-[var(--ink)]" />
+              </div>
             </div>
-            <div className="flex flex-1 min-w-[120px] items-center justify-between gap-2 rounded-[12px] bg-[var(--slot)] px-3 py-2">
-              <span className="text-[12px] font-medium text-[var(--muted)]">支出</span>
-              <MoneyText value={data.month_expense_cents} className="text-[13.5px] text-[var(--ink)]" />
-            </div>
-          </div>
-        }
-      />
-      <SmoothAreaChart rows={data.sparkline_7d} field="expense_cents" height={128} />
+          }
+        />
+      </div>
+
+      <div>
+        <div className="mb-1 flex items-center justify-between gap-2 px-1 text-[12px] text-[var(--muted)]">
+          <span className="tabular-nums">
+            {hovered ? `${hovered.date || hovered.label} 支出` : "近 7 日支出趋势"}
+          </span>
+          {hovered ? (
+            <MoneyText value={hovered.expense_cents} className="font-semibold text-[var(--accent-ink)]" />
+          ) : (
+            <span className="tabular-nums">
+              今日 <MoneyText value={data.today_expense_cents} className="font-semibold text-[var(--ink-secondary)]" />
+            </span>
+          )}
+        </div>
+        <SmoothAreaChart rows={data.sparkline_7d} field="expense_cents" height={124} onHoverPoint={setHovered} />
+      </div>
     </div>
   )
 }
@@ -58,9 +82,7 @@ export function BudgetCard({ data }: { data: WidgetsBundle }) {
             <span>每日可用</span>
             <MoneyText value={budget.daily_available_cents} className="text-[13.5px] text-[var(--ink)]" />
           </span>
-          <span className="font-medium tabular-nums text-[var(--muted)]">
-            剩 {budget.days_remaining} 天
-          </span>
+          <span className="font-medium tabular-nums text-[var(--muted)]">剩 {budget.days_remaining} 天</span>
         </div>
       )}
     </div>
@@ -68,10 +90,22 @@ export function BudgetCard({ data }: { data: WidgetsBundle }) {
 }
 
 export function SpendingCard({ data }: { data: WidgetsBundle }) {
-  return <RankList rows={data.top_categories} limit={4} />
+  const nav = useNavigate()
+  return (
+    <RankList
+      rows={data.top_categories}
+      limit={4}
+      onSelectRow={(r) => {
+        const qs = new URLSearchParams({ month: data.month, type: "expense" })
+        if (r.category_id) qs.set("category_id", String(r.category_id))
+        nav(`/ledger?${qs.toString()}`)
+      }}
+    />
+  )
 }
 
 export function RecentCard({ data }: { data: WidgetsBundle }) {
+  const nav = useNavigate()
   const rows = data.recent_transactions || []
   if (!rows.length) {
     return <p className="py-8 text-center text-[13px] text-[var(--muted)]">暂无交易</p>
@@ -90,6 +124,11 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
             icon={<EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />}
             title={title}
             sub={sub}
+            onClick={
+              t.occurred_on
+                ? () => nav(`/ledger?month=${encodeURIComponent(data.month)}&start=${t.occurred_on}&end=${t.occurred_on}`)
+                : undefined
+            }
           >
             <MoneyText
               value={displayAmount}

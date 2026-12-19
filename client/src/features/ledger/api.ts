@@ -28,6 +28,21 @@ export interface LedgerFilters {
   end: string
 }
 
+export function filtersFromParams(sp: URLSearchParams, fallbackMonth: string): LedgerFilters {
+  const start = sp.get("start") || ""
+  const end = sp.get("end") || ""
+  return {
+    month: sp.get("month") || (start || end ? "" : fallbackMonth),
+    q: sp.get("q") || "",
+    type: sp.get("type") || "",
+    account_id: sp.get("account_id") || "",
+    category_id: sp.get("category_id") || "",
+    tag: sp.get("tag") || "",
+    start,
+    end,
+  }
+}
+
 export function buildLedgerQuery(filters: LedgerFilters, page: number, pageSize = 30): string {
   const qs = new URLSearchParams()
   Object.entries(filters).forEach(([k, v]) => {

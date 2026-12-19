@@ -1,9 +1,57 @@
 import { useMemo, useState } from "react"
 import { Plus, X } from "lucide-react"
-import { Button, Input } from "@/components/ui"
-import { evalMoneyCents, formatMoney, hasArithmeticOp } from "@/core"
+import { Button, DatePicker, Input } from "@/components/ui"
+import { evalMoneyCents, formatMoney, hasArithmeticOp, todayISO } from "@/core"
+import { cn } from "@/lib/utils"
 import type { Tag } from "@/types/api"
 import { parseTags } from "./api"
+
+function yesterdayISO(): string {
+  const d = new Date()
+  d.setDate(d.getDate() - 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
+export function QuickDateRow({
+  value,
+  onChange,
+  remark,
+  onRemarkChange,
+}: {
+  value: string
+  onChange: (iso: string) => void
+  remark: string
+  onRemarkChange: (v: string) => void
+}) {
+  const today = todayISO()
+  const yesterday = yesterdayISO()
+  return (
+    <div className="grid gap-2">
+      <div className="grid grid-cols-[152px_1fr] gap-2.5 max-sm:grid-cols-1">
+        <DatePicker value={value} onChange={onChange} ariaLabel="业务日期" />
+        <Input value={remark} onChange={(e) => onRemarkChange(e.target.value)} placeholder="备注（选填）" aria-label="备注" />
+      </div>
+      <div className="flex items-center gap-1.5">
+        {([["今天", today], ["昨天", yesterday]] as const).map(([label, iso]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={value === iso}
+            onClick={() => onChange(iso)}
+            className={cn(
+              "h-6 cursor-pointer rounded-full px-2.5 text-[11.5px] font-medium transition-colors",
+              value === iso
+                ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+                : "bg-[var(--slot)] text-[var(--muted)] hover:text-[var(--ink)]",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export function AmountInputBox({
   value,

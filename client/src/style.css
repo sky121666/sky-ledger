@@ -13,7 +13,7 @@
   --edge-strong: rgba(28, 25, 23, 0.12);
   --glass: rgba(245, 245, 243, 0.78);
   --glass-edge: rgba(255, 255, 255, 0.85);
-  --shadow-card: 0 1px 2px rgba(28, 25, 23, 0.03), 0 12px 32px -12px rgba(28, 25, 23, 0.055);
+  --shadow-card: inset 0 1px 0 var(--glass-edge), 0 1px 2px rgba(28, 25, 23, 0.03), 0 12px 32px -12px rgba(28, 25, 23, 0.055);
   --shadow-pop: 0 18px 48px -12px rgba(28, 25, 23, 0.16), 0 2px 8px rgba(28, 25, 23, 0.06);
   --shadow-key: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(28, 25, 23, 0.05), 0 1px 2px rgba(28, 25, 23, 0.045);
   --accent: #059669;
@@ -74,7 +74,7 @@
   --edge-strong: rgba(255, 255, 255, 0.14);
   --glass: rgba(12, 10, 9, 0.78);
   --glass-edge: rgba(255, 255, 255, 0.08);
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 36px -14px rgba(0, 0, 0, 0.45);
+  --shadow-card: inset 0 1px 0 var(--glass-edge), 0 1px 2px rgba(0, 0, 0, 0.3), 0 14px 36px -14px rgba(0, 0, 0, 0.45);
   --shadow-pop: 0 20px 56px -12px rgba(0, 0, 0, 0.65);
   --shadow-key: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.25);
   --accent: #34d399;
@@ -388,6 +388,29 @@
 @keyframes fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+@keyframes digit-roll-up {
+  from { transform: translateY(38%); opacity: 0.3; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes digit-roll-down {
+  from { transform: translateY(-38%); opacity: 0.3; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes check-pop {
+  0% { transform: scale(0.7); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.digit-roll-up {
+  display: inline-block;
+  animation: digit-roll-up 240ms var(--ease-out-strong);
+}
+.digit-roll-down {
+  display: inline-block;
+  animation: digit-roll-down 240ms var(--ease-out-strong);
+}
+.check-pop {
+  animation: check-pop 200ms var(--ease-out-strong);
 }
 
 /* Skeuomorphic Keycap Buttons (scoped to classes only!) */

@@ -82,6 +82,11 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault()
         setCmdOpen((v) => !v)
+      } else if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") {
+        const el = e.target instanceof Element ? e.target : null
+        if (el?.closest('input,textarea,select,[contenteditable="true"]') || document.querySelector('[data-slot="dialog-content"]')) return
+        e.preventDefault()
+        openQuick()
       }
     }
     const sync = () => verified &&

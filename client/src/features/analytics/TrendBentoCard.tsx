@@ -5,16 +5,8 @@ import { SegmentedControl } from "@/components/ui"
 import type { AnalyticsFlowType } from "./api"
 
 type ChartMode = "curve" | "bar"
-
-const MODE_ITEMS: Record<ChartMode, string> = {
-  curve: "曲线",
-  bar: "柱图",
-}
-
-const FLOW_ITEMS: Record<AnalyticsFlowType, string> = {
-  expense: "支出",
-  income: "收入",
-}
+const MODE_ITEMS: Record<ChartMode, string> = { curve: "曲线", bar: "柱图" }
+const FLOW_ITEMS: Record<AnalyticsFlowType, string> = { expense: "支出", income: "收入" }
 
 export function TrendBentoCard({
   rows,
@@ -25,42 +17,79 @@ export function TrendBentoCard({
 }) {
   const [mode, setMode] = useState<ChartMode>("curve")
   const [metric, setMetric] = useState<AnalyticsFlowType>("expense")
+  const [hovered, setHovered] = useState<TrendPoint | null>(null)
 
-  const activeValue = metric === "income" ? overview?.income_cents : overview?.expense_cents
+  const activeValue = hovered
+    ? metric === "income"
+      ? hovered.income_cents
+      : hovered.expense_cents
+    : metric === "income"
+      ? overview?.income_cents
+      : overview?.expense_cents
   const activeColor = metric === "income" ? "var(--accent)" : "var(--ink)"
 
   return (
     <BentoCard
       span={7}
       title="收支趋势"
-      action={<SegmentedControl value={mode} onChange={setMode} items={MODE_ITEMS} />}
+      action={
+        <SegmentedControl
+          value={mode}
+          onChange={(next) => {
+            setMode(next)
+            setHovered(null)
+          }}
+          items={MODE_ITEMS}
+        />
+      }
     >
       {mode === "curve" ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <SegmentedControl value={metric} onChange={setMetric} items={FLOW_ITEMS} />
-            <MoneyText value={activeValue} className="text-[15px] text-[var(--ink)]" />
+            <SegmentedControl
+              value={metric}
+              onChange={(next) => {
+                setMetric(next)
+                setHovered(null)
+              }}
+              items={FLOW_ITEMS}
+            />
+            <div className="flex items-baseline gap-2">
+              <span className="text-[12px] font-medium tabular-nums text-[var(--muted)]">
+                {hovered ? hovered.label || hovered.date : "本期合计"}
+              </span>
+              <MoneyText
+                value={activeValue}
+                className={metric === "income" ? "text-[16px] text-[var(--accent-ink)]" : "text-[16px] text-[var(--ink)]"}
+              />
+            </div>
           </div>
           <SmoothAreaChart
             rows={rows}
             field={metric === "income" ? "income_cents" : "expense_cents"}
             height={340}
             color={activeColor}
+            onHoverPoint={setHovered}
           />
         </div>
       ) : (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-end gap-4 text-[12px] font-medium text-[var(--muted)]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-              收入
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[var(--ink)]/28" aria-hidden="true" />
-              支出
-            </span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-medium text-[var(--muted)]">
+            <span className="tabular-nums">{hovered ? hovered.label || hovered.date : "划过柱体查看明细"}</span>
+            <div className="flex items-center gap-4">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[var(--accent)]" aria-hidden="true" />
+                <span>收入</span>
+                {hovered && <MoneyText value={hovered.income_cents} className="text-[var(--accent-ink)]" />}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[var(--ink)]/28" aria-hidden="true" />
+                <span>支出</span>
+                {hovered && <MoneyText value={hovered.expense_cents} className="text-[var(--ink)]" />}
+              </span>
+            </div>
           </div>
-          <RoundedBarChart rows={rows} height={340} />
+          <RoundedBarChart rows={rows} height={340} onHoverPoint={setHovered} />
         </div>
       )}
     </BentoCard>

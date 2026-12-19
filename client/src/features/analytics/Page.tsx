@@ -60,6 +60,8 @@ export function Analytics() {
             totalCents={categoryData.total_cents}
             flowType={flowType}
             onFlowTypeChange={setFlowType}
+            period={period}
+            monthValue={monthValue}
           />
         </BentoGrid>
       )}

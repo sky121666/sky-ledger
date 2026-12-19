@@ -24,6 +24,8 @@ export function LedgerRow({
 
   return (
     <CleanRow
+      className="group"
+      onClick={() => onEdit(t)}
       icon={
         <div className="flex items-center gap-2.5">
           <button
@@ -31,7 +33,10 @@ export function LedgerRow({
             role="checkbox"
             aria-checked={checked}
             aria-label="选择交易"
-            onClick={() => onToggle(t.id)}
+            onClick={(e) => {
+              e.stopPropagation()
+              onToggle(t.id)
+            }}
             className={cn(
               "inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors",
               checked
@@ -67,7 +72,16 @@ export function LedgerRow({
         className={isIncome ? "text-[14px] text-[var(--accent-ink)]" : "text-[14px] text-[var(--ink)]"}
       />
       <Tip label="编辑">
-        <Button variant="icon" size="icon-sm" aria-label="编辑" onClick={() => onEdit(t)}>
+        <Button
+          variant="icon"
+          size="icon-sm"
+          aria-label="编辑"
+          className="md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:focus-visible:opacity-100"
+          onClick={(e) => {
+            e.stopPropagation()
+            onEdit(t)
+          }}
+        >
           <Pencil size={14} />
         </Button>
       </Tip>

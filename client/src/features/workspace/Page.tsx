@@ -1,6 +1,6 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
-import { Button, useDelayedFlag } from "@/components/ui"
+import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { formatMonthHeading, monthISO, useApp } from "@/core"
 import type { WidgetId, WidgetsBundle } from "@/types/api"
 import { getWidgetSpan, useWorkspaceBundle, WIDGET_LINKS, WIDGET_TITLES } from "./api"
@@ -33,13 +33,20 @@ function renderWidget(id: WidgetId, data: WidgetsBundle): ReactNode {
 
 export function Workspace() {
   const { prefs } = useApp()
-  const ym = monthISO()
+  const currentYm = monthISO()
+  const [ym, setYm] = useState(currentYm)
   const { data, isLoading, isError, refetch } = useWorkspaceBundle(ym)
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
   return (
     <>
       <PageTopBar title={formatMonthHeading(ym)}>
+        <MonthPicker value={ym} onChange={setYm} />
+        {ym !== currentYm && (
+          <Button variant="ghost" size="sm" onClick={() => setYm(currentYm)}>
+            回到本月
+          </Button>
+        )}
         <Layout />
       </PageTopBar>
       {showSkeleton ? (

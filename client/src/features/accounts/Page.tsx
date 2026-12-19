@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { accountKindLabels, cn } from "@/core"
 import { BentoCard, BentoGrid, BentoSkeleton, EntityIcon, MoneyText, PageTopBar } from "@/components/bento"
@@ -11,7 +12,14 @@ import { NetWorthBanner } from "./NetWorthBanner"
 type ModalMode = "create" | "edit" | "adjust" | null
 
 export function Accounts() {
-  const [selectedId, setSelectedId] = useState(0)
+  const [searchParams] = useSearchParams()
+  const paramAccountId = Number(searchParams.get("account_id")) || 0
+  const [prevParamId, setPrevParamId] = useState(paramAccountId)
+  const [selectedId, setSelectedId] = useState(paramAccountId)
+  if (prevParamId !== paramAccountId) {
+    setPrevParamId(paramAccountId)
+    if (paramAccountId > 0) setSelectedId(paramAccountId)
+  }
   const [includeArchived, setIncludeArchived] = useState(false)
   const [modal, setModal] = useState<ModalMode>(null)
   const { data, isLoading, isFetching } = useAccounts(includeArchived)

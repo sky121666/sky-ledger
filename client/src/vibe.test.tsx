@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { RingGauge, StepCapsules } from "./components/bento"
+import { BudgetTrack, MoneyText, RingGauge, StepCapsules } from "./components/bento"
 import { Button, EmptyState, TipProvider, useDelayedFlag } from "./components/ui"
 import { defaultPreferences } from "./core"
 import { Identity } from "./features/identity"
@@ -173,4 +173,25 @@ it("RingGauge 渲染进度圆环与时间进度点，StepCapsules 渲染离散�
   expect(screen.getByText("68%")).not.toBeNull()
   expect(screen.getByText("已用")).not.toBeNull()
   expect(container.querySelectorAll('[data-step-capsule="true"]').length).toBe(12)
+})
+
+it("MoneyText 首屏无滚动，变动时滚动更新位；BudgetTrack 展示明确中文语义", () => {
+  const { container, rerender } = render(<MoneyText value={1469155} big />)
+  expect(container.textContent).toBe("¥14,691.55")
+  expect(container.querySelector(".digit-roll-up")).toBeNull()
+
+  rerender(<MoneyText value={1469255} big />)
+  expect(container.textContent).toBe("¥14,692.55")
+  expect(container.querySelector(".digit-roll-up")).not.toBeNull()
+
+  rerender(
+    <BudgetTrack
+      data={{ remaining_cents: 345332, spent_cents: 754668, limit_cents: 1100000, usage_percent: 68, status: "normal" }}
+      progress={61}
+    />,
+  )
+  expect(screen.getByText("剩余可用")).not.toBeNull()
+  expect(screen.getByText(/已花/)).not.toBeNull()
+  expect(screen.getByText(/总额/)).not.toBeNull()
+  expect(screen.getByText("月进度 61%")).not.toBeNull()
 })

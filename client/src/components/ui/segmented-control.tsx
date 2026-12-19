@@ -46,6 +46,8 @@ export function SlidingPill({
   rect: { x: number; y: number; w: number; h: number } | null
   className?: string
 }) {
+  const pillRef = useRef<HTMLSpanElement>(null)
+  const prevRectRef = useRef(rect)
   const measured = rect !== null
   const [ready, setReady] = useState(false)
   useLayoutEffect(() => {
@@ -56,9 +58,31 @@ export function SlidingPill({
     const frame = requestAnimationFrame(() => setReady(true))
     return () => cancelAnimationFrame(frame)
   }, [measured])
+  useLayoutEffect(() => {
+    const prev = prevRectRef.current
+    const el = pillRef.current
+    if (
+      ready && rect && prev && el &&
+      Math.abs(rect.x - prev.x) > 4 && rect.y === prev.y &&
+      typeof el.animate === "function" &&
+      !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches)
+    ) {
+      const stretch = Math.min(1.16, 1 + Math.abs(rect.x - prev.x) / 850)
+      el.animate(
+        [
+          { transform: `translate3d(${prev.x}px, ${prev.y}px, 0) scaleX(1) scaleY(1)` },
+          { transform: `translate3d(${(prev.x + rect.x) / 2}px, ${rect.y}px, 0) scaleX(${stretch.toFixed(3)}) scaleY(0.95)`, offset: 0.42 },
+          { transform: `translate3d(${rect.x}px, ${rect.y}px, 0) scaleX(1) scaleY(1)` },
+        ],
+        { duration: 250, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+      )
+    }
+    prevRectRef.current = rect
+  }, [ready, rect])
   if (!rect) return null
   return (
     <span
+      ref={pillRef}
       aria-hidden="true"
       className={className}
       style={{

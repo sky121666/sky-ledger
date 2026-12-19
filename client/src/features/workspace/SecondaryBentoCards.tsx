@@ -50,16 +50,24 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
   return (
     <div className="grid grid-cols-2 gap-2.5 max-sm:grid-cols-1">
       {list.map((acc) => (
-        <div
+        <Link
           key={acc.id}
-          className="flex min-w-0 items-center gap-2.5 rounded-[14px] border border-[var(--edge)] bg-[var(--slot)]/75 px-3 py-2.5"
+          to={`/accounts?account_id=${acc.id}`}
+          className="flex min-w-0 items-center gap-2.5 rounded-[14px] border border-[var(--edge)] bg-[var(--slot)]/75 px-3 py-2.5 no-underline transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]"
         >
           <EntityIcon name={acc.icon} size="sm" className="shrink-0 bg-[var(--card)]" />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12px] font-medium text-[var(--muted)]">{acc.name}</div>
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-[12px] font-medium text-[var(--muted)]">{acc.name}</span>
+              {acc.is_liability && (
+                <span className="shrink-0 rounded bg-[var(--warn-soft)] px-1 py-px text-[10px] font-medium text-[var(--warn)]">
+                  欠款
+                </span>
+              )}
+            </div>
             <MoneyText value={acc.balance_cents} className="mt-0.5 block truncate text-[13.5px] text-[var(--ink)]" />
           </div>
-        </div>
+        </Link>
       ))}
     </div>
   )
