@@ -3,7 +3,7 @@ import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar } from "@/components/be
 import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { formatMonthHeading, monthISO, useApp } from "@/core"
 import type { WidgetId, WidgetsBundle } from "@/types/api"
-import { getWidgetSpan, useWorkspaceBundle, WIDGET_LINKS, WIDGET_TITLES } from "./api"
+import { getWidgetHref, getWidgetSpan, useWorkspaceBundle, WIDGET_TITLES } from "./api"
 import { Layout } from "./LayoutDrawer"
 import { BudgetCard, MonthlyFlowCard, RecentCard, SpendingCard } from "./PrimaryBentoCards"
 import { AccountsCard, InventoryAlertsCard, LiabilitiesDueCard, NetWorthCard } from "./SecondaryBentoCards"
@@ -70,7 +70,7 @@ export function Workspace() {
             <BentoCard
               key={id}
               title={WIDGET_TITLES[id]}
-              href={WIDGET_LINKS[id]}
+              href={getWidgetHref(id, ym)}
               span={getWidgetSpan(id, i, list)}
             >
               {renderWidget(id, data)}

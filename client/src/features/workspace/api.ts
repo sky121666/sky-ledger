@@ -13,6 +13,7 @@ export const WIDGET_TITLES: Record<WidgetId, string> = {
 }
 
 export const WIDGET_LINKS: Partial<Record<WidgetId, string>> = {
+  monthly_flow: "/ledger",
   budget: "/budgets",
   spending: "/analytics",
   recent: "/ledger",
@@ -20,6 +21,15 @@ export const WIDGET_LINKS: Partial<Record<WidgetId, string>> = {
   accounts: "/accounts",
   inventory_alerts: "/inventory",
   liabilities_due: "/liabilities",
+}
+
+export function getWidgetHref(id: WidgetId, ym: string): string {
+  const base = WIDGET_LINKS[id]
+  if (!base) return "/"
+  if (id === "monthly_flow" || id === "budget" || id === "spending" || id === "recent") {
+    return `${base}?month=${encodeURIComponent(ym)}`
+  }
+  return base
 }
 
 export const ALL_WIDGET_IDS = Object.keys(WIDGET_TITLES) as WidgetId[]

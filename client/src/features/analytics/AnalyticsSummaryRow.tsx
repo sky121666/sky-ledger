@@ -49,12 +49,10 @@ export function AnalyticsSummaryRow({
       <BentoCard span={4} title="总收入">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <MoneyText value={overview?.income_cents} big />
-          {incomeDelta ? (
+          {incomeDelta && (
             <Badge tone={deltaTone(income, prevIncome, true)}>
               {compareLabel} {incomeDelta}
             </Badge>
-          ) : (
-            <Badge tone="neutral">{compareLabel} —</Badge>
           )}
         </div>
       </BentoCard>
@@ -62,12 +60,10 @@ export function AnalyticsSummaryRow({
       <BentoCard span={4} title="总支出">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <MoneyText value={overview?.expense_cents} big />
-          {expenseDelta ? (
+          {expenseDelta && (
             <Badge tone={deltaTone(expense, prevExpense, false)}>
               {compareLabel} {expenseDelta}
             </Badge>
-          ) : (
-            <Badge tone="neutral">{compareLabel} —</Badge>
           )}
         </div>
       </BentoCard>

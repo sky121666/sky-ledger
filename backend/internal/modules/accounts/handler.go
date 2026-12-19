@@ -15,7 +15,7 @@ func Register(a httpx.API) {
 		if e != nil {
 			return nil, e
 		}
-		n, e := Net(c.Q, false)
+		n, e := Net(c.Q, true)
 		return gin.H{"items": rows, "net_worth": n.Worth}, e
 	})
 	a.Writes("/accounts", save)

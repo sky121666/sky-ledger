@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { Check, Trash2 } from "lucide-react"
 import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select, Tip, useConfirm } from "@/components/ui"
 import { decimal, evalMoneyCents, makeIdempotencyKey, todayISO, txTypeLabels, useApp } from "@/core"
-import type { QuickEntryDraft, RecurringItem, Transaction, TxType } from "@/types/api"
+import type { Account, QuickEntryDraft, RecurringItem, Transaction, TxType } from "@/types/api"
 import { AiRecognizeBar } from "./AiRecognizeBar"
 import { deleteTransactionById, submitQuickEntry, useLedgerRefs, type QuickMode } from "./api"
 import { AmountInputBox, QuickDateRow } from "./QuickEntryInputs"
@@ -25,7 +25,17 @@ export function Quick({
 }) {
   const { user } = useApp()
   const askConfirm = useConfirm()
-  const { accounts, expenseCats, incomeCats, tags: existingTags } = useLedgerRefs()
+  const { accounts: rawAccounts, expenseCats, incomeCats, tags: existingTags } = useLedgerRefs()
+  const accounts = useMemo<Account[]>(() => {
+    const out = [...rawAccounts]
+    const ensure = (id?: number | null, name?: string) => {
+      if (!id || out.some((a) => a.id === id)) return
+      out.push({ id, name: `${name || "原账户"} (已归档)`, type: "other", icon: "wallet", initial_balance_cents: 0, balance_cents: 0, credit_limit_cents: 0, note: "", is_archived: true, sort_order: 999 })
+    }
+    ensure(initial.account_id, initial.account_name)
+    ensure(initial.to_account_id, initial.to_account_name)
+    return out
+  }, [rawAccounts, initial.account_id, initial.account_name, initial.to_account_id, initial.to_account_name])
   const [idempotencyKey, setIdempotencyKey] = useState(() => makeIdempotencyKey())
   const [type, setType] = useState<TxType>(initial.type || "expense")
   const [name, setName] = useState(initial.name || "")

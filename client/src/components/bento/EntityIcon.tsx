@@ -114,7 +114,7 @@ export function EntityIcon({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center bg-[var(--slot)] text-[var(--ink)]",
+        "inline-flex shrink-0 items-center justify-center border border-[var(--edge)] bg-[var(--slot)] text-[var(--ink)]",
         box,
         className,
       )}

@@ -108,7 +108,12 @@ export function Navigation({
 
       {primaryLinks.slice(2).map(primaryLink)}
 
-      {!compact && (
+      {!compact && prefs.nav_mode === "rail" && !isMobile ? (
+        <>
+          <NavLink to="/liabilities" className="sky-nav-item no-underline">负债</NavLink>
+          <NavLink to="/inventory" className="sky-nav-item no-underline">物品</NavLink>
+        </>
+      ) : !compact && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             data-active={isMoreActive ? "true" : undefined}

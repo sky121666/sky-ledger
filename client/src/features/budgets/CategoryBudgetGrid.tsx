@@ -1,27 +1,26 @@
+import { useNavigate } from "react-router-dom"
 import { Pencil, Plus } from "lucide-react"
 import type { CategoryBudget } from "@/types/api"
-import { BentoCard, EntityIcon, MoneyText, RingGauge, StepCapsules } from "@/components/bento"
+import { BentoCard, EntityIcon, MoneyText } from "@/components/bento"
 import { Button, EmptyState } from "@/components/ui"
 import { cn } from "@/lib/utils"
 
-const statusTone = (status: CategoryBudget["status"]): "accent" | "warn" | "danger" =>
-  status === "over" ? "danger" : status === "near" ? "warn" : "accent"
-
-const statusText = (status: CategoryBudget["status"]) => {
-  if (status === "over") return <span className="text-[11.5px] font-medium text-[var(--danger)]">已超支</span>
-  if (status === "near") return <span className="text-[11.5px] font-medium text-[var(--warn)]">接近上限</span>
-  return <span className="text-[11.5px] text-[var(--muted)]">剩余充裕</span>
-}
+const barColorOf = (status: CategoryBudget["status"]) =>
+  status === "over" ? "bg-[var(--danger)]" : status === "near" ? "bg-[var(--warn)]" : "bg-[var(--accent)]"
 
 export function CategoryBudgetGrid({
+  month,
   items,
   onEdit,
   onAdd,
 }: {
+  month: string
   items: CategoryBudget[]
   onEdit: (item: CategoryBudget) => void
   onAdd: () => void
 }) {
+  const nav = useNavigate()
+
   if (items.length === 0) {
     return (
       <BentoCard span={12} title="分类预算">
@@ -42,58 +41,61 @@ export function CategoryBudgetGrid({
   return (
     <>
       {items.map((item) => {
-        const tone = statusTone(item.status)
         const over = item.remaining_cents < 0
-        const doneSteps = Math.round(Math.min(100, Math.max(0, item.usage_percent)) / 10)
+        const pct = Math.min(100, Math.max(0, item.usage_percent))
+        const drill = () => nav(`/ledger?month=${encodeURIComponent(month)}&type=expense&category_id=${item.category_id}`)
         return (
-          <BentoCard key={item.id || item.category_id} span={4} className="justify-between gap-4">
-            <div className="flex items-center justify-between gap-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <EntityIcon name={item.category_icon} size="md" />
-                <div className="min-w-0">
+          <BentoCard
+            key={item.id || item.category_id}
+            span={4}
+            className="cursor-pointer justify-between gap-4 transition-colors hover:border-[var(--edge-strong)]"
+          >
+            <div role="button" tabIndex={0} onClick={drill} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); drill() } }} className="flex flex-1 flex-col justify-between gap-4 outline-none">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <EntityIcon name={item.category_icon} size="md" />
                   <h2 className="m-0 truncate text-[14.5px] font-semibold text-[var(--ink)]">{item.category_name}</h2>
-                  <div className="mt-0.5">{statusText(item.status)}</div>
                 </div>
+                <Button
+                  variant="soft"
+                  size="icon-sm"
+                  aria-label={`编辑${item.category_name}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onEdit(item)
+                  }}
+                >
+                  <Pencil size={13} />
+                </Button>
               </div>
-              <RingGauge
-                size={46}
-                strokeWidth={4.5}
-                percent={item.usage_percent}
-                tone={tone}
-                label={<span className="text-[10.5px] font-bold tabular-nums">{item.usage_percent}%</span>}
-              />
-            </div>
 
-            <div className="flex items-end justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[11.5px] font-medium text-[var(--muted)]">{over ? "超支金额" : "剩余额度"}</div>
+                <div className="text-[11.5px] font-medium text-[var(--muted)]">{over ? "超支" : "剩余"}</div>
                 <MoneyText
                   value={Math.abs(item.remaining_cents)}
                   className={cn(
-                    "mt-0.5 block text-[23px] leading-tight font-bold",
+                    "mt-0.5 block text-[24px] leading-tight font-bold",
                     over ? "text-[var(--danger)]" : "text-[var(--ink)]",
                   )}
                 />
               </div>
-              <Button
-                variant="soft"
-                size="icon-sm"
-                aria-label={`编辑${item.category_name}`}
-                onClick={() => onEdit(item)}
-              >
-                <Pencil size={13} />
-              </Button>
-            </div>
 
-            <div className="flex flex-col gap-2">
-              <StepCapsules total={10} completed={doneSteps} tone={tone} />
-              <div className="flex items-baseline justify-between gap-2 text-[12px] text-[var(--muted)]">
-                <span className="truncate">
-                  已用 <MoneyText value={item.spent_cents} className="font-medium text-[var(--ink-secondary)]" />
-                </span>
-                <span className="shrink-0">
-                  额度 <MoneyText value={item.limit_cents} className="font-medium" />
-                </span>
+              <div className="flex flex-col gap-2">
+                <div className="h-2 overflow-hidden rounded-full bg-[var(--slot)]" aria-hidden="true">
+                  <div
+                    className={cn("h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]", barColorOf(item.status))}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+                <div className="flex items-baseline justify-between gap-2 text-[12px] tabular-nums text-[var(--muted)]">
+                  <span className="truncate">
+                    已花 <MoneyText value={item.spent_cents} className="font-medium text-[var(--ink-secondary)]" /> /{" "}
+                    <MoneyText value={item.limit_cents} className="font-medium" />
+                  </span>
+                  <span className={cn("shrink-0 font-semibold", over ? "text-[var(--danger)]" : item.status === "near" ? "text-[var(--warn)]" : "text-[var(--ink-secondary)]")}>
+                    {item.usage_percent}%
+                  </span>
+                </div>
               </div>
             </div>
           </BentoCard>

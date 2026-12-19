@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
+import { FileSpreadsheet, MoreHorizontal, Plus, Repeat, StickyNote } from "lucide-react"
 import { BentoCard, MoneyText, PageTopBar, Pager } from "@/components/bento"
-import { Button, EmptyState, RowSkeletonList, useConfirm, useDebouncedValue, useDelayedFlag } from "@/components/ui"
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, RowSkeletonList, useConfirm, useDebouncedValue, useDelayedFlag } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
@@ -14,8 +15,12 @@ import { Quick } from "./QuickEntryModal"
 import { TemplatesModal } from "./TemplatesModal"
 
 export { Quick }
-
 const defaultFilters = (): LedgerFilters => filtersFromParams(new URLSearchParams(), monthISO())
+const TOOL_ITEMS = [
+  ["templates", "记账模板", StickyNote],
+  ["recurring", "周期记账", Repeat],
+  ["csv", "导入 / 导出 CSV", FileSpreadsheet],
+] as const
 
 export function Ledger() {
   const { quick } = useApp()
@@ -43,91 +48,64 @@ export function Ledger() {
   const groups = useMemo(() => groupTransactionsByDate(data?.items ?? []), [data?.items])
   const showSkeleton = useDelayedFlag(isLoading && !data)
   const dimList = useDelayedFlag(isFetching && !!data, 240, 300)
-  const hasFilters = Boolean(
-    filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end,
-  )
+  const hasFilters = Boolean(filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end)
 
   const updateFilters = (patch: Partial<LedgerFilters>) => {
     setFilters((prev) => ({ ...prev, ...patch }))
     setPage(1)
     setSelectedIds([])
   }
-
   const resetFilters = () => {
     setFilters(defaultFilters())
     setPage(1)
     setSelectedIds([])
     if (searchParams.size) setSearchParams({}, { replace: true })
   }
-
-  const toggleId = (id: number) => {
-    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  }
-
+  const toggleId = (id: number) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   const handleBatchDelete = async () => {
     if (!selectedIds.length) return
-    const ok = await confirm({
-      title: `删除选中的 ${selectedIds.length} 笔交易？`,
-      description: "删除后对应账户余额将自动回滚。",
-      confirmLabel: "删除",
-      destructive: true,
-    })
+    const ok = await confirm({ title: `删除选中的 ${selectedIds.length} 笔交易？`, description: "删除后对应账户余额将自动回滚。", confirmLabel: "删除", destructive: true })
     if (ok) await batchDeleteTransactions(selectedIds, () => setSelectedIds([]))
   }
 
   return (
     <>
       <PageTopBar title="明细">
-        {(
-          [
-            ["templates", "模板"],
-            ["recurring", "周期"],
-            ["csv", "CSV"],
-          ] as const
-        ).map(([key, label]) => (
-          <Button key={key} variant="soft" size="sm" onClick={() => setModalMode(key)}>
-            {label}
-          </Button>
-        ))}
+        <DropdownMenu modal={false}>
+          <DropdownMenuTrigger asChild>
+            <Button variant="soft" size="sm">
+              <MoreHorizontal size={15} />
+              <span>工具</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {TOOL_ITEMS.map(([key, label, Icon]) => (
+              <DropdownMenuItem key={key} onSelect={() => setModalMode(key)}>
+                <Icon size={15} className="opacity-75" />
+                <span>{label}</span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button variant="primary" size="sm" onClick={() => quick()}>
+          <Plus size={15} />
+          <span>记一笔</span>
+        </Button>
       </PageTopBar>
 
-      <LedgerSummaryStrip
-        incomeCents={data?.income_cents}
-        expenseCents={data?.expense_cents}
-        totalCount={data?.total}
-        selectedCount={selectedIds.length}
-        onBatchDelete={() => void handleBatchDelete()}
-      />
+      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchDelete={() => void handleBatchDelete()} />
 
       <BentoCard>
-        <LedgerFilterBar
-          filters={filters}
-          accounts={accounts}
-          categories={allCats}
-          tags={tags}
-          onChange={updateFilters}
-          onReset={resetFilters}
-        />
-
+        <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters} />
         {showSkeleton ? (
           <RowSkeletonList rows={6} />
         ) : isLoading && !data ? (
           <div className="min-h-[180px]" aria-busy="true" />
         ) : !data?.items?.length ? (
           hasFilters ? (
-            <EmptyState
-              kind="no-results"
-              title="没有匹配的交易"
-              description="可调整关键词或清除当前筛选条件"
-              action={<Button variant="secondary" size="sm" onClick={resetFilters}>清空筛选</Button>}
-            />
+            <EmptyState kind="no-results" title="没有匹配的交易" description="可调整关键词或清除当前筛选条件" action={<Button variant="secondary" size="sm" onClick={resetFilters}>清空筛选</Button>} />
           ) : (
-            <EmptyState
-              kind="first-use"
-              title="本月还没有记账"
-              description="记下第一笔收支，或通过 AI 一句话快速录入"
-              action={<Button variant="primary" size="sm" onClick={() => quick()}>记一笔</Button>}
-            />
+            <EmptyState kind="first-use" title="本月还没有记账" description="记下第一笔收支，或通过 AI 一句话快速录入" action={<Button variant="primary" size="sm" onClick={() => quick()}>记一笔</Button>} />
           )
         ) : (
           <div className={cn("flex flex-col gap-3 transition-opacity duration-150", dimList && "opacity-65")}>
@@ -136,12 +114,8 @@ export function Ledger() {
                 <div className="mb-1 flex items-center justify-between gap-2 rounded-xl bg-[var(--slot)]/75 px-3 py-1.5 text-[12px] font-medium text-[var(--muted)]">
                   <span className="tabular-nums">{group.label}</span>
                   <span className="flex shrink-0 items-center gap-3 tabular-nums">
-                    {group.incomeCents > 0 && (
-                      <span>收 <MoneyText value={group.incomeCents} className="text-[var(--accent-ink)]" /></span>
-                    )}
-                    {group.expenseCents > 0 && (
-                      <span>支 <MoneyText value={group.expenseCents} className="text-[var(--ink-secondary)]" /></span>
-                    )}
+                    {group.incomeCents > 0 && <span>收 <MoneyText value={group.incomeCents} className="text-[var(--accent-ink)]" /></span>}
+                    {group.expenseCents > 0 && <span>支 <MoneyText value={group.expenseCents} className="text-[var(--ink-secondary)]" /></span>}
                   </span>
                 </div>
                 {group.items.map((t) => (
@@ -151,22 +125,12 @@ export function Ledger() {
             ))}
           </div>
         )}
-
         <Pager page={page} total={data?.total} size={30} onChange={setPage} />
       </BentoCard>
 
       {editing && <Quick initial={editing} close={() => setEditing(undefined)} />}
-      {modalMode === "csv" && (
-        <CsvModal
-          accounts={accounts}
-          start={filters.start}
-          end={filters.end}
-          close={() => setModalMode("")}
-        />
-      )}
-      {(modalMode === "templates" || modalMode === "recurring") && (
-        <TemplatesModal mode={modalMode} close={() => setModalMode("")} />
-      )}
+      {modalMode === "csv" && <CsvModal accounts={accounts} start={filters.start} end={filters.end} close={() => setModalMode("")} />}
+      {(modalMode === "templates" || modalMode === "recurring") && <TemplatesModal mode={modalMode} close={() => setModalMode("")} />}
     </>
   )
 }

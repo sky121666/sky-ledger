@@ -37,7 +37,6 @@ export function LiabilityHero({ tab }: { tab: Tab }) {
             {totalCents > 0 && (
               <SegmentedBar
                 heightClass="h-2.5"
-                showLegend
                 segments={[
                   { key: "paid", label: "已还本金", value: paidCents, color: "var(--accent)" },
                   { key: "rem", label: "待还余额", value: remainingCents, color: "var(--ink)", opacity: 0.25 },
@@ -75,7 +74,6 @@ export function LiabilityHero({ tab }: { tab: Tab }) {
           {receivable + payable > 0 && (
             <SegmentedBar
               heightClass="h-2.5"
-              showLegend
               segments={[
                 { key: "rec", label: "应收", value: receivable, color: "var(--accent)" },
                 { key: "pay", label: "应付", value: payable, color: "var(--warn)" },

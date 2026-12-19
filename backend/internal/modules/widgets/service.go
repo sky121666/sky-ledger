@@ -41,7 +41,7 @@ func snapshot(c *httpx.C, v string) (bundle, error) {
 	for _, r := range cats.Items[:min(5, len(cats.Items))] {
 		out.TopCategories = append(out.TopCategories, category{r.CategoryID, r.Name, r.Icon, r.AmountCents, r.Percent})
 	}
-	n, e := accounts.Net(c.Q, false)
+	n, e := accounts.Net(c.Q, true)
 	if e != nil {
 		return out, e
 	}

@@ -1,5 +1,5 @@
-import { ArrowDownLeft, ArrowUpRight, Trash2, Wallet } from "lucide-react"
-import { MoneyText, SegmentedBar } from "@/components/bento"
+import { Trash2 } from "lucide-react"
+import { MoneyText } from "@/components/bento"
 import { Button } from "@/components/ui"
 import type { Transaction } from "@/types/api"
 
@@ -66,53 +66,33 @@ export function LedgerSummaryStrip({
   const net = income - expense
 
   return (
-    <div className="mb-4 grid grid-cols-3 gap-3 max-md:grid-cols-1">
-      <div className="flex items-center justify-between gap-3 rounded-[20px] border border-[var(--edge)] bg-[var(--card)] px-5 py-4 shadow-[var(--shadow-card)] max-md:rounded-[18px] max-md:px-4">
-        <div className="min-w-0">
-          <div className="text-[12px] font-medium text-[var(--muted)]">本期收入</div>
-          <MoneyText value={income} signed className="mt-1 block truncate text-[20px] font-bold text-[var(--accent-ink)]" />
-        </div>
-        <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-          <ArrowDownLeft size={17} />
+    <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[18px] border border-[var(--edge)] bg-[var(--card)] px-5 py-3 shadow-[var(--shadow-card)] max-md:px-4">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-[13.5px]">
+        <span className="inline-flex items-baseline gap-1.5">
+          <span className="text-[12px] font-medium text-[var(--muted)]">收入</span>
+          <MoneyText value={income} signed className="font-semibold text-[var(--accent-ink)]" />
+        </span>
+        <span className="inline-flex items-baseline gap-1.5">
+          <span className="text-[12px] font-medium text-[var(--muted)]">支出</span>
+          <MoneyText value={-expense} className="font-semibold text-[var(--ink)]" />
+        </span>
+        <span className="inline-flex items-baseline gap-1.5">
+          <span className="text-[12px] font-medium text-[var(--muted)]">结余</span>
+          <MoneyText value={net} signed className="font-semibold text-[var(--ink)]" />
         </span>
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-[20px] border border-[var(--edge)] bg-[var(--card)] px-5 py-4 shadow-[var(--shadow-card)] max-md:rounded-[18px] max-md:px-4">
-        <div className="min-w-0">
-          <div className="text-[12px] font-medium text-[var(--muted)]">本期支出</div>
-          <MoneyText value={-expense} className="mt-1 block truncate text-[20px] font-bold text-[var(--ink)]" />
+      {selectedCount > 0 ? (
+        <div className="flex items-center gap-2.5">
+          <span className="text-[12.5px] font-medium tabular-nums text-[var(--muted)]">已选 {selectedCount} 笔</span>
+          <Button variant="danger" size="sm" onClick={onBatchDelete}>
+            <Trash2 size={13} />
+            <span>删除所选</span>
+          </Button>
         </div>
-        <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[var(--slot)] text-[var(--ink-secondary)]">
-          <ArrowUpRight size={17} />
-        </span>
-      </div>
-
-      <div className="flex flex-col justify-between rounded-[20px] border border-[var(--edge)] bg-[var(--card)] px-5 py-4 shadow-[var(--shadow-card)] max-md:rounded-[18px] max-md:px-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-[12px] font-medium text-[var(--muted)]">净结余 · {totalCount ?? 0} 笔</div>
-            <MoneyText value={net} signed className="mt-1 block truncate text-[20px] font-bold text-[var(--ink)]" />
-          </div>
-          {selectedCount > 0 ? (
-            <Button variant="danger" size="sm" onClick={onBatchDelete}>
-              <Trash2 size={13} />
-              <span>删除所选 ({selectedCount})</span>
-            </Button>
-          ) : (
-            <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-[var(--slot)] text-[var(--ink-secondary)]">
-              <Wallet size={16} />
-            </span>
-          )}
-        </div>
-        <SegmentedBar
-          heightClass="h-1.5"
-          className="mt-2.5"
-          segments={[
-            { key: "in", value: income, color: "var(--accent)" },
-            { key: "out", value: expense, color: "var(--ink)", opacity: 0.28 },
-          ]}
-        />
-      </div>
+      ) : (
+        <span className="text-[12.5px] font-medium tabular-nums text-[var(--muted)]">共 {totalCount ?? 0} 笔</span>
+      )}
     </div>
   )
 }

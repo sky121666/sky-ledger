@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { Archive, ArchiveRestore, Pencil, Plus, Scale, Trash2 } from "lucide-react"
+import { Link } from "react-router-dom"
+import { Archive, ArchiveRestore, ArrowRight, Pencil, Plus, Scale, Trash2 } from "lucide-react"
 import { accountKindLabels, cn } from "@/core"
 import type { Account, AccountLog } from "@/types/api"
 import { BentoCard, CleanRow, EntityIcon, MoneyText, Pager } from "@/components/bento"
@@ -37,11 +38,20 @@ function AccountLogs({ account }: { account: Account }) {
 
   return (
     <div className="mt-5">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="m-0 text-[13.5px] font-semibold text-[var(--ink-secondary)]">余额流水</h3>
-        {typeof data?.total === "number" && (
-          <span className="text-[12px] font-medium tabular-nums text-[var(--muted)]">{data.total} 条</span>
-        )}
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <h3 className="m-0 text-[13.5px] font-semibold text-[var(--ink-secondary)]">余额流水</h3>
+          {typeof data?.total === "number" && (
+            <span className="text-[12px] font-medium tabular-nums text-[var(--muted)]">{data.total} 条</span>
+          )}
+        </div>
+        <Link
+          to={`/ledger?account_id=${account.id}`}
+          className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent-ink)] no-underline hover:underline"
+        >
+          <span>查看明细</span>
+          <ArrowRight size={13} />
+        </Link>
       </div>
 
       {showSkeleton ? (

@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { monthISO } from "@/core"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
@@ -6,15 +7,27 @@ import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { useBudgets, useExpenseCategories } from "./api"
 import { BudgetModal, type BudgetEditTarget } from "./BudgetModal"
 import { CategoryBudgetGrid } from "./CategoryBudgetGrid"
-import { BudgetAllocationCard, MonthlyBudgetCard } from "./MonthlyBudgetCard"
+import { MonthlyBudgetCard } from "./MonthlyBudgetCard"
+
+function readMonth(sp: URLSearchParams): string {
+  const v = sp.get("month") || ""
+  return /^\d{4}-\d{2}$/.test(v) ? v : monthISO()
+}
 
 export function Budgets() {
-  const [monthValue, setMonthValue] = useState(monthISO)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const monthValue = readMonth(searchParams)
   const [target, setTarget] = useState<BudgetEditTarget | null>(null)
   const { data, isLoading } = useBudgets(monthValue)
   const expenseCategories = useExpenseCategories()
   const categoryItems = data?.categories ?? []
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
+
+  const setMonthValue = (next: string) => {
+    const qs = new URLSearchParams(searchParams)
+    qs.set("month", next)
+    setSearchParams(qs, { replace: true })
+  }
 
   return (
     <>
@@ -33,26 +46,20 @@ export function Budgets() {
       ) : (
         <BentoGrid>
           {data?.monthly && (
-            <>
-              <MonthlyBudgetCard
-                monthly={data.monthly}
-                onEdit={() =>
-                  setTarget({
-                    kind: "monthly",
-                    id: data.monthly.id,
-                    limit_cents: data.monthly.limit_cents ?? data.monthly.monthly_limit_cents,
-                  })
-                }
-              />
-              <BudgetAllocationCard
-                monthly={data.monthly}
-                items={categoryItems}
-                onAdd={() => setTarget({ kind: "category" })}
-              />
-            </>
+            <MonthlyBudgetCard
+              monthly={data.monthly}
+              onEdit={() =>
+                setTarget({
+                  kind: "monthly",
+                  id: data.monthly.id,
+                  limit_cents: data.monthly.limit_cents ?? data.monthly.monthly_limit_cents,
+                })
+              }
+            />
           )}
 
           <CategoryBudgetGrid
+            month={monthValue}
             items={categoryItems}
             onAdd={() => setTarget({ kind: "category" })}
             onEdit={(item) =>

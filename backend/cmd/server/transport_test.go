@@ -188,3 +188,13 @@ func TestLedgerSearchMatchesCategoryAndAccount(t *testing.T) {
 	eq(t, len(rows(f.get("/transactions?q=招行卡"))), 1)
 	eq(t, len(rows(f.get("/transactions?q=不存在关键词"))), 0)
 }
+
+func TestUnifiedNetWorthIncludesOpenLendings(t *testing.T) {
+	f := setup(t)
+	f.account("cash", 1000)
+	f.create("/liabilities/lendings", object{"direction": "lent", "counterparty": "B", "principal_cents": 500})
+	expected := f.get("/net-worth")["net_assets_cents"]
+	eq(t, expected, 1500)
+	eq(t, f.get("/accounts")["net_worth"].(object)["net_assets_cents"], expected)
+	eq(t, f.get("/widgets/bundle")["net_worth"].(object)["net_assets_cents"], expected)
+}

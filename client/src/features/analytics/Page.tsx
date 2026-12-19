@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { MonthPicker, SegmentedControl, Select, useDelayedFlag } from "@/components/ui"
@@ -20,9 +21,17 @@ const PERIOD_ITEMS: Record<AnalyticsPeriod, string> = {
 }
 
 export function Analytics() {
+  const [searchParams, setSearchParams] = useSearchParams()
   const [period, setPeriod] = useState<AnalyticsPeriod>("month")
-  const [monthValue, setMonthValue] = useState(monthISO)
+  const paramMonth = searchParams.get("month") || ""
+  const monthValue = /^\d{4}-\d{2}$/.test(paramMonth) ? paramMonth : monthISO()
   const [flowType, setFlowType] = useState<AnalyticsFlowType>("expense")
+
+  const setMonthValue = (next: string) => {
+    const qs = new URLSearchParams(searchParams)
+    qs.set("month", next)
+    setSearchParams(qs, { replace: true })
+  }
 
   const { data, isLoading } = useAnalyticsOverview(period, monthValue)
   const trendRows = useAnalyticsTrend(period, monthValue)

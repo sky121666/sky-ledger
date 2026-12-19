@@ -13,6 +13,10 @@ function resolveInventoryIcon(item: InventoryItem): string {
 }
 
 export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (state: EditorState) => void }) {
+  const showSnooze =
+    item.urgency_status === "expired" ||
+    item.urgency_status === "expiring_soon" ||
+    item.needs_restock
   return (
     <BentoCard
       span={6}
@@ -45,17 +49,21 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
         {item.needs_restock && <Badge tone="accent">待买</Badge>}
         {item.barcode && <Badge className="max-w-full truncate font-mono">{item.barcode}</Badge>}
       </div>
-      <div className="mt-3 rounded-2xl bg-[var(--slot)]/65 px-3 py-1.5">
-        <BatchList item={item} edit={(batch) => open({ mode: "编辑批次", batch })} />
-      </div>
+      {item.batches && item.batches.length > 0 && (
+        <div className="mt-3 rounded-2xl bg-[var(--slot)]/65 px-3 py-1.5">
+          <BatchList item={item} edit={(batch) => open({ mode: "编辑批次", batch })} />
+        </div>
+      )}
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
         <Button variant="primary" size="sm" onClick={() => open({ mode: "补货", item })}>
           补货
         </Button>
-        <Button variant="soft" size="sm" onClick={() => save(items + "/" + item.id + "/snooze", { hours: 24 })}>
-          <Clock size={14} />
-          24h 稍后
-        </Button>
+        {showSnooze && (
+          <Button variant="soft" size="sm" onClick={() => save(items + "/" + item.id + "/snooze", { hours: 24 })}>
+            <Clock size={14} />
+            24h 稍后
+          </Button>
+        )}
         {!item.needs_restock && (
           <Button variant="ghost" size="sm" onClick={() => markRestock(item)}>
             待买
