@@ -261,7 +261,8 @@
   background: var(--card);
   border: 1px solid var(--edge);
   box-shadow: 0 2px 8px rgba(28, 25, 23, 0.06), inset 0 1px 0 var(--glass-edge);
-  transition: transform 220ms var(--ease-in-out), width 220ms var(--ease-in-out), height 220ms var(--ease-in-out);
+  transition: transform 180ms var(--ease-out-strong), width 180ms var(--ease-out-strong), height 180ms var(--ease-out-strong);
+  will-change: transform, width;
   pointer-events: none;
   z-index: 0;
 }
@@ -363,7 +364,7 @@
   animation: fade-out 80ms var(--ease-in) both;
 }
 .sky-dialog-anim {
-  animation: panel-spring var(--duration-md) var(--spring-panel) both, fade-in 120ms var(--ease-out) both;
+  animation: panel-enter 165ms var(--ease-out-strong) both, fade-in 120ms var(--ease-out) both;
 }
 .sky-fade-anim {
   animation: fade-in var(--duration-sm) var(--ease-out) both;
@@ -391,8 +392,8 @@
   from { transform: translateY(-4px) scale(0.96, 0.88); }
   to { transform: translateY(0) scale(1); }
 }
-@keyframes panel-spring {
-  from { transform: translateY(10px) scale(0.95); }
+@keyframes panel-enter {
+  from { transform: translateY(6px) scale(0.985); }
   to { transform: translateY(0) scale(1); }
 }
 @keyframes fade-in {

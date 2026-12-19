@@ -17,7 +17,7 @@ export function DropdownMenuContent({
         sideOffset={sideOffset}
         align={align}
         className={cn(
-          "sky-popover-anim z-50 grid min-w-[164px] gap-0.5 rounded-2xl border border-[var(--edge)] bg-[var(--card)]/92 p-1.5 shadow-[var(--shadow-pop)] backdrop-blur-2xl outline-none",
+          "sky-popover-anim z-50 grid min-w-[164px] gap-0.5 rounded-2xl border border-[var(--edge)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-pop)] outline-none",
           className,
         )}
         {...props}

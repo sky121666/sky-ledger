@@ -126,7 +126,7 @@ export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boo
   if (opts.title) document.title = opts.title
 }
 
-export function prefetchPrimaryRoutes(queryClient: QueryClient, ym: string): void {
+export function prefetchPrimaryRoutes(queryClient: QueryClient, ym: string): () => void {
   const paths = [
     `widgets/bundle?month=${ym}`,
     `transactions?month=${ym}&page=1&page_size=30`,
@@ -139,7 +139,32 @@ export function prefetchPrimaryRoutes(queryClient: QueryClient, ym: string): voi
     "liabilities/overview",
     "liabilities/plans",
   ]
-  for (const path of paths) {
-    void queryClient.prefetchQuery({ queryKey: [path], queryFn: () => api(path) })
+  let cancelled = false
+  let idleId = 0
+  let timerId = 0
+
+  const runWaves = async () => {
+    const missing = paths.filter((path) => queryClient.getQueryData([path]) === undefined)
+    for (let i = 0; i < missing.length; i += 3) {
+      if (cancelled) return
+      const batch = missing.slice(i, i + 3)
+      await Promise.allSettled(
+        batch.map((path) => queryClient.prefetchQuery({ queryKey: [path], queryFn: () => api(path) })),
+      )
+    }
+  }
+
+  if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+    idleId = window.requestIdleCallback(() => void runWaves(), { timeout: 600 })
+  } else {
+    timerId = globalThis.setTimeout(() => void runWaves(), 450) as unknown as number
+  }
+
+  return () => {
+    cancelled = true
+    if (idleId && typeof window !== "undefined" && typeof window.cancelIdleCallback === "function") {
+      window.cancelIdleCallback(idleId)
+    }
+    if (timerId) globalThis.clearTimeout(timerId)
   }
 }

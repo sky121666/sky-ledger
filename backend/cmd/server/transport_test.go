@@ -178,3 +178,13 @@ func TestCompressionAndStaticCaching(t *testing.T) {
 	eq(t, w.Header().Get("Content-Encoding"), "")
 	eq(t, w.Body.Len(), 0)
 }
+
+func TestLedgerSearchMatchesCategoryAndAccount(t *testing.T) {
+	f := setup(t)
+	acc := f.create("/accounts", object{"name": "招行卡", "type": "bank", "initial_balance_cents": 10000})
+	cat := f.create("/categories", object{"name": "测试餐饮", "type": "expense", "icon": "utensils"})
+	f.create("/transactions", object{"type": "expense", "amount_cents": 2500, "account_id": acc["id"], "category_id": cat["id"], "occurred_on": "2026-01-10", "remark": ""})
+	eq(t, len(rows(f.get("/transactions?q=测试餐饮"))), 1)
+	eq(t, len(rows(f.get("/transactions?q=招行卡"))), 1)
+	eq(t, len(rows(f.get("/transactions?q=不存在关键词"))), 0)
+}

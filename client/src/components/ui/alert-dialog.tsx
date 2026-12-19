@@ -41,7 +41,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       <AlertPrimitive.Root open={open} onOpenChange={(open) => !open && finish(false)}>
         <AlertPrimitive.Portal>
-          <AlertPrimitive.Overlay className="sky-fade-anim fixed inset-0 z-[70] bg-black/30 backdrop-blur-[4px]" />
+          <AlertPrimitive.Overlay className="sky-fade-anim fixed inset-0 z-[70] bg-black/36" />
           <AlertPrimitive.Content data-slot="dialog-content" className="sky-dialog-anim fixed top-1/2 left-1/2 z-[80] w-[min(92vw,380px)] -translate-x-1/2 -translate-y-1/2 rounded-[24px] border border-[var(--edge)] bg-[var(--card)] p-6 shadow-[var(--shadow-pop)] outline-none">
             <AlertPrimitive.Title className="m-0 text-[16px] font-semibold text-[var(--ink)]">
               {opts?.title}

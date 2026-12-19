@@ -37,7 +37,7 @@ export function ResponsiveModal({
     return (
       <Drawer.Root open={open} onOpenChange={(next) => !next && onClose()}>
         <Drawer.Portal>
-          <Drawer.Overlay className="fixed inset-0 z-40 bg-black/32 backdrop-blur-[4px]" />
+          <Drawer.Overlay className="fixed inset-0 z-40 bg-black/36" />
           <Drawer.Content
             data-slot="dialog-content"
             aria-describedby={undefined}
@@ -60,7 +60,7 @@ export function ResponsiveModal({
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Overlay className="sky-fade-anim fixed inset-0 z-40 bg-black/28 backdrop-blur-[6px]" />
+        <Dialog.Overlay className="sky-fade-anim fixed inset-0 z-40 bg-black/36" />
         <Dialog.Content
           data-slot="dialog-content"
           aria-describedby={undefined}

@@ -71,10 +71,10 @@ export function CommandPalette({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="sky-fade-anim fixed inset-0 z-50 bg-black/28 backdrop-blur-[5px]" />
+        <Dialog.Overlay className="sky-fade-anim fixed inset-0 z-50 bg-black/36" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="sky-dialog-anim fixed top-[20%] left-1/2 z-[60] w-[min(92vw,520px)] -translate-x-1/2 overflow-hidden rounded-[22px] border border-[var(--edge)] bg-[var(--card)]/96 shadow-[var(--shadow-pop)] backdrop-blur-2xl outline-none"
+          className="sky-dialog-anim fixed top-[20%] left-1/2 z-[60] w-[min(92vw,520px)] -translate-x-1/2 overflow-hidden rounded-[22px] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none"
         >
           <Dialog.Title className="sr-only">命令面板</Dialog.Title>
           <Command label="命令面板" className="flex flex-col">

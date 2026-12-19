@@ -74,7 +74,7 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
   useLayoutEffect(() => {
     applyThemeDom({ theme: prefs.theme, accent: prefs.accent, dark, title: prefs.brand_title })
   }, [prefs.theme, prefs.accent, prefs.brand_title, dark])
-  useEffect(() => { if (verified) prefetchPrimaryRoutes(client, monthISO()) }, [verified])
+  useEffect(() => (verified ? prefetchPrimaryRoutes(client, monthISO()) : undefined), [verified])
 
   useEffect(() => {
     const onTheme = () => setSystemDark(media.matches)
