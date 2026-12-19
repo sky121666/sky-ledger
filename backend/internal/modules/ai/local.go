@@ -2,11 +2,13 @@ package ai
 
 import (
 	"fmt"
-	. "sky-ledger/internal/platform/httpx"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/httpx"
 )
 
 var dateRE = regexp.MustCompile(`(?:(\d{4})[-年/])?(\d{1,2})[月/-](\d{1,2})[日号]?`)
@@ -21,7 +23,8 @@ func has(s, words string) bool {
 	}
 	return false
 }
-func Local(c *C, s string) M {
+
+func Local(c *httpx.C, s string) (Draft, error) {
 	typ := "expense"
 	if has(s, "收入 收到 入账 到账 进账 工资 薪水 奖金 赚了 收款 退款 卖出") {
 		typ = "income"
@@ -56,11 +59,15 @@ func Local(c *C, s string) M {
 	if e != nil {
 		n = 0
 	}
-	draft := M{"type": typ, "amount_cents": n, "occurred_on": date, "remark": s, "suggested_category_id": nil, "suggested_category_name": "", "suggested_account_id": nil, "confidence": 0.65}
+	draft := Draft{Type: typ, AmountCents: n, OccurredOn: date, Remark: s, Confidence: 0.65}
 	words := map[string]string{"餐饮": "吃 饭 早餐 午餐 晚餐 外卖 面条 火锅", "交通": "停车 地铁 公交 打车 加油 出租车", "购物": "买 淘宝 京东 超市", "饮品": "奶茶 咖啡", "居住": "房租 水电", "医疗": "药 医院", "工资": "薪水 奖金", "娱乐": "电影 游戏"}
 	score := 0
-	for _, r := range c.Rows("select id,name from categories where type=? order by length(name) desc,id", typ) {
-		name := Str(r["name"])
+	cats, e := db.Select[choice](c.Q, "select id,name from categories where type=? order by length(name) desc,id", typ)
+	if e != nil {
+		return draft, e
+	}
+	for _, r := range cats {
+		name := r.Name
 		v := 0
 		if strings.Contains(s, name) {
 			v = 3
@@ -72,15 +79,19 @@ func Local(c *C, s string) M {
 		}
 		if v > score {
 			score = v
-			draft["suggested_category_id"] = r["id"]
-			draft["suggested_category_name"] = name
+			draft.SuggestedCategoryID = &r.ID
+			draft.SuggestedCategoryName = name
 		}
 	}
-	for _, r := range c.Rows("select id,name from accounts where is_archived=0 order by length(name) desc") {
-		if strings.Contains(s, Str(r["name"])) {
-			draft["suggested_account_id"] = r["id"]
+	acc, e := db.Select[choice](c.Q, "select id,name from accounts where is_archived=0 order by length(name) desc")
+	if e != nil {
+		return draft, e
+	}
+	for _, r := range acc {
+		if strings.Contains(s, r.Name) {
+			draft.SuggestedAccountID = &r.ID
 			break
 		}
 	}
-	return draft
+	return draft, nil
 }

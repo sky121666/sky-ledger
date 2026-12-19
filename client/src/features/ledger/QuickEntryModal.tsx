@@ -1,0 +1,205 @@
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
+import { Trash2 } from "lucide-react"
+import { Button, DatePicker, Field, Input, ResponsiveModal, SegmentedControl, Select, useConfirm } from "@/components/ui"
+import { decimal, evalMoneyCents, makeIdempotencyKey, notify, todayISO, txTypeLabels, useApp } from "@/core"
+import type { QuickEntryDraft, RecurringItem, Transaction, TxType } from "@/types/api"
+import { AiRecognizeBar } from "./AiRecognizeBar"
+import { deleteTransactionById, submitQuickEntry, useLedgerRefs, type QuickMode } from "./api"
+import { AmountInputBox } from "./QuickEntryInputs"
+import { QuickPickersSection } from "./QuickEntryPickers"
+
+type InitialQuick = Partial<Transaction & { name?: string; frequency?: RecurringItem["frequency"] }>
+const freqOptions = [
+  { value: "monthly", label: "每月" },
+  { value: "weekly", label: "每周" },
+  { value: "daily", label: "每日" },
+]
+
+export function Quick({
+  close,
+  initial = {},
+  mode = "transactions",
+  prefillText,
+}: {
+  close: () => void
+  initial?: InitialQuick
+  mode?: QuickMode
+  prefillText?: string
+}) {
+  const { user } = useApp()
+  const askConfirm = useConfirm()
+  const { accounts, expenseCats, incomeCats, tags: existingTags } = useLedgerRefs()
+  const [idempotencyKey] = useState(() => makeIdempotencyKey())
+  const [type, setType] = useState<TxType>(initial.type || "expense")
+  const [name, setName] = useState(initial.name || "")
+  const [frequency, setFrequency] = useState<RecurringItem["frequency"]>(initial.frequency || "monthly")
+  const [amountRaw, setAmountRaw] = useState(() =>
+    typeof initial.amount_cents === "number" && initial.amount_cents > 0 ? decimal(initial.amount_cents) : "",
+  )
+  const [accountId, setAccountId] = useState<number | null>(initial.account_id ?? null)
+  const [toAccountId, setToAccountId] = useState<number | null>(initial.to_account_id ?? null)
+  const [categoryId, setCategoryId] = useState<number | null>(initial.category_id ?? null)
+  const [tags, setTags] = useState<string[]>(initial.tags || [])
+  const [occurredOn, setOccurredOn] = useState(initial.occurred_on || todayISO())
+  const [remark, setRemark] = useState(initial.remark || "")
+  const [submitting, setSubmitting] = useState(false)
+  const categories = type === "income" ? incomeCats : expenseCats
+
+  useEffect(() => {
+    if (accountId === null && accounts.length) setAccountId(accounts[0].id)
+    if (type === "transfer" && toAccountId === null && accounts.length > 1) {
+      const alt = accounts.find((a) => a.id !== (accountId ?? accounts[0].id))
+      if (alt) setToAccountId(alt.id)
+    }
+  }, [accounts, accountId, toAccountId, type])
+
+  useEffect(() => {
+    if (type !== "transfer" && categoryId === null && categories.length) setCategoryId(categories[0].id)
+  }, [categories, categoryId, type])
+
+  const handleAccountChange = (id: number) => {
+    setAccountId(id)
+    if (type === "transfer" && toAccountId === id) {
+      setToAccountId(accounts.find((a) => a.id !== id)?.id ?? null)
+    }
+  }
+
+  const handleTypeChange = (next: TxType) => {
+    setType(next)
+    if (next === "transfer") {
+      if ((!toAccountId || toAccountId === accountId) && accounts.length > 1) {
+        const alt = accounts.find((a) => a.id !== (accountId ?? accounts[0].id))
+        if (alt) setToAccountId(alt.id)
+      }
+      return
+    }
+    setCategoryId((next === "income" ? incomeCats : expenseCats)[0]?.id ?? null)
+  }
+
+  const handleApplyDraft = (draft: QuickEntryDraft) => {
+    setType(draft.type)
+    setAmountRaw(decimal(draft.amount_cents))
+    setOccurredOn(draft.occurred_on)
+    setRemark(draft.remark)
+    if (draft.suggested_account_id !== null) handleAccountChange(draft.suggested_account_id)
+    if (draft.type !== "transfer" && draft.suggested_category_id !== null) setCategoryId(draft.suggested_category_id)
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    let amountCents: number
+    try {
+      amountCents = evalMoneyCents(amountRaw)
+    } catch (err) {
+      return notify(err instanceof Error ? err.message : "金额无效")
+    }
+    if (amountCents <= 0) return notify("金额必须大于零")
+    if (!accountId) return notify("请选择账户")
+    if (type === "transfer" && (!toAccountId || accountId === toAccountId)) return notify("请选不同的转入账户")
+    if (mode !== "transactions" && !name.trim()) return notify("请输入名称")
+
+    setSubmitting(true)
+    try {
+      await submitQuickEntry({
+        mode,
+        editId: initial.id,
+        user,
+        idempotencyKey,
+        done: close,
+        body: {
+          type,
+          amount_cents: amountCents,
+          account_id: accountId,
+          to_account_id: type === "transfer" ? toAccountId : null,
+          category_id: type === "transfer" ? null : categoryId,
+          tags,
+          occurred_on: occurredOn,
+          remark: remark.trim(),
+          ...(mode !== "transactions" ? { name: name.trim() } : {}),
+          ...(mode === "recurring" ? { frequency } : {}),
+        },
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    if (!initial.id) return
+    const ok = await askConfirm({
+      title: "删除这笔交易？",
+      description: "删除后账户余额将自动回滚。",
+      confirmLabel: "删除",
+      destructive: true,
+    })
+    if (ok) await deleteTransactionById(initial.id, close)
+  }
+
+  const title = initial.id ? "编辑交易" : mode === "transactions" ? "记一笔" : mode === "templates" ? "新建模板" : "周期记账"
+
+  return (
+    <ResponsiveModal title={title} onClose={close} className="w-[min(94vw,520px)]">
+      {!accounts.length ? (
+        <div className="flex flex-col items-center gap-3 py-8">
+          <p className="m-0 text-[13.5px] text-[var(--muted)]">请先创建至少一个账户</p>
+          <Link to="/accounts" onClick={close} className="text-[13.5px] font-medium text-[var(--accent-ink)]">
+            前往添加账户
+          </Link>
+        </div>
+      ) : (
+        <>
+          {mode === "transactions" && <AiRecognizeBar initialText={prefillText} onApply={handleApplyDraft} />}
+          <form className="grid gap-3.5" onSubmit={(e) => void handleSubmit(e)}>
+            <div className="flex items-center justify-between gap-2">
+              <SegmentedControl<TxType> value={type} items={txTypeLabels} onChange={handleTypeChange} />
+              {mode === "recurring" && (
+                <Select
+                  value={frequency}
+                  onValueChange={(v) => setFrequency(v as RecurringItem["frequency"])}
+                  options={freqOptions}
+                  ariaLabel="周期"
+                  className="h-9 w-[108px] rounded-full"
+                />
+              )}
+            </div>
+            {mode !== "transactions" && (
+              <Field label="名称">
+                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="如：房租 / 咖啡" />
+              </Field>
+            )}
+            <AmountInputBox value={amountRaw} onChange={setAmountRaw} />
+            <QuickPickersSection
+              type={type}
+              accounts={accounts}
+              categories={categories}
+              existingTags={existingTags}
+              accountId={accountId}
+              toAccountId={toAccountId}
+              categoryId={categoryId}
+              tags={tags}
+              onAccountChange={handleAccountChange}
+              onToAccountChange={setToAccountId}
+              onCategoryChange={setCategoryId}
+              onTagsChange={setTags}
+            />
+            <div className="grid grid-cols-[152px_1fr] gap-2.5 max-sm:grid-cols-1">
+              <DatePicker value={occurredOn} onChange={setOccurredOn} ariaLabel="业务日期" />
+              <Input value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="备注（选填）" aria-label="备注" />
+            </div>
+            <div className="mt-1 flex items-center gap-2">
+              {initial.id && (
+                <Button variant="danger" size="lg" aria-label="删除交易" onClick={() => void handleDelete()}>
+                  <Trash2 size={16} />
+                </Button>
+              )}
+              <Button variant="primary" size="lg" type="submit" disabled={submitting} className="flex-1">
+                {submitting ? "保存中…" : "保存"}
+              </Button>
+            </div>
+          </form>
+        </>
+      )}
+    </ResponsiveModal>
+  )
+}

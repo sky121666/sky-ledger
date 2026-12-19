@@ -1,34 +1,58 @@
-import { api, native, server, connect } from "@/platform/bridge"
-import { Editor, BrandMark, BentoCard } from "@/components/bento"
+import { RefreshCw } from "lucide-react"
+import { BrandMark } from "@/components/bento"
+import { Button, Card, CardHeader, CardTitle } from "@/components/ui"
 import { client } from "@/core"
+import { AuthCardForm, ConnectionForm, LockCard } from "./AuthCard"
+
 export function Connection() {
-  return native ? (
-    <Editor fields={[["url", "服务器地址", "url", server()]]} label="连接服务器" submit={(d) => connect(d.url)} />
-  ) : null
+  return <ConnectionForm />
 }
-export function Identity({ initialized }: { initialized?: boolean }) {
+
+export function LockScreen({
+  onUnlock,
+  onFallback,
+}: {
+  onUnlock: () => Promise<unknown>
+  onFallback: () => void
+}) {
   return (
-    <main className="auth">
-      <BrandMark />
-      <BentoCard title={initialized === undefined ? "连接 sky账本" : initialized ? "登录" : "创建 sky账本"}>
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] px-5 py-12">
+      <BrandMark className="mb-6" />
+      <Card className="w-full max-w-[360px] p-7">
+        <LockCard onUnlock={onUnlock} onFallback={onFallback} />
+      </Card>
+    </main>
+  )
+}
+
+export function Identity({ initialized }: { initialized?: boolean }) {
+  const title =
+    initialized === undefined ? "连接 sky账本" : initialized ? "登录" : "创建 sky账本"
+
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-[var(--bg)] px-5 py-12">
+      <BrandMark className="mb-6" />
+      <Card className="w-full max-w-[388px] p-7">
+        <CardHeader className="mb-5">
+          <CardTitle className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+            {title}
+          </CardTitle>
+        </CardHeader>
         {initialized !== undefined ? (
-          <Editor
-            fields={[
-              ["username", "用户名"],
-              ["password", "密码", "password"],
-            ]}
-            label={initialized ? "登录" : "初始化"}
-            submit={async (d) => {
-              const result = await api(initialized ? "auth/login" : "auth/init", "POST", d)
-              if (native) sessionStorage.setItem("token", result.token)
-              await client.invalidateQueries()
-            }}
-          />
+          <AuthCardForm initialized={initialized} />
         ) : (
-          <button onClick={() => client.invalidateQueries()}>重新连接</button>
+          <Button
+            variant="primary"
+            size="lg"
+            className="w-full"
+            onClick={() => client.invalidateQueries()}
+          >
+            <RefreshCw size={15} />
+            重新连接
+          </Button>
         )}
         <Connection />
-      </BentoCard>
+      </Card>
     </main>
   )
 }

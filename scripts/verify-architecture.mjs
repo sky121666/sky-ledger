@@ -46,9 +46,18 @@ for (const rule of RULES) {
   }
 }
 
-// Enforce feature-module boundary: client/src/features/<A> must only import features/<B> via barrel index
+// Enforce true modularity & forbid forbidden patterns on frontend
 const featuresDir = path.join(repoRoot, 'client/src/features')
 if (fs.existsSync(featuresDir)) {
+  for (const entry of fs.readdirSync(featuresDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const modDir = path.join(featuresDir, entry.name)
+    const srcFiles = fs.readdirSync(modDir).filter((f) => /\.(ts|tsx)$/.test(f) && !/\.test\.(ts|tsx)$/.test(f))
+    if (srcFiles.length < 3) {
+      errors.push(`[MODULE DEPTH] client/src/features/${entry.name}: ${srcFiles.length} source files (min 3)`)
+    }
+  }
+
   const importRegex = /(?:import|export)\s+(?:type\s+)?(?:[\s\S]*?\s+from\s+)?['"](@\/features\/([^/'"]+)\/([^'"]+))['"]/g
   for (const file of walk(featuresDir)) {
     if (!/\.(ts|tsx)$/.test(file) || /\.test\.(ts|tsx)$/.test(file)) continue
@@ -66,9 +75,30 @@ if (fs.existsSync(featuresDir)) {
   }
 }
 
-// Enforce backend module isolation: modules/* cannot import modules/* directly except shared types via platform or explicit contracts
+for (const file of walk(path.join(repoRoot, 'client/src'))) {
+  if (!/\.(ts|tsx)$/.test(file) || /\.test\.(ts|tsx)$/.test(file)) continue
+  const rel = path.relative(repoRoot, file).replaceAll(path.sep, '/')
+  const content = fs.readFileSync(file, 'utf8')
+  if (/\bwindow\.confirm\s*\(|(^|[^.\w])confirm\s*\(\s*['"`]/.test(content)) {
+    errors.push(`[NATIVE CONFIRM] ${rel} uses browser confirm(); use useConfirm() AlertDialog instead`)
+  }
+  if (/preserveAspectRatio\s*=\s*['"]none['"]/.test(content)) {
+    errors.push(`[DISTORTED SVG] ${rel} uses preserveAspectRatio="none"; use Recharts ResponsiveContainer`)
+  }
+}
+
+// Enforce backend module isolation, minimum module depth, zero dot-imports & zero panic control flow
 const goModulesDir = path.join(repoRoot, 'backend/internal/modules')
 if (fs.existsSync(goModulesDir)) {
+  for (const entry of fs.readdirSync(goModulesDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue
+    const modDir = path.join(goModulesDir, entry.name)
+    const goFiles = fs.readdirSync(modDir).filter((f) => f.endsWith('.go') && !f.endsWith('_test.go'))
+    if (goFiles.length < 3) {
+      errors.push(`[GO MODULE DEPTH] backend/internal/modules/${entry.name}: ${goFiles.length} .go files (min 3)`)
+    }
+  }
+
   const allowedCross = new Set([
     'widgets->accounts', 'widgets->analytics', 'widgets->budgets', 'widgets->inventory', 'widgets->liabilities', 'widgets->ledger', 'widgets->identity',
     'analytics->ledger', 'analytics->accounts', 'analytics->catalog',
@@ -92,6 +122,18 @@ if (fs.existsSync(goModulesDir)) {
         errors.push(`[GO BOUNDARY] ${rel}: disallowed import "${owner}" -> "${target}"`)
       }
     }
+  }
+}
+
+for (const file of walk(path.join(repoRoot, 'backend/internal'))) {
+  if (!file.endsWith('.go') || file.endsWith('_test.go')) continue
+  const rel = path.relative(repoRoot, file).replaceAll(path.sep, '/')
+  const content = fs.readFileSync(file, 'utf8')
+  if (/\.\s+"sky-ledger\//.test(content)) {
+    errors.push(`[GO DOT IMPORT] ${rel} uses dot-import; use explicit package qualifier`)
+  }
+  if (/\bpanic\s*\(/.test(content)) {
+    errors.push(`[GO PANIC] ${rel} uses panic(); return explicit errors`)
   }
 }
 

@@ -1,0 +1,38 @@
+import { forwardRef, type ButtonHTMLAttributes } from "react"
+import { cva, type VariantProps } from "class-variance-authority"
+import { cn } from "@/lib/utils"
+
+export const buttonVariants = cva(
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap font-medium transition-all duration-150 outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-45",
+  {
+    variants: {
+      variant: {
+        primary: "btn-primary-key rounded-full",
+        secondary: "btn-keycap rounded-xl",
+        soft: "rounded-xl bg-[var(--slot)] text-[var(--ink)] hover:bg-[var(--slot-hover)] active:scale-[0.98]",
+        ghost: "rounded-xl text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] active:scale-[0.98]",
+        accent: "rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] hover:opacity-90 active:scale-[0.98]",
+        danger: "rounded-xl bg-[var(--danger-soft)] text-[var(--danger)] hover:opacity-90 active:scale-[0.98]",
+        icon: "rounded-full text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] active:scale-[0.96]",
+      },
+      size: {
+        sm: "h-8 px-3 text-[12.5px]",
+        md: "h-9 px-3.5 text-[13.5px] max-md:h-11 max-md:min-w-[44px]",
+        lg: "h-11 px-5 text-[14px]",
+        icon: "h-9 w-9 p-0 max-md:h-11 max-md:w-11",
+        "icon-sm": "h-7 w-7 p-0 max-md:h-9 max-md:w-9",
+      },
+    },
+    defaultVariants: {
+      variant: "secondary",
+      size: "md",
+    },
+  },
+)
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
+
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, type = "button", ...props }, ref) => (
+  <button ref={ref} type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />
+))
+Button.displayName = "Button"

@@ -1,1 +1,1 @@
-export * from "./Page"
+export { Workspace, Layout } from "./Page"

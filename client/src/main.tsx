@@ -1,14 +1,18 @@
-import { lazy, Suspense, useState, useEffect, useRef } from "react"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
-import { HashRouter, Routes, Route, Navigate } from "react-router-dom"
+import { HashRouter, Navigate, Route, Routes } from "react-router-dom"
 import { QueryClientProvider, useQuery } from "@tanstack/react-query"
-import { client, Context, defaults, useData, month, notify, run } from "./core"
-import { api, native, server, mobile, unlock, syncWidgetBundle, flush, onQuick } from "./platform/bridge"
-import { Navigation } from "./Navigation"
-import { BentoSkeleton, VibeToast } from "@/components/bento/Motion"
-import { Identity } from "@/features/identity"
+import { Toaster } from "sonner"
+import { AppContext, client, defaultPreferences, monthISO, notify, run, useApiData } from "@/core"
+import { api, flush, mobile, native, onQuick, server, syncWidgetBundle, unlock } from "@/platform/bridge"
+import { Button, ConfirmProvider } from "@/components/ui"
+import { BentoSkeleton, CommandPalette } from "@/components/bento"
+import { Identity, LockScreen } from "@/features/identity"
 import { Workspace } from "@/features/workspace"
+import type { AuthStatus, Preferences, WidgetsBundle } from "@/types/api"
+import { Navigation } from "./Navigation"
 import "./style.css"
+
 const Quick = lazy(() => import("@/features/ledger").then((m) => ({ default: m.Quick })))
 const Ledger = lazy(() => import("@/features/ledger").then((m) => ({ default: m.Ledger })))
 const Accounts = lazy(() => import("@/features/accounts").then((m) => ({ default: m.Accounts })))
@@ -17,60 +21,78 @@ const Budgets = lazy(() => import("@/features/budgets").then((m) => ({ default: 
 const Inventory = lazy(() => import("@/features/inventory").then((m) => ({ default: m.Inventory })))
 const Liabilities = lazy(() => import("@/features/liabilities").then((m) => ({ default: m.Liabilities })))
 const Settings = lazy(() => import("@/features/settings").then((m) => ({ default: m.Settings })))
-const pages = {
-  "/": Workspace,
-  ledger: Ledger,
-  accounts: Accounts,
-  analytics: Analytics,
-  budgets: Budgets,
-  inventory: Inventory,
-  liabilities: Liabilities,
-  settings: Settings,
-}
+
+const routes = [
+  ["/", Workspace],
+  ["/ledger", Ledger],
+  ["/accounts", Accounts],
+  ["/analytics", Analytics],
+  ["/budgets", Budgets],
+  ["/inventory", Inventory],
+  ["/liabilities", Liabilities],
+  ["/settings", Settings],
+] as const
+
 const media = matchMedia("(prefers-color-scheme: dark)")
+
 function Shell({ user }: { user: number }) {
-  const { data, isLoading } = useQuery({ queryKey: ["preferences"], queryFn: () => api("auth/preferences") })
-  const [local, set] = useState<typeof defaults>(),
-    [open, show] = useState(false),
-    [system, change] = useState(media.matches)
-  const prefs = local || data || defaults,
-    dark = prefs.color_mode === "system" ? system : prefs.color_mode === "dark"
-  // Keep the editor and its reference data available after a network drop.
-  useData("accounts")
-  useData("categories?type=expense")
-  useData("categories?type=income")
-  useData("tags")
+  const { data, isLoading } = useQuery<Preferences>({
+    queryKey: ["preferences"],
+    queryFn: () => api("auth/preferences") as Promise<Preferences>,
+  })
+  const [local, setLocal] = useState<Preferences>()
+  const [quickState, setQuickState] = useState<{ open: boolean; text?: string; seq: number }>({ open: false, seq: 0 })
+  const [cmdOpen, setCmdOpen] = useState(false)
+  const [systemDark, setSystemDark] = useState(media.matches)
+
+  const prefs = local || data || defaultPreferences
+  const dark = prefs.color_mode === "system" ? systemDark : prefs.color_mode === "dark"
+  const openQuick = useCallback((text?: string) => {
+    setQuickState((p) => ({ open: true, text, seq: p.seq + 1 }))
+  }, [])
+
+  useApiData("accounts")
+  useApiData("categories?type=expense")
+  useApiData("categories?type=income")
+  useApiData("tags")
+
   useEffect(() => {
     void import("@/features/ledger").catch(() => undefined)
   }, [])
-  const bundle = useData(native ? "widgets/bundle?month=" + month() : "")
+
+  const bundle = useApiData<WidgetsBundle>(native ? `widgets/bundle?month=${monthISO()}` : "")
   useEffect(() => {
-    if (native && data && bundle.month) void syncWidgetBundle(prefs.hide_amounts ? null : bundle)
+    if (native && data && bundle?.month) void syncWidgetBundle(prefs.hide_amounts ? null : bundle)
   }, [data, bundle, prefs.hide_amounts])
+
   const pending = useRef(Promise.resolve())
-  function update(patch: Partial<typeof defaults>) {
-    const next = { ...prefs, ...patch }
-    set(next)
-    pending.current = pending.current.then(async () => {
-      try {
-        client.setQueryData(["preferences"], await api("auth/preferences", "PUT", next))
-      } catch (e) {
-        set((v) => (v === next ? undefined : v))
-        notify(String(e))
-      }
-    })
-  }
+  const update = useCallback(
+    (patch: Partial<Preferences>) => {
+      const next = { ...prefs, ...patch }
+      setLocal(next)
+      pending.current = pending.current.then(async () => {
+        try {
+          client.setQueryData(["preferences"], await api("auth/preferences", "PUT", next))
+        } catch (e) {
+          setLocal((p) => (p === next ? undefined : p))
+          notify(e instanceof Error ? e.message : String(e))
+        }
+      })
+    },
+    [prefs],
+  )
+
   useEffect(() => {
     Object.assign(document.documentElement.dataset, { theme: prefs.theme, accent: prefs.accent, dark: String(dark) })
     document.title = prefs.brand_title
   }, [prefs, dark])
+
   useEffect(() => {
-    const theme = () => change(media.matches),
-      quick = () => show(true)
-    const key = (e: KeyboardEvent) => {
+    const onTheme = () => setSystemDark(media.matches)
+    const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault()
-        quick()
+        setCmdOpen((v) => !v)
       }
     }
     const sync = () =>
@@ -78,37 +100,35 @@ function Shell({ user }: { user: number }) {
         .then(() => client.invalidateQueries())
         .catch(() => notify("离线记录尚未同步，联网后重试"))
     if (navigator.onLine) void sync()
-    const stop = onQuick(quick)
+    const stop = onQuick(() => openQuick())
     window.addEventListener("online", sync)
-    media.addEventListener("change", theme)
-    window.addEventListener("keydown", key)
+    media.addEventListener("change", onTheme)
+    window.addEventListener("keydown", onKey)
     return () => {
       stop?.()
       window.removeEventListener("online", sync)
-      media.removeEventListener("change", theme)
-      window.removeEventListener("keydown", key)
+      media.removeEventListener("change", onTheme)
+      window.removeEventListener("keydown", onKey)
     }
-  }, [user])
-  if (isLoading)
+  }, [user, openQuick])
+
+  if (isLoading) return <main className="sky-main"><BentoSkeleton /></main>
+  if (!data) {
     return (
-      <main>
-        <BentoSkeleton />
+      <main className="flex min-h-dvh items-center justify-center p-6">
+        <Button onClick={() => client.invalidateQueries()}>重新加载偏好</Button>
       </main>
     )
-  if (!data)
-    return (
-      <main>
-        <button onClick={() => client.invalidateQueries()}>重新加载偏好</button>
-      </main>
-    )
+  }
+
   return (
-    <Context.Provider value={{ user, prefs, update, quick: () => show(true) }}>
-      <div className={prefs.nav_mode + " app-shell"}>
-        <Navigation dark={dark} />
-        <main>
+    <AppContext.Provider value={{ user, prefs, update, quick: openQuick }}>
+      <div className={`${prefs.nav_mode === "rail" ? "rail-shell " : ""}app-shell`}>
+        <Navigation dark={dark} onOpenCommand={() => setCmdOpen(true)} />
+        <main className="sky-main">
           <Suspense fallback={<BentoSkeleton compact />}>
             <Routes>
-              {Object.entries(pages).map(([path, Page]) => (
+              {routes.map(([path, Page]) => (
                 <Route key={path} path={path} element={<Page />} />
               ))}
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -116,86 +136,70 @@ function Shell({ user }: { user: number }) {
           </Suspense>
         </main>
       </div>
-      {open && (
+      <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} onQuickAdd={openQuick} dark={dark} />
+      {quickState.open && (
         <Suspense fallback={null}>
-          <Quick close={() => show(false)} />
+          <Quick
+            key={quickState.seq}
+            prefillText={quickState.text}
+            close={() => setQuickState((p) => ({ ...p, open: false }))}
+          />
         </Suspense>
       )}
-    </Context.Provider>
+    </AppContext.Provider>
   )
 }
+
 function App() {
-  const [message, set] = useState(""),
-    [locked, lock] = useState(mobile && localStorage.bio === "on")
-  const timerRef = useRef<number>(0)
-  const startTimer = () => {
-    clearTimeout(timerRef.current)
-    timerRef.current = window.setTimeout(() => set(""), 3800)
-  }
-  const { data, isLoading } = useQuery({
+  const [locked, setLocked] = useState(mobile && localStorage.bio === "on")
+  const { data, isLoading } = useQuery<AuthStatus>({
     queryKey: ["status"],
-    queryFn: () => api("auth/status"),
+    queryFn: () => api("auth/status") as Promise<AuthStatus>,
     enabled: !locked && (!native || !!server()),
   })
+
   useEffect(() => {
-    const alert = (e: Event) => {
-      set((e as CustomEvent).detail)
-      startTimer()
-    }
     const expired = () => {
       sessionStorage.removeItem("token")
       void syncWidgetBundle(null)
-      client.setQueryData(["status"], { initialized: true, authenticated: false })
+      client.setQueryData(["status"], { initialized: true, authenticated: false, user: null })
       client.removeQueries({ type: "inactive" })
     }
-    window.addEventListener("notice", alert)
     window.addEventListener("expired", expired)
-    return () => {
-      clearTimeout(timerRef.current)
-      window.removeEventListener("notice", alert)
-      window.removeEventListener("expired", expired)
-    }
+    return () => window.removeEventListener("expired", expired)
   }, [])
-  return (
-    <>
-      {locked ? (
-        <main className="auth">
-          <button
-            onClick={() =>
-              run(async () => {
-                if (!(await unlock())) throw Error("验证失败")
-                lock(false)
-              })
-            }
-          >
-            生物识别解锁
-          </button>
-          <button
-            onClick={() => {
-              sessionStorage.removeItem("token")
-              lock(false)
-            }}
-          >
-            使用密码登录
-          </button>
-        </main>
-      ) : isLoading ? (
-        <main>
-          <BentoSkeleton />
-        </main>
-      ) : data?.authenticated ? (
-        <Shell user={data.user.id} />
-      ) : (
-        <Identity initialized={data?.initialized} />
-      )}
-      <VibeToast message={message} onPause={() => clearTimeout(timerRef.current)} onResume={startTimer} />
-    </>
-  )
+
+  if (locked) {
+    return (
+      <LockScreen
+        onUnlock={() =>
+          run(async () => {
+            if (!(await unlock())) throw Error("验证失败")
+            setLocked(false)
+          })
+        }
+        onFallback={() => {
+          sessionStorage.removeItem("token")
+          setLocked(false)
+        }}
+      />
+    )
+  }
+  if (isLoading) return <main className="sky-main"><BentoSkeleton /></main>
+  if (data?.authenticated && data.user) return <Shell user={data.user.id} />
+  return <Identity initialized={data?.initialized} />
 }
+
+const toastClass =
+  "rounded-2xl border border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-pop)] text-[13.5px] font-medium"
+
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <HashRouter>
-      <App />
+      <ConfirmProvider>
+        <App />
+        <Toaster position="top-center" richColors={false} toastOptions={{ className: toastClass }} />
+      </ConfirmProvider>
     </HashRouter>
   </QueryClientProvider>,
 )

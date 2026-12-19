@@ -4,16 +4,37 @@ import { render, cleanup, fireEvent, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { Car, Tag, Utensils } from "lucide-react"
-import { cents, decimal, Context, defaults, client } from "./core"
-import { smooth, resolveIcon, MoneyText, payload, BrandMark } from "./components/bento"
+import {
+  cents,
+  decimal,
+  evalMoneyCents,
+  hasArithmeticOp,
+  AppContext,
+  defaults,
+  client,
+  todayISO,
+} from "./core"
+import { resolveIcon, MoneyText, BrandMark } from "./components/bento"
+import { ConfirmProvider } from "./components/ui"
 import { record, flush } from "./platform/bridge"
 import { Quick } from "./features/ledger"
+
+if (typeof window !== "undefined" && !window.matchMedia) {
+  window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+}
+
 afterEach(() => {
   cleanup()
   client.clear()
   vi.unstubAllGlobals()
   localStorage.clear()
 })
+
 it.each([
   ["0.01", 1],
   ["0.29", 29],
@@ -24,38 +45,27 @@ it.each([
   expect(cents(input)).toBe(n)
   expect(decimal(n)).toBe(input)
 })
+
 it.each(["1.111", "1e2", "90071992547409.92", "", "-"])("拒绝无效金额 %s", (input) =>
   expect(() => cents(input)).toThrow(),
 )
-it("API 表单仅转换金额及数字 ID", () => {
-  const f = new FormData()
-  f.set("account_id", "9")
-  f.set("amount_cents", "12.30")
-  f.set("barcode", "001")
-  expect(
-    payload(f, [
-      ["account_id", "账户"],
-      ["amount_cents", "金额", "money"],
-      ["barcode", "条码"],
-    ]),
-  ).toEqual({ account_id: 9, amount_cents: 1230, barcode: "001" })
+
+it("支持安全整数分算式求值", () => {
+  expect(hasArithmeticOp("12.5+28")).toBe(true)
+  expect(hasArithmeticOp("12.5")).toBe(false)
+  expect(evalMoneyCents("12.5+28")).toBe(4050)
+  expect(evalMoneyCents("100-36.8")).toBe(6320)
+  expect(evalMoneyCents("12 ＋ 3.45 － 0.45")).toBe(1500)
+  expect(() => evalMoneyCents("12*3")).toThrow()
 })
-it("平滑曲线经过拐点且无折线", () => {
-  const path = smooth([
-    [0, 0],
-    [10, 20],
-    [20, 0],
-  ])
-  expect(path.match(/C/g)).toHaveLength(2)
-  expect(path).toContain("10,20C")
-  expect(path).not.toMatch(/[LNaI]/)
-})
-it("图标兼容旧分类", () => {
+
+it("图标兼容旧分类与未知回退", () => {
   expect(resolveIcon("🚗")).toBe(Car)
   expect(resolveIcon("🍽️")).toBe(Utensils)
   expect(resolveIcon("unknown")).toBe(Tag)
 })
-it("品牌切换与全局金额遮罩", () => {
+
+it("品牌默认 sky账本、三态切换与全局金额遮罩", () => {
   const { container, rerender } = render(
     <>
       <BrandMark />
@@ -65,7 +75,7 @@ it("品牌切换与全局金额遮罩", () => {
   expect(container.textContent).toBe("sky账本¥1,234.56")
   expect(container.querySelector("svg")).toBeTruthy()
   rerender(
-    <Context.Provider
+    <AppContext.Provider
       value={{
         user: 1,
         update: vi.fn(),
@@ -75,11 +85,12 @@ it("品牌切换与全局金额遮罩", () => {
     >
       <BrandMark />
       <MoneyText value={123456} />
-    </Context.Provider>,
+    </AppContext.Provider>,
   )
   expect(container.textContent).toBe("家用****")
   expect(container.querySelector("svg")).toBeNull()
 })
+
 it("断网后重放相同幂等键，隔离账户并在成功后清除", async () => {
   const fetch = vi
     .fn()
@@ -98,36 +109,45 @@ it("断网后重放相同幂等键，隔离账户并在成功后清除", async (
     expect(init.body).toBe('{"amount_cents":29}')
   }
 })
+
 it("服务端拒绝不入离线队列", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: { message: "无效" } }, { status: 400 })))
   await expect(record({}, 1, "bad")).rejects.toThrow("无效")
   expect(localStorage.length).toBe(0)
 })
+
 it("AI 无效响应保留手填金额和备注", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) =>
       Response.json(
-        url.endsWith("quick-entry") ? { draft: { amount_cents: 0 } } : { items: [{ id: 1, name: "默认" }] },
+        url.endsWith("quick-entry")
+          ? { draft: { amount_cents: 0 } }
+          : { items: [{ id: 1, name: "默认", icon: "utensils", type: "expense" }] },
       ),
     ),
   )
   render(
     <MemoryRouter>
       <QueryClientProvider client={client}>
-        <Quick close={vi.fn()} />
+        <ConfirmProvider>
+          <Quick close={vi.fn()} />
+        </ConfirmProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   )
-  const input = await screen.findByPlaceholderText("0.00"),
-    note = screen.getByLabelText(/备注/)
+  const input = await screen.findByPlaceholderText("0.00")
+  const note = screen.getByLabelText("备注")
   fireEvent.change(input, { target: { value: "31.09" } })
   fireEvent.change(note, { target: { value: "手填" } })
-  fireEvent.click(screen.getByText("识别文字或小票"))
-  await waitFor(() => expect(screen.getByText("识别文字或小票")).toBeTruthy())
+  fireEvent.click(screen.getByText("AI 一句话 / 小票识别"))
+  fireEvent.change(screen.getByPlaceholderText("例如：昨天午饭 28 元"), { target: { value: "午饭" } })
+  fireEvent.click(screen.getByRole("button", { name: "识别" }))
+  await waitFor(() => expect(screen.getByRole("button", { name: "识别" })).toBeTruthy())
   expect((input as HTMLInputElement).value).toBe("31.09")
   expect((note as HTMLInputElement).value).toBe("手填")
 })
+
 it("小组件只接收指定快记链接", async () => {
   const { isQuickUrl } = await import("./platform/bridge")
   expect(isQuickUrl("skyledger://quick-add")).toBe(true)
@@ -135,36 +155,48 @@ it("小组件只接收指定快记链接", async () => {
   expect(isQuickUrl("skyledger://quick-add?amount_cents=123")).toBe(false)
   expect(isQuickUrl("https://quick-add")).toBe(false)
 })
-it("快记提交整数分、去重提交键和业务日期", async () => {
+
+it("快记支持算式金额、整数分、去重提交键与标签", async () => {
   const close = vi.fn()
   const fetch = vi.fn(async (url: string, _init: RequestInit) =>
-    Response.json(url.endsWith("transactions") ? { id: 7 } : { items: [{ id: 4, name: "默认" }] }),
+    Response.json(
+      url.endsWith("transactions")
+        ? { id: 7 }
+        : url.includes("tags")
+          ? { items: [{ id: 1, name: "早饭" }] }
+          : { items: [{ id: 4, name: "默认", icon: "wallet", type: "expense" }] },
+    ),
   )
   vi.stubGlobal("fetch", fetch)
   render(
     <MemoryRouter>
       <QueryClientProvider client={client}>
-        <Quick close={close} />
+        <ConfirmProvider>
+          <Quick close={close} />
+        </ConfirmProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   )
-  fireEvent.change(await screen.findByPlaceholderText("0.00"), { target: { value: "0.29" } })
-  fireEvent.change(screen.getByLabelText("业务日期"), { target: { value: "2026-02-16" } })
-  fireEvent.change(screen.getByLabelText(/标签/), { target: { value: "早饭，出差" } })
-  fireEvent.click(screen.getByText("保存"))
+  const amount = await screen.findByPlaceholderText("0.00")
+  fireEvent.change(amount, { target: { value: "12.5+28" } })
+  expect(screen.getByText("= ¥40.50")).toBeTruthy()
+  fireEvent.click(screen.getByText("#早饭"))
+  fireEvent.click(screen.getByRole("button", { name: "保存" }))
   await waitFor(() => expect(close).toHaveBeenCalledOnce())
   const [, init] = fetch.mock.calls.find(([url]) => url.endsWith("transactions"))!
   expect(JSON.parse(String(init.body))).toEqual({
     type: "expense",
-    amount_cents: 29,
-    occurred_on: "2026-02-16",
+    amount_cents: 4050,
     account_id: 4,
+    to_account_id: null,
     category_id: 4,
-    tags: ["早饭", "出差"],
+    tags: ["早饭"],
+    occurred_on: todayISO(),
     remark: "",
   })
   expect(new Headers(init.headers).get("Idempotency-Key")).toBeTruthy()
 })
+
 it("恢复备份直接发送原始文件，保留 int64 数据", async () => {
   const { api } = await import("./platform/bridge")
   const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true }))

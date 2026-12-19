@@ -1,75 +1,184 @@
 import { useRef } from "react"
-import * as Menu from "@radix-ui/react-dropdown-menu"
-import { ChevronDown, Eye, EyeOff, Moon, Plus, Settings, Sun } from "lucide-react"
 import { Link, NavLink, useLocation } from "react-router-dom"
-import { BrandMark, SlidingPill, useSlidingPill } from "@/components/bento"
+import {
+  ChevronDown,
+  CreditCard,
+  Eye,
+  EyeOff,
+  LineChart,
+  Moon,
+  Package,
+  Plus,
+  Search,
+  Settings,
+  Sun,
+  Target,
+} from "lucide-react"
+import { BrandMark } from "@/components/bento"
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  SlidingPill,
+  buttonVariants,
+  useSlidingPill,
+} from "@/components/ui"
 import { useApp } from "@/core"
-const links = { "/": "首页", "/ledger": "明细", "/accounts": "账户", "/analytics": "统计", "/budgets": "预算" }
-const more: Record<string, string> = { "/liabilities": "负债借贷", "/inventory": "物品药箱", "/settings": "设置外观" }
-export function Navigation({ dark }: { dark: boolean }) {
+import { cn } from "@/lib/utils"
+
+const primaryLinks = [
+  { path: "/", label: "首页" },
+  { path: "/ledger", label: "明细" },
+  { path: "/accounts", label: "账户" },
+  { path: "/analytics", label: "统计", desktopOnly: true },
+  { path: "/budgets", label: "预算", desktopOnly: true },
+]
+
+const moreLinks = [
+  { path: "/analytics", label: "统计", Icon: LineChart, mobileOnly: true },
+  { path: "/budgets", label: "预算", Icon: Target, mobileOnly: true },
+  { path: "/liabilities", label: "负债借贷", Icon: CreditCard, mobileOnly: false },
+  { path: "/inventory", label: "物品药箱", Icon: Package, mobileOnly: false },
+  { path: "/settings", label: "设置外观", Icon: Settings, mobileOnly: false },
+]
+
+const morePathSet = new Set(["/liabilities", "/inventory", "/settings"])
+const moreLabels: Record<string, string> = {
+  "/liabilities": "负债",
+  "/inventory": "物品",
+  "/settings": "设置",
+}
+
+export function Navigation({
+  dark,
+  onOpenCommand,
+}: {
+  dark: boolean
+  onOpenCommand?: () => void
+}) {
   const { prefs, update, quick } = useApp()
   const { pathname } = useLocation()
   const navRef = useRef<HTMLElement>(null)
-  const active = pathname === "/inventory" ? "物品" : more[pathname]
-  const pill = useSlidingPill(navRef, pathname + ":" + (active || "") + ":" + prefs.nav_mode)
+  const isMoreActive = morePathSet.has(pathname)
+  const pill = useSlidingPill(navRef, `${pathname}:${prefs.nav_mode}`)
+
   return (
-    <div className="bar-wrap">
-      <div className="bar">
-        <Link to="/" className="brand-link">
+    <div className="sky-header-wrap">
+      <div className="sky-header">
+        <Link to="/" className="inline-flex min-w-0 items-center text-[var(--ink)] no-underline">
           <BrandMark />
         </Link>
-        <nav ref={navRef} aria-label="主导航">
+
+        <nav ref={navRef} aria-label="主导航" className="sky-nav-group sky-main-nav">
           <SlidingPill rect={pill} />
-          {Object.entries(links).map(([path, name], i) => (
-            <NavLink key={path} to={path} end={path === "/"} className={i >= 3 ? "desktop" : i === 2 ? "afterQuick" : ""}>
-              {name}
+          {primaryLinks.slice(0, 2).map((item) => (
+            <NavLink key={item.path} to={item.path} end={item.path === "/"} className="sky-nav-item no-underline">
+              {item.label}
             </NavLink>
           ))}
-          <button aria-label="记一笔" className="mobile primary" onClick={quick}>
-            <Plus />
-          </button>
-          <Menu.Root>
-            <Menu.Trigger className={more[pathname] ? "active" : ""}>
-              更多{active && <span> · {active}</span>}
-              <ChevronDown size={15} />
-            </Menu.Trigger>
-            <Menu.Portal>
-              <Menu.Content className="menu glass" sideOffset={10}>
-                {Object.entries({ ...links, ...more })
-                  .slice(3)
-                  .map(([path, name], i) => (
-                    <Menu.Item asChild key={path}>
-                      <Link to={path} className={i < 2 ? "mobile" : ""}>
-                        {name}
-                      </Link>
-                    </Menu.Item>
-                  ))}
-              </Menu.Content>
-            </Menu.Portal>
-          </Menu.Root>
+
+          <Button
+            variant="primary"
+            size="icon"
+            aria-label="记一笔"
+            onClick={() => quick()}
+            className="sky-mobile-only sky-mobile-quick relative z-[1]"
+          >
+            <Plus size={20} />
+          </Button>
+
+          {primaryLinks.slice(2).map((item) => (
+            <NavLink
+              key={item.path}
+              to={item.path}
+              className={cn("sky-nav-item no-underline", item.desktopOnly && "sky-desktop-only")}
+            >
+              {item.label}
+            </NavLink>
+          ))}
+
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              data-active={isMoreActive ? "true" : undefined}
+              className="sky-nav-item"
+            >
+              <span>更多</span>
+              {moreLabels[pathname] && (
+                <span className="max-md:hidden text-[var(--muted)]">· {moreLabels[pathname]}</span>
+              )}
+              <ChevronDown size={14} className="opacity-70" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" sideOffset={10}>
+              {moreLinks.map(({ path, label, Icon, mobileOnly }) => (
+                <DropdownMenuItem
+                  key={path}
+                  asChild
+                  className={cn(mobileOnly && "sky-mobile-only")}
+                >
+                  <Link
+                    to={path}
+                    className={cn(
+                      "no-underline",
+                      pathname === path && "bg-[var(--slot)] text-[var(--accent-ink)]",
+                    )}
+                  >
+                    <Icon size={15} className="opacity-75" />
+                    <span>{label}</span>
+                  </Link>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </nav>
-        <div className="tools">
-          <button
-            className="icon-btn"
+
+        <div className="flex flex-wrap items-center gap-1">
+          <Button
+            variant="icon"
+            size="icon"
             aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}
             onClick={() => update({ hide_amounts: !prefs.hide_amounts })}
           >
-            {prefs.hide_amounts ? <EyeOff /> : <Eye />}
-          </button>
-          <button
-            className="icon-btn"
+            {prefs.hide_amounts ? <EyeOff size={17} /> : <Eye size={17} />}
+          </Button>
+          <Button
+            variant="icon"
+            size="icon"
             aria-label="切换明暗"
             onClick={() => update({ color_mode: dark ? "light" : "dark" })}
           >
-            {dark ? <Sun /> : <Moon />}
-          </button>
-          <Link className="icon-btn desktop" aria-label="设置与外观" to="/settings">
-            <Settings />
+            {dark ? <Sun size={17} /> : <Moon size={17} />}
+          </Button>
+          {onOpenCommand && (
+            <Button
+              variant="icon"
+              size="icon"
+              aria-label="搜索与命令面板"
+              title="⌘K"
+              onClick={onOpenCommand}
+              className="sky-desktop-only"
+            >
+              <Search size={17} />
+            </Button>
+          )}
+          <Link
+            to="/settings"
+            aria-label="设置与外观"
+            className={cn(buttonVariants({ variant: "icon", size: "icon" }), "sky-desktop-only no-underline")}
+          >
+            <Settings size={17} />
           </Link>
-          <button className="primary desktop" title="⌘K" onClick={quick}>
-            <Plus />
-            记一笔
-          </button>
+          <Button
+            variant="primary"
+            size="md"
+            title="⌘K"
+            onClick={() => quick()}
+            className="sky-desktop-only ml-1"
+          >
+            <Plus size={16} />
+            <span>记一笔</span>
+          </Button>
         </div>
       </div>
     </div>

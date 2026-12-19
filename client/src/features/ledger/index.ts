@@ -1,1 +1,1 @@
-export * from "./Page"
+export { Ledger, Quick } from "./Page"

@@ -1,161 +1,116 @@
 import { useState } from "react"
 import { Plus } from "lucide-react"
-import { useData, today, save, remove, type Row } from "@/core"
-import {
-  BentoCard,
-  BentoGrid,
-  MoneyText,
-  PageTopBar,
-  CleanListRow,
-  EntityIcon,
-  Editor,
-  ResponsiveSheet,
-  Pager,
-  SatinCard,
-  type Field,
-} from "@/components/bento"
-const kinds = {
-  cash: "现金",
-  bank: "银行",
-  wallet: "钱包",
-  credit: "信用",
-  loan: "贷款",
-  investment: "投资",
-  other: "其他",
-}
-function details(a: Row) {
-  const { name, type, icon, credit_limit_cents, note, is_archived, sort_order } = a
-  return { name, type, icon, credit_limit_cents, note, is_archived, sort_order }
-}
-function Logs({ id }: { id: number }) {
-  const [page, set] = useState(1),
-    d = useData("accounts/logs?account_id=" + id + "&page=" + page + "&page_size=20")
-  return (
-    <>
-      <h2>余额流水</h2>
-      {d.items?.map((r: Row, i: number) => (
-        <div key={r.id}>
-          {d.items[i - 1]?.occurred_on !== r.occurred_on && <p>{r.occurred_on}</p>}
-          <CleanListRow
-            title={r.remark || r.category_name || "余额变动"}
-            icon={r.category_icon || "wallet"}
-            sub={r.category_name}
-          >
-            <div className="money-col">
-              <MoneyText value={r.delta_cents} />
-              <small>
-                余额 <MoneyText value={r.balance_after_cents} />
-              </small>
-            </div>
-          </CleanListRow>
-        </div>
-      ))}
-      {d.total === 0 && <p>暂无流水</p>}
-      <Pager page={page} set={set} size={20} total={d.total} />
-    </>
-  )
-}
+import { accountKindLabels, cn } from "@/core"
+import { BentoCard, BentoGrid, BentoSkeleton, EntityIcon, MoneyText, PageTopBar } from "@/components/bento"
+import { Badge, Button, Switch } from "@/components/ui"
+import { AccountDetailPanel } from "./AccountDetailPanel"
+import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
+import { useAccounts } from "./api"
+import { NetWorthBanner } from "./NetWorthBanner"
+
+type ModalMode = "create" | "edit" | "adjust" | null
+
 export function Accounts() {
-  const [id, set] = useState(0),
-    [mode, show] = useState(""),
-    [all, toggle] = useState(false)
-  const d = useData("accounts?include_archived=" + all),
-    a = d.items?.find((r: Row) => r.id === id) || d.items?.[0],
-    net = d.net_worth
-  const path = "accounts/" + a?.id,
-    close = () => show(""),
-    edit = mode === "编辑",
-    adjust = mode === "校准"
-  const fields: Field[] = adjust
-    ? [
-        ["target_balance_cents", "实际余额", "money"],
-        ["occurred_on", "业务日期", "date", today()],
-        ["remark", "备注", "text", "", true],
-      ]
-    : [
-        ["name", "名称"],
-        ["type", "类型", kinds],
-        [
-          "icon",
-          "图标",
-          { wallet: "钱包", banknote: "现金", landmark: "银行", "credit-card": "信用卡", coins: "硬币" },
-        ],
-        ["credit_limit_cents", "额度", "money", 0],
-        ["note", "备注", "text", "", true],
-      ]
-  if (!adjust && !edit) fields.push(["initial_balance_cents", "初始余额", "money", 0])
+  const [selectedId, setSelectedId] = useState(0)
+  const [includeArchived, setIncludeArchived] = useState(false)
+  const [modal, setModal] = useState<ModalMode>(null)
+  const { data, isLoading } = useAccounts(includeArchived)
+
+  const items = data?.items ?? []
+  const activeAccount = items.find((r) => r.id === selectedId) ?? items[0]
+  const closeModal = () => setModal(null)
+
   return (
     <>
       <PageTopBar title="账户">
-        <button className="primary" onClick={() => show("新增账户")}>
-          <Plus />
+        <Button variant="primary" onClick={() => setModal("create")}>
+          <Plus size={15} />
           新增账户
-        </button>
+        </Button>
       </PageTopBar>
-      <BentoGrid>
-        <BentoCard title="净资产">
-          <MoneyText big value={net?.net_assets_cents} />
-          <p>
-            总资产 <MoneyText value={net?.total_assets_cents} /> · 总负债{" "}
-            <MoneyText value={net?.total_liabilities_cents} />
-          </p>
-        </BentoCard>
-        <BentoCard
-          span={5}
-          title="我的账户"
-          action={
-            <button aria-pressed={all} onClick={() => toggle(!all)}>
-              含归档
-            </button>
-          }
-        >
-          {d.items?.map((r: Row) => (
-            <button className="account" key={r.id} aria-pressed={a.id === r.id} onClick={() => set(r.id)}>
-              <EntityIcon name={r.icon} />
-              {r.name}
-              {r.is_archived && "（归档）"}
-              <MoneyText value={r.balance_cents} />
-            </button>
-          ))}
-        </BentoCard>
-        <BentoCard span={7} title={a?.name || "请先添加账户"}>
-          {a && (
-            <>
-              <SatinCard>
-                <div className="satin-top">
-                  <EntityIcon name={a.icon} />
-                  <span>{kinds[a.type as keyof typeof kinds] || a.type}</span>
-                </div>
-                <MoneyText big value={a.balance_cents} />
-              </SatinCard>
-              <div className="tools my-5">
-                <button onClick={() => show("校准")}>校准</button>
-                <button onClick={() => show("编辑")}>编辑</button>
-                <button onClick={() => save(path, { ...details(a), is_archived: !a.is_archived }, "PUT")}>
-                  {a.is_archived ? "取消归档" : "归档"}
-                </button>
-                <button onClick={() => remove(path)}>删除</button>
-              </div>
-              <Logs key={a.id} id={a.id} />
-            </>
-          )}
-        </BentoCard>
-      </BentoGrid>
-      {mode && (
-        <ResponsiveSheet title={mode} close={close}>
-          <Editor
-            initial={edit ? a : undefined}
-            fields={fields}
-            submit={(v) =>
-              save(
-                adjust ? path + "/adjust" : edit ? path : "accounts",
-                edit ? { ...details(a), ...v } : v,
-                edit ? "PUT" : "POST",
-                close,
-              )
+
+      {isLoading && !data ? (
+        <BentoSkeleton />
+      ) : (
+        <BentoGrid>
+          <NetWorthBanner netWorth={data?.net_worth} />
+
+          <BentoCard
+            span={5}
+            title="我的账户"
+            action={
+              <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-[var(--muted)] select-none">
+                <span>含归档</span>
+                <Switch
+                  checked={includeArchived}
+                  onCheckedChange={setIncludeArchived}
+                  aria-label="包含归档账户"
+                />
+              </label>
             }
+          >
+            {items.length === 0 ? (
+              <p className="py-10 text-center text-[13px] text-[var(--muted)]">暂无账户</p>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {items.map((item) => {
+                  const selected = activeAccount?.id === item.id
+                  const archived = Boolean(item.is_archived)
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedId(item.id)}
+                      className={cn(
+                        "flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+                        selected
+                          ? "border-[var(--edge-strong)] bg-[var(--slot)] shadow-[var(--shadow-key)]"
+                          : "border-transparent bg-transparent hover:bg-[var(--slot)]/65",
+                        archived && "opacity-65",
+                      )}
+                    >
+                      <EntityIcon name={item.icon} size="md" className={selected ? "bg-[var(--card)]" : undefined} />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[14px] font-semibold text-[var(--ink)]">{item.name}</div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <Badge tone="neutral" className={selected ? "bg-[var(--card)]" : undefined}>
+                            {accountKindLabels[item.type] ?? item.type}
+                          </Badge>
+                          {archived && (
+                            <Badge tone="neutral" className={selected ? "bg-[var(--card)]" : undefined}>
+                              已归档
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                      <MoneyText
+                        value={item.balance_cents}
+                        className="shrink-0 text-[14px] text-[var(--ink)]"
+                      />
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </BentoCard>
+
+          <AccountDetailPanel
+            account={activeAccount}
+            onEdit={() => setModal("edit")}
+            onAdjust={() => setModal("adjust")}
+            onCreate={() => setModal("create")}
+            onDeleted={() => setSelectedId(0)}
           />
-        </ResponsiveSheet>
+        </BentoGrid>
+      )}
+
+      {modal === "create" && <AccountFormModal key="create" onClose={closeModal} />}
+      {modal === "edit" && activeAccount && (
+        <AccountFormModal key={`edit-${activeAccount.id}`} account={activeAccount} onClose={closeModal} />
+      )}
+      {modal === "adjust" && activeAccount && (
+        <AccountAdjustModal key={`adjust-${activeAccount.id}`} account={activeAccount} onClose={closeModal} />
       )}
     </>
   )

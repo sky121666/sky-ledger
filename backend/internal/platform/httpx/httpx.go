@@ -1,186 +1,171 @@
 package httpx
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
-	"github.com/gin-gonic/gin"
+	"errors"
 	"io"
-	"log"
 	"net/http"
-	"strconv"
-	"strings"
 	"time"
+
+	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/errs"
+
+	"github.com/gin-gonic/gin"
+	"modernc.org/sqlite"
 )
 
-type M = map[string]any
 type C struct {
 	*gin.Context
-	T          *sql.Tx
-	B          M
-	StatusCode int
+	Q          db.Query
 	Now        time.Time
-}
-type Handler func(*C) any
-type API struct {
-	*gin.RouterGroup
-	DB    *sql.DB
-	Check func(*C) bool
-}
-type failure struct {
-	Status  int
-	Message string
+	ID         int64
+	StatusCode int
+	Limit      int64
 }
 
-func Fail(code int, msg string) { panic(failure{code, msg}) }
-func Require(ok bool) {
-	if !ok {
-		Fail(400, "请求参数无效")
-	}
+type Handler func(*C) (any, error)
+type API struct {
+	*gin.RouterGroup
+	DB       *db.DB
+	Check    func(*gin.Context, db.Query) error
+	limit    int64
+	readOnly bool
 }
-func Check(e error) {
-	if e != nil {
-		if strings.Contains(e.Error(), "constraint failed") {
-			Fail(409, "数据冲突，请检查关联记录或归档")
+
+func BindJSON[T any](c *gin.Context, maxBytes int64) (T, error) {
+	var body *T
+	var zero T
+	if maxBytes <= 0 {
+		maxBytes = 1 << 20
+	}
+	d := json.NewDecoder(http.MaxBytesReader(c.Writer, c.Request.Body, maxBytes))
+	d.UseNumber()
+	d.DisallowUnknownFields()
+	e := d.Decode(&body)
+	if e == nil && body != nil {
+		e = d.Decode(new(any))
+		if e == io.EOF {
+			return *body, nil
 		}
-		panic(e)
 	}
+	var large *http.MaxBytesError
+	if errors.As(e, &large) {
+		return zero, &errs.AppError{Status: 413, Code: "413", Message: "请求体过大"}
+	}
+	return zero, errs.Invalid()
 }
-func Error(g *gin.Context, n int, msg string) {
-	g.AbortWithStatusJSON(n, M{"error": M{"code": strconv.Itoa(n), "message": msg}})
+
+func Bind[T any](c *C) (T, error)                 { return BindJSON[T](c.Context, c.Limit) }
+func WriteJSON(c *gin.Context, status int, v any) { c.JSON(status, v) }
+func WriteError(c *gin.Context, e error) {
+	var a *errs.AppError
+	var s *sqlite.Error
+	switch {
+	case errors.As(e, &a):
+	case errors.Is(e, sql.ErrNoRows):
+		a = &errs.AppError{Status: 404, Code: "404", Message: "记录不存在"}
+	case errors.As(e, &s) && s.Code()&255 == 19:
+		a = &errs.AppError{Status: 409, Code: "409", Message: "数据冲突，请检查关联记录或归档"}
+	default:
+		a = &errs.AppError{Status: 500, Code: "500", Message: "服务器错误"}
+	}
+	c.Abort()
+	WriteJSON(c, a.Status, gin.H{"error": gin.H{"code": a.Code, "message": a.Message}})
 }
+
+func (a API) ReadOnly() API         { a.readOnly = true; return a }
+func (a API) WithLimit(n int64) API { a.limit = n; return a }
 func (a API) Route(method, path string, h Handler) {
 	a.Handle(method, path, func(g *gin.Context) {
-		defer func() {
-			if v := recover(); v != nil {
-				if f, ok := v.(failure); ok {
-					Error(g, f.Status, f.Message)
-				} else {
-					log.Printf("internal error %T", v)
-					Error(g, 500, "服务器错误")
-				}
+		c := &C{Context: g, Now: time.Now(), StatusCode: 200, Limit: 1 << 20}
+		if a.Check != nil {
+			if e := a.Check(g, a.DB.RO); e != nil {
+				WriteError(g, e)
+				return
 			}
-		}()
-		b := M{}
+		}
+		if s, ok := g.Params.Get("id"); ok {
+			id, e := Positive(s)
+			if e != nil {
+				WriteError(g, e)
+				return
+			}
+			c.ID = id
+		}
+		if a.limit > 0 {
+			c.Limit = a.limit
+		}
+		if g.Request.ContentLength > c.Limit {
+			WriteError(g, &errs.AppError{Status: 413, Code: "413", Message: "请求体过大"})
+			return
+		}
+		// Read the bounded body before acquiring the sole writer connection.
 		if method != "GET" && g.Request.ContentLength != 0 {
-			d := json.NewDecoder(http.MaxBytesReader(g.Writer, g.Request.Body, 128<<20))
-			d.UseNumber()
-			Require(d.Decode(&b) == nil && b != nil && d.Decode(new(any)) == io.EOF)
+			raw, err := io.ReadAll(http.MaxBytesReader(g.Writer, g.Request.Body, c.Limit))
+			if err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					WriteError(g, &errs.AppError{Status: 413, Code: "413", Message: "请求体过大"})
+				} else {
+					WriteError(g, errs.Invalid())
+				}
+				return
+			}
+			g.Request.Body = io.NopCloser(bytes.NewReader(raw))
+			g.Request.ContentLength = int64(len(raw))
 		}
-		t, e := a.DB.BeginTx(g.Request.Context(), nil)
-		Check(e)
-		defer t.Rollback()
-		c := &C{g, t, b, 200, time.Now()}
-		if a.Check != nil && !a.Check(c) {
-			Fail(401, "请先登录")
+		var out any
+		var e error
+		run := func(tx *sql.Tx) error { c.Q = tx; var err error; out, err = h(c); return err }
+		ctx := g.Request.Context()
+		switch {
+		case method == "GET":
+			var tx *sql.Tx
+			tx, e = a.DB.RO.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+			if e == nil {
+				defer tx.Rollback()
+				e = run(tx)
+			}
+		case a.readOnly:
+			c.Q = a.DB.RO
+			out, e = h(c)
+		default:
+			e = a.DB.WithTx(ctx, run)
 		}
-		out := h(c)
-		c.Finish()
+		if e != nil {
+			WriteError(g, e)
+			return
+		}
 		if out != nil {
-			g.JSON(c.StatusCode, out)
+			WriteJSON(g, c.StatusCode, out)
 		}
 	})
 }
-func (c *C) Exec(q string, args ...any) sql.Result { r, e := c.T.Exec(q, args...); Check(e); return r }
-func (c *C) Rows(q string, args ...any) []M {
-	r, e := c.T.Query(q, args...)
-	Check(e)
-	defer r.Close()
-	cols, e := r.Columns()
-	Check(e)
-	out := []M{}
-	for r.Next() {
-		v := make([]any, len(cols))
-		p := make([]any, len(cols))
-		for i := range v {
-			p[i] = &v[i]
-		}
-		Check(r.Scan(p...))
-		m := M{}
-		for i, k := range cols {
-			m[k] = v[i]
-			if strings.HasPrefix(k, "is_") || k == "needs_restock" {
-				m[k] = v[i] == int64(1)
-			}
-		}
-		out = append(out, m)
+
+func (a API) Writes(path string, h Handler) {
+	a.Route("POST", path, func(c *C) (any, error) { c.StatusCode = 201; return h(c) })
+	a.Route("PUT", path+"/:id", h)
+}
+
+func OK() (any, error)                         { return gin.H{"ok": true}, nil }
+func Items[T any](v []T, e error) (any, error) { return gin.H{"items": v}, e }
+func (c *C) Remove(table string) (any, error) {
+	r, e := c.Q.Exec("delete from "+table+" where id=?", c.ID)
+	if e != nil {
+		return nil, e
 	}
-	Check(r.Err())
-	return out
-}
-func (c *C) One(q string, args ...any) M {
-	rows := c.Rows(q, args...)
-	if len(rows) == 0 {
-		Fail(404, "记录不存在")
-	}
-	return rows[0]
-}
-func (c *C) GetRow(table string, id int64) M { return c.One("SELECT * FROM "+table+" WHERE id=?", id) }
-func (c *C) ID() int64                       { return Positive(c.Param("id")) }
-func Positive(s string) int64 {
-	n, e := strconv.ParseInt(s, 10, 64)
-	Require(e == nil && n > 0)
-	return n
-}
-func OK() M         { return M{"ok": true} }
-func Items(v any) M { return M{"items": v} }
-func (c *C) Remove(table string) any {
-	r := c.Exec("DELETE FROM "+table+" WHERE id=?", c.ID())
 	n, e := r.RowsAffected()
-	Check(e)
+	if e != nil {
+		return nil, e
+	}
 	if n == 0 {
-		Fail(404, "记录不存在")
+		return nil, errs.NotFound("记录不存在")
 	}
 	return OK()
 }
+
 func (a API) DeleteRow(path, table string) {
-	a.Route("DELETE", path+"/:id", func(c *C) any { return c.Remove(table) })
-}
-func Str(v any) string {
-	if v == nil {
-		return ""
-	}
-	s, ok := v.(string)
-	Require(ok)
-	return s
-}
-func Num(v any) int64 {
-	switch x := v.(type) {
-	case int64:
-		return x
-	case int:
-		return int64(x)
-	case json.Number:
-		n, e := x.Int64()
-		Require(e == nil)
-		return n
-	}
-	Fail(400, "需要整数")
-	return 0
-}
-func In(s, choices string) bool {
-	return strings.Contains(" "+choices+" ", " "+s+" ") && s != "" && !strings.Contains(s, " ")
-}
-func JSON(v any) string { b, e := json.Marshal(v); Check(e); return string(b) }
-func Decode(s string) M {
-	var m M
-	d := json.NewDecoder(strings.NewReader(s))
-	d.UseNumber()
-	Require(d.Decode(&m) == nil && m != nil)
-	return m
-}
-func Date(s, layout string) time.Time { t, e := time.Parse(layout, s); Require(e == nil); return t }
-func (c *C) Today() string            { return c.Now.Format(time.DateOnly) }
-func (c *C) Month() string            { s := c.DefaultQuery("month", c.Today()[:7]); Date(s, "2006-01"); return s }
-func (c *C) Stamp() string            { return c.Now.UTC().Format(time.RFC3339) }
-func (c *C) Page(size int) (M, int64, int64) {
-	p := Positive(c.DefaultQuery("page", "1"))
-	s := Positive(c.DefaultQuery("page_size", strconv.Itoa(size)))
-	Require(s <= 10000 && p <= 1e12)
-	return M{"page": p, "page_size": s}, s, (p - 1) * s
-}
-func (c *C) Finish() {
-	if c.T != nil {
-		Check(c.T.Commit())
-		c.T = nil
-	}
+	a.Route("DELETE", path+"/:id", func(c *C) (any, error) { return c.Remove(table) })
 }

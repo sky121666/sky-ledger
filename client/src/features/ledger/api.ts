@@ -1,0 +1,173 @@
+import { client, makeIdempotencyKey, run, useApiList, useApiQuery } from "@/core"
+import { api, download, record } from "@/platform/bridge"
+import {
+  quickEntryDraftSchema,
+  type Account,
+  type Category,
+  type CsvImportResult,
+  type QuickEntryDraft,
+  type RecurringItem,
+  type Tag,
+  type TemplateItem,
+  type TransactionsResponse,
+  type TxType,
+} from "@/types/api"
+
+export type LedgerModalMode = "" | "templates" | "recurring" | "csv"
+export type QuickMode = "transactions" | "templates" | "recurring"
+
+export interface LedgerFilters {
+  month: string
+  q: string
+  type: string
+  account_id: string
+  category_id: string
+  tag: string
+  start: string
+  end: string
+}
+
+export function buildLedgerQuery(filters: LedgerFilters, page: number, pageSize = 30): string {
+  const qs = new URLSearchParams()
+  Object.entries(filters).forEach(([k, v]) => {
+    if (v) qs.set(k, v)
+  })
+  qs.set("page", String(page))
+  qs.set("page_size", String(pageSize))
+  return qs.toString()
+}
+
+export function hasActiveFilters(filters: LedgerFilters, defaultMonth: string): boolean {
+  return Boolean(
+    filters.q ||
+      filters.type ||
+      filters.account_id ||
+      filters.category_id ||
+      filters.tag ||
+      filters.start ||
+      filters.end ||
+      filters.month !== defaultMonth,
+  )
+}
+
+export function useTransactionsQuery(filters: LedgerFilters, page: number, pageSize = 30) {
+  return useApiQuery<TransactionsResponse>(`transactions?${buildLedgerQuery(filters, page, pageSize)}`)
+}
+
+export function useLedgerRefs() {
+  const accounts = useApiList<Account>("accounts")
+  const expenseCats = useApiList<Category>("categories?type=expense")
+  const incomeCats = useApiList<Category>("categories?type=income")
+  const tags = useApiList<Tag>("tags")
+  return { accounts, expenseCats, incomeCats, tags }
+}
+
+export function parseTags(raw: string): string[] {
+  return Array.from(
+    new Set(
+      raw
+        .split(/[,，\s]+/)
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  )
+}
+
+export function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result).split(",")[1] || "")
+    reader.onerror = () => reject(reader.error || Error("读取图片失败"))
+    reader.readAsDataURL(file)
+  })
+}
+
+export async function recognizeQuickEntry(text: string, file?: File | null): Promise<QuickEntryDraft> {
+  const body: Record<string, string> = { text: text.trim() }
+  if (file && file.size > 0) {
+    body.image_base64 = await fileToBase64(file)
+    body.mime_type = file.type || "image/jpeg"
+  }
+  const result = (await api("ai/quick-entry", "POST", body)) as { draft: unknown }
+  return quickEntryDraftSchema.parse(result.draft)
+}
+
+export interface SaveTransactionPayload {
+  type: TxType
+  amount_cents: number
+  account_id: number
+  to_account_id?: number | null
+  category_id?: number | null
+  tags: string[]
+  occurred_on: string
+  remark: string
+  name?: string
+  frequency?: RecurringItem["frequency"]
+}
+
+export function submitQuickEntry(args: {
+  mode: QuickMode
+  editId?: number
+  user: number
+  idempotencyKey?: string
+  body: SaveTransactionPayload
+  done: () => void
+}) {
+  const { mode, editId, user, idempotencyKey, body, done } = args
+  return run(() => {
+    if (editId) return api(`transactions/${editId}`, "PUT", body)
+    if (mode === "transactions") return record(body, user, idempotencyKey || makeIdempotencyKey())
+    return api(mode, "POST", body)
+  }, done)
+}
+
+export function deleteTransactionById(id: number, done?: () => void) {
+  return run(async () => {
+    await api(`transactions/${id}`, "DELETE")
+    return "已删除"
+  }, done)
+}
+
+export function batchDeleteTransactions(ids: number[], done?: () => void) {
+  return run(async () => {
+    await api("transactions/batch-delete", "POST", { ids })
+    return `已删除 ${ids.length} 笔`
+  }, done)
+}
+
+export function useLibraryItems(mode: "templates" | "recurring") {
+  return useApiList<TemplateItem | RecurringItem>(mode)
+}
+
+export function applyLibraryItem(mode: "templates" | "recurring", id: number) {
+  const suffix = mode === "templates" ? "/apply" : "/execute"
+  return run(() => api(`${mode}/${id}${suffix}`, "POST", {}))
+}
+
+export function deleteLibraryItem(mode: "templates" | "recurring", id: number) {
+  return run(async () => {
+    await api(`${mode}/${id}`, "DELETE")
+    await client.invalidateQueries({ queryKey: [mode] })
+    return "已删除"
+  })
+}
+
+export function exportLedgerCsv(start: string, end: string) {
+  const qs = new URLSearchParams()
+  if (start) qs.set("start", start)
+  if (end) qs.set("end", end)
+  return run(async () => {
+    await download(`transactions/export/csv?${qs.toString()}`, "sky-ledger.csv")
+    return "已开始导出"
+  })
+}
+
+export async function importLedgerCsv(defaultAccountId: number, file: File): Promise<CsvImportResult> {
+  const text = await file.text()
+  const res = (await api("transactions/import/csv", "POST", {
+    default_account_id: defaultAccountId,
+    csv_content: text,
+  })) as CsvImportResult
+  await client.invalidateQueries()
+  return res
+}

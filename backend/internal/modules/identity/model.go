@@ -1,0 +1,51 @@
+package identity
+
+import (
+	"strings"
+	"unicode/utf8"
+
+	"sky-ledger/internal/platform/errs"
+	"sky-ledger/internal/platform/httpx"
+)
+
+type Profile struct {
+	ID          int64  `json:"id"`
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	CreatedAt   string `json:"created_at"`
+}
+
+type Preferences struct {
+	Theme        string   `json:"theme"`
+	ColorMode    string   `json:"color_mode"`
+	Accent       string   `json:"accent"`
+	BrandMode    string   `json:"brand_mode"`
+	BrandTitle   string   `json:"brand_title"`
+	NavMode      string   `json:"nav_mode"`
+	HideAmounts  *bool    `json:"hide_amounts"`
+	BentoWidgets []string `json:"bento_widgets"`
+}
+
+type credentials struct {
+	Username string `json:"username"`
+	Password string `json:"password"`
+}
+
+type passwordChange struct {
+	CurrentPassword string `json:"current_password"`
+	NewPassword     string `json:"new_password"`
+}
+
+const defaults = `{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","nav_mode":"top","hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"]}`
+
+func Validate(p Preferences) error {
+	if !httpx.In(p.Theme, "zinc stone") || !httpx.In(p.ColorMode, "dark light system") || !httpx.In(p.Accent, "emerald indigo mono") || !httpx.In(p.BrandMode, "both icon text") || !httpx.In(p.NavMode, "top rail") || strings.TrimSpace(p.BrandTitle) == "" || utf8.RuneCountInString(p.BrandTitle) > 24 || p.HideAmounts == nil || p.BentoWidgets == nil {
+		return errs.Invalid()
+	}
+	for _, v := range p.BentoWidgets {
+		if !httpx.In(v, "monthly_flow budget spending recent net_worth accounts inventory_alerts liabilities_due") {
+			return errs.Invalid()
+		}
+	}
+	return nil
+}

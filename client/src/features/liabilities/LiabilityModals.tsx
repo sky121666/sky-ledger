@@ -1,0 +1,143 @@
+import { useState, type FormEvent } from "react"
+import { Button, DatePicker, Field, Input, ResponsiveModal, Select, useConfirm } from "@/components/ui"
+import { decimal, save, todayISO, useApiList } from "@/core"
+import type { Account } from "@/types/api"
+import { amount, endpoint, type Tab, type Entry } from "./api"
+
+export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entry; pay: boolean; close: () => void }) {
+  const plans = tab === "plans"
+  const plan = row && "name" in row ? row : undefined
+  const loan = row && "direction" in row ? row : undefined
+  const action = loan?.direction === "lent" ? "收款" : "还款"
+  const accounts = useApiList<Account>("accounts").filter(
+    (a) => !pay || !(a.type === "credit" || a.type === "loan") || a.id !== plan?.account_id,
+  )
+  const [account, setAccount] = useState(pay ? "" : String(plan?.account_id ?? ""))
+  const [direction, setDirection] = useState<string>(loan?.direction ?? "lent")
+  const [date, setDate] = useState(pay ? todayISO() : (plan?.next_due_date ?? loan?.due_date ?? ""))
+  const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
+  const ask = useConfirm()
+  const target = endpoint(tab, row, pay)
+  async function remove() {
+    if (await ask({ title: plans ? "删除分期计划？" : "删除借贷记录？", destructive: true, confirmLabel: "删除" }))
+      await save(target, undefined, "DELETE", close)
+  }
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+    const data = new FormData(e.currentTarget)
+    const field = (key: string) => String(data.get(key) ?? "").trim()
+    try {
+      if ((pay || plans) && !date) throw Error("请选择日期")
+      if (pay && !account) throw Error("请选择收付账户")
+      const value = amount(field("amount"))
+      if (pay && row && value > row.remaining_cents) throw Error("金额超出剩余余额")
+      const note = field("note")
+      const body = pay
+        ? {
+            amount_cents: value,
+            [plans ? "from_account_id" : "account_id"]: Number(account),
+            occurred_on: date,
+            remark: note,
+          }
+        : plans
+          ? {
+              name: field("name"),
+              account_id: account ? Number(account) : null,
+              total_cents: value,
+              installment_cents: amount(field("installment")),
+              total_periods: Number(field("periods")),
+              due_day: Number(field("day") || date.slice(-2)),
+              next_due_date: date,
+              note,
+            }
+          : { counterparty: field("name"), direction, principal_cents: value, due_date: date, note }
+      setBusy(true)
+      if (!(await save(target, body, row && !pay ? "PUT" : "POST", close))) setBusy(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  const initial =
+    pay && row
+      ? Math.min(row.remaining_cents, plan?.installment_cents ?? row.remaining_cents)
+      : (plan?.total_cents ?? loan?.principal_cents)
+  return (
+    <ResponsiveModal title={pay ? "登记" + action : plans ? "分期计划" : "借贷记录"} onClose={close}>
+      <form className="grid gap-3" onSubmit={submit}>
+        {!pay && (
+          <Field label={plans ? "计划名称" : "对方姓名"}>
+            <Input required name="name" defaultValue={plan?.name ?? loan?.counterparty} />
+          </Field>
+        )}
+        {!pay && !plans && (
+          <Field label="方向">
+            <Select
+              value={direction}
+              onValueChange={setDirection}
+              options={[
+                { value: "lent", label: "借出" },
+                { value: "borrowed", label: "借入" },
+              ]}
+            />
+          </Field>
+        )}
+        <Field label={pay ? action + "金额" : plans ? "总额" : "本金"}>
+          <Input required name="amount" inputMode="decimal" defaultValue={initial != null ? decimal(initial) : ""} />
+        </Field>
+        {plans && !pay && (
+          <>
+            <Field label="每期金额">
+              <Input
+                required
+                name="installment"
+                inputMode="decimal"
+                defaultValue={plan ? decimal(plan.installment_cents) : ""}
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="总期数">
+                <Input required type="number" name="periods" min={1} defaultValue={plan?.total_periods} />
+              </Field>
+              <Field label="每月还款日">
+                <Input
+                  type="number"
+                  name="day"
+                  min={1}
+                  max={31}
+                  defaultValue={plan?.due_day}
+                  placeholder={date.slice(-2) || "随下次还款日"}
+                />
+              </Field>
+            </div>
+          </>
+        )}
+        {(pay || plans) && (
+          <Field label={pay ? "收付账户" : "关联账户"}>
+            <Select
+              value={account}
+              onValueChange={setAccount}
+              options={accounts.map((a) => ({ value: String(a.id), label: a.name }))}
+            />
+          </Field>
+        )}
+        <Field label={pay ? "业务日期" : plans ? "下次还款" : "到期日"}>
+          <DatePicker allowClear={!pay && !plans} value={date} onChange={setDate} />
+        </Field>
+        <Field label="备注" error={error}>
+          <Input name="note" defaultValue={pay ? "" : row?.note} />
+        </Field>
+        <div className="flex justify-end gap-2 pt-2">
+          {row && !pay && (
+            <Button disabled={busy} variant="danger" onClick={remove}>
+              删除
+            </Button>
+          )}
+          <Button disabled={busy} variant="primary" type="submit">
+            {pay ? action : "保存"}
+          </Button>
+        </div>
+      </form>
+    </ResponsiveModal>
+  )
+}

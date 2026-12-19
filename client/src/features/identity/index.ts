@@ -1,1 +1,1 @@
-export * from "./Page"
+export { Identity, Connection, LockScreen } from "./Page"

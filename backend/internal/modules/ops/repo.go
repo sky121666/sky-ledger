@@ -1,0 +1,74 @@
+package ops
+
+import (
+	"strings"
+
+	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/errs"
+	"sky-ledger/internal/platform/httpx"
+)
+
+func columns(q db.Query, t string) ([]string, error) {
+	rows, e := q.Query("select name from pragma_table_info(?) where name<>'api_key' order by cid", t)
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	var fields []string
+	for rows.Next() {
+		var s string
+		if e = rows.Scan(&s); e != nil {
+			return nil, e
+		}
+		fields = append(fields, s)
+	}
+	return fields, rows.Err()
+}
+
+func dump(q db.Query, t string) ([]httpx.Patch, error) {
+	fields, e := columns(q, t)
+	if e != nil {
+		return nil, e
+	}
+	rows, e := q.Query("select " + strings.Join(fields, ",") + " from " + t + " order by id")
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	out := []httpx.Patch{}
+	values := make([]any, len(fields))
+	dest := make([]any, len(fields))
+	for i := range values {
+		dest[i] = &values[i]
+	}
+	for rows.Next() {
+		if e = rows.Scan(dest...); e != nil {
+			return nil, e
+		}
+		r := httpx.Patch{}
+		for i, k := range fields {
+			v := values[i]
+			if strings.HasPrefix(k, "is_") || k == "needs_restock" {
+				v = v == int64(1)
+			}
+			if e = r.Set(k, v); e != nil {
+				return nil, e
+			}
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func checkBalances(q db.Query) error {
+	var bad bool
+	e := q.QueryRow(`select exists(select 1 from accounts a where (type in ('credit','loan') and balance_cents<0) or balance_cents!=initial_balance_cents+coalesce((select sum(delta_cents) from account_logs where account_id=a.id),0))
+ or exists(select 1 from transactions t join categories k on k.id=t.category_id where t.type<>k.type)`).Scan(&bad)
+	if e != nil {
+		return e
+	}
+	if bad {
+		return errs.Invalid()
+	}
+	return nil
+}

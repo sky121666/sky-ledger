@@ -1,0 +1,93 @@
+import { useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { cn } from "@/lib/utils"
+
+export function useSlidingPill(
+  containerRef: RefObject<HTMLElement | null>,
+  key: unknown,
+  selector = '[aria-pressed="true"], [aria-current="page"], [data-active="true"]',
+) {
+  const [rect, setRect] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  useLayoutEffect(() => {
+    const root = containerRef.current
+    if (!root) return
+    const measure = () => {
+      const target = root.querySelector<HTMLElement>(selector)
+      if (!target || target.offsetWidth === 0) {
+        setRect(null)
+        return
+      }
+      setRect({ x: target.offsetLeft, y: target.offsetTop, w: target.offsetWidth, h: target.offsetHeight })
+    }
+    measure()
+    const frame = requestAnimationFrame(measure)
+    if (typeof ResizeObserver === "undefined") return () => cancelAnimationFrame(frame)
+    const observer = new ResizeObserver(measure)
+    observer.observe(root)
+    const target = root.querySelector<HTMLElement>(selector)
+    if (target) observer.observe(target)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+    }
+  }, [containerRef, key, selector])
+  return rect
+}
+
+export function SlidingPill({
+  rect,
+  className = "sliding-pill",
+}: {
+  rect: { x: number; y: number; w: number; h: number } | null
+  className?: string
+}) {
+  if (!rect) return null
+  return (
+    <span
+      aria-hidden="true"
+      className={className}
+      style={{
+        width: `${rect.w}px`,
+        height: `${rect.h}px`,
+        transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`,
+      }}
+    />
+  )
+}
+
+export function SegmentedControl<T extends string>({
+  value,
+  onChange,
+  items,
+  counts,
+  className,
+}: {
+  value: T
+  onChange: (value: T) => void
+  items: Record<T, string>
+  counts?: Partial<Record<T, number>>
+  className?: string
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  const rect = useSlidingPill(ref, `${value}:${Object.keys(items).length}`, '[aria-pressed="true"]')
+  return (
+    <div ref={ref} className={cn("sky-nav-group flex-wrap", className)}>
+      <SlidingPill rect={rect} />
+      {(Object.entries(items) as Array<[T, string]>).map(([id, label]) => (
+        <button
+          type="button"
+          key={id}
+          aria-pressed={value === id}
+          onClick={() => onChange(id)}
+          className="sky-nav-item"
+        >
+          <span>{label}</span>
+          {typeof counts?.[id] === "number" && (
+            <span className="rounded-full bg-black/5 px-1.5 py-px text-[11px] font-semibold tabular-nums dark:bg-white/10">
+              {counts[id]}
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}

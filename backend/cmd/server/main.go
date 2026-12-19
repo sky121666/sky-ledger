@@ -2,15 +2,17 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"errors"
-	"github.com/gin-gonic/gin"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"os/signal"
 	"path"
+	"strings"
+	"syscall"
+	"time"
+
 	"sky-ledger/internal/modules/accounts"
 	"sky-ledger/internal/modules/ai"
 	"sky-ledger/internal/modules/analytics"
@@ -25,10 +27,10 @@ import (
 	"sky-ledger/internal/platform/auth"
 	"sky-ledger/internal/platform/config"
 	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
-	"strings"
-	"syscall"
-	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
 func cors(origins []string) gin.HandlerFunc {
@@ -53,7 +55,7 @@ func cors(origins []string) gin.HandlerFunc {
 			}
 		}
 		if !allowed {
-			httpx.Error(c, 403, "来源未授权")
+			httpx.WriteError(c, errs.Forbidden("来源未授权"))
 			return
 		}
 		c.Header("Vary", "Origin")
@@ -66,7 +68,8 @@ func cors(origins []string) gin.HandlerFunc {
 		}
 	}
 }
-func router(d *sql.DB, cfg config.Config) *gin.Engine {
+
+func router(d *db.DB, cfg config.Config) *gin.Engine {
 	gin.SetMode(cfg.Mode)
 	r := gin.New()
 	r.Use(cors(cfg.Origins))
@@ -80,12 +83,12 @@ func router(d *sql.DB, cfg config.Config) *gin.Engine {
 	r.NoRoute(func(c *gin.Context) {
 		p := c.Request.URL.Path
 		if strings.HasPrefix(p, "/api/") || c.Request.Method != "GET" {
-			httpx.Error(c, 404, "接口不存在")
+			httpx.WriteError(c, errs.NotFound("接口不存在"))
 			return
 		}
 		root, e := os.OpenRoot(cfg.Web)
 		if e != nil {
-			httpx.Error(c, 404, "静态资源不存在")
+			httpx.WriteError(c, errs.NotFound("静态资源不存在"))
 			return
 		}
 		defer root.Close()
@@ -95,7 +98,7 @@ func router(d *sql.DB, cfg config.Config) *gin.Engine {
 		}
 		f, e := root.Open(name)
 		if e != nil {
-			httpx.Error(c, 404, "资源不存在")
+			httpx.WriteError(c, errs.NotFound("资源不存在"))
 			return
 		}
 		defer f.Close()
@@ -104,6 +107,7 @@ func router(d *sql.DB, cfg config.Config) *gin.Engine {
 	})
 	return r
 }
+
 func main() {
 	cfg := config.Load()
 	d, e := db.Open(cfg.Path)

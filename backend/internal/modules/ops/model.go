@@ -1,0 +1,94 @@
+package ops
+
+import (
+	"encoding/json"
+	"strings"
+	"time"
+
+	"sky-ledger/internal/modules/identity"
+	"sky-ledger/internal/platform/errs"
+	"sky-ledger/internal/platform/httpx"
+)
+
+var tables = strings.Fields("preferences accounts categories tags transactions requests account_logs templates recurring budgets plans lendings records inventory_items batches providers")
+
+const format = "sky-ledger-v2"
+
+type dataSet map[string][]httpx.Patch
+type backup struct {
+	Format        string  `json:"format"`
+	SchemaVersion int64   `json:"schema_version"`
+	ExportedAt    string  `json:"exported_at"`
+	Data          dataSet `json:"data"`
+}
+
+type secret struct {
+	ID      int64  `json:"id"`
+	BaseURL string `json:"base_url"`
+	APIKey  string `json:"api_key"`
+}
+
+func validate(table string, r httpx.Patch, fields []string) error {
+	if len(r) != len(fields) {
+		return errs.Invalid()
+	}
+	for _, k := range fields {
+		if r[k] == nil {
+			return errs.Invalid()
+		}
+	}
+	var id int64
+	if r.Decode("id", &id) != nil || id <= 0 {
+		return errs.Invalid()
+	}
+	for _, k := range []string{"occurred_on", "opened_on", "expires_on", "next_due_date", "due_date", "created_at", "updated_at", "snoozed_until", "month"} {
+		if r[k] == nil {
+			continue
+		}
+		var s string
+		if r.Decode(k, &s) != nil {
+			return errs.Invalid()
+		}
+		if s == "" && httpx.In(k, "opened_on expires_on next_due_date due_date snoozed_until") {
+			continue
+		}
+		layout := time.DateOnly
+		if k == "month" {
+			layout = "2006-01"
+		} else if httpx.In(k, "created_at updated_at snoozed_until") {
+			layout = time.RFC3339
+		}
+		if _, e := httpx.Date(s, layout); e != nil {
+			return e
+		}
+	}
+	var body string
+	switch table {
+	case "preferences":
+		var p identity.Preferences
+		if r.Decode("body", &body) != nil || json.Unmarshal([]byte(body), &p) != nil {
+			return errs.Invalid()
+		}
+		return identity.Validate(p)
+	case "templates", "recurring", "requests":
+		k := "body"
+		if table == "requests" {
+			k = "response"
+		}
+		var m httpx.Patch
+		if r.Decode(k, &body) != nil || json.Unmarshal([]byte(body), &m) != nil || m == nil {
+			return errs.Invalid()
+		}
+	case "transactions":
+		var tags []string
+		if r.Decode("tags", &body) != nil || json.Unmarshal([]byte(body), &tags) != nil || tags == nil {
+			return errs.Invalid()
+		}
+	case "plans":
+		var day int
+		if r.Decode("due_day", &day) != nil || day < 1 || day > 31 {
+			return errs.Invalid()
+		}
+	}
+	return nil
+}

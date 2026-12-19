@@ -1,0 +1,134 @@
+package ledger
+
+import (
+	"encoding/csv"
+	"encoding/json"
+	"io"
+	"strconv"
+	"strings"
+
+	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/errs"
+	"sky-ledger/internal/platform/httpx"
+
+	"github.com/gin-gonic/gin"
+)
+
+func exportCSV(c *httpx.C) (any, error) {
+	q, args, e := filter(c)
+	if e != nil {
+		return nil, e
+	}
+	rows, e := db.Select[Transaction](c.Q, Select+q+Order, args...)
+	if e != nil {
+		return nil, e
+	}
+	var s strings.Builder
+	w := csv.NewWriter(&s)
+	if e = w.Write(strings.Fields("occurred_on type amount_cents account_id to_account_id category_id remark tags")); e != nil {
+		return nil, e
+	}
+	optional := func(v *int64) string {
+		if v == nil {
+			return ""
+		}
+		return strconv.FormatInt(*v, 10)
+	}
+	for _, r := range rows {
+		tags, e := json.Marshal(r.Tags)
+		if e != nil {
+			return nil, e
+		}
+		if e = w.Write([]string{r.OccurredOn, r.Type, optional(&r.AmountCents), optional(&r.AccountID), optional(r.ToAccountID), optional(r.CategoryID), r.Remark, string(tags)}); e != nil {
+			return nil, e
+		}
+	}
+	w.Flush()
+	if e = w.Error(); e != nil {
+		return nil, e
+	}
+	c.Header("Content-Disposition", "attachment; filename=sky-ledger.csv")
+	c.Data(200, "text/csv; charset=utf-8", []byte(s.String()))
+	return nil, nil
+}
+
+func importLine(c *httpx.C, keys, line []string, account int64) error {
+	if len(keys) != len(line) {
+		return errs.Invalid()
+	}
+	b := Input{AccountID: account}
+	for i, k := range keys {
+		v := line[i]
+		if v == "" {
+			continue
+		}
+		switch k {
+		case "type":
+			b.Type = v
+		case "remark":
+			b.Remark = v
+		case "occurred_on":
+			b.OccurredOn = v
+		case "tags":
+			if json.Unmarshal([]byte(v), &b.Tags) != nil {
+				return errs.Invalid()
+			}
+		case "amount_cents", "account_id", "category_id", "to_account_id":
+			n, e := httpx.Positive(v)
+			if e != nil {
+				return e
+			}
+			switch k {
+			case "amount_cents":
+				b.AmountCents = n
+			case "account_id":
+				b.AccountID = n
+			case "category_id":
+				b.CategoryID = &n
+			default:
+				b.ToAccountID = &n
+			}
+		}
+	}
+	_, e := write(c, 0, b)
+	return e
+}
+
+func importCSV(c *httpx.C) (any, error) {
+	b, e := httpx.Bind[csvRequest](c)
+	if e != nil {
+		return nil, e
+	}
+	reader := csv.NewReader(strings.NewReader(strings.TrimPrefix(b.CSVContent, "\ufeff")))
+	reader.FieldsPerRecord = -1
+	keys, e := reader.Read()
+	if e != nil {
+		return nil, errs.Invalid()
+	}
+	failures := []string{}
+	count := 0
+	for i := 2; ; i++ {
+		line, e := reader.Read()
+		if e == io.EOF {
+			break
+		}
+		if e != nil {
+			return nil, errs.Invalid()
+		}
+		if _, e = c.Q.Exec("savepoint line"); e != nil {
+			return nil, e
+		}
+		if e = importLine(c, keys, line, b.DefaultAccountID); e != nil {
+			if _, e = c.Q.Exec("rollback to line"); e != nil {
+				return nil, e
+			}
+			failures = append(failures, "无效行 "+strconv.Itoa(i))
+		} else {
+			count++
+		}
+		if _, e = c.Q.Exec("release line"); e != nil {
+			return nil, e
+		}
+	}
+	return gin.H{"errors": failures, "skipped": len(failures), "imported": count}, nil
+}
