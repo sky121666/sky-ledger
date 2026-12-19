@@ -1,0 +1,30 @@
+# Secrets & local state
+.env
+.env.local
+.env.*.local
+data/
+*.db
+*.db-shm
+*.db-wal
+.codex-go-cache/
+
+# Dependencies & builds
+node_modules/
+client/node_modules/
+client/dist/
+client/coverage/
+client/src-tauri/target/
+client/src-tauri/gen/
+backend/server
+backend/bin/
+backend/coverage.out
+dist/
+build/
+
+# OS & editor
+.DS_Store
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/
+tmp/

@@ -1,0 +1,185 @@
+# Personal Ledger V2 API Contract (`/api/v1`)
+
+> 唯一事实源：Backend (Go)、Client (React 5 端) 与 Native Widgets (iOS SwiftUI / Android Kotlin) 必须严格对齐以下字段与类型。
+
+## 通用约定
+- **金额**：一律使用整数分 `int64`（字段名以 `_cents` 结尾），严禁浮点存储或运算。例如 `¥12.34` = `1234`。
+- **日期/时间**：业务日期 `YYYY-MM-DD`，月份 `YYYY-MM`，年份 `YYYY`，创建/更新时间戳 RFC3339 (`2026-12-19T06:00:00Z`)。
+- **错误响应**：HTTP 4xx/5xx，JSON `{ "error": { "code": string, "message": string } }`。
+- **认证**：双模支持——同源 Web 使用 `HttpOnly; SameSite=Lax` Cookie `ledger_session`；Tauri/Capacitor/API 客户端使用 `Authorization: Bearer <token>`。`POST /auth/init` 与 `POST /auth/login` 同时写入 Cookie 并在 JSON 返回 `{ "token": string, "user": UserProfile }`。
+- **幂等**：`POST /api/v1/transactions` 支持可选请求头 `Idempotency-Key`（同 key 重复提交返回原已创建交易且不重复扣款）。
+
+## 1. Health & Auth
+### `GET /api/v1/health` (public)
+```json
+{ "status": "ok", "version": "2.0.0", "schema_version": 1, "initialized": false }
+```
+
+### `GET /api/v1/auth/status` (public)
+```json
+{ "initialized": true, "authenticated": false, "user": null }
+```
+
+### `POST /api/v1/auth/init` (public, only when `!initialized`)
+Request: `{ "username": "Sky", "password": "string (>=6 chars)" }`
+Response `201`: `{ "token": "...", "user": { "id": 1, "username": "Sky", "display_name": "Sky", "created_at": "..." } }`
+初始化时事务内预置纯 Lucide 图标名的常用收支分类（如 `utensils`、`car`、`shopping-bag`、`home`、`stethoscope`、`gamepad-2`、`graduation-cap`、`coffee`、`briefcase`、`gift`、`trending-up`）与默认偏好。
+
+### `POST /api/v1/auth/login` (public)
+Request: `{ "username": "Sky", "password": "..." }`
+Response `200`: `{ "token": "...", "user": UserProfile }`
+
+### `POST /api/v1/auth/logout` (public/auth)
+Response `200`: `{ "ok": true }`
+
+### `GET /api/v1/auth/profile` / `PUT /api/v1/auth/profile`
+PUT Request: `{ "display_name": "Sky" }`
+Response `200`: `UserProfile`
+
+### `POST /api/v1/auth/password`
+Request: `{ "current_password": "...", "new_password": "..." }`
+Response `200`: `{ "ok": true }`
+
+### `GET /api/v1/auth/preferences` / `PUT /api/v1/auth/preferences`
+```json
+{
+  "theme": "stone",
+  "color_mode": "light",
+  "accent": "emerald",
+  "brand_mode": "both",
+  "brand_title": "个人账本",
+  "nav_mode": "top",
+  "hide_amounts": false,
+  "bento_widgets": ["monthly_flow", "budget", "spending", "recent", "net_worth", "accounts"]
+}
+```
+枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`nav_mode` ∈ `top|rail`；`brand_title` 长度 1..24 字符。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`。
+
+## 2. Widgets Bundle (5 端首页 + 双端桌面小组件唯一快照)
+### `GET /api/v1/widgets/bundle?month=YYYY-MM`
+```json
+{
+  "month": "2026-12",
+  "updated_at": "2026-12-19T07:00:00Z",
+  "today_expense_cents": 3600,
+  "month_income_cents": 2052850,
+  "month_expense_cents": 703200,
+  "month_balance_cents": 1349650,
+  "tx_count": 30,
+  "savings_rate_bps": 6575,
+  "budget": {
+    "monthly_limit_cents": 1000000,
+    "spent_cents": 703200,
+    "remaining_cents": 296800,
+    "usage_percent": 70,
+    "month_progress_percent": 61,
+    "days_remaining": 13,
+    "daily_available_cents": 22831,
+    "status": "normal"
+  },
+  "sparkline_7d": [
+    { "date": "2026-12-13", "expense_cents": 12000, "income_cents": 0 }
+  ],
+  "top_categories": [
+    { "category_id": 1, "name": "居住", "icon": "home", "amount_cents": 408640, "percent": 58.1 }
+  ],
+  "recent_transactions": [
+    { "id": 1, "type": "expense", "amount_cents": 3600, "occurred_on": "2026-12-19", "remark": "小区停车费", "category_name": "交通", "category_icon": "car", "account_name": "现金" }
+  ],
+  "net_worth": {
+    "total_assets_cents": 6382580,
+    "total_liabilities_cents": 40080,
+    "net_assets_cents": 6342500
+  },
+  "accounts_preview": [
+    { "id": 1, "name": "现金", "type": "cash", "icon": "banknote", "balance_cents": 41820, "is_liability": false }
+  ],
+  "alerts": {
+    "expiring_soon_count": 2,
+    "expired_count": 0,
+    "restock_count": 1,
+    "upcoming_bills_count": 1,
+    "upcoming_bills_cents": 150000
+  }
+}
+```
+注：`budget.status` ∈ `unset|normal|near|over`（`>=85%` 为 `near`，`>100%` 为 `over`）；`savings_rate_bps` 为万分比（如 `65.75%` = `6575`）；`monthly_limit_cents == 0` 时 `status: "unset"`。
+
+## 3. Accounts & Net Worth
+- `Account` 类型枚举：`cash | bank | credit | wallet | investment | loan | other`。负债账户：`credit | loan`（余额 `balance_cents >= 0` 表示欠款，净值计算时计入 `total_liabilities_cents` 并相减！）。
+- `GET /api/v1/accounts?include_archived=false` -> `{ "items": Account[], "net_worth": NetWorthSummary }`
+- `POST /api/v1/accounts` -> `{ "name", "type", "icon", "initial_balance_cents", "credit_limit_cents", "note" }` -> `201 Account`
+- `PUT /api/v1/accounts/:id` -> `{ "name", "type", "icon", "credit_limit_cents", "note", "is_archived", "sort_order" }` -> `200 Account`
+- `DELETE /api/v1/accounts/:id` -> 若存在交易记录则返回 `409 Conflict`（引导归档）；否则 `200 { "ok": true }`
+- `POST /api/v1/accounts/:id/adjust` -> `{ "target_balance_cents", "occurred_on", "remark" }` -> 事务内写入差额 `adjustment` 流水并返回最新 `Account`
+- `GET /api/v1/accounts/logs?account_id=&page=1&page_size=20` -> `{ "items": AccountLog[], "total": int64, "page": int, "page_size": int }`
+  - `AccountLog`: `{ "id", "account_id", "account_name", "transaction_id", "type", "delta_cents", "balance_after_cents", "occurred_on", "remark", "category_name", "category_icon", "created_at" }`
+  - **关键不变量**：严格按 **`occurred_on DESC, id DESC`** 返回，且 `balance_after_cents` 按业务发生序 **`occurred_on ASC, id ASC`** 实时计算或重算（彻底消除补录旧账导致的物理现金负数假象！）；`delta_cents` 对资产账户为入正出负，对负债账户展示欠款变化（还款为负即欠款减少）。
+- `GET /api/v1/net-worth` -> `{ "total_assets_cents", "total_liabilities_cents", "net_assets_cents", "lending_receivable_cents", "lending_payable_cents", "by_type": [{ "type", "balance_cents", "is_liability" }] }`
+
+## 4. Catalog (Categories & Tags)
+- `GET /api/v1/categories?type=expense|income` -> `{ "items": Category[] }` (`{ id, name, type, icon, sort_order, is_default }`)
+- `POST /api/v1/categories` -> `{ name, type, icon, sort_order? }` -> `201 Category`
+- `PUT /api/v1/categories/:id` -> `{ name, icon, sort_order }` -> `200 Category`
+- `DELETE /api/v1/categories/:id` -> `200 { "ok": true }`（有关联交易时返回 `409`）
+- `GET /api/v1/tags` -> `{ "items": Tag[] }` (`{ id, name }`)
+- `POST /api/v1/tags` / `PUT /api/v1/tags/:id` / `DELETE /api/v1/tags/:id`
+
+## 5. Ledger (Transactions, Templates, Recurring, CSV)
+- `Transaction.type` ∈ `expense | income | transfer`
+- `GET /api/v1/transactions?month=&start=&end=&type=&account_id=&category_id=&tag=&q=&page=1&page_size=30` -> `{ "items": Transaction[], "total": int64, "income_cents": int64, "expense_cents": int64, "page": int, "page_size": int }`
+- `Transaction`: `{ id, type, amount_cents, account_id, account_name, to_account_id, to_account_name, category_id, category_name, category_icon, tags: string[], occurred_on, remark, created_at, updated_at }`
+- `POST /api/v1/transactions` -> `{ type, amount_cents, account_id, to_account_id?, category_id?, tags?, occurred_on, remark? }`（支持 `Idempotency-Key`）-> `201 Transaction`
+- `PUT /api/v1/transactions/:id` -> 事务内回滚原账目影响并重算新账目影响 -> `200 Transaction`
+- `DELETE /api/v1/transactions/:id` -> 事务内回滚账户余额并写 `account_logs` -> `200 { "ok": true }`
+- `POST /api/v1/transactions/batch-delete` -> `{ "ids": int64[] }` -> `200 { "deleted": int }`
+- `POST /api/v1/transactions/import/csv` -> `{ "csv_content": string, "default_account_id": int64 }` -> `200 { "imported": int, "skipped": int, "errors": string[] }`
+- `GET /api/v1/transactions/export/csv?start=&end=` -> `text/csv` attachment
+- `GET|POST /api/v1/templates`, `POST /api/v1/templates/:id/apply`, `DELETE /api/v1/templates/:id`
+- `GET|POST /api/v1/recurring`, `POST /api/v1/recurring/:id/execute`, `DELETE /api/v1/recurring/:id`
+
+## 6. Budgets
+- `GET /api/v1/budgets?month=YYYY-MM` -> `{ "month", "monthly": { "id", "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "month_progress_percent", "days_remaining", "daily_available_cents", "status" }, "categories": [{ "id", "category_id", "category_name", "category_icon", "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "status" }] }`
+- `PUT /api/v1/budgets/monthly` -> `{ "month": "YYYY-MM", "limit_cents": int64 }`
+- `PUT /api/v1/budgets/categories` -> `{ "month": "YYYY-MM", "category_id": int64, "limit_cents": int64 }`
+- `DELETE /api/v1/budgets/:id` -> `200 { "ok": true }`
+
+## 7. Liabilities & Lendings (二合一精简版)
+- `GET /api/v1/liabilities/overview` -> `{ "active_plans_count", "total_remaining_debt_cents", "monthly_due_cents", "receivable_cents", "payable_cents" }`
+- `GET|POST /api/v1/liabilities/plans` -> 分期计划与还款提醒 (`{ id, name, account_id, account_name, total_cents, remaining_cents, installment_cents, total_periods, paid_periods, due_day, next_due_date, status, note }`)
+- `PUT|DELETE /api/v1/liabilities/plans/:id`
+- `POST /api/v1/liabilities/plans/:id/pay` -> `{ "amount_cents", "from_account_id", "occurred_on", "remark" }`（事务内扣减付款账户、增加期数/扣减待还，并可写入支出或转账流水）
+- `GET|POST /api/v1/liabilities/lendings` -> `{ id, direction: "lent"|"borrowed", counterparty, principal_cents, remaining_cents, due_date, status: "open"|"settled", note, records: LendingRecord[] }`
+- `PUT|DELETE /api/v1/liabilities/lendings/:id`
+- `POST /api/v1/liabilities/lendings/:id/repay` -> `{ "amount_cents", "account_id", "occurred_on", "remark" }`
+
+## 8. Analytics
+- `GET /api/v1/analytics/overview?period=month|year&value=YYYY-MM|YYYY` -> `{ "period", "value", "income_cents", "expense_cents", "balance_cents", "savings_rate_bps", "tx_count", "prev_income_cents", "prev_expense_cents" }`
+- `GET /api/v1/analytics/categories?period=month|year&value=...&type=expense|income` -> `{ "total_cents", "items": [{ "category_id", "name", "icon", "amount_cents", "percent", "tx_count" }] }`
+- `GET /api/v1/analytics/trend?period=month|year&value=...` -> `{ "items": [{ "label": "2026-12-01" | "2026-01", "income_cents", "expense_cents", "balance_cents" }] }`
+
+## 9. Inventory (7 天临期边界 + 药箱 + 待买清单 + 条码)
+- 批次状态由服务端按业务日 `today` 实时计算：`status` ∈ `expired` (`expires_on < today`) | `expiring_soon` (`0 <= days <= 7`) | `future` (`days > 7`) | `no_expiry` (`expires_on == ""`)。
+- `GET /api/v1/inventory?tab=all|medicine|expiring|restock&q=` -> `{ "items": InventoryItem[], "counts": { "all", "medicine", "expiring", "expired", "restock" } }`
+- `InventoryItem`: `{ id, name, category, is_medicine, barcode, unit, needs_restock, snoozed_until, note, total_quantity, earliest_expiry, urgency_status, batches: InventoryBatch[] }`
+- `InventoryBatch`: `{ id, item_id, quantity, unit, opened_on, expires_on, days_until_expiry, status, location, note }`
+- `POST /api/v1/inventory/items` -> `{ name, category, is_medicine, barcode?, unit?, needs_restock?, note?, initial_batch?: { quantity, opened_on?, expires_on?, location?, note? } }`
+- `PUT|DELETE /api/v1/inventory/items/:id`
+- `POST /api/v1/inventory/items/:id/restock` -> `{ quantity, unit?, opened_on?, expires_on?, location?, note? }`（同一事务新增批次 + 将 `needs_restock = false`！）
+- `PATCH /api/v1/inventory/batches/:id` -> `{ quantity?, opened_on?, expires_on?, location?, note? }`（支持数量步进，归零可选自动标记待买）
+- `DELETE /api/v1/inventory/batches/:id`
+- `POST /api/v1/inventory/items/:id/snooze` -> `{ "hours": 24 }`（将 `snoozed_until` 设为当前时间 + 24h）
+
+## 10. AI Quick Entry (支持外部 OpenAI 兼容 API + 本地智能中文兜底)
+- `GET /api/v1/ai/providers` -> `{ "items": AIProvider[] }`（绝不回传明文 `api_key`，仅返回 `has_api_key: bool`、`api_key_preview: "sk-***1234"`）
+- `POST /api/v1/ai/providers` -> `{ name, base_url, model, api_key, is_default }`
+- `PUT /api/v1/ai/providers/:id`（`api_key` 为空字符串表示保留原密钥）
+- `DELETE /api/v1/ai/providers/:id`
+- `POST /api/v1/ai/providers/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`
+- `POST /api/v1/ai/quick-entry` -> `{ "text": string, "image_base64"?: string, "mime_type"?: string }`
+  - Response `200`: `{ "source": "ai"|"local", "draft": { "type": "expense"|"income"|"transfer", "amount_cents": int64, "occurred_on": "YYYY-MM-DD", "remark": string, "suggested_category_id": int64|null, "suggested_category_name": string, "suggested_account_id": int64|null, "confidence": float64 } }`
+  - 无外部 Provider 或外部请求失败时，自动降级至本地中文正则解析引擎（识别金额、收/支动词、昨天/前天/日期、餐饮/交通/购物等常见关键词），确保开箱即用且不报错丢输入！
+
+## 11. Backup & Restore
+- `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "personal-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... } }`）
+- `POST /api/v1/backup/restore` -> 接收导出 JSON，校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码或明确按需处理），返回各表导入计数。

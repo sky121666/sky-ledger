@@ -1,0 +1,30 @@
+FROM node:26.15.0-alpine3.25 AS client
+WORKDIR /build/client
+RUN npm install -g pnpm@12.29.0
+COPY client/package.json client/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
+COPY client/index.html client/tsconfig*.json client/vite.config.ts ./
+COPY client/src ./src
+RUN pnpm build
+
+FROM golang:1.27.5-alpine3.25 AS backend
+WORKDIR /build/backend
+COPY backend/go.mod backend/go.sum ./
+RUN go mod download
+COPY backend/cmd ./cmd
+COPY backend/internal ./internal
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /build/server ./cmd/server
+
+FROM alpine:3.25.0
+RUN apk add --no-cache ca-certificates tzdata su-exec \
+    && addgroup -g 10001 ledger && adduser -D -H -u 10001 -G ledger ledger
+WORKDIR /app
+COPY --from=client /build/client/dist /app/web
+COPY --from=backend /build/server /app/server
+COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+ENV LEDGER_PORT=8080 LEDGER_DB_PATH=/data/ledger.db LEDGER_WEB_DIST=/app/web TZ=Asia/Shanghai
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -q -O /dev/null "http://127.0.0.1:${LEDGER_PORT}/api/v1/health" || exit 1
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+CMD ["/app/server"]
