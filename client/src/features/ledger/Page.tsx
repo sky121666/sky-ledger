@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { FileSpreadsheet, MoreHorizontal, Plus, Repeat, StickyNote } from "lucide-react"
+import { FileSpreadsheet, MoreHorizontal, Repeat, StickyNote } from "lucide-react"
 import { BentoCard, MoneyText, PageTopBar, Pager } from "@/components/bento"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, RowSkeletonList, useConfirm, useDebouncedValue, useDelayedFlag } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
@@ -87,10 +87,6 @@ export function Ledger() {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button variant="primary" size="sm" onClick={() => quick()}>
-          <Plus size={15} />
-          <span>记一笔</span>
-        </Button>
       </PageTopBar>
 
       <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchDelete={() => void handleBatchDelete()} />
@@ -119,7 +115,7 @@ export function Ledger() {
                   </span>
                 </div>
                 {group.items.map((t) => (
-                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} hideDate onToggle={toggleId} onEdit={setEditing} />
+                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectedIds.length > 0} hideDate onToggle={toggleId} onEdit={setEditing} />
                 ))}
               </div>
             ))}

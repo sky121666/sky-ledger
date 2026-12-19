@@ -39,16 +39,16 @@ export function MoneyText({ value, big = false, signed = false, className }: { v
       {hidden ? "****" : !valid ? "—" : (
         <>
           {value < 0 ? "−" : signed && value > 0 ? "+" : ""}
-          <span className="mr-[0.06em] text-[0.68em] font-medium opacity-65">¥</span>
           {big ? (
             <>
+              <span className="mr-[0.05em] text-[0.76em] font-semibold opacity-80">¥</span>
               <RollingPart text={intPart} offset={0} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
-              <span className="text-[0.76em] font-semibold opacity-72">
+              <span className="text-[0.84em] font-semibold opacity-88">
                 .<RollingPart text={decPart} offset={intPart.length + 1} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
               </span>
             </>
           ) : (
-            <>{intPart}<span className="text-[0.88em] opacity-80">.{decPart}</span></>
+            <>¥{intPart}.{decPart}</>
           )}
         </>
       )}

@@ -67,14 +67,14 @@ export function Inventory() {
           dotColor="var(--ink)"
           active={tab === "all"}
           onClick={() => setTab("all")}
-          className={cn("border shadow-[var(--shadow-card)]", tab === "all" ? "border-[var(--accent)]" : "border-[var(--edge)] bg-[var(--card)]")}
+          className={cn("border bg-[var(--card)] shadow-[var(--shadow-card)]", tab === "all" ? "border-[var(--ink)]/35 ring-1 ring-[var(--ink)]/15" : "border-[var(--edge)]")}
         />
         <StatTile
           label="家庭药箱"
           value={counts?.medicine ?? "—"}
           active={tab === "medicine"}
           onClick={() => setTab("medicine")}
-          className={cn("border shadow-[var(--shadow-card)]", tab === "medicine" ? "border-[var(--accent)]" : "border-[var(--edge)] bg-[var(--card)]")}
+          className={cn("border bg-[var(--card)] shadow-[var(--shadow-card)]", tab === "medicine" ? "border-[var(--ink)]/35 ring-1 ring-[var(--ink)]/15" : "border-[var(--edge)]")}
         />
         <StatTile
           label="临期与过期"
@@ -82,7 +82,7 @@ export function Inventory() {
           dotColor="var(--warn)"
           active={tab === "expiring"}
           onClick={() => setTab("expiring")}
-          className={cn("border shadow-[var(--shadow-card)]", tab === "expiring" ? "border-[var(--accent)]" : "border-[var(--edge)] bg-[var(--card)]")}
+          className={cn("border bg-[var(--card)] shadow-[var(--shadow-card)]", tab === "expiring" ? "border-[var(--ink)]/35 ring-1 ring-[var(--ink)]/15" : "border-[var(--edge)]")}
         />
         <StatTile
           label="待买清单"
@@ -90,7 +90,7 @@ export function Inventory() {
           dotColor="var(--accent)"
           active={tab === "restock"}
           onClick={() => setTab("restock")}
-          className={cn("border shadow-[var(--shadow-card)]", tab === "restock" ? "border-[var(--accent)]" : "border-[var(--edge)] bg-[var(--card)]")}
+          className={cn("border bg-[var(--card)] shadow-[var(--shadow-card)]", tab === "restock" ? "border-[var(--ink)]/35 ring-1 ring-[var(--ink)]/15" : "border-[var(--edge)]")}
         />
       </div>
       <BentoGrid className={cn("transition-opacity duration-150", dimGrid && "opacity-70")}>

@@ -8,6 +8,7 @@ import {
   MoneyText,
   RankList,
   SmoothAreaChart,
+  StatTile,
 } from "@/components/bento"
 import type { TrendPoint, WidgetsBundle } from "@/types/api"
 
@@ -61,8 +62,9 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
 export function BudgetCard({ data }: { data: WidgetsBundle }) {
   const budget = data.budget
   if (!budget) return null
+  const limit = budget.limit_cents ?? budget.monthly_limit_cents ?? 0
   return (
-    <div className="flex flex-1 flex-col justify-between gap-4">
+    <div className="flex flex-1 flex-col justify-between gap-5">
       <BudgetTrack data={budget} progress={budget.month_progress_percent} />
       {budget.status === "unset" ? (
         <Link
@@ -72,12 +74,9 @@ export function BudgetCard({ data }: { data: WidgetsBundle }) {
           设置月度预算
         </Link>
       ) : (
-        <div className="flex items-center justify-between gap-2 border-t border-[var(--edge)] pt-3 text-[12.5px]">
-          <span className="flex items-center gap-1.5 text-[var(--muted)]">
-            <span>日均可用</span>
-            <MoneyText value={budget.daily_available_cents} className="text-[13.5px] text-[var(--ink)]" />
-          </span>
-          <span className="font-medium tabular-nums text-[var(--muted)]">剩 {budget.days_remaining} 天</span>
+        <div className="grid grid-cols-2 gap-2.5">
+          <StatTile label="日均可用" value={<MoneyText value={budget.daily_available_cents} />} hint={`剩 ${budget.days_remaining} 天`} />
+          <StatTile label="已用 / 总额" value={<MoneyText value={budget.spent_cents} />} hint={<>共 <MoneyText value={limit} /></>} />
         </div>
       )}
     </div>
@@ -89,7 +88,7 @@ export function SpendingCard({ data }: { data: WidgetsBundle }) {
   return (
     <RankList
       rows={data.top_categories}
-      limit={4}
+      limit={5}
       onSelectRow={(r) => {
         const qs = new URLSearchParams({ month: data.month, type: "expense" })
         if (r.category_id) qs.set("category_id", String(r.category_id))

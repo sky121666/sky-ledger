@@ -7,12 +7,14 @@ import type { Transaction } from "@/types/api"
 export function LedgerRow({
   item: t,
   checked,
+  selectionMode = false,
   hideDate = false,
   onToggle,
   onEdit,
 }: {
   item: Transaction
   checked: boolean
+  selectionMode?: boolean
   hideDate?: boolean
   onToggle: (id: number) => void
   onEdit: (item: Transaction) => void
@@ -21,13 +23,19 @@ export function LedgerRow({
   const isIncome = t.type === "income"
   const amount = isTransfer ? t.amount_cents : isIncome ? t.amount_cents : -t.amount_cents
   const accountText = isTransfer ? `${t.account_name} → ${t.to_account_name}` : t.account_name
+  const showBox = checked || selectionMode
 
   return (
     <CleanRow
       className="group"
       onClick={() => onEdit(t)}
       icon={
-        <div className="flex items-center gap-2.5">
+        <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
+          <EntityIcon
+            name={t.category_icon || (isTransfer ? "transfer" : "tag")}
+            size="sm"
+            className={cn("transition-opacity duration-150", showBox ? "opacity-0" : "group-hover:opacity-0")}
+          />
           <button
             type="button"
             role="checkbox"
@@ -38,15 +46,16 @@ export function LedgerRow({
               onToggle(t.id)
             }}
             className={cn(
-              "inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors",
+              "absolute inset-0 m-auto inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-md border transition-opacity duration-150",
               checked
-                ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on)]"
-                : "border-[var(--edge-strong)] bg-[var(--card)] hover:border-[var(--accent)]",
+                ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on)] opacity-100"
+                : showBox
+                  ? "border-[var(--edge-strong)] bg-[var(--card)] opacity-100 hover:border-[var(--accent)]"
+                  : "border-[var(--edge-strong)] bg-[var(--card)] opacity-0 hover:border-[var(--accent)] group-hover:opacity-100 focus-visible:opacity-100",
             )}
           >
             {checked && <Check size={12} strokeWidth={2.5} />}
           </button>
-          <EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />
         </div>
       }
       title={t.remark || t.category_name || accountText}

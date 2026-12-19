@@ -55,7 +55,7 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
         </div>
       )}
       <div className="mt-auto flex flex-wrap gap-2 pt-4">
-        <Button variant="primary" size="sm" onClick={() => open({ mode: "补货", item })}>
+        <Button variant="secondary" size="sm" onClick={() => open({ mode: "补货", item })}>
           补货
         </Button>
         {showSnooze && (

@@ -159,55 +159,37 @@ export function Navigation({
 
         {isMobile && typeof document !== "undefined" ? createPortal(navEl, document.body) : navEl}
 
-        <div className="flex flex-wrap items-center gap-1">
-          <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}>
-            <Button
-              variant="icon"
-              size="icon"
-              aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}
-              onClick={() => update({ hide_amounts: !prefs.hide_amounts })}
-            >
-              {prefs.hide_amounts ? <EyeOff size={17} /> : <Eye size={17} />}
-            </Button>
-          </Tip>
-          <Tip label="切换明暗">
-            <Button
-              variant="icon"
-              size="icon"
-              aria-label="切换明暗"
-              onClick={() => update({ color_mode: dark ? "light" : "dark" })}
-            >
-              {dark ? <Sun size={17} /> : <Moon size={17} />}
-            </Button>
-          </Tip>
-          {onOpenCommand && (
-            <Tip label="搜索与命令面板" shortcut="⌘K">
-              <Button
-                variant="icon"
-                size="icon"
-                aria-label="搜索与命令面板"
-                onClick={onOpenCommand}
-                className="sky-desktop-only"
-              >
-                <Search size={17} />
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-0.5 rounded-full border border-[var(--edge)] bg-[var(--slot)]/65 p-0.5">
+            <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}>
+              <Button variant="icon" size="icon-sm" className="h-8 w-8 max-md:h-9 max-md:w-9" aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} onClick={() => update({ hide_amounts: !prefs.hide_amounts })}>
+                {prefs.hide_amounts ? <EyeOff size={16} /> : <Eye size={16} />}
               </Button>
             </Tip>
-          )}
-          <Tip label="设置与外观">
-            <Link
-              to="/settings"
-              aria-label="设置与外观"
-              className={cn(
-                buttonVariants({ variant: "icon", size: "icon" }),
-                "sky-desktop-only no-underline",
-                pathname === "/settings" && "bg-[var(--slot)] text-[var(--ink)]",
-              )}
-            >
-              <Settings size={17} />
-            </Link>
-          </Tip>
+            <Tip label="切换明暗">
+              <Button variant="icon" size="icon-sm" className="h-8 w-8 max-md:h-9 max-md:w-9" aria-label="切换明暗" onClick={() => update({ color_mode: dark ? "light" : "dark" })}>
+                {dark ? <Sun size={16} /> : <Moon size={16} />}
+              </Button>
+            </Tip>
+            {onOpenCommand && (
+              <Tip label="搜索与命令面板" shortcut="⌘K">
+                <Button variant="icon" size="icon-sm" className="sky-desktop-only h-8 w-8" aria-label="搜索与命令面板" onClick={onOpenCommand}>
+                  <Search size={16} />
+                </Button>
+              </Tip>
+            )}
+            <Tip label="设置与外观">
+              <Link
+                to="/settings"
+                aria-label="设置与外观"
+                className={cn(buttonVariants({ variant: "icon", size: "icon-sm" }), "sky-desktop-only h-8 w-8 no-underline", pathname === "/settings" && "bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-key)]")}
+              >
+                <Settings size={16} />
+              </Link>
+            </Tip>
+          </div>
           <Tip label="快速记一笔" shortcut="N">
-            <Button variant="primary" size="md" onClick={() => quick()} className="sky-desktop-only ml-1">
+            <Button variant="primary" size="md" onClick={() => quick()} className="sky-desktop-only">
               <Plus size={16} /><span>记一笔</span>
             </Button>
           </Tip>

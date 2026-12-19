@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
+import { todayISO } from "@/core"
 import type { AnalyticsOverview, TrendPoint } from "@/types/api"
 import { BentoCard, MoneyText, RoundedBarChart, SmoothAreaChart } from "@/components/bento"
 import { SegmentedControl } from "@/components/ui"
@@ -18,6 +19,14 @@ export function TrendBentoCard({
   const [mode, setMode] = useState<ChartMode>("curve")
   const [metric, setMetric] = useState<AnalyticsFlowType>("expense")
   const [hovered, setHovered] = useState<TrendPoint | null>(null)
+  const displayRows = useMemo(() => {
+    const today = todayISO()
+    if (overview?.period === "month" && overview.value === today.slice(0, 7)) {
+      const upToToday = rows.filter((r) => (r.label || r.date || "") <= today)
+      return upToToday.length >= 2 ? upToToday : rows.slice(0, 2)
+    }
+    return rows
+  }, [rows, overview?.period, overview?.value])
 
   const activeValue = hovered
     ? metric === "income"
@@ -26,7 +35,7 @@ export function TrendBentoCard({
     : metric === "income"
       ? overview?.income_cents
       : overview?.expense_cents
-  const activeColor = metric === "income" ? "var(--accent)" : "var(--ink)"
+  const activeColor = "var(--accent)"
 
   return (
     <BentoCard
@@ -65,7 +74,7 @@ export function TrendBentoCard({
             </div>
           </div>
           <SmoothAreaChart
-            rows={rows}
+            rows={displayRows}
             field={metric === "income" ? "income_cents" : "expense_cents"}
             height={340}
             color={activeColor}
@@ -89,7 +98,7 @@ export function TrendBentoCard({
               </span>
             </div>
           </div>
-          <RoundedBarChart rows={rows} height={340} onHoverPoint={setHovered} />
+          <RoundedBarChart rows={displayRows} height={340} onHoverPoint={setHovered} />
         </div>
       )}
     </BentoCard>

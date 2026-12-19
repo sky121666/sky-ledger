@@ -79,7 +79,7 @@ export function LendingGrid({ open }: { open: OpenEditor }) {
           {settled ? (
             <Badge tone="accent">已结清</Badge>
           ) : (
-            <Button variant="primary" size="sm" onClick={() => open(row, true)}>
+            <Button variant="secondary" size="sm" onClick={() => open(row, true)}>
               {lent ? "收款" : "还款"}
             </Button>
           )}

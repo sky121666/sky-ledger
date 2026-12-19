@@ -26,29 +26,33 @@ export function QuickDateRow({
   const today = todayISO()
   const yesterday = yesterdayISO()
   return (
-    <div className="grid gap-2">
-      <div className="grid grid-cols-[152px_1fr] gap-2.5 max-sm:grid-cols-1">
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="w-[138px] shrink-0">
         <DatePicker value={value} onChange={onChange} ariaLabel="业务日期" />
-        <Input value={remark} onChange={(e) => onRemarkChange(e.target.value)} placeholder="备注（选填）" aria-label="备注" />
       </div>
-      <div className="flex items-center gap-1.5">
-        {([["今天", today], ["昨天", yesterday]] as const).map(([label, iso]) => (
-          <button
-            key={label}
-            type="button"
-            aria-pressed={value === iso}
-            onClick={() => onChange(iso)}
-            className={cn(
-              "h-6 cursor-pointer rounded-full px-2.5 text-[11.5px] font-medium transition-colors",
-              value === iso
-                ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                : "bg-[var(--slot)] text-[var(--muted)] hover:text-[var(--ink)]",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {([["今天", today], ["昨天", yesterday]] as const).map(([label, iso]) => (
+        <button
+          key={label}
+          type="button"
+          aria-pressed={value === iso}
+          onClick={() => onChange(iso)}
+          className={cn(
+            "h-9 shrink-0 cursor-pointer rounded-xl px-2.5 text-[12px] font-medium transition-colors",
+            value === iso
+              ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+              : "bg-[var(--slot)] text-[var(--muted)] hover:text-[var(--ink)]",
+          )}
+        >
+          {label}
+        </button>
+      ))}
+      <Input
+        value={remark}
+        onChange={(e) => onRemarkChange(e.target.value)}
+        placeholder="备注（选填）"
+        aria-label="备注"
+        className="h-9 min-w-[140px] flex-1 text-[13.5px]"
+      />
     </div>
   )
 }
@@ -120,7 +124,7 @@ export function TagChipPicker({
     onChange(selected.includes(name) ? selected.filter((t) => t !== name) : [...selected, name])
   }
 
-  const suggestions = existingTags.filter((t) => !selected.includes(t.name)).slice(0, 8)
+  const suggestions = existingTags.filter((t) => !selected.includes(t.name)).slice(0, 5)
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -147,7 +151,7 @@ export function TagChipPicker({
           #{tag.name}
         </Button>
       ))}
-      <div className="flex min-w-[120px] flex-1 items-center gap-1">
+      <div className="flex flex-none items-center gap-1">
         <Input
           value={draft}
           onChange={(e) => {
@@ -164,9 +168,9 @@ export function TagChipPicker({
           onBlur={() => {
             if (draft.trim()) addDraft(draft)
           }}
-          placeholder="添加标签"
+          placeholder="+ 标签"
           aria-label="标签"
-          className="h-7 rounded-full px-2.5 text-[12px]"
+          className="h-7 w-24 rounded-full px-2.5 text-[12px]"
         />
         {draft.trim() && (
           <Button

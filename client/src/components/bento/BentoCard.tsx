@@ -97,17 +97,17 @@ export function CleanRow({
       type={onClick ? "button" : undefined}
       onClick={onClick}
       className={cn(
-        "flex min-h-[54px] w-full items-center gap-3 border-b border-[var(--edge)] py-2.5 text-left last:border-b-0",
-        onClick && "cursor-pointer rounded-xl px-2 transition-colors hover:bg-[var(--slot)]/70",
+        "relative flex min-h-[54px] w-full items-center gap-3 border-b border-[var(--edge)] py-2.5 text-left last:border-b-0",
+        onClick && "cursor-pointer before:pointer-events-none before:absolute before:inset-x-[-8px] before:inset-y-[3px] before:rounded-xl before:transition-colors hover:before:bg-[var(--slot)]/75",
         className,
       )}
     >
-      {icon}
-      <div className="min-w-0 flex-1">
+      {icon && <div className="relative z-[1] shrink-0">{icon}</div>}
+      <div className="relative z-[1] min-w-0 flex-1">
         <div className="truncate text-[14px] font-medium text-[var(--ink)]">{title}</div>
         {sub && <div className="mt-0.5 truncate text-[12px] text-[var(--muted)]">{sub}</div>}
       </div>
-      {children && <div className="flex shrink-0 items-center gap-2">{children}</div>}
+      {children && <div className="relative z-[1] flex shrink-0 items-center gap-2">{children}</div>}
     </Tag>
   )
 }
