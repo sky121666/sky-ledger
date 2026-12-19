@@ -10,7 +10,7 @@ export const mobile = Capacitor.isNativePlatform()
 export const native = isTauri() || mobile
 export const unlock = async () => (await plugin.authenticateBiometric()).authenticated
 export function isQuickUrl(url: string) {
-  return url === "personalledger://quick-add" || url === "personalledger://ai-quick-entry"
+  return url === "skyledger://quick-add" || url === "skyledger://ai-quick-entry"
 }
 export function onQuick(fn: () => void) {
   if (mobile) {

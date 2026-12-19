@@ -2,14 +2,14 @@ package identity
 
 import (
 	"golang.org/x/crypto/bcrypt"
-	"personal-ledger/internal/modules/catalog"
-	"personal-ledger/internal/platform/auth"
-	. "personal-ledger/internal/platform/httpx"
+	"sky-ledger/internal/modules/catalog"
+	"sky-ledger/internal/platform/auth"
+	. "sky-ledger/internal/platform/httpx"
 	"strings"
 	"unicode/utf8"
 )
 
-const defaults = `{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"个人账本","nav_mode":"top","hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"]}`
+const defaults = `{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","nav_mode":"top","hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"]}`
 
 func Validate(m M) {
 	for k, v := range map[string]string{"theme": "zinc stone", "color_mode": "dark light system", "accent": "emerald indigo mono", "brand_mode": "both icon text", "nav_mode": "top rail"} {

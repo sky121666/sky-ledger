@@ -1,8 +1,8 @@
 package budgets
 
 import (
-	. "personal-ledger/internal/platform/httpx"
-	"personal-ledger/internal/platform/money"
+	. "sky-ledger/internal/platform/httpx"
+	"sky-ledger/internal/platform/money"
 )
 
 func calc(c *C, v string, id, limit int64, cat any) M {

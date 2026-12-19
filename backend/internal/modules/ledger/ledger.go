@@ -2,8 +2,8 @@ package ledger
 
 import (
 	"encoding/json"
-	"personal-ledger/internal/modules/accounts"
-	. "personal-ledger/internal/platform/httpx"
+	"sky-ledger/internal/modules/accounts"
+	. "sky-ledger/internal/platform/httpx"
 	"time"
 )
 

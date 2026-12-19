@@ -1,6 +1,6 @@
 # Android 接入（minSdk 26+）
 
-1. 按根目录说明生成 Capacitor 工程。启用 Kotlin，使用命名空间 `com.skyapp.personalledger`。把 widget、bridge、notification 复制到 app/src/main/java/com/skyapp/personalledger 下，把 res 合并进 app/src/main/res。添加依赖 `implementation("androidx.biometric:biometric:1.1.0")`。在 MainActivity 的 onCreate 中，于 super.onCreate 前调用 `registerPlugin(com.skyapp.personalledger.bridge.LedgerNativePlugin.class);`（Java）。
+1. 按根目录说明生成 Capacitor 工程。启用 Kotlin，使用命名空间 `com.skyapp.skyledger`。把 widget、bridge、notification 复制到 app/src/main/java/com/skyapp/skyledger 下，把 res 合并进 app/src/main/res。添加依赖 `implementation("androidx.biometric:biometric:1.1.0")`。在 MainActivity 的 onCreate 中，于 super.onCreate 前调用 `registerPlugin(com.skyapp.skyledger.bridge.LedgerNativePlugin.class);`（Java）。
 2. 在 AndroidManifest.xml 根下声明 `<uses-permission android:name="android.permission.USE_BIOMETRIC"/>`。将以下组件加入 application，并将最后的 intent-filter 单独放入已导出的 MainActivity，保留原启动过滤器。
    ```xml
    <receiver android:name=".widget.LedgerBentoWidgetProvider" android:exported="false">
@@ -17,8 +17,8 @@
      <action android:name="android.intent.action.VIEW"/>
      <category android:name="android.intent.category.DEFAULT"/>
      <category android:name="android.intent.category.BROWSABLE"/>
-     <data android:scheme="personalledger" android:host="quick-add"/>
-     <data android:scheme="personalledger" android:host="ai-quick-entry"/>
+     <data android:scheme="skyledger" android:host="quick-add"/>
+     <data android:scheme="skyledger" android:host="ai-quick-entry"/>
    </intent-filter>
    ```
 3. 构建运行并登录，打开首页后添加桌面小组件。通过 Capacitor App 的 getLaunchUrl 和 appUrlOpen 接收上述两条链接，校验后打开表单。只有用户主动启用快记时才引导其在系统设置授予通知使用权。关闭权限可停止监听。

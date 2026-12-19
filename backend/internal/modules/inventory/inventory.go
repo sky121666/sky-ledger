@@ -1,7 +1,7 @@
 package inventory
 
 import (
-	. "personal-ledger/internal/platform/httpx"
+	. "sky-ledger/internal/platform/httpx"
 	"strings"
 	"time"
 )

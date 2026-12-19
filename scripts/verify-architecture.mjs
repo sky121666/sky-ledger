@@ -79,7 +79,7 @@ if (fs.existsSync(goModulesDir)) {
     'ops->identity', 'ops->accounts', 'ops->catalog', 'ops->ledger', 'ops->budgets', 'ops->liabilities', 'ops->inventory', 'ops->ai',
     'identity->catalog',
   ])
-  const goImportRegex = /"personal-ledger\/internal\/modules\/([^"/]+)/g
+  const goImportRegex = /"sky-ledger\/internal\/modules\/([^"/]+)/g
   for (const file of walk(goModulesDir)) {
     if (!file.endsWith('.go') || file.endsWith('_test.go')) continue
     const rel = path.relative(repoRoot, file).replaceAll(path.sep, '/')

@@ -1,15 +1,15 @@
 package ops
 
 import (
-	"personal-ledger/internal/modules/identity"
-	. "personal-ledger/internal/platform/httpx"
+	"sky-ledger/internal/modules/identity"
+	. "sky-ledger/internal/platform/httpx"
 	"strings"
 	"time"
 )
 
 var tables = strings.Fields("preferences accounts categories tags transactions requests account_logs templates recurring budgets plans lendings records inventory_items batches providers")
 
-const format = "personal-ledger-v2"
+const format = "sky-ledger-v2"
 
 func export(c *C) any {
 	data := M{}
@@ -22,7 +22,7 @@ func export(c *C) any {
 		}
 		data[t] = r
 	}
-	c.Header("Content-Disposition", "attachment; filename=ledger.json")
+	c.Header("Content-Disposition", "attachment; filename=sky-ledger.json")
 	return M{"format": format, "schema_version": 1, "exported_at": c.Stamp(), "data": data}
 }
 func restore(c *C) any {

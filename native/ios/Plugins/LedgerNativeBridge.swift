@@ -37,7 +37,7 @@ public final class LedgerNativeBridge: CAPPlugin, CAPBridgedPlugin {
         guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else {
             return call.reject("生物识别不可用")
         }
-        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "解锁个人账本") { ok, _ in
+        context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: "解锁 sky账本") { ok, _ in
             call.resolve(["authenticated": ok])
         }
     }

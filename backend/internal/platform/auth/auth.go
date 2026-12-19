@@ -3,7 +3,7 @@ package auth
 import (
 	"github.com/golang-jwt/jwt/v5"
 	"net/http"
-	. "personal-ledger/internal/platform/httpx"
+	. "sky-ledger/internal/platform/httpx"
 	"strconv"
 	"strings"
 	"time"

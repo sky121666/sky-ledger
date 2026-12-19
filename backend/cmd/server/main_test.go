@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"personal-ledger/internal/platform/config"
-	"personal-ledger/internal/platform/db"
-	. "personal-ledger/internal/platform/httpx"
+	"sky-ledger/internal/platform/config"
+	"sky-ledger/internal/platform/db"
+	. "sky-ledger/internal/platform/httpx"
 	"strings"
 	"testing"
 	"time"
@@ -76,7 +76,7 @@ func TestInit(t *testing.T) {
 	eq(t, f.get("/auth/profile")["username"], "Sky")
 	eq(t, len(rows(f.get("/categories"))), 11)
 	eq(t, rows(f.get("/categories"))[0].(M)["icon"], "utensils")
-	eq(t, f.get("/auth/preferences"), Decode(`{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"个人账本","nav_mode":"top","hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"]}`))
+	eq(t, f.get("/auth/preferences"), Decode(`{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","nav_mode":"top","hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"]}`))
 	f.request("POST", "/auth/init", M{}, 409, "")
 	f.cookie = nil
 	f.request("GET", "/accounts", nil, 401, "")

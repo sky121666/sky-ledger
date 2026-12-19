@@ -25,7 +25,12 @@ export function Fields({ fields, initial = {} }: { fields: Field[]; initial?: Ro
         ) : kind === "money" ? (
           <input {...props} placeholder="0.00" inputMode="decimal" />
         ) : (
-          <input {...props} type={kind} minLength={kind === "password" && key.includes("password") ? 6 : undefined} />
+          <input
+            {...props}
+            type={kind}
+            minLength={kind === "password" && key.includes("password") ? 6 : undefined}
+            placeholder={kind === "password" && key !== "current_password" ? "至少 6 位" : undefined}
+          />
         )}
       </label>
     )

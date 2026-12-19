@@ -56,8 +56,14 @@ it("图标兼容旧分类", () => {
   expect(resolveIcon("unknown")).toBe(Tag)
 })
 it("品牌切换与全局金额遮罩", () => {
-  const { container, rerender } = render(<MoneyText value={123456} />)
-  expect(container.textContent).toBe("¥1,234.56")
+  const { container, rerender } = render(
+    <>
+      <BrandMark />
+      <MoneyText value={123456} />
+    </>,
+  )
+  expect(container.textContent).toBe("sky账本¥1,234.56")
+  expect(container.querySelector("svg")).toBeTruthy()
   rerender(
     <Context.Provider
       value={{
@@ -124,9 +130,9 @@ it("AI 无效响应保留手填金额和备注", async () => {
 })
 it("小组件只接收指定快记链接", async () => {
   const { isQuickUrl } = await import("./platform/bridge")
-  expect(isQuickUrl("personalledger://quick-add")).toBe(true)
-  expect(isQuickUrl("personalledger://ai-quick-entry")).toBe(true)
-  expect(isQuickUrl("personalledger://quick-add?amount_cents=123")).toBe(false)
+  expect(isQuickUrl("skyledger://quick-add")).toBe(true)
+  expect(isQuickUrl("skyledger://ai-quick-entry")).toBe(true)
+  expect(isQuickUrl("skyledger://quick-add?amount_cents=123")).toBe(false)
   expect(isQuickUrl("https://quick-add")).toBe(false)
 })
 it("快记提交整数分、去重提交键和业务日期", async () => {
@@ -163,7 +169,7 @@ it("恢复备份直接发送原始文件，保留 int64 数据", async () => {
   const { api } = await import("./platform/bridge")
   const fetch = vi.fn().mockResolvedValue(Response.json({ ok: true }))
   vi.stubGlobal("fetch", fetch)
-  const file = new File(['{"amount_cents":9007199254740993}'], "ledger.json")
+  const file = new File(['{"amount_cents":9007199254740993}'], "sky-ledger.json")
   await api("backup/restore", "POST", file)
   expect(fetch.mock.calls[0][1].body).toBe(file)
   expect(fetch.mock.calls[0][1].headers.get("Content-Type")).toBe("application/json")

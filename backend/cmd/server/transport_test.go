@@ -4,7 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	. "personal-ledger/internal/platform/httpx"
+	. "sky-ledger/internal/platform/httpx"
 	"strings"
 	"testing"
 )

@@ -1,4 +1,4 @@
-package com.skyapp.personalledger.notification
+package com.skyapp.skyledger.notification
 
 import android.app.Notification
 import android.content.Context

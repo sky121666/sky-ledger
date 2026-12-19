@@ -18,7 +18,7 @@ struct LedgerSnapshot: Codable {
     let alerts: Alerts
 
     static var url: URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.skyapp.personalledger")?
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.skyapp.skyledger")?
             .appendingPathComponent("widget_bundle_v2.json")
     }
 }
@@ -46,8 +46,8 @@ private struct Bento: View {
     let entry: Entry
     let mint = Color(red: 52/255, green: 211/255, blue: 153/255)
     let card = Color(red: 18/255, green: 18/255, blue: 21/255)
-    let quick = URL(string: "personalledger://quick-add")!
-    let ai = URL(string: "personalledger://ai-quick-entry")!
+    let quick = URL(string: "skyledger://quick-add")!
+    let ai = URL(string: "skyledger://ai-quick-entry")!
 
     func money(_ value: Int64) -> String {
         let n = value.magnitude
@@ -118,7 +118,7 @@ private struct Bento: View {
             if let snapshot = entry.snapshot {
                 content(snapshot).privacySensitive()
             } else {
-                Text("打开账本同步").multilineTextAlignment(.center)
+                Text("打开 sky账本同步").multilineTextAlignment(.center)
             }
         }
         .font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
@@ -131,7 +131,7 @@ private struct Bento: View {
 struct LedgerBentoWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "LedgerBentoWidget", provider: Provider()) { Bento(entry: $0) }
-            .configurationDisplayName("个人账本")
+            .configurationDisplayName("sky账本")
             .description("查看今日支出、预算和提醒。")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }

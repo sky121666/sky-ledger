@@ -24,7 +24,7 @@ fn open(app: &AppHandle, quick: bool) {
 fn sync_widget_bundle(app: AppHandle, json: String) -> Result<(), String> {
     let tray = app.tray_by_id("ledger").ok_or("tray unavailable")?;
     if json.trim().is_empty() {
-        let text = "今日支出 —";
+        let text = "sky账本 · 今日支出 —";
         app.state::<MenuItem<Wry>>().set_text(text).map_err(|e| e.to_string())?;
         tray.set_tooltip(Some(text)).map_err(|e| e.to_string())?;
         #[cfg(target_os = "macos")]
@@ -35,7 +35,7 @@ fn sync_widget_bundle(app: AppHandle, json: String) -> Result<(), String> {
     let cents = bundle.today_expense_cents;
     let n = cents.unsigned_abs();
     let amount = format!("{}¥{}.{:02}", if cents < 0 { "-" } else { "" }, n / 100, n % 100);
-    let text = format!("今日支出 {amount}");
+    let text = format!("sky账本 · 今日支出 {amount}");
     app.state::<MenuItem<Wry>>().set_text(&text).map_err(|e| e.to_string())?;
     tray.set_tooltip(Some(&text)).map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
@@ -48,7 +48,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .invoke_handler(tauri::generate_handler![sync_widget_bundle])
         .setup(|app| {
-            let main = MenuItem::with_id(app, "open", "打开主界面", true, None::<&str>)?;
+            let main = MenuItem::with_id(app, "open", "打开 sky账本", true, None::<&str>)?;
             let quick = MenuItem::with_id(app, "quick", "极速记一笔", true, None::<&str>)?;
             let summary = MenuItem::new(app, "今日支出 —", false, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
@@ -77,5 +77,5 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("无法启动个人账本");
+        .expect("无法启动 sky账本");
 }

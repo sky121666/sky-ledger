@@ -1,4 +1,4 @@
-import com.skyapp.personalledger.notification.PaymentNotificationParser
+import com.skyapp.skyledger.notification.PaymentNotificationParser
 
 fun main() {
     fun parse(text: String, source: String = "com.tencent.mm") =

@@ -1,8 +1,8 @@
 package analytics
 
 import (
-	. "personal-ledger/internal/platform/httpx"
-	"personal-ledger/internal/platform/money"
+	. "sky-ledger/internal/platform/httpx"
+	"sky-ledger/internal/platform/money"
 	"time"
 )
 

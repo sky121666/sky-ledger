@@ -118,7 +118,7 @@ export function Ledger() {
       {edit && <Quick initial={edit} close={() => open(undefined)} />}
       {mode === "csv" ? (
         <ResponsiveSheet title="导入与导出" close={() => show("")}>
-          <button onClick={() => run(() => download("transactions/export/csv?" + range, "ledger.csv"))}>
+          <button onClick={() => run(() => download("transactions/export/csv?" + range, "sky-ledger.csv"))}>
             按起止日期导出 CSV
           </button>
           <form

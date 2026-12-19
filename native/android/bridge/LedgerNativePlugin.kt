@@ -1,4 +1,4 @@
-package com.skyapp.personalledger.bridge
+package com.skyapp.skyledger.bridge
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
@@ -8,8 +8,8 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import com.getcapacitor.*
 import com.getcapacitor.annotation.CapacitorPlugin
-import com.skyapp.personalledger.notification.PendingPayments
-import com.skyapp.personalledger.widget.LedgerBentoWidgetProvider
+import com.skyapp.skyledger.notification.PendingPayments
+import com.skyapp.skyledger.widget.LedgerBentoWidgetProvider
 import org.json.JSONObject
 
 @CapacitorPlugin(name = "LedgerWidget")
@@ -52,7 +52,7 @@ class LedgerNativePlugin : Plugin() {
                         call.resolve(JSObject().apply { put("authenticated", false) })
                     }
                 })
-            prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("解锁个人账本")
+            prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("解锁 sky账本")
                 .setNegativeButtonText("取消").build())
         }
     }

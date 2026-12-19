@@ -1,13 +1,13 @@
 package widgets
 
 import (
-	"personal-ledger/internal/modules/accounts"
-	"personal-ledger/internal/modules/analytics"
-	"personal-ledger/internal/modules/budgets"
-	"personal-ledger/internal/modules/inventory"
-	"personal-ledger/internal/modules/ledger"
-	"personal-ledger/internal/modules/liabilities"
-	. "personal-ledger/internal/platform/httpx"
+	"sky-ledger/internal/modules/accounts"
+	"sky-ledger/internal/modules/analytics"
+	"sky-ledger/internal/modules/budgets"
+	"sky-ledger/internal/modules/inventory"
+	"sky-ledger/internal/modules/ledger"
+	"sky-ledger/internal/modules/liabilities"
+	. "sky-ledger/internal/platform/httpx"
 	"time"
 )
 

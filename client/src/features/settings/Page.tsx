@@ -45,7 +45,7 @@ export function Settings() {
             <input
               maxLength={24}
               value={p.brand_title}
-              onChange={(e) => update({ brand_title: e.target.value.slice(0, 24) || "个人账本" })}
+              onChange={(e) => update({ brand_title: e.target.value.slice(0, 24) || "sky账本" })}
             />
           </label>
         </BentoCard>
@@ -70,7 +70,7 @@ export function Settings() {
         <Manager />
         <Manager ai />
         <BentoCard span={6} title="备份与恢复">
-          <button onClick={() => run(() => download("backup/export", "ledger.json"))}>导出 JSON 备份</button>
+          <button onClick={() => run(() => download("backup/export", "sky-ledger.json"))}>导出 JSON 备份</button>
           <label>
             从 JSON 恢复
             <input
@@ -82,7 +82,7 @@ export function Settings() {
                 if (file)
                   run(async () => {
                     const data = JSON.parse(await file.text())
-                    if (data.format !== "personal-ledger-v2" || data.schema_version !== 1)
+                    if (data.format !== "sky-ledger-v2" || data.schema_version !== 1)
                       throw Error("备份格式或版本不匹配")
                     if (!confirm("恢复将替换全部账务数据，确认继续？")) return "已取消"
                     await api("backup/restore", "POST", file)

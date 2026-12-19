@@ -10,12 +10,12 @@ export function Identity({ initialized }: { initialized?: boolean }) {
   return (
     <main className="auth">
       <BrandMark />
-      <BentoCard title={initialized === undefined ? "连接账本" : initialized ? "登录" : "创建个人账本"}>
+      <BentoCard title={initialized === undefined ? "连接 sky账本" : initialized ? "登录" : "创建 sky账本"}>
         {initialized !== undefined ? (
           <Editor
             fields={[
               ["username", "用户名"],
-              ["password", "密码（至少 6 位）", "password"],
+              ["password", "密码", "password"],
             ]}
             label={initialized ? "登录" : "初始化"}
             submit={async (d) => {

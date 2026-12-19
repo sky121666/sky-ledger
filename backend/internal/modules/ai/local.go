@@ -2,7 +2,7 @@ package ai
 
 import (
 	"fmt"
-	. "personal-ledger/internal/platform/httpx"
+	. "sky-ledger/internal/platform/httpx"
 	"regexp"
 	"strconv"
 	"strings"

@@ -1,4 +1,4 @@
-# 个人账本 V2
+# sky账本 V2
 
 一套 React 前端跑 Web、macOS、Windows、iOS 和 Android。Go 按业务模块组织，编译成一个服务程序，同时提供 API 和网页，数据存在 SQLite。金额统一用整数分，字段以 [API 契约](contracts/api-contract.md) 为准。
 
@@ -13,7 +13,7 @@ docker compose up -d --build
 curl -fsS http://localhost:8088/api/v1/health
 ```
 
-打开 http://localhost:8088 初始化账户。数据卷为 personal-ledger-live-data，数据库路径为 /data/ledger.db。入口脚本准备卷权限后，以 UID 10001 运行服务。升级前备份数据库，保留数据时不要使用 `docker compose down -v`。跨设备使用时填写手机或电脑可访问的服务地址，优先使用 HTTPS。
+打开 http://localhost:8088 初始化账户。数据卷为 sky-ledger-data，数据库路径为 /data/ledger.db。入口脚本准备卷权限后，以 UID 10001 运行服务。升级前备份数据库，保留数据时不要使用 `docker compose down -v`。跨设备使用时填写手机或电脑可访问的服务地址，优先使用 HTTPS。
 
 ## macOS 和 Windows
 
@@ -36,7 +36,7 @@ pnpm dlx @tauri-apps/cli@2 build
 ```sh
 pnpm add @capacitor/core @capacitor/app @capacitor/ios @capacitor/android
 pnpm add -D @capacitor/cli
-pnpm exec cap init "个人账本" com.skyapp.personalledger --web-dir dist
+pnpm exec cap init "sky账本" com.skyapp.skyledger --web-dir dist
 pnpm build
 pnpm exec cap add ios
 pnpm exec cap add android

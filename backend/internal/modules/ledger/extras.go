@@ -4,7 +4,7 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"fmt"
-	. "personal-ledger/internal/platform/httpx"
+	. "sky-ledger/internal/platform/httpx"
 	"strconv"
 	"strings"
 )
@@ -52,7 +52,7 @@ func exportCSV(c *C) any {
 	}
 	w.Flush()
 	Check(w.Error())
-	c.Header("Content-Disposition", "attachment; filename=transactions.csv")
+	c.Header("Content-Disposition", "attachment; filename=sky-ledger.csv")
 	c.Data(200, "text/csv; charset=utf-8", []byte(s.String()))
 	return nil
 }

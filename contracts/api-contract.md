@@ -1,4 +1,4 @@
-# Personal Ledger V2 API Contract (`/api/v1`)
+# sky账本 V2 API Contract (`/api/v1`)
 
 > 唯一事实源：Backend (Go)、Client (React 5 端) 与 Native Widgets (iOS SwiftUI / Android Kotlin) 必须严格对齐以下字段与类型。
 
@@ -47,7 +47,7 @@ Response `200`: `{ "ok": true }`
   "color_mode": "light",
   "accent": "emerald",
   "brand_mode": "both",
-  "brand_title": "个人账本",
+  "brand_title": "sky账本",
   "nav_mode": "top",
   "hide_amounts": false,
   "bento_widgets": ["monthly_flow", "budget", "spending", "recent", "net_worth", "accounts"]
@@ -181,5 +181,5 @@ Response `200`: `{ "ok": true }`
   - 无外部 Provider 或外部请求失败时，自动降级至本地中文正则解析引擎（识别金额、收/支动词、昨天/前天/日期、餐饮/交通/购物等常见关键词），确保开箱即用且不报错丢输入！
 
 ## 11. Backup & Restore
-- `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "personal-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... } }`）
+- `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "sky-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... } }`）
 - `POST /api/v1/backup/restore` -> 接收导出 JSON，校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码或明确按需处理），返回各表导入计数。

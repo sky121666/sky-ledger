@@ -5,7 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	. "personal-ledger/internal/platform/httpx"
+	. "sky-ledger/internal/platform/httpx"
 	"strings"
 	"time"
 )

@@ -1,4 +1,4 @@
-package com.skyapp.personalledger.notification
+package com.skyapp.skyledger.notification
 
 import java.security.MessageDigest
 

@@ -52,7 +52,7 @@ export const defaults = {
   theme: "stone",
   accent: "emerald",
   color_mode: "light",
-  brand_title: "个人账本",
+  brand_title: "sky账本",
   brand_mode: "both",
   nav_mode: "top",
   hide_amounts: false,

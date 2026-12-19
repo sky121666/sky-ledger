@@ -83,6 +83,7 @@ body {
   background: var(--bg);
   color: var(--ink);
   font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  text-autospace: normal;
   -webkit-font-smoothing: antialiased;
   overflow-wrap: anywhere;
 }
