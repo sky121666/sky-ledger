@@ -37,7 +37,7 @@ export function Accounts() {
         <div className="min-h-[360px]" />
       ) : (
         <BentoGrid>
-          <NetWorthBanner netWorth={data?.net_worth} />
+          <NetWorthBanner netWorth={data?.net_worth} accounts={items} />
 
           <BentoCard
             span={5}

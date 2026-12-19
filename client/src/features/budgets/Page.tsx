@@ -6,7 +6,7 @@ import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { useBudgets, useExpenseCategories } from "./api"
 import { BudgetModal, type BudgetEditTarget } from "./BudgetModal"
 import { CategoryBudgetGrid } from "./CategoryBudgetGrid"
-import { MonthlyBudgetCard } from "./MonthlyBudgetCard"
+import { BudgetAllocationCard, MonthlyBudgetCard } from "./MonthlyBudgetCard"
 
 export function Budgets() {
   const [monthValue, setMonthValue] = useState(monthISO)
@@ -27,22 +27,29 @@ export function Budgets() {
       </PageTopBar>
 
       {showSkeleton ? (
-        <BentoSkeleton compact />
+        <BentoSkeleton />
       ) : isLoading && !data ? (
         <div className="min-h-[360px]" />
       ) : (
         <BentoGrid>
           {data?.monthly && (
-            <MonthlyBudgetCard
-              monthly={data.monthly}
-              onEdit={() =>
-                setTarget({
-                  kind: "monthly",
-                  id: data.monthly.id,
-                  limit_cents: data.monthly.limit_cents ?? data.monthly.monthly_limit_cents,
-                })
-              }
-            />
+            <>
+              <MonthlyBudgetCard
+                monthly={data.monthly}
+                onEdit={() =>
+                  setTarget({
+                    kind: "monthly",
+                    id: data.monthly.id,
+                    limit_cents: data.monthly.limit_cents ?? data.monthly.monthly_limit_cents,
+                  })
+                }
+              />
+              <BudgetAllocationCard
+                monthly={data.monthly}
+                items={categoryItems}
+                onAdd={() => setTarget({ kind: "category" })}
+              />
+            </>
           )}
 
           <CategoryBudgetGrid

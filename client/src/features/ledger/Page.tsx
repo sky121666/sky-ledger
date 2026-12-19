@@ -1,20 +1,14 @@
 import { useState } from "react"
-import { Trash2 } from "lucide-react"
 import { BentoCard, MoneyText, PageTopBar, Pager } from "@/components/bento"
 import { Button, EmptyState, RowSkeletonList, useConfirm, useDelayedFlag } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
-import {
-  batchDeleteTransactions,
-  useLedgerRefs,
-  useTransactionsQuery,
-  type LedgerFilters,
-  type LedgerModalMode,
-} from "./api"
+import { batchDeleteTransactions, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
 import { CsvModal } from "./CsvModal"
 import { LedgerFilterBar } from "./LedgerFilterBar"
 import { LedgerRow } from "./LedgerRow"
+import { groupTransactionsByDate, LedgerSummaryStrip } from "./LedgerSummaryStrip"
 import { Quick } from "./QuickEntryModal"
 import { TemplatesModal } from "./TemplatesModal"
 
@@ -92,6 +86,14 @@ export function Ledger() {
         ))}
       </PageTopBar>
 
+      <LedgerSummaryStrip
+        incomeCents={data?.income_cents}
+        expenseCents={data?.expense_cents}
+        totalCount={data?.total}
+        selectedCount={selectedIds.length}
+        onBatchDelete={() => void handleBatchDelete()}
+      />
+
       <BentoCard>
         <LedgerFilterBar
           filters={filters}
@@ -101,25 +103,6 @@ export function Ledger() {
           onChange={updateFilters}
           onReset={resetFilters}
         />
-
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--slot)]/75 px-3.5 py-2">
-          <div className="flex flex-wrap items-center gap-4 text-[13px]">
-            <span className="flex items-center gap-1.5 text-[var(--muted)]">
-              <span>收入</span>
-              <MoneyText value={data?.income_cents} className="text-[var(--accent-ink)]" />
-            </span>
-            <span className="flex items-center gap-1.5 text-[var(--muted)]">
-              <span>支出</span>
-              <MoneyText value={data?.expense_cents} className="text-[var(--ink)]" />
-            </span>
-          </div>
-          {selectedIds.length > 0 && (
-            <Button variant="danger" size="sm" onClick={() => void handleBatchDelete()}>
-              <Trash2 size={13} />
-              <span>删除所选 ({selectedIds.length})</span>
-            </Button>
-          )}
-        </div>
 
         {showSkeleton ? (
           <RowSkeletonList rows={6} />
@@ -142,15 +125,24 @@ export function Ledger() {
             />
           )
         ) : (
-          <div className={cn("flex flex-col transition-opacity duration-150", dimList && "opacity-65")}>
-            {data.items.map((t) => (
-              <LedgerRow
-                key={t.id}
-                item={t}
-                checked={selectedIds.includes(t.id)}
-                onToggle={toggleId}
-                onEdit={setEditing}
-              />
+          <div className={cn("flex flex-col gap-3 transition-opacity duration-150", dimList && "opacity-65")}>
+            {groupTransactionsByDate(data.items).map((group) => (
+              <div key={group.date}>
+                <div className="mb-1 flex items-center justify-between gap-2 rounded-xl bg-[var(--slot)]/75 px-3 py-1.5 text-[12px] font-medium text-[var(--muted)]">
+                  <span className="tabular-nums">{group.label}</span>
+                  <span className="flex shrink-0 items-center gap-3 tabular-nums">
+                    {group.incomeCents > 0 && (
+                      <span>收 <MoneyText value={group.incomeCents} className="text-[var(--accent-ink)]" /></span>
+                    )}
+                    {group.expenseCents > 0 && (
+                      <span>支 <MoneyText value={group.expenseCents} className="text-[var(--ink-secondary)]" /></span>
+                    )}
+                  </span>
+                </div>
+                {group.items.map((t) => (
+                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} hideDate onToggle={toggleId} onEdit={setEditing} />
+                ))}
+              </div>
             ))}
           </div>
         )}

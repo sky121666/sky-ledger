@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { RingGauge, StepCapsules } from "./components/bento"
 import { Button, EmptyState, TipProvider, useDelayedFlag } from "./components/ui"
 import { defaultPreferences } from "./core"
 import { Identity } from "./features/identity"
@@ -158,4 +159,18 @@ it("applyThemeDom 原子切换主题并在下一帧解除 switching", () => {
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+it("RingGauge 渲染进度圆环与时间进度点，StepCapsules 渲染离散期数", () => {
+  const { container } = render(
+    <>
+      <RingGauge percent={68} pacePercent={61} label="68%" sub="已用" />
+      <StepCapsules total={12} completed={4} highlightNext />
+    </>,
+  )
+  const circles = container.querySelectorAll("svg circle")
+  expect(circles.length).toBe(3)
+  expect(screen.getByText("68%")).not.toBeNull()
+  expect(screen.getByText("已用")).not.toBeNull()
+  expect(container.querySelectorAll('[data-step-capsule="true"]').length).toBe(12)
 })

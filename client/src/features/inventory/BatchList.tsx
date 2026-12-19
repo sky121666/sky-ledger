@@ -12,6 +12,13 @@ export function ExpiryBadge({ status }: { status: ExpiryStatus }) {
   return null
 }
 
+function DaysCountdown({ days }: { days: number | null }) {
+  if (days === null || !Number.isFinite(days)) return null
+  if (days < 0) return <Badge tone="danger">过期 {Math.abs(days)} 天</Badge>
+  if (days <= 7) return <Badge tone="warn">剩 {days} 天</Badge>
+  return <span className="text-[11.5px] font-medium tabular-nums text-[var(--muted)]">剩 {days} 天</span>
+}
+
 export function BatchList({ item, edit }: { item: InventoryItem; edit: (batch: InventoryBatch) => void }) {
   const ask = useConfirm()
   const [busy, setBusy] = useState(false)
@@ -33,16 +40,16 @@ export function BatchList({ item, edit }: { item: InventoryItem; edit: (batch: I
     }
   }
   return (
-    <div className="mt-2 divide-y divide-[var(--edge)]">
+    <div className="divide-y divide-[var(--edge)]">
       {item.batches?.map((b) => (
         <div key={b.id} className="flex items-center gap-2 py-1">
           <CleanRow
-            className="min-w-0 flex-1 border-0"
+            className="min-w-0 flex-1 border-0 py-1.5"
             onClick={() => edit(b)}
             title={
-              <span className="flex flex-wrap items-center gap-1">
-                {b.expires_on || "无到期日"}
-                <ExpiryBadge status={b.status} />
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className="tabular-nums">{b.expires_on || "无到期日"}</span>
+                <DaysCountdown days={b.days_until_expiry} />
               </span>
             }
             sub={[b.opened_on && "开封 " + b.opened_on, b.location].filter(Boolean).join(" · ")}
@@ -51,7 +58,7 @@ export function BatchList({ item, edit }: { item: InventoryItem; edit: (batch: I
             <Button
               variant="soft"
               size="icon-sm"
-              className="rounded-full"
+              className="rounded-full bg-[var(--card)]"
               aria-label="减少"
               disabled={busy || !b.quantity}
               onClick={() => step(b, -1)}
@@ -59,12 +66,12 @@ export function BatchList({ item, edit }: { item: InventoryItem; edit: (batch: I
               <Minus size={14} />
             </Button>
           </Tip>
-          <span className="min-w-5 text-center text-sm tabular-nums">{b.quantity}</span>
+          <span className="min-w-5 text-center text-sm font-semibold tabular-nums">{b.quantity}</span>
           <Tip label="增加库存">
             <Button
               variant="soft"
               size="icon-sm"
-              className="rounded-full"
+              className="rounded-full bg-[var(--card)]"
               aria-label="增加"
               disabled={busy}
               onClick={() => step(b, 1)}

@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { BentoCard, BentoGrid, PageTopBar, ScrollFadeRow, SearchPillInput } from "@/components/bento"
-import { Button, EmptyState, SegmentedControl, Skeleton, useDelayedFlag } from "@/components/ui"
+import { BentoCard, BentoGrid, PageTopBar, SearchPillInput, StatTile } from "@/components/bento"
+import { Button, EmptyState, Skeleton, useDelayedFlag } from "@/components/ui"
 import { cn } from "@/core"
 import { tabs, useInventory, type EditorState } from "./api"
 import { InventoryItemCard } from "./InventoryItemCard"
@@ -57,14 +57,39 @@ export function Inventory() {
           新增物品
         </Button>
       </PageTopBar>
-      <ScrollFadeRow>
-        <SegmentedControl
-          items={tabs}
-          value={tab}
-          onChange={setTab}
-          counts={counts && { ...counts, expiring: counts.expiring + counts.expired }}
+      <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
+        <StatTile
+          label="全部物品"
+          value={counts?.all ?? "—"}
+          dotColor="var(--ink)"
+          active={tab === "all"}
+          onClick={() => setTab("all")}
+          className={cn("border shadow-[var(--shadow-card)]", tab === "all" ? "border-[var(--accent)]" : "border-[var(--edge)] bg-[var(--card)]")}
         />
-      </ScrollFadeRow>
+        <StatTile
+          label="家庭药箱"
+          value={counts?.medicine ?? "—"}
+          active={tab === "medicine"}
+          onClick={() => setTab("medicine")}
+          className={cn("border shadow-[var(--shadow-card)]", tab === "medicine" ? "border-[var(--accent)]" : "border-[var(--edge)] bg-[var(--card)]")}
+        />
+        <StatTile
+          label="临期与过期"
+          value={counts ? counts.expiring + counts.expired : "—"}
+          dotColor="var(--warn)"
+          active={tab === "expiring"}
+          onClick={() => setTab("expiring")}
+          className={cn("border shadow-[var(--shadow-card)]", tab === "expiring" ? "border-[var(--accent)]" : "border-[var(--edge)] bg-[var(--card)]")}
+        />
+        <StatTile
+          label="待买清单"
+          value={counts?.restock ?? "—"}
+          dotColor="var(--accent)"
+          active={tab === "restock"}
+          onClick={() => setTab("restock")}
+          className={cn("border shadow-[var(--shadow-card)]", tab === "restock" ? "border-[var(--accent)]" : "border-[var(--edge)] bg-[var(--card)]")}
+        />
+      </div>
       <BentoGrid className={cn("transition-opacity duration-150", dimGrid && "opacity-70")}>
         {showSkeleton ? (
           <>

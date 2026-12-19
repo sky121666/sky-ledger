@@ -1,18 +1,19 @@
-import { BentoCard, MoneyText, CleanRow } from "@/components/bento"
+import { BentoCard, CleanRow, MoneyText, StepCapsules } from "@/components/bento"
 import { Badge, Button, EmptyState, Skeleton, useDelayedFlag } from "@/components/ui"
 import { useLendings, type OpenEditor } from "./api"
+
 export function LendingGrid({ open }: { open: OpenEditor }) {
   const { data, isLoading } = useLendings()
   const showSkeleton = useDelayedFlag(isLoading && !data)
   if (showSkeleton) {
     return (
       <>
-        <Skeleton className="col-span-6 h-[170px] rounded-[22px] max-md:col-span-12" />
-        <Skeleton className="col-span-6 h-[170px] rounded-[22px] max-md:col-span-12" />
+        <Skeleton className="col-span-6 h-[210px] rounded-[22px] max-md:col-span-12" />
+        <Skeleton className="col-span-6 h-[210px] rounded-[22px] max-md:col-span-12" />
       </>
     )
   }
-  if (!data) return isLoading ? <div className="col-span-12 h-[170px]" aria-hidden /> : null
+  if (!data) return isLoading ? <div className="col-span-12 h-[210px]" aria-hidden /> : null
   const rows = data.items ?? []
   if (rows.length === 0) {
     return (
@@ -32,14 +33,23 @@ export function LendingGrid({ open }: { open: OpenEditor }) {
   }
   return rows.map((row) => {
     const lent = row.direction === "lent"
+    const settled = row.remaining_cents <= 0
+    const settledCents = Math.max(0, row.principal_cents - row.remaining_cents)
+    const pct = row.principal_cents > 0 ? Math.min(100, Math.round((settledCents / row.principal_cents) * 100)) : 0
+    const initial = row.counterparty.trim().slice(0, 1) || (lent ? "出" : "入")
+
     return (
       <BentoCard
         key={row.id}
         span={6}
+        className="justify-between gap-4"
         title={
-          <span className="flex items-center gap-2">
-            <Badge tone={lent ? "accent" : "neutral"}>{lent ? "借出" : "借入"}</Badge>
-            {row.counterparty}
+          <span className="flex items-center gap-2.5">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--slot)] text-[13px] font-semibold text-[var(--ink)]">
+              {initial}
+            </span>
+            <span className="truncate font-semibold text-[var(--ink)]">{row.counterparty}</span>
+            <Badge tone={lent ? "accent" : "warn"}>{lent ? "借出" : "借入"}</Badge>
           </span>
         }
         action={
@@ -48,29 +58,45 @@ export function LendingGrid({ open }: { open: OpenEditor }) {
           </Button>
         }
       >
-        <MoneyText big value={row.remaining_cents} />
-        <div className="mt-4 flex flex-wrap items-center gap-2">
-          {row.due_date && <Badge>{row.due_date} 到期</Badge>}
-          <div className="ml-auto">
-            {row.remaining_cents > 0 ? (
-              <Button variant="primary" onClick={() => open(row, true)}>
-                {lent ? "收款" : "还款"}
-              </Button>
-            ) : (
-              <Badge tone="accent">已结清</Badge>
-            )}
+        <div>
+          <div className="text-[11.5px] font-medium text-[var(--muted)]">{lent ? "待收回" : "待归还"}</div>
+          <MoneyText big value={row.remaining_cents} className="mt-0.5" />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <StepCapsules total={10} completed={Math.round(pct / 10)} tone={lent ? "accent" : "warn"} />
+          <div className="flex items-baseline justify-between gap-2 text-[12px] tabular-nums text-[var(--muted)]">
+            <span className="truncate">
+              已结清 <MoneyText value={settledCents} className="font-medium text-[var(--ink-secondary)]" /> / 本金{" "}
+              <MoneyText value={row.principal_cents} className="font-medium" />
+            </span>
+            <span className="shrink-0 font-semibold text-[var(--ink-secondary)]">{pct}%</span>
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {row.due_date ? <Badge>{row.due_date} 到期</Badge> : <span />}
+          {settled ? (
+            <Badge tone="accent">已结清</Badge>
+          ) : (
+            <Button variant="primary" size="sm" onClick={() => open(row, true)}>
+              {lent ? "收款" : "还款"}
+            </Button>
+          )}
+        </div>
+
         {!!row.records?.length && (
-          <details className="mt-3">
-            <summary className="cursor-pointer text-sm tabular-nums text-[var(--muted)]">
-              {lent ? "收款" : "还款"}记录 · {row.records.length}
+          <details className="rounded-[14px] bg-[var(--slot)]/60 px-3 py-2">
+            <summary className="cursor-pointer list-none text-[12.5px] font-medium tabular-nums text-[var(--ink-secondary)]">
+              {lent ? "收款" : "还款"}记录 · {row.records.length} 笔
             </summary>
-            {row.records.map((record) => (
-              <CleanRow key={record.id} title={record.occurred_on} sub={record.remark}>
-                <MoneyText value={record.amount_cents} />
-              </CleanRow>
-            ))}
+            <div className="mt-1.5 divide-y divide-[var(--edge)]">
+              {row.records.map((record) => (
+                <CleanRow key={record.id} title={record.occurred_on} sub={record.remark} className="border-0 py-1.5">
+                  <MoneyText value={record.amount_cents} />
+                </CleanRow>
+              ))}
+            </div>
           </details>
         )}
       </BentoCard>

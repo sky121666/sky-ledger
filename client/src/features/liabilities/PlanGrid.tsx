@@ -1,18 +1,19 @@
-import { BentoCard, MoneyText } from "@/components/bento"
+import { BentoCard, MoneyText, StatTile, StepCapsules } from "@/components/bento"
 import { Badge, Button, EmptyState, Skeleton, useDelayedFlag } from "@/components/ui"
 import { useInstallmentPlans, type OpenEditor } from "./api"
+
 export function PlanGrid({ open }: { open: OpenEditor }) {
   const { data, isLoading } = useInstallmentPlans()
   const showSkeleton = useDelayedFlag(isLoading && !data)
   if (showSkeleton) {
     return (
       <>
-        <Skeleton className="col-span-6 h-[180px] rounded-[22px] max-md:col-span-12" />
-        <Skeleton className="col-span-6 h-[180px] rounded-[22px] max-md:col-span-12" />
+        <Skeleton className="col-span-6 h-[220px] rounded-[22px] max-md:col-span-12" />
+        <Skeleton className="col-span-6 h-[220px] rounded-[22px] max-md:col-span-12" />
       </>
     )
   }
-  if (!data) return isLoading ? <div className="col-span-12 h-[180px]" aria-hidden /> : null
+  if (!data) return isLoading ? <div className="col-span-12 h-[220px]" aria-hidden /> : null
   const rows = data.items ?? []
   if (rows.length === 0) {
     return (
@@ -30,40 +31,65 @@ export function PlanGrid({ open }: { open: OpenEditor }) {
       </BentoCard>
     )
   }
-  return rows.map((row) => (
-    <BentoCard
-      key={row.id}
-      span={6}
-      title={row.name}
-      action={
-        <Button size="sm" variant="ghost" onClick={() => open(row)}>
-          编辑
-        </Button>
-      }
-    >
-      <MoneyText big value={row.remaining_cents} />
-      <div className="my-4 flex items-center gap-3 text-sm tabular-nums">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--slot)]">
-          <div
-            className="h-full rounded-full bg-[var(--accent)]"
-            style={{ width: Math.min(100, (100 * row.paid_periods) / Math.max(1, row.total_periods)) + "%" }}
+  return rows.map((row) => {
+    const settled = row.remaining_cents <= 0
+    return (
+      <BentoCard
+        key={row.id}
+        span={6}
+        className="justify-between gap-4"
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-semibold text-[var(--ink)]">{row.name}</span>
+            {row.account_name && <Badge>{row.account_name}</Badge>}
+          </span>
+        }
+        action={
+          <Button size="sm" variant="ghost" onClick={() => open(row)}>
+            编辑
+          </Button>
+        }
+      >
+        <div>
+          <div className="text-[11.5px] font-medium text-[var(--muted)]">{settled ? "已还清" : "剩余待还"}</div>
+          <MoneyText big value={row.remaining_cents} className="mt-0.5" />
+        </div>
+
+        <div className="flex flex-col gap-2">
+          <StepCapsules total={row.total_periods} completed={row.paid_periods} highlightNext={!settled} />
+          <div className="flex items-center justify-between text-[12px] tabular-nums text-[var(--muted)]">
+            <span>
+              已还 {row.paid_periods} / {row.total_periods} 期
+            </span>
+            <span>
+              总额 <MoneyText value={row.total_cents} className="font-medium text-[var(--ink-secondary)]" />
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          <StatTile label="每期应还" value={<MoneyText value={row.installment_cents} />} />
+          <StatTile
+            label="下期还款日"
+            value={settled ? "已结清" : row.next_due_date || `每月 ${row.due_day} 日`}
           />
         </div>
-        {row.paid_periods} / {row.total_periods} 期
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {row.remaining_cents > 0 && row.next_due_date && <Badge tone="warn">{row.next_due_date}</Badge>}
-        {row.account_name && <Badge>{row.account_name}</Badge>}
-        <div className="ml-auto">
-          {row.remaining_cents > 0 ? (
-            <Button variant="primary" onClick={() => open(row, true)}>
+
+        <div className="flex items-center justify-between gap-2">
+          {!settled && row.next_due_date ? (
+            <Badge tone="warn">到期 {row.next_due_date}</Badge>
+          ) : (
+            <span />
+          )}
+          {settled ? (
+            <Badge tone="accent">已结清</Badge>
+          ) : (
+            <Button variant="primary" size="sm" onClick={() => open(row, true)}>
               还款
             </Button>
-          ) : (
-            <Badge tone="accent">已结清</Badge>
           )}
         </div>
-      </div>
-    </BentoCard>
-  ))
+      </BentoCard>
+    )
+  })
 }

@@ -7,11 +7,13 @@ import type { Transaction } from "@/types/api"
 export function LedgerRow({
   item: t,
   checked,
+  hideDate = false,
   onToggle,
   onEdit,
 }: {
   item: Transaction
   checked: boolean
+  hideDate?: boolean
   onToggle: (id: number) => void
   onEdit: (item: Transaction) => void
 }) {
@@ -45,8 +47,12 @@ export function LedgerRow({
       title={t.remark || t.category_name || accountText}
       sub={
         <span className="flex flex-wrap items-center gap-1.5">
-          <span className="tabular-nums">{t.occurred_on}</span>
-          <span>· {accountText}</span>
+          {!hideDate && <span className="tabular-nums">{t.occurred_on}</span>}
+          <span>
+            {hideDate
+              ? [t.category_name, accountText].filter(Boolean).join(" · ")
+              : `· ${accountText}`}
+          </span>
           {t.tags?.slice(0, 3).map((tag) => (
             <Badge key={tag} tone="neutral" className="px-1.5 py-0 text-[11px]">
               #{tag}

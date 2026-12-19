@@ -1,19 +1,87 @@
-import { BentoCard, MoneyText } from "@/components/bento"
+import { BentoCard, MoneyText, SegmentedBar, StatTile } from "@/components/bento"
 import { Badge } from "@/components/ui"
-import { useLiabilityOverview, type Tab } from "./api"
+import { useInstallmentPlans, useLendings, useLiabilityOverview, type Tab } from "./api"
+
 export function LiabilityHero({ tab }: { tab: Tab }) {
   const { data } = useLiabilityOverview()
+  const plansQuery = useInstallmentPlans()
+  const lendingsQuery = useLendings()
   const plans = tab === "plans"
+
+  if (plans) {
+    const rows = plansQuery.data?.items ?? []
+    const totalCents = rows.reduce((sum, r) => sum + Math.max(0, r.total_cents), 0)
+    const remainingCents = data?.total_remaining_debt_cents ?? rows.reduce((sum, r) => sum + Math.max(0, r.remaining_cents), 0)
+    const paidCents = Math.max(0, totalCents - remainingCents)
+    const paidPct = totalCents > 0 ? Math.round((paidCents / totalCents) * 100) : 0
+
+    return (
+      <BentoCard span={12}>
+        <div className="grid grid-cols-12 items-center gap-5 max-md:grid-cols-1 max-md:gap-4">
+          <div className="col-span-5 flex flex-col gap-2 max-md:col-span-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[13px] font-semibold text-[var(--ink-secondary)]">剩余总负债</span>
+              <Badge tone={data?.active_plans_count ? "warn" : "accent"}>
+                进行中 {data?.active_plans_count ?? 0} 笔
+              </Badge>
+            </div>
+            <MoneyText big value={remainingCents} />
+          </div>
+
+          <div className="col-span-7 flex flex-col gap-3 max-md:col-span-1">
+            <div className="grid grid-cols-3 gap-2.5 max-sm:grid-cols-1">
+              <StatTile label="本月应还" dotColor="var(--warn)" value={<MoneyText value={data?.monthly_due_cents ?? 0} />} />
+              <StatTile label="已还比例" dotColor="var(--accent)" value={`${paidPct}%`} hint={<MoneyText value={paidCents} />} />
+              <StatTile label="分期总额" dotColor="var(--ink)" value={<MoneyText value={totalCents} />} />
+            </div>
+            {totalCents > 0 && (
+              <SegmentedBar
+                heightClass="h-2.5"
+                showLegend
+                segments={[
+                  { key: "paid", label: "已还本金", value: paidCents, color: "var(--accent)" },
+                  { key: "rem", label: "待还余额", value: remainingCents, color: "var(--ink)", opacity: 0.25 },
+                ]}
+              />
+            )}
+          </div>
+        </div>
+      </BentoCard>
+    )
+  }
+
+  const receivable = data?.receivable_cents ?? 0
+  const payable = data?.payable_cents ?? 0
+  const net = receivable - payable
+  const openCount = (lendingsQuery.data?.items ?? []).filter((r) => r.remaining_cents > 0).length
+
   return (
-    <BentoCard span={12} title={plans ? "剩余负债" : "应收"}>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <MoneyText big value={plans ? data?.total_remaining_debt_cents : data?.receivable_cents} />
-        <div className="flex flex-wrap gap-2">
-          <Badge tone="accent">
-            {plans ? "本月待还" : "应付"}
-            <MoneyText value={plans ? data?.monthly_due_cents : data?.payable_cents} />
-          </Badge>
-          {plans && <Badge>进行中 {data?.active_plans_count ?? "—"}</Badge>}
+    <BentoCard span={12}>
+      <div className="grid grid-cols-12 items-center gap-5 max-md:grid-cols-1 max-md:gap-4">
+        <div className="col-span-5 flex flex-col gap-2 max-md:col-span-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[13px] font-semibold text-[var(--ink-secondary)]">净债权</span>
+            <Badge tone={net >= 0 ? "accent" : "warn"}>{net >= 0 ? "净应收" : "净应付"}</Badge>
+          </div>
+          <MoneyText big signed value={net} className={net > 0 ? "text-[var(--accent-ink)]" : undefined} />
+        </div>
+
+        <div className="col-span-7 flex flex-col gap-3 max-md:col-span-1">
+          <div className="grid grid-cols-3 gap-2.5 max-sm:grid-cols-1">
+            <StatTile label="待收回（借出）" dotColor="var(--accent)" value={<MoneyText value={receivable} />} />
+            <StatTile label="待归还（借入）" dotColor="var(--warn)" value={<MoneyText value={payable} />} />
+            <StatTile label="未结清笔数" value={`${openCount} 笔`} />
+          </div>
+          {receivable + payable > 0 && (
+            <SegmentedBar
+              heightClass="h-2.5"
+              showLegend
+              segments={[
+                { key: "rec", label: "应收", value: receivable, color: "var(--accent)" },
+                { key: "pay", label: "应付", value: payable, color: "var(--warn)" },
+              ]}
+            />
+          )}
         </div>
       </div>
     </BentoCard>
