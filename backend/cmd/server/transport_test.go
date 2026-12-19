@@ -1,11 +1,17 @@
 package main
 
 import (
+	"compress/gzip"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"sky-ledger/internal/platform/config"
+	"sky-ledger/internal/platform/db"
 )
 
 type transport func(*http.Request) (*http.Response, error)
@@ -95,4 +101,80 @@ func TestInvalidRequestsReturnErrors(t *testing.T) {
 		}
 	}
 	eq(t, len(rows(f.get("/inventory"))), 0)
+}
+
+func TestCompressionAndStaticCaching(t *testing.T) {
+	webDir := t.TempDir()
+	assetsDir := filepath.Join(webDir, "assets")
+	if err := os.MkdirAll(assetsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	htmlBody := "<!doctype html><html><head><title>sky</title></head><body>ok</body></html>"
+	jsBody := "console.log('" + strings.Repeat("sky-ledger-", 200) + "')"
+	if err := os.WriteFile(filepath.Join(webDir, "index.html"), []byte(htmlBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(assetsDir, "app-hash.js"), []byte(jsBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	d, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	r := router(d, config.Config{Port: "0", Path: ":memory:", Web: webDir, Mode: "test", Secret: "test-secret", Origins: []string{}})
+
+	gunzip := func(b io.Reader) string {
+		zr, err := gzip.NewReader(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer zr.Close()
+		out, err := io.ReadAll(zr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+
+	// API gzip check
+	req := httptest.NewRequest("GET", "/api/v1/health", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	eq(t, w.Code, 200)
+	eq(t, w.Header().Get("Content-Encoding"), "gzip")
+	eq(t, Decode(gunzip(w.Body))["status"], "ok")
+
+	// Hashed asset immutable + gzip check
+	req = httptest.NewRequest("GET", "/assets/app-hash.js", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	eq(t, w.Code, 200)
+	eq(t, w.Header().Get("Cache-Control"), "public, max-age=31536000, immutable")
+	eq(t, w.Header().Get("Content-Encoding"), "gzip")
+	eq(t, gunzip(w.Body), jsBody)
+
+	// HTML no-cache + 304 check
+	req = httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	eq(t, w.Code, 200)
+	eq(t, w.Header().Get("Cache-Control"), "no-cache")
+	lm := w.Header().Get("Last-Modified")
+	if lm == "" {
+		t.Fatal("missing Last-Modified")
+	}
+	eq(t, gunzip(w.Body), htmlBody)
+
+	req = httptest.NewRequest("GET", "/", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	req.Header.Set("If-Modified-Since", lm)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	eq(t, w.Code, 304)
+	eq(t, w.Header().Get("Content-Encoding"), "")
+	eq(t, w.Body.Len(), 0)
 }

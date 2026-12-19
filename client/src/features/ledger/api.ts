@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import { client, makeIdempotencyKey, run, useApiList } from "@/core"
+import { invalidateDomainQueries, makeIdempotencyKey, run, useApiList } from "@/core"
 import { api, download, record } from "@/platform/bridge"
 import {
   quickEntryDraftSchema,
@@ -139,21 +139,21 @@ export function submitQuickEntry(args: {
     if (editId) return api(`transactions/${editId}`, "PUT", body)
     if (mode === "transactions") return record(body, user, idempotencyKey || makeIdempotencyKey())
     return api(mode, "POST", body)
-  }, done)
+  }, done, mode)
 }
 
 export function deleteTransactionById(id: number, done?: () => void) {
   return run(async () => {
     await api(`transactions/${id}`, "DELETE")
     return "已删除"
-  }, done)
+  }, done, "transactions")
 }
 
 export function batchDeleteTransactions(ids: number[], done?: () => void) {
   return run(async () => {
     await api("transactions/batch-delete", "POST", { ids })
     return `已删除 ${ids.length} 笔`
-  }, done)
+  }, done, "transactions")
 }
 
 export function useLibraryItems(mode: "templates" | "recurring") {
@@ -162,15 +162,14 @@ export function useLibraryItems(mode: "templates" | "recurring") {
 
 export function applyLibraryItem(mode: "templates" | "recurring", id: number) {
   const suffix = mode === "templates" ? "/apply" : "/execute"
-  return run(() => api(`${mode}/${id}${suffix}`, "POST", {}))
+  return run(() => api(`${mode}/${id}${suffix}`, "POST", {}), undefined, mode)
 }
 
 export function deleteLibraryItem(mode: "templates" | "recurring", id: number) {
   return run(async () => {
     await api(`${mode}/${id}`, "DELETE")
-    await client.invalidateQueries({ queryKey: [mode] })
     return "已删除"
-  })
+  }, undefined, mode)
 }
 
 export function exportLedgerCsv(start: string, end: string) {
@@ -189,6 +188,6 @@ export async function importLedgerCsv(defaultAccountId: number, file: File): Pro
     default_account_id: defaultAccountId,
     csv_content: text,
   })) as CsvImportResult
-  await client.invalidateQueries()
+  await invalidateDomainQueries("transactions/import")
   return res
 }

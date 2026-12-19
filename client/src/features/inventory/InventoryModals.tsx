@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Button, DatePicker, Field, Input, ResponsiveModal, Switch, useConfirm } from "@/components/ui"
-import { notify, save } from "@/core"
+import { save } from "@/core"
 import { items, batches, type EditorState } from "./api"
 
 export function InventoryModals({ editor, close }: { editor: EditorState; close: () => void }) {
@@ -11,6 +11,7 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
   const [restock, setRestock] = useState(item?.needs_restock ?? false)
   const [opened, setOpened] = useState(batch?.opened_on ?? "")
   const [expires, setExpires] = useState(batch?.expires_on ?? "")
+  const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const ask = useConfirm()
   const target = batch
@@ -20,13 +21,15 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
       : editor.mode === "补货"
         ? items + "/" + editor.item.id + "/restock"
         : items
+
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const data = new FormData(e.currentTarget)
     const value = (key: string) => String(data.get(key) ?? "").trim()
     const quantity = Number(value("quantity"))
-    if (!Number.isFinite(quantity) || quantity < 0) return notify("库存不可为负数")
-    if (mode === "补货" && !quantity) return notify("补货数量不可为零")
+    if (!Number.isFinite(quantity) || quantity < 0) return setError("库存不可为负数")
+    if (mode === "补货" && !quantity) return setError("补货数量不可为零")
+    setError("")
     const lot = {
       quantity,
       opened_on: opened,
@@ -50,37 +53,42 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
     setBusy(true)
     if (!(await save(target, body, batch ? "PATCH" : item ? "PUT" : "POST", close))) setBusy(false)
   }
+
   async function remove() {
     if (await ask({ title: batch ? "删除批次？" : "删除物品及全部批次？", destructive: true, confirmLabel: "删除" }))
       await save(target, undefined, "DELETE", close)
   }
+
+  const toggleCls =
+    "flex h-11 cursor-pointer items-center justify-between rounded-xl border border-[var(--edge)] bg-[var(--slot)]/65 px-3 text-[13.5px] font-medium text-[var(--ink)] select-none"
+
   return (
     <ResponsiveModal title={mode} onClose={close}>
       <form className="grid grid-cols-2 gap-3" onSubmit={submit}>
         {(mode === "新增物品" || item) && (
           <>
             <Field label="物品名称">
-              <Input name="name" required defaultValue={item?.name} />
+              <Input name="name" required defaultValue={item?.name} placeholder="如：布洛芬缓释胶囊" />
             </Field>
             <Field label="单位">
-              <Input name="unit" required defaultValue={item?.unit ?? "件"} />
+              <Input name="unit" required defaultValue={item?.unit ?? "件"} placeholder="盒 / 瓶 / 件" />
             </Field>
             <Field label="分类">
-              <Input name="category" defaultValue={item?.category} />
+              <Input name="category" defaultValue={item?.category} placeholder="如：常备药" />
             </Field>
             <Field label="条码">
-              <Input name="barcode" defaultValue={item?.barcode} />
+              <Input name="barcode" defaultValue={item?.barcode} placeholder="可选" />
             </Field>
-            <label className="flex items-center justify-between text-sm">
-              放入药箱
+            <label className={toggleCls}>
+              <span>放入药箱</span>
               <Switch checked={medicine} onCheckedChange={setMedicine} />
             </label>
-            <label className="flex items-center justify-between text-sm">
-              加入待买
+            <label className={toggleCls}>
+              <span>加入待买</span>
               <Switch checked={restock} onCheckedChange={setRestock} />
             </label>
             <Field label="备注" className="col-span-2">
-              <Input name="note" defaultValue={item?.note} />
+              <Input name="note" defaultValue={item?.note} placeholder="可选" />
             </Field>
           </>
         )}
@@ -90,7 +98,7 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
               <Input required type="number" step="any" min={0} name="quantity" defaultValue={batch?.quantity ?? 1} />
             </Field>
             <Field label="位置">
-              <Input name="location" defaultValue={batch?.location} />
+              <Input name="location" defaultValue={batch?.location} placeholder="如：客厅药箱" />
             </Field>
             <Field label="开封日期">
               <DatePicker allowClear value={opened} onChange={setOpened} />
@@ -99,19 +107,31 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
               <DatePicker allowClear value={expires} onChange={setExpires} />
             </Field>
             <Field label="批次备注" className="col-span-2">
-              <Input name="batchNote" defaultValue={batch?.note} />
+              <Input name="batchNote" defaultValue={batch?.note} placeholder="可选" />
             </Field>
           </>
         )}
-        <div className="col-span-2 flex justify-end gap-2 pt-2">
-          {(item || batch) && (
-            <Button variant="danger" disabled={busy} onClick={remove}>
-              删除
+        {error && (
+          <p role="alert" className="col-span-2 m-0 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">
+            {error}
+          </p>
+        )}
+        <div className="col-span-2 mt-1 flex items-center justify-between gap-2 pt-1">
+          <div>
+            {(item || batch) && (
+              <Button variant="danger" size="sm" disabled={busy} onClick={remove}>
+                删除
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="soft" onClick={close}>
+              取消
             </Button>
-          )}
-          <Button type="submit" loading={busy} variant="primary">
-            保存
-          </Button>
+            <Button type="submit" loading={busy} variant="primary">
+              保存
+            </Button>
+          </div>
         </div>
       </form>
     </ResponsiveModal>

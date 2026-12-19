@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Archive, ArchiveRestore, Pencil, Plus, Scale, Trash2 } from "lucide-react"
 import { accountKindLabels, cn } from "@/core"
 import type { Account, AccountLog } from "@/types/api"
-import { BentoCard, CleanRow, EntityIcon, MoneyText, Pager, SatinCard } from "@/components/bento"
+import { BentoCard, CleanRow, EntityIcon, MoneyText, Pager } from "@/components/bento"
 import { Badge, Button, EmptyState, RowSkeletonList, useConfirm, useDelayedFlag } from "@/components/ui"
 import { deleteAccount, isLiabilityType, toAccountUpdatePayload, updateAccount, useAccountLogs } from "./api"
 
@@ -150,7 +150,7 @@ export function AccountDetailPanel({
 
   return (
     <BentoCard span={7} title={account.name}>
-      <SatinCard>
+      <div className="rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/65 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
             <EntityIcon name={account.icon} size="lg" className="bg-[var(--card)] shadow-[var(--shadow-key)]" />
@@ -170,7 +170,7 @@ export function AccountDetailPanel({
           <MoneyText value={account.balance_cents} big />
         </div>
         {account.note && <p className="mt-2 mb-0 truncate text-[12.5px] text-[var(--muted)]">{account.note}</p>}
-      </SatinCard>
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button variant="secondary" size="sm" onClick={onAdjust}>

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from "vitest"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { TipProvider } from "./components/ui"
+import { afterEach, expect, it, vi } from "vitest"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { TipProvider, useDebouncedValue } from "./components/ui"
+import { client, invalidateDomainQueries } from "./core"
 import { Identity } from "./features/identity"
 import {
   clearBootSession,
@@ -12,7 +13,9 @@ import {
 
 afterEach(() => {
   cleanup()
+  client.clear()
   localStorage.clear()
+  vi.useRealTimers()
   document.documentElement.dataset.theme = "stone"
   document.documentElement.dataset.accent = "emerald"
   document.documentElement.dataset.dark = "false"
@@ -65,24 +68,19 @@ it("密码框检测大写锁定状态并在失焦或关闭后隐藏", () => {
   expect(screen.queryByText("大写锁定")).toBeNull()
 })
 
-it("顶部外观胶囊可切换冷灰、靛蓝主色与深色并持久化", () => {
+it("登录页保持克制：仅保留明暗切换，不含主题色板工作室", () => {
   render(
     <TipProvider>
       <Identity initialized={true} />
     </TipProvider>,
   )
 
-  fireEvent.click(screen.getByRole("button", { name: "切换冷灰" }))
-  fireEvent.click(screen.getByRole("button", { name: "主色：靛蓝" }))
+  expect(screen.queryByRole("button", { name: "切换冷灰" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "主色：靛蓝" })).toBeNull()
   fireEvent.click(screen.getByRole("button", { name: "切换深色" }))
-
-  expect(document.documentElement.dataset.theme).toBe("zinc")
-  expect(document.documentElement.dataset.accent).toBe("indigo")
   expect(document.documentElement.dataset.dark).toBe("true")
-  const prefs = readBootPrefs()
-  expect(prefs?.theme).toBe("zinc")
-  expect(prefs?.accent).toBe("indigo")
-  expect(prefs?.color_mode).toBe("dark")
+  expect(readBootPrefs()?.color_mode).toBe("dark")
+  expect(screen.getByRole("button", { name: "切换浅色" })).not.toBeNull()
 })
 
 it("首次初始化显示强度胶囊与一致状态，不一致提交触发晃动与提示", () => {
@@ -115,4 +113,51 @@ it("首次初始化显示强度胶囊与一致状态，不一致提交触发晃�
   const form = container.querySelector("form")
   expect(form?.className).toContain("auth-shake")
   expect(screen.getByRole("alert").textContent).toContain("两次输入的密码不一致")
+})
+
+function DebounceProbe({ value }: { value: string }) {
+  return <div data-testid="debounced">{useDebouncedValue(value, 200)}</div>
+}
+
+it("useDebouncedValue 输入防抖 200ms，清空立即生效", () => {
+  vi.useFakeTimers()
+  const { rerender } = render(<DebounceProbe value="" />)
+  expect(screen.getByTestId("debounced").textContent).toBe("")
+
+  rerender(<DebounceProbe value="咖啡" />)
+  expect(screen.getByTestId("debounced").textContent).toBe("")
+
+  act(() => {
+    vi.advanceTimersByTime(199)
+  })
+  expect(screen.getByTestId("debounced").textContent).toBe("")
+
+  act(() => {
+    vi.advanceTimersByTime(1)
+  })
+  expect(screen.getByTestId("debounced").textContent).toBe("咖啡")
+
+  rerender(<DebounceProbe value="" />)
+  expect(screen.getByTestId("debounced").textContent).toBe("")
+})
+
+it("invalidateDomainQueries 仅失效关联域，跳过 status、preferences 与无关缓存", async () => {
+  const keys = [
+    "status",
+    "preferences",
+    "categories?type=expense",
+    "inventory?tab=all&q=",
+    "widgets/bundle?month=2026-12",
+  ]
+  for (const key of keys) {
+    client.setQueryData([key], { ok: true })
+  }
+
+  await invalidateDomainQueries("inventory/items")
+
+  expect(client.getQueryState(["status"])?.isInvalidated).toBe(false)
+  expect(client.getQueryState(["preferences"])?.isInvalidated).toBe(false)
+  expect(client.getQueryState(["categories?type=expense"])?.isInvalidated).toBe(false)
+  expect(client.getQueryState(["inventory?tab=all&q="])?.isInvalidated).toBe(true)
+  expect(client.getQueryState(["widgets/bundle?month=2026-12"])?.isInvalidated).toBe(true)
 })

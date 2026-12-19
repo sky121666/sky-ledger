@@ -21,7 +21,7 @@ export function LockScreen({
   const [brandTitle] = useState(() => readBrandTitle())
 
   return (
-    <AuthTray statusLabel="已锁定 · 本地安全保护" statusTone="locked">
+    <AuthTray>
       <LockCard title={brandTitle} onUnlock={onUnlock} onFallback={onFallback} />
     </AuthTray>
   )
@@ -37,17 +37,8 @@ export function Identity({ initialized }: { initialized?: boolean }) {
     void client.invalidateQueries().finally(() => setRetrying(false))
   }
 
-  const statusLabel =
-    initialized === undefined
-      ? "等待服务响应"
-      : initialized
-        ? "服务在线 · 本地加密会话"
-        : "初始化向导 · 整数分账本"
-  const statusTone = initialized === undefined ? "offline" : "ready"
-  const enterHint = initialized === undefined ? undefined : initialized ? "登录" : "创建"
-
   return (
-    <AuthTray statusLabel={statusLabel} statusTone={statusTone} enterHint={enterHint}>
+    <AuthTray>
       <div className="mb-6 flex flex-col items-center text-center">
         <LedgerMark />
         <h1 className="mt-3.5 text-[20px] font-semibold tracking-[-0.025em] text-[var(--ink)]">

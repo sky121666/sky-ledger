@@ -3,7 +3,7 @@ import { Pencil, Plus } from "lucide-react"
 import { save, useApiList } from "@/core"
 import type { Category, Tag } from "@/types/api"
 import { BentoCard, EntityIcon, IconPicker } from "@/components/bento"
-import { Button, Field, Input, ResponsiveModal, SegmentedControl } from "@/components/ui"
+import { Button, EmptyState, Field, Input, ResponsiveModal, SegmentedControl } from "@/components/ui"
 import { useDeleteEntry } from "./api"
 
 const tabs = { expense: "支出分类", income: "收入分类", tags: "标签" }
@@ -48,7 +48,16 @@ export function CatalogIconManager() {
       }
     >
       {rows.length === 0 ? (
-        <p className="py-12 text-center text-[13px] text-[var(--muted)]">暂无项目</p>
+        <EmptyState
+          kind="first-use"
+          size="card"
+          title={tags ? "暂无标签" : "暂无分类"}
+          action={
+            <Button variant="primary" size="sm" onClick={() => open()}>
+              新增
+            </Button>
+          }
+        />
       ) : (
         <div className="grid grid-cols-4 gap-2.5 max-lg:grid-cols-3 max-md:grid-cols-2">
           {rows.map((row) => (
@@ -78,15 +87,22 @@ export function CatalogIconManager() {
                 <IconPicker value={icon} onChange={setIcon} />
               </Field>
             )}
-            <div className="flex justify-end gap-2 pt-2">
-              {editor.id && (
-                <Button disabled={saving} variant="danger" onClick={() => remove(target, editor.name ?? "", close)}>
-                  删除
+            <div className="mt-1 flex items-center justify-between gap-2 pt-1">
+              <div>
+                {editor.id && (
+                  <Button disabled={saving} variant="danger" size="sm" onClick={() => remove(target, editor.name ?? "", close)}>
+                    删除
+                  </Button>
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="soft" onClick={close}>
+                  取消
                 </Button>
-              )}
-              <Button loading={saving} type="submit" variant="primary">
-                保存
-              </Button>
+                <Button loading={saving} type="submit" variant="primary">
+                  保存
+                </Button>
+              </div>
             </div>
           </form>
         </ResponsiveModal>

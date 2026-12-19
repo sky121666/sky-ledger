@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Command } from "cmdk"
 import * as Dialog from "@radix-ui/react-dialog"
@@ -19,61 +19,20 @@ import {
   Target,
   Wallet,
 } from "lucide-react"
-import { useApp } from "@/core"
+import { formatMoney, useApiList, useApp } from "@/core"
+import type { Account, Category } from "@/types/api"
+import { EntityIcon } from "./EntityIcon"
 
-function PaletteHalo({ active }: { active: boolean }) {
-  const sweepRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    if (!active) return
-    const reduced =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    if (reduced) return
-    const el = sweepRef.current
-    if (!el) return
-    const start = performance.now()
-    let rafId = 0
-
-    const step = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - start) / 720))
-      const ease = 1 - Math.pow(1 - t, 3)
-      el.style.opacity = String(Math.sin(t * Math.PI) * 0.9)
-      el.style.transform = `translateX(${-45 + ease * 90}%) scaleX(${0.45 + Math.sin(t * Math.PI) * 0.55})`
-      if (t < 1) rafId = requestAnimationFrame(step)
-      else el.style.opacity = "0"
-    }
-
-    rafId = requestAnimationFrame(step)
-    return () => cancelAnimationFrame(rafId)
-  }, [active])
-
-  return (
-    <div
-      aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 z-10 overflow-hidden rounded-t-[inherit]"
-    >
-      <div
-        className="h-24 transition-opacity duration-300 ease-[var(--ease-out-strong)]"
-        style={{
-          opacity: active ? 1 : 0,
-          background:
-            "radial-gradient(72% 100% at 50% -12%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, color-mix(in srgb, var(--accent) 5%, transparent) 48%, transparent 78%)",
-        }}
-      />
-      <div
-        ref={sweepRef}
-        className="absolute inset-x-0 top-0 h-[1.5px] opacity-0"
-        style={{
-          background:
-            "linear-gradient(90deg, transparent, color-mix(in srgb, color-mix(in srgb, var(--accent) 82%, white 18%) 78%, transparent), transparent)",
-          willChange: "transform, opacity",
-        }}
-      />
-    </div>
-  )
-}
+const NAV_ITEMS = [
+  ["/", "首页", Home],
+  ["/ledger", "明细", ListOrdered],
+  ["/accounts", "账户", Wallet],
+  ["/analytics", "统计", LineChart],
+  ["/budgets", "预算", Target],
+  ["/liabilities", "负债借贷", CreditCard],
+  ["/inventory", "物品药箱", Package],
+  ["/settings", "设置外观", Settings],
+] as const
 
 export function CommandPalette({
   open,
@@ -89,6 +48,9 @@ export function CommandPalette({
   const nav = useNavigate()
   const { prefs, update } = useApp()
   const [query, setQuery] = useState("")
+  const accounts = useApiList<Account>(open ? "accounts" : "")
+  const expenseCats = useApiList<Category>(open ? "categories?type=expense" : "")
+  const incomeCats = useApiList<Category>(open ? "categories?type=income" : "")
 
   const go = (path: string) => {
     onOpenChange(false)
@@ -102,7 +64,9 @@ export function CommandPalette({
     onQuickAdd(text)
   }
 
-  const hasAmountHint = /\d/.test(query)
+  const q = query.trim()
+  const hasAmountHint = /\d/.test(q)
+  const categories = q ? [...expenseCats, ...incomeCats] : []
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
@@ -110,33 +74,33 @@ export function CommandPalette({
         <Dialog.Overlay className="sky-fade-anim fixed inset-0 z-50 bg-black/28 backdrop-blur-[5px]" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="sky-dialog-anim fixed top-[22%] left-1/2 z-[60] w-[min(92vw,520px)] -translate-x-1/2 overflow-hidden rounded-[22px] border border-[var(--edge)] bg-[var(--card)]/96 shadow-[var(--shadow-pop)] backdrop-blur-2xl outline-none"
+          className="sky-dialog-anim fixed top-[20%] left-1/2 z-[60] w-[min(92vw,520px)] -translate-x-1/2 overflow-hidden rounded-[22px] border border-[var(--edge)] bg-[var(--card)]/96 shadow-[var(--shadow-pop)] backdrop-blur-2xl outline-none"
         >
-          <PaletteHalo active={hasAmountHint} />
           <Dialog.Title className="sr-only">命令面板</Dialog.Title>
-          <Command label="命令面板" className="relative z-20 flex flex-col">
+          <Command label="命令面板" className="flex flex-col">
             <div className="flex items-center gap-2.5 border-b border-[var(--edge)] px-4">
               <Search size={16} className="text-[var(--muted)]" />
               <Command.Input
                 value={query}
                 onValueChange={setQuery}
-                placeholder="输入金额一句话记账，或搜索页面…"
+                placeholder="搜索页面、账户、分类，或输入金额记账…"
                 className="h-12 w-full bg-transparent text-[14.5px] text-[var(--ink)] outline-none placeholder:text-[var(--muted)]"
               />
+              <kbd className="auth-kbd shrink-0">ESC</kbd>
             </div>
-            <Command.List className="max-h-[320px] overflow-y-auto p-2">
+            <Command.List className="max-h-[340px] overflow-y-auto p-2">
               <Command.Empty className="py-6 text-center text-[13px] text-[var(--muted)]">
                 没有匹配命令
               </Command.Empty>
               {hasAmountHint && (
                 <Command.Group heading="极速记账">
                   <Command.Item
-                    value={`quick ${query}`}
-                    onSelect={() => quick(query.trim())}
+                    value={`quick ${q}`}
+                    onSelect={() => quick(q)}
                     className="bg-[var(--accent-soft)]/55 ring-1 ring-[var(--accent)]/18"
                   >
                     <Sparkles size={16} className="text-[var(--accent)]" />
-                    <span>AI 识别记账：{query.trim()}</span>
+                    <span>AI 识别记账：{q}</span>
                   </Command.Item>
                 </Command.Group>
               )}
@@ -164,25 +128,47 @@ export function CommandPalette({
                   <span>切换{dark ? "浅色" : "深色"}外观</span>
                 </Command.Item>
               </Command.Group>
-              <Command.Group heading="跳转页面">
-                {[
-                  ["/", "首页", Home],
-                  ["/ledger", "明细", ListOrdered],
-                  ["/accounts", "账户", Wallet],
-                  ["/analytics", "统计", LineChart],
-                  ["/budgets", "预算", Target],
-                  ["/liabilities", "负债借贷", CreditCard],
-                  ["/inventory", "物品药箱", Package],
-                  ["/settings", "设置外观", Settings],
-                ].map(([path, label, Icon]) => {
-                  const Cmp = Icon as typeof Home
-                  return (
-                    <Command.Item key={path as string} onSelect={() => go(path as string)}>
-                      <Cmp size={16} className="text-[var(--muted)]" />
-                      <span>{label as string}</span>
+              {accounts.length > 0 && (
+                <Command.Group heading="账户">
+                  {accounts.map((acc) => (
+                    <Command.Item
+                      key={`acc-${acc.id}`}
+                      value={`账户 ${acc.name} ${acc.type}`}
+                      onSelect={() => go(`/accounts?account_id=${acc.id}`)}
+                    >
+                      <EntityIcon name={acc.icon} size="sm" />
+                      <span className="min-w-0 flex-1 truncate">{acc.name}</span>
+                      <span className="shrink-0 text-[12.5px] font-medium tabular-nums text-[var(--muted)]">
+                        {prefs.hide_amounts ? "****" : formatMoney(acc.balance_cents)}
+                      </span>
                     </Command.Item>
-                  )
-                })}
+                  ))}
+                </Command.Group>
+              )}
+              {categories.length > 0 && (
+                <Command.Group heading="分类明细">
+                  {categories.map((cat) => (
+                    <Command.Item
+                      key={`cat-${cat.id}`}
+                      value={`分类 ${cat.name} ${cat.type === "income" ? "收入" : "支出"}`}
+                      onSelect={() => go(`/ledger?type=${cat.type}&category_id=${cat.id}`)}
+                    >
+                      <EntityIcon name={cat.icon} size="sm" />
+                      <span className="min-w-0 flex-1 truncate">{cat.name}</span>
+                      <span className="shrink-0 text-[12px] text-[var(--muted)]">
+                        {cat.type === "income" ? "收入" : "支出"}
+                      </span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
+              <Command.Group heading="跳转页面">
+                {NAV_ITEMS.map(([path, label, Icon]) => (
+                  <Command.Item key={path} onSelect={() => go(path)}>
+                    <Icon size={16} className="text-[var(--muted)]" />
+                    <span>{label}</span>
+                  </Command.Item>
+                ))}
               </Command.Group>
             </Command.List>
           </Command>

@@ -1,7 +1,7 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { BentoCard, MoneyText, PageTopBar, Pager } from "@/components/bento"
-import { Button, EmptyState, RowSkeletonList, useConfirm, useDelayedFlag } from "@/components/ui"
+import { Button, EmptyState, RowSkeletonList, useConfirm, useDebouncedValue, useDelayedFlag } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
@@ -35,9 +35,12 @@ export function Ledger() {
   const [editing, setEditing] = useState<Transaction | undefined>()
   const [modalMode, setModalMode] = useState<LedgerModalMode>("")
 
+  const debouncedQ = useDebouncedValue(filters.q, 200)
+  const queryFilters = useMemo(() => ({ ...filters, q: debouncedQ }), [filters, debouncedQ])
   const { accounts, expenseCats, incomeCats, tags } = useLedgerRefs()
-  const allCats = [...expenseCats, ...incomeCats]
-  const { data, isLoading, isFetching } = useTransactionsQuery(filters, page)
+  const allCats = useMemo(() => [...expenseCats, ...incomeCats], [expenseCats, incomeCats])
+  const { data, isLoading, isFetching } = useTransactionsQuery(queryFilters, page)
+  const groups = useMemo(() => groupTransactionsByDate(data?.items ?? []), [data?.items])
   const showSkeleton = useDelayedFlag(isLoading && !data)
   const dimList = useDelayedFlag(isFetching && !!data, 240, 300)
   const hasFilters = Boolean(
@@ -128,7 +131,7 @@ export function Ledger() {
           )
         ) : (
           <div className={cn("flex flex-col gap-3 transition-opacity duration-150", dimList && "opacity-65")}>
-            {groupTransactionsByDate(data.items).map((group) => (
+            {groups.map((group) => (
               <div key={group.date}>
                 <div className="mb-1 flex items-center justify-between gap-2 rounded-xl bg-[var(--slot)]/75 px-3 py-1.5 text-[12px] font-medium text-[var(--muted)]">
                   <span className="tabular-nums">{group.label}</span>

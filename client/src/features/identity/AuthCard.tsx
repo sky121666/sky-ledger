@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react"
-import { ArrowBigUp, Check, CircleAlert, Eye, EyeOff, KeyRound, User, X } from "lucide-react"
+import { ArrowBigUp, ArrowRight, Check, CircleAlert, Eye, EyeOff, KeyRound, User, X } from "lucide-react"
 import { Button, Input } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import { getPasswordStrength, readLastUsername, submitAuth, writeLastUsername } from "./api"
@@ -194,7 +194,7 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
         ) : (
           <>
             <span>{submitLabel}</span>
-            <kbd aria-hidden="true" className="auth-btn-kbd">↵</kbd>
+            <ArrowRight aria-hidden size={15} />
           </>
         )}
       </Button>

@@ -53,7 +53,7 @@ func Open(path string) (*DB, error) {
 	if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String() + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
+	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String() + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)"
 	d.RW, err = sql.Open("sqlite", uri+"&_pragma=journal_mode(WAL)&_txlock=immediate")
 	if err != nil {
 		return nil, err
@@ -92,7 +92,12 @@ func migrate(tx *sql.Tx) error {
  CREATE INDEX IF NOT EXISTS active_batch ON batches(item_id,expires_on) WHERE quantity>0 AND expires_on<>'';
  CREATE INDEX IF NOT EXISTS restock ON inventory_items(snoozed_until) WHERE needs_restock=1;
  CREATE INDEX IF NOT EXISTS account_preview ON accounts(is_archived,sort_order,id);
- CREATE INDEX IF NOT EXISTS account_totals ON accounts(is_archived,type,balance_cents);`)
+ CREATE INDEX IF NOT EXISTS account_totals ON accounts(is_archived,type,balance_cents);
+ CREATE INDEX IF NOT EXISTS tx_account ON transactions(account_id,occurred_on);
+ CREATE INDEX IF NOT EXISTS tx_category ON transactions(category_id,occurred_on);
+ CREATE INDEX IF NOT EXISTS tx_type_date ON transactions(type,occurred_on);
+ CREATE INDEX IF NOT EXISTS batch_item ON batches(item_id,id);
+ CREATE INDEX IF NOT EXISTS record_lending ON records(lending_id,id);`)
 	return e
 }
 

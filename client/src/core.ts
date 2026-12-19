@@ -21,6 +21,59 @@ export const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 } },
 })
 
+const AUTH_KEYS = new Set(["status", "preferences"])
+const TX_PREFIXES = ["transactions", "accounts", "widgets/", "analytics/", "budgets"]
+const LIB_PREFIXES = ["templates", "recurring", ...TX_PREFIXES]
+const LIABILITY_PREFIXES = ["liabilities", "accounts", "transactions", "widgets/", "analytics/"]
+
+export function invalidateDomainQueries(hint?: string) {
+  const clean = (hint || "").replace(/^\/+/, "")
+  const keyStarts = (k: unknown, prefixes: string[]) =>
+    typeof k === "string" && prefixes.some((p) => k === p || k.startsWith(p))
+
+  if (clean.startsWith("auth/")) {
+    return client.invalidateQueries({ queryKey: ["preferences"] })
+  }
+  if (clean.startsWith("backup/")) {
+    return client.invalidateQueries({
+      predicate: (q) => q.queryKey[0] !== "status",
+    })
+  }
+  if (clean.startsWith("inventory")) {
+    return client.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["inventory", "widgets/"]),
+    })
+  }
+  if (clean.startsWith("ai/")) {
+    return client.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["ai/"]),
+    })
+  }
+  if (clean.startsWith("templates") || clean.startsWith("recurring")) {
+    return client.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], LIB_PREFIXES),
+    })
+  }
+  if (clean.startsWith("transactions") && !clean.startsWith("transactions/import")) {
+    return client.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], [...TX_PREFIXES, "tags"]),
+    })
+  }
+  if (clean.startsWith("budgets")) {
+    return client.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["budgets", "widgets/"]),
+    })
+  }
+  if (clean.startsWith("liabilities")) {
+    return client.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], LIABILITY_PREFIXES),
+    })
+  }
+  return client.invalidateQueries({
+    predicate: (q) => !AUTH_KEYS.has(String(q.queryKey[0])),
+  })
+}
+
 export function useApiQuery<T>(path: string) {
   return useQuery<T>({
     queryKey: [path],
@@ -38,13 +91,13 @@ export function useApiList<T>(path: string): T[] {
   return useApiQuery<ListResponse<T>>(path).data?.items ?? []
 }
 
-export async function run(action: () => Promise<unknown>, done?: () => void) {
+export async function run(action: () => Promise<unknown>, done?: () => void, invalidateHint?: string) {
   try {
     const result = await action()
     done?.()
     if (typeof result === "string") notify(result)
     else notify("已保存")
-    await client.invalidateQueries()
+    await invalidateDomainQueries(invalidateHint)
     return true
   } catch (e) {
     notify(e instanceof Error ? e.message : String(e))
@@ -53,7 +106,7 @@ export async function run(action: () => Promise<unknown>, done?: () => void) {
 }
 
 export function save(path: string, data?: unknown, method = "POST", done?: () => void) {
-  return run(() => api(path, method, data), done)
+  return run(() => api(path, method, data), done, path)
 }
 
 export interface AppContextValue {

@@ -1,5 +1,5 @@
-import type { ReactNode } from "react"
-import { Search, X } from "lucide-react"
+import { useState, type ReactNode } from "react"
+import { ChevronDown, Search, X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Input, Popover, PopoverContent, PopoverTrigger } from "@/components/ui"
 
@@ -46,10 +46,13 @@ export function FilterChip({
   label: string
   active?: boolean
   onClear?: () => void
-  children: ReactNode
+  children: ReactNode | ((close: () => void) => ReactNode)
 }) {
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -61,7 +64,7 @@ export function FilterChip({
           )}
         >
           <span>{label}</span>
-          {active && onClear && (
+          {active && onClear ? (
             <span
               role="button"
               tabIndex={0}
@@ -80,11 +83,13 @@ export function FilterChip({
             >
               <X size={11} />
             </span>
+          ) : (
+            <ChevronDown size={13} className="opacity-65" />
           )}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[240px] p-3" align="start">
-        {children}
+        {typeof children === "function" ? children(close) : children}
       </PopoverContent>
     </Popover>
   )

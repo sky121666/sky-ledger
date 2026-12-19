@@ -20,6 +20,19 @@ export function useDelayedFlag(active: boolean, delayMs = 260, minShowMs = 420) 
   return visible
 }
 
+export function useDebouncedValue<T>(value: T, delayMs = 200): T {
+  const [debounced, setDebounced] = useState(value)
+  useEffect(() => {
+    if (value === "" || value === debounced) {
+      if (value !== debounced) setDebounced(value)
+      return
+    }
+    const timer = setTimeout(() => setDebounced(value), delayMs)
+    return () => clearTimeout(timer)
+  }, [value, debounced, delayMs])
+  return value === "" ? value : debounced
+}
+
 export function RowSkeletonList({ rows = 5, className }: { rows?: number; className?: string }) {
   return (
     <div data-slot="row-skeleton-list" aria-hidden className={cn("skeleton-shimmer", className)}>

@@ -71,69 +71,89 @@ export function LedgerFilterBar({
         onChange={(month) => onChange({ month, start: "", end: "" })}
       />
       <FilterChip label={typeLabel} active={Boolean(filters.type)} onClear={() => onChange({ type: "" })}>
-        <OptionList
-          value={filters.type}
-          onSelect={(type) => onChange({ type })}
-          options={[
-            { value: "", label: "全部类型" },
-            { value: "expense", label: "支出" },
-            { value: "income", label: "收入" },
-            { value: "transfer", label: "转账" },
-          ]}
-        />
+        {(close) => (
+          <OptionList
+            value={filters.type}
+            onSelect={(type) => {
+              onChange({ type })
+              close()
+            }}
+            options={[
+              { value: "", label: "全部类型" },
+              { value: "expense", label: "支出" },
+              { value: "income", label: "收入" },
+              { value: "transfer", label: "转账" },
+            ]}
+          />
+        )}
       </FilterChip>
       <FilterChip
         label={accountLabel}
         active={Boolean(filters.account_id)}
         onClear={() => onChange({ account_id: "" })}
       >
-        <OptionList
-          value={filters.account_id}
-          onSelect={(account_id) => onChange({ account_id })}
-          options={[
-            { value: "", label: "全部账户" },
-            ...accounts.map((a) => ({ value: String(a.id), label: a.name })),
-          ]}
-        />
+        {(close) => (
+          <OptionList
+            value={filters.account_id}
+            onSelect={(account_id) => {
+              onChange({ account_id })
+              close()
+            }}
+            options={[
+              { value: "", label: "全部账户" },
+              ...accounts.map((a) => ({ value: String(a.id), label: a.name })),
+            ]}
+          />
+        )}
       </FilterChip>
       <FilterChip
         label={catLabel}
         active={Boolean(filters.category_id)}
         onClear={() => onChange({ category_id: "" })}
       >
-        <OptionList
-          value={filters.category_id}
-          onSelect={(category_id) => onChange({ category_id })}
-          options={[
-            { value: "", label: "全部分类" },
-            ...categories.map((c) => ({ value: String(c.id), label: c.name })),
-          ]}
-        />
+        {(close) => (
+          <OptionList
+            value={filters.category_id}
+            onSelect={(category_id) => {
+              onChange({ category_id })
+              close()
+            }}
+            options={[
+              { value: "", label: "全部分类" },
+              ...categories.map((c) => ({ value: String(c.id), label: c.name })),
+            ]}
+          />
+        )}
       </FilterChip>
       <FilterChip label={tagLabel} active={Boolean(filters.tag)} onClear={() => onChange({ tag: "" })}>
-        <div className="grid gap-2">
-          <Input
-            value={filters.tag}
-            onChange={(e) => onChange({ tag: e.target.value })}
-            placeholder="输入标签名"
-            className="h-9 text-[13px]"
-          />
-          {tags.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {tags.slice(0, 12).map((t) => (
-                <Button
-                  key={t.id}
-                  variant={filters.tag === t.name ? "accent" : "soft"}
-                  size="sm"
-                  onClick={() => onChange({ tag: filters.tag === t.name ? "" : t.name })}
-                  className="h-7 rounded-full px-2.5 text-[12px]"
-                >
-                  #{t.name}
-                </Button>
-              ))}
-            </div>
-          )}
-        </div>
+        {(close) => (
+          <div className="grid gap-2">
+            <Input
+              value={filters.tag}
+              onChange={(e) => onChange({ tag: e.target.value })}
+              placeholder="输入标签名"
+              className="h-9 text-[13px]"
+            />
+            {tags.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {tags.slice(0, 12).map((t) => (
+                  <Button
+                    key={t.id}
+                    variant={filters.tag === t.name ? "accent" : "soft"}
+                    size="sm"
+                    onClick={() => {
+                      onChange({ tag: filters.tag === t.name ? "" : t.name })
+                      close()
+                    }}
+                    className="h-7 rounded-full px-2.5 text-[12px]"
+                  >
+                    #{t.name}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </FilterChip>
       <FilterChip
         label={dateLabel}

@@ -423,36 +423,7 @@
   animation: check-pop 200ms var(--ease-out-strong);
 }
 
-/* Identity Auth Stage & Micro-Interactions */
-.auth-stage-grid {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(to right, var(--edge) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--edge) 1px, transparent 1px);
-  background-size: 48px 48px;
-  background-position: center center;
-  mask-image: radial-gradient(ellipse 340px 280px at 50% 48%, rgba(0, 0, 0, 0.78) 12%, transparent 100%);
-  -webkit-mask-image: radial-gradient(ellipse 340px 280px at 50% 48%, rgba(0, 0, 0, 0.78) 12%, transparent 100%);
-}
-.auth-tray {
-  position: relative;
-}
-.auth-tray::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  opacity: var(--sheen, 0);
-  background: radial-gradient(240px circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, 0.58), transparent 72%);
-  transition: opacity 220ms var(--ease);
-}
-:root[data-dark="true"] .auth-tray::before {
-  background: radial-gradient(240px circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, 0.11), transparent 72%);
-}
+/* Identity Auth Keycap & Error Feedback */
 .auth-kbd {
   display: inline-grid;
   place-items: center;
@@ -467,20 +438,6 @@
   line-height: 1;
   color: var(--ink-secondary);
   box-shadow: 0 1px 0 var(--edge);
-}
-.auth-btn-kbd {
-  display: inline-grid;
-  place-items: center;
-  height: 19px;
-  min-width: 19px;
-  padding: 0 4.5px;
-  border-radius: 5.5px;
-  background: color-mix(in srgb, var(--on) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--on) 22%, transparent);
-  color: var(--on);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
 }
 @keyframes auth-shake {
   0%, 100% { transform: translateX(0); }

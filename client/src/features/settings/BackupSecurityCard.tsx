@@ -85,7 +85,7 @@ export function BackupSecurityCard() {
     <>
       <BentoCard span={6} title="数据与演示">
         <div className="flex flex-col">
-          <CleanRow title="全量备份">
+          <CleanRow title="全量备份" sub="导出或恢复 JSON 全量备份">
             <Button size="sm" loading={busy === "export"} disabled={!!busy} onClick={exportBackup}>
               导出
             </Button>
@@ -106,12 +106,12 @@ export function BackupSecurityCard() {
               恢复
             </Button>
           </CleanRow>
-          <CleanRow title="演示数据">
+          <CleanRow title="演示数据" sub="生成近 12 个月完整示例账务">
             <Button size="sm" variant="primary" loading={busy === "demo"} disabled={!!busy} onClick={() => void fillDemo()}>
               填充 1 年数据
             </Button>
           </CleanRow>
-          <CleanRow title="重置账本">
+          <CleanRow title="重置账本" sub="清空流水与预算，保留账号与分类">
             <Button size="sm" variant="danger" loading={busy === "reset"} disabled={!!busy} onClick={() => void resetLedger()}>
               清空账务
             </Button>

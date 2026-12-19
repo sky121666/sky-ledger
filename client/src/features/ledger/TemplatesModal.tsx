@@ -1,9 +1,10 @@
 import { useState } from "react"
 import { Play, Plus, Trash2 } from "lucide-react"
-import { CleanRow, MoneyText } from "@/components/bento"
-import { Badge, Button, ResponsiveModal, useConfirm } from "@/components/ui"
+import { CleanRow, EntityIcon, MoneyText } from "@/components/bento"
+import { Badge, Button, EmptyState, ResponsiveModal, useConfirm } from "@/components/ui"
+import { txTypeLabels } from "@/core"
 import type { RecurringItem } from "@/types/api"
-import { applyLibraryItem, deleteLibraryItem, useLibraryItems } from "./api"
+import { applyLibraryItem, deleteLibraryItem, useLedgerRefs, useLibraryItems } from "./api"
 import { Quick } from "./QuickEntryModal"
 
 const freqLabel: Record<string, string> = {
@@ -21,9 +22,13 @@ export function TemplatesModal({
 }) {
   const isTemplate = mode === "templates"
   const list = useLibraryItems(mode)
+  const { accounts, expenseCats, incomeCats } = useLedgerRefs()
   const confirm = useConfirm()
   const [creating, setCreating] = useState(false)
   const [applyingId, setApplyingId] = useState<number | null>(null)
+
+  const accountById = new Map(accounts.map((a) => [a.id, a.name]))
+  const categoryById = new Map([...expenseCats, ...incomeCats].map((c) => [c.id, c]))
 
   const handleApply = async (id: number) => {
     setApplyingId(id)
@@ -53,24 +58,46 @@ export function TemplatesModal({
           </Button>
         </div>
         {list.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-[var(--muted)]">
-            {isTemplate ? "暂无模板" : "暂无周期规则"}
-          </p>
+          <EmptyState
+            kind="first-use"
+            size="card"
+            title={isTemplate ? "暂无模板" : "暂无周期规则"}
+            action={
+              <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+                立即新建
+              </Button>
+            }
+          />
         ) : (
           <div className="flex flex-col">
             {list.map((item) => {
               const freq = "frequency" in item ? freqLabel[(item as RecurringItem).frequency] : ""
+              const isTransfer = item.type === "transfer"
+              const isIncome = item.type === "income"
+              const cat = item.category_id ? categoryById.get(item.category_id) : undefined
+              const acctName = accountById.get(item.account_id)
+              const toName = item.to_account_id ? accountById.get(item.to_account_id) : undefined
+              const sub = isTransfer
+                ? toName && acctName ? `转账 · ${acctName} → ${toName}` : "转账"
+                : [txTypeLabels[item.type], acctName].filter(Boolean).join(" · ")
+              const signedAmount = isTransfer ? item.amount_cents : isIncome ? item.amount_cents : -item.amount_cents
               return (
                 <CleanRow
                   key={item.id}
+                  icon={<EntityIcon name={cat?.icon || (isTransfer ? "transfer" : "tag")} size="sm" />}
                   title={
                     <span className="flex items-center gap-2">
                       <span className="truncate">{item.name}</span>
                       {freq && <Badge tone="neutral">{freq}</Badge>}
                     </span>
                   }
-                  sub={<MoneyText value={item.amount_cents} className="text-[12.5px]" />}
+                  sub={sub}
                 >
+                  <MoneyText
+                    value={signedAmount}
+                    signed={!isTransfer}
+                    className={isIncome ? "text-[13.5px] text-[var(--accent-ink)]" : "text-[13.5px] text-[var(--ink)]"}
+                  />
                   <Button
                     variant="accent"
                     size="sm"

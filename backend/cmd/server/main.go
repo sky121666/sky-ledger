@@ -72,7 +72,7 @@ func cors(origins []string) gin.HandlerFunc {
 func router(d *db.DB, cfg config.Config) *gin.Engine {
 	gin.SetMode(cfg.Mode)
 	r := gin.New()
-	r.Use(cors(cfg.Origins))
+	r.Use(cors(cfg.Origins), httpx.Compress())
 	a := httpx.API{RouterGroup: r.Group("/api/v1"), DB: d}
 	key := auth.Key(cfg.Secret)
 	identity.Register(a, key)
@@ -93,8 +93,14 @@ func router(d *db.DB, cfg config.Config) *gin.Engine {
 		}
 		defer root.Close()
 		name := strings.TrimPrefix(path.Clean("/"+p), "/")
-		if info, e := root.Stat(name); e != nil || info.IsDir() {
+		info, e := root.Stat(name)
+		if e != nil || info.IsDir() {
 			name = "index.html"
+			info, e = root.Stat(name)
+			if e != nil {
+				httpx.WriteError(c, errs.NotFound("资源不存在"))
+				return
+			}
 		}
 		f, e := root.Open(name)
 		if e != nil {
@@ -102,8 +108,15 @@ func router(d *db.DB, cfg config.Config) *gin.Engine {
 			return
 		}
 		defer f.Close()
-		c.Status(200)
-		http.ServeContent(c.Writer, c.Request, name, time.Time{}, f)
+		switch {
+		case strings.HasPrefix(name, "assets/"):
+			c.Header("Cache-Control", "public, max-age=31536000, immutable")
+		case name == "index.html" || name == "manifest.webmanifest":
+			c.Header("Cache-Control", "no-cache")
+		default:
+			c.Header("Cache-Control", "public, max-age=86400")
+		}
+		http.ServeContent(c.Writer, c.Request, name, info.ModTime(), f)
 	})
 	return r
 }

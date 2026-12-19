@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { Plus } from "lucide-react"
 import { BentoGrid, PageTopBar } from "@/components/bento"
 import { Button, SegmentedControl } from "@/components/ui"
 import { tabs, type Tab, type Entry } from "./api"
@@ -6,6 +7,7 @@ import { LiabilityHero } from "./LiabilityHero"
 import { PlanGrid } from "./PlanGrid"
 import { LendingGrid } from "./LendingGrid"
 import { LiabilityModals } from "./LiabilityModals"
+
 export function Liabilities() {
   const [tab, setTab] = useState<Tab>("plans")
   const [editor, setEditor] = useState<{ row?: Entry; pay: boolean }>()
@@ -13,11 +15,12 @@ export function Liabilities() {
   return (
     <>
       <PageTopBar title="负债与借贷">
+        <SegmentedControl value={tab} onChange={setTab} items={tabs} />
         <Button variant="primary" onClick={() => open()}>
+          <Plus size={15} />
           新增{tab === "plans" ? "分期" : "借贷"}
         </Button>
       </PageTopBar>
-      <SegmentedControl value={tab} onChange={setTab} items={tabs} />
       <BentoGrid>
         <LiabilityHero tab={tab} />
         {tab === "plans" ? <PlanGrid open={open} /> : <LendingGrid open={open} />}
