@@ -1,5 +1,6 @@
-import { useApiData, useApiList, useApiQuery } from "@/core"
-import type { AnalyticsOverview, CategoryRank, TrendPoint } from "@/types/api"
+import { useQuery } from "@tanstack/react-query"
+import { api } from "@/platform/bridge"
+import type { AnalyticsOverview, CategoryRank, ListResponse, TrendPoint } from "@/types/api"
 
 export type AnalyticsPeriod = "month" | "year"
 export type AnalyticsFlowType = "expense" | "income"
@@ -25,11 +26,22 @@ export function getYearOptions(selectedYear: string): Array<{ value: string; lab
 }
 
 export function useAnalyticsOverview(period: AnalyticsPeriod, monthValue: string) {
-  return useApiQuery<AnalyticsOverview>(`analytics/overview${buildAnalyticsQuery(period, monthValue)}`)
+  const path = `analytics/overview${buildAnalyticsQuery(period, monthValue)}`
+  return useQuery<AnalyticsOverview>({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<AnalyticsOverview>,
+    placeholderData: (prev) => prev,
+  })
 }
 
 export function useAnalyticsTrend(period: AnalyticsPeriod, monthValue: string): TrendPoint[] {
-  return useApiList<TrendPoint>(`analytics/trend${buildAnalyticsQuery(period, monthValue)}`)
+  const path = `analytics/trend${buildAnalyticsQuery(period, monthValue)}`
+  const query = useQuery<ListResponse<TrendPoint>>({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<ListResponse<TrendPoint>>,
+    placeholderData: (prev) => prev,
+  })
+  return query.data?.items ?? []
 }
 
 export function useAnalyticsCategories(
@@ -37,8 +49,11 @@ export function useAnalyticsCategories(
   monthValue: string,
   type: AnalyticsFlowType,
 ): { total_cents: number; items: CategoryRank[] } {
-  const data = useApiData<{ total_cents: number; items: CategoryRank[] }>(
-    `analytics/categories${buildAnalyticsQuery(period, monthValue)}&type=${type}`,
-  )
-  return data ?? { total_cents: 0, items: [] }
+  const path = `analytics/categories${buildAnalyticsQuery(period, monthValue)}&type=${type}`
+  const query = useQuery<{ total_cents: number; items: CategoryRank[] }>({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<{ total_cents: number; items: CategoryRank[] }>,
+    placeholderData: (prev) => prev,
+  })
+  return query.data ?? { total_cents: 0, items: [] }
 }

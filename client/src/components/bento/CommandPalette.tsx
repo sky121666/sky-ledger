@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { Command } from "cmdk"
 import * as Dialog from "@radix-ui/react-dialog"
@@ -20,6 +20,60 @@ import {
   Wallet,
 } from "lucide-react"
 import { useApp } from "@/core"
+
+function PaletteHalo({ active }: { active: boolean }) {
+  const sweepRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!active) return
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (reduced) return
+    const el = sweepRef.current
+    if (!el) return
+    const start = performance.now()
+    let rafId = 0
+
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / 720))
+      const ease = 1 - Math.pow(1 - t, 3)
+      el.style.opacity = String(Math.sin(t * Math.PI) * 0.9)
+      el.style.transform = `translateX(${-45 + ease * 90}%) scaleX(${0.45 + Math.sin(t * Math.PI) * 0.55})`
+      if (t < 1) rafId = requestAnimationFrame(step)
+      else el.style.opacity = "0"
+    }
+
+    rafId = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(rafId)
+  }, [active])
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 z-10 overflow-hidden rounded-t-[inherit]"
+    >
+      <div
+        className="h-24 transition-opacity duration-300 ease-[var(--ease-out-strong)]"
+        style={{
+          opacity: active ? 1 : 0,
+          background:
+            "radial-gradient(72% 100% at 50% -12%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, color-mix(in srgb, var(--accent) 5%, transparent) 48%, transparent 78%)",
+        }}
+      />
+      <div
+        ref={sweepRef}
+        className="absolute inset-x-0 top-0 h-[1.5px] opacity-0"
+        style={{
+          background:
+            "linear-gradient(90deg, transparent, color-mix(in srgb, color-mix(in srgb, var(--accent) 82%, white 18%) 78%, transparent), transparent)",
+          willChange: "transform, opacity",
+        }}
+      />
+    </div>
+  )
+}
 
 export function CommandPalette({
   open,
@@ -58,8 +112,9 @@ export function CommandPalette({
           aria-describedby={undefined}
           className="sky-dialog-anim fixed top-[22%] left-1/2 z-[60] w-[min(92vw,520px)] -translate-x-1/2 overflow-hidden rounded-[22px] border border-[var(--edge)] bg-[var(--card)]/96 shadow-[var(--shadow-pop)] backdrop-blur-2xl outline-none"
         >
+          <PaletteHalo active={hasAmountHint} />
           <Dialog.Title className="sr-only">命令面板</Dialog.Title>
-          <Command label="命令面板" className="flex flex-col">
+          <Command label="命令面板" className="relative z-20 flex flex-col">
             <div className="flex items-center gap-2.5 border-b border-[var(--edge)] px-4">
               <Search size={16} className="text-[var(--muted)]" />
               <Command.Input
@@ -75,7 +130,11 @@ export function CommandPalette({
               </Command.Empty>
               {hasAmountHint && (
                 <Command.Group heading="极速记账">
-                  <Command.Item value={`quick ${query}`} onSelect={() => quick(query.trim())}>
+                  <Command.Item
+                    value={`quick ${query}`}
+                    onSelect={() => quick(query.trim())}
+                    className="bg-[var(--accent-soft)]/55 ring-1 ring-[var(--accent)]/18"
+                  >
                     <Sparkles size={16} className="text-[var(--accent)]" />
                     <span>AI 识别记账：{query.trim()}</span>
                   </Command.Item>

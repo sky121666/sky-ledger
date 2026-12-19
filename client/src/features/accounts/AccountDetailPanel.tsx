@@ -1,9 +1,9 @@
 import { useState } from "react"
-import { Archive, ArchiveRestore, Pencil, Plus, Scale, Trash2, Wallet } from "lucide-react"
+import { Archive, ArchiveRestore, Pencil, Plus, Scale, Trash2 } from "lucide-react"
 import { accountKindLabels, cn } from "@/core"
 import type { Account, AccountLog } from "@/types/api"
 import { BentoCard, CleanRow, EntityIcon, MoneyText, Pager, SatinCard } from "@/components/bento"
-import { Badge, Button, Skeleton, useConfirm } from "@/components/ui"
+import { Badge, Button, EmptyState, RowSkeletonList, useConfirm, useDelayedFlag } from "@/components/ui"
 import { deleteAccount, isLiabilityType, toAccountUpdatePayload, updateAccount, useAccountLogs } from "./api"
 
 const PAGE_SIZE = 20
@@ -23,7 +23,8 @@ function groupLogsByDate(items: AccountLog[]): Array<{ date: string; rows: Accou
 
 function AccountLogs({ account }: { account: Account }) {
   const [page, setPage] = useState(1)
-  const { data, isLoading } = useAccountLogs(account.id, page, PAGE_SIZE)
+  const { data, isLoading, isFetching } = useAccountLogs(account.id, page, PAGE_SIZE)
+  const showSkeleton = useDelayedFlag(isLoading && !data)
   const liability = isLiabilityType(account.type)
   const groups = groupLogsByDate(data?.items ?? [])
 
@@ -36,16 +37,14 @@ function AccountLogs({ account }: { account: Account }) {
         )}
       </div>
 
-      {isLoading ? (
-        <div className="flex flex-col gap-2 py-2">
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-          <Skeleton className="h-12 w-full" />
-        </div>
+      {showSkeleton ? (
+        <RowSkeletonList rows={4} />
+      ) : isLoading && !data ? (
+        <div className="min-h-[216px]" aria-hidden />
       ) : groups.length === 0 ? (
-        <p className="py-8 text-center text-[13px] text-[var(--muted)]">暂无流水</p>
+        <EmptyState kind="first-use" size="card" title="暂无余额流水" />
       ) : (
-        <div className="flex flex-col gap-3">
+        <div className={cn("flex flex-col gap-3 transition-opacity duration-150", isFetching && "opacity-70")}>
           {groups.map((group) => (
             <div key={group.date}>
               <div className="mb-1 text-[12px] font-medium tabular-nums text-[var(--muted)]">{group.date}</div>
@@ -107,16 +106,18 @@ export function AccountDetailPanel({
   if (!account) {
     return (
       <BentoCard span={7} title="账户详情">
-        <div className="flex min-h-[260px] flex-col items-center justify-center gap-3 text-center">
-          <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--slot)] text-[var(--muted)]">
-            <Wallet size={22} />
-          </span>
-          <p className="m-0 text-[13.5px] text-[var(--muted)]">暂无账户</p>
-          <Button variant="primary" size="sm" onClick={onCreate}>
-            <Plus size={15} />
-            新增账户
-          </Button>
-        </div>
+        <EmptyState
+          kind="first-use"
+          title="暂无账户"
+          description="添加银行卡、现金或信用账户，统一追踪资产与负债"
+          className="min-h-[260px] justify-center"
+          action={
+            <Button variant="primary" size="sm" onClick={onCreate}>
+              <Plus size={15} />
+              新增账户
+            </Button>
+          }
+        />
       </BentoCard>
     )
   }

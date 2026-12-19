@@ -1,10 +1,35 @@
 import { BentoCard, MoneyText, CleanRow } from "@/components/bento"
-import { Badge, Button } from "@/components/ui"
-import { useApiList } from "@/core"
-import type { LendingItem } from "@/types/api"
-import { endpoint, type OpenEditor } from "./api"
+import { Badge, Button, EmptyState, Skeleton, useDelayedFlag } from "@/components/ui"
+import { useLendings, type OpenEditor } from "./api"
 export function LendingGrid({ open }: { open: OpenEditor }) {
-  const rows = useApiList<LendingItem>(endpoint("lendings"))
+  const { data, isLoading } = useLendings()
+  const showSkeleton = useDelayedFlag(isLoading && !data)
+  if (showSkeleton) {
+    return (
+      <>
+        <Skeleton className="col-span-6 h-[170px] rounded-[22px] max-md:col-span-12" />
+        <Skeleton className="col-span-6 h-[170px] rounded-[22px] max-md:col-span-12" />
+      </>
+    )
+  }
+  if (!data) return isLoading ? <div className="col-span-12 h-[170px]" aria-hidden /> : null
+  const rows = data.items ?? []
+  if (rows.length === 0) {
+    return (
+      <BentoCard span={12}>
+        <EmptyState
+          kind="first-use"
+          title="暂无借入或借出记录"
+          description="记录往来借款与收还款进度，应收应付一目了然"
+          action={
+            <Button variant="primary" size="sm" onClick={() => open()}>
+              新增借贷
+            </Button>
+          }
+        />
+      </BentoCard>
+    )
+  }
   return rows.map((row) => {
     const lent = row.direction === "lent"
     return (
@@ -38,7 +63,7 @@ export function LendingGrid({ open }: { open: OpenEditor }) {
         </div>
         {!!row.records?.length && (
           <details className="mt-3">
-            <summary className="cursor-pointer text-sm text-[var(--muted)]">
+            <summary className="cursor-pointer text-sm tabular-nums text-[var(--muted)]">
               {lent ? "收款" : "还款"}记录 · {row.records.length}
             </summary>
             {row.records.map((record) => (

@@ -1,8 +1,9 @@
 import { useState } from "react"
 import { Trash2 } from "lucide-react"
-import { BentoCard, BentoSkeleton, MoneyText, PageTopBar, Pager } from "@/components/bento"
-import { Button, useConfirm } from "@/components/ui"
-import { monthISO } from "@/core"
+import { BentoCard, MoneyText, PageTopBar, Pager } from "@/components/bento"
+import { Button, EmptyState, RowSkeletonList, useConfirm, useDelayedFlag } from "@/components/ui"
+import { monthISO, useApp } from "@/core"
+import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
 import {
   batchDeleteTransactions,
@@ -31,6 +32,7 @@ const defaultFilters = (): LedgerFilters => ({
 })
 
 export function Ledger() {
+  const { quick } = useApp()
   const confirm = useConfirm()
   const [filters, setFilters] = useState<LedgerFilters>(defaultFilters)
   const [page, setPage] = useState(1)
@@ -40,7 +42,11 @@ export function Ledger() {
 
   const { accounts, expenseCats, incomeCats, tags } = useLedgerRefs()
   const allCats = [...expenseCats, ...incomeCats]
-  const { data, isLoading } = useTransactionsQuery(filters, page)
+  const { data, isLoading, isFetching } = useTransactionsQuery(filters, page)
+  const showSkeleton = useDelayedFlag(isLoading && !data)
+  const hasFilters = Boolean(
+    filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end,
+  )
 
   const updateFilters = (patch: Partial<LedgerFilters>) => {
     setFilters((prev) => ({ ...prev, ...patch }))
@@ -114,12 +120,28 @@ export function Ledger() {
           )}
         </div>
 
-        {isLoading ? (
-          <BentoSkeleton compact />
+        {showSkeleton ? (
+          <RowSkeletonList rows={6} />
+        ) : isLoading && !data ? (
+          <div className="min-h-[180px]" aria-busy="true" />
         ) : !data?.items?.length ? (
-          <p className="py-12 text-center text-[13.5px] text-[var(--muted)]">暂无符合条件的交易</p>
+          hasFilters ? (
+            <EmptyState
+              kind="no-results"
+              title="没有匹配的交易"
+              description="可调整关键词或清除当前筛选条件"
+              action={<Button variant="secondary" size="sm" onClick={resetFilters}>清空筛选</Button>}
+            />
+          ) : (
+            <EmptyState
+              kind="first-use"
+              title="本月还没有记账"
+              description="记下第一笔收支，或通过 AI 一句话快速录入"
+              action={<Button variant="primary" size="sm" onClick={() => quick()}>记一笔</Button>}
+            />
+          )
         ) : (
-          <div className="flex flex-col">
+          <div className={cn("flex flex-col transition-opacity duration-150", isFetching && data && "opacity-65")}>
             {data.items.map((t) => (
               <LedgerRow
                 key={t.id}

@@ -84,7 +84,7 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
         {error && <p className="m-0 text-[12.5px] font-medium text-[var(--danger)]">{error}</p>}
         <div className="mt-1 flex justify-end gap-2">
           <Button variant="soft" onClick={onClose}>取消</Button>
-          <Button type="submit" variant="primary" disabled={busy}>保存</Button>
+          <Button type="submit" variant="primary" loading={busy}>保存</Button>
         </div>
       </form>
     </ResponsiveModal>
@@ -132,7 +132,7 @@ export function AccountAdjustModal({ account, onClose }: { account: Account; onC
         {error && <p className="m-0 text-[12.5px] font-medium text-[var(--danger)]">{error}</p>}
         <div className="mt-1 flex justify-end gap-2">
           <Button variant="soft" onClick={onClose}>取消</Button>
-          <Button type="submit" variant="primary" disabled={busy}>确认校准</Button>
+          <Button type="submit" variant="primary" loading={busy}>确认校准</Button>
         </div>
       </form>
     </ResponsiveModal>

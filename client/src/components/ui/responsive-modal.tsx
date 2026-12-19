@@ -39,6 +39,7 @@ export function ResponsiveModal({
         <Drawer.Portal>
           <Drawer.Overlay className="fixed inset-0 z-40 bg-black/32 backdrop-blur-[4px]" />
           <Drawer.Content
+            data-slot="dialog-content"
             aria-describedby={undefined}
             className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[26px] border-t border-[var(--edge)] bg-[var(--card)] pb-[calc(18px+env(safe-area-inset-bottom))] shadow-[var(--shadow-pop)] outline-none"
           >

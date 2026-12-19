@@ -133,7 +133,7 @@ export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entr
               删除
             </Button>
           )}
-          <Button disabled={busy} variant="primary" type="submit">
+          <Button loading={busy} variant="primary" type="submit">
             {pay ? action : "保存"}
           </Button>
         </div>

@@ -1,3 +1,4 @@
+import { Loader2 } from "lucide-react"
 import { forwardRef, type ButtonHTMLAttributes } from "react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
@@ -30,9 +31,28 @@ export const buttonVariants = cva(
   },
 )
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {}
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
+  loading?: boolean
+}
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({ className, variant, size, type = "button", ...props }, ref) => (
-  <button ref={ref} type={type} className={cn(buttonVariants({ variant, size }), className)} {...props} />
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(({
+  className, variant, size, type = "button", loading = false, disabled, children, ...props
+}, ref) => (
+  <button
+    ref={ref}
+    type={type}
+    className={cn(buttonVariants({ variant, size }), className)}
+    disabled={disabled || loading}
+    aria-label={loading && typeof children === "string" ? children : undefined}
+    {...props}
+    aria-busy={loading || props["aria-busy"]}
+  >
+    {loading ? (
+      <span className="relative inline-grid place-items-center gap-[inherit]">
+        <span className="invisible col-start-1 row-start-1 inline-flex items-center gap-[inherit]">{children}</span>
+        <Loader2 aria-hidden size={size === "sm" || size === "icon-sm" ? 14 : 16} className="absolute animate-spin" />
+      </span>
+    ) : children}
+  </button>
 ))
 Button.displayName = "Button"

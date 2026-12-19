@@ -1,10 +1,8 @@
 import { BentoCard, MoneyText } from "@/components/bento"
 import { Badge } from "@/components/ui"
-import { useApiData } from "@/core"
-import type { LiabilitiesOverview } from "@/types/api"
-import type { Tab } from "./api"
+import { useLiabilityOverview, type Tab } from "./api"
 export function LiabilityHero({ tab }: { tab: Tab }) {
-  const data = useApiData<LiabilitiesOverview>("liabilities/overview")
+  const { data } = useLiabilityOverview()
   const plans = tab === "plans"
   return (
     <BentoCard span={12} title={plans ? "剩余负债" : "应收"}>

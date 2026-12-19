@@ -2,11 +2,11 @@ import { useRef, type PointerEvent, type ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Button, Card, CardHeader, CardTitle, Skeleton } from "@/components/ui"
+import { Button, Card, CardHeader, CardTitle, Skeleton, Tip } from "@/components/ui"
 
 export function BentoGrid({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("mt-4 grid grid-cols-12 gap-4 max-md:gap-3", className)}>
+    <div className={cn("bento-grid mt-4 grid grid-cols-12 gap-4 max-md:gap-3", className)}>
       {children}
     </div>
   )
@@ -49,13 +49,15 @@ export function BentoCard({
           <div className="flex items-center gap-1.5">
             {action}
             {href && (
-              <Link
-                to={href}
-                aria-label="展开"
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]"
-              >
-                <ArrowUpRight size={15} />
-              </Link>
+              <Tip label="查看详情">
+                <Link
+                  to={href}
+                  aria-label="展开"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]"
+                >
+                  <ArrowUpRight size={15} />
+                </Link>
+              </Tip>
             )}
           </div>
         </CardHeader>

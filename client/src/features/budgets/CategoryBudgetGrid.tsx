@@ -1,7 +1,7 @@
-import { Pencil, PieChart, Plus } from "lucide-react"
+import { Pencil } from "lucide-react"
 import type { CategoryBudget } from "@/types/api"
 import { BentoCard, budgetStatusMeta, BudgetTrack, EntityIcon } from "@/components/bento"
-import { Badge, Button } from "@/components/ui"
+import { Badge, Button, EmptyState } from "@/components/ui"
 
 export function CategoryBudgetGrid({
   items,
@@ -15,16 +15,16 @@ export function CategoryBudgetGrid({
   if (items.length === 0) {
     return (
       <BentoCard span={12} title="分类预算">
-        <div className="flex min-h-[168px] flex-col items-center justify-center gap-3 text-center">
-          <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--slot)] text-[var(--muted)]">
-            <PieChart size={20} />
-          </span>
-          <p className="m-0 text-[13.5px] text-[var(--muted)]">暂无分类预算</p>
-          <Button variant="primary" size="sm" onClick={onAdd}>
-            <Plus size={14} />
-            添加分类预算
-          </Button>
-        </div>
+        <EmptyState
+          kind="first-use"
+          title="暂未设置分类预算"
+          description="为高频支出分类设定月度上限，随时掌握剩余额度"
+          action={
+            <Button variant="primary" size="sm" onClick={onAdd}>
+              添加分类预算
+            </Button>
+          }
+        />
       </BentoCard>
     )
   }

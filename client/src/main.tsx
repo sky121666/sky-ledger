@@ -5,7 +5,7 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { Toaster } from "sonner"
 import { AppContext, client, defaultPreferences, monthISO, notify, run, useApiData } from "@/core"
 import { api, flush, mobile, native, onQuick, server, syncWidgetBundle, unlock } from "@/platform/bridge"
-import { Button, ConfirmProvider } from "@/components/ui"
+import { Button, ConfirmProvider, TipProvider } from "@/components/ui"
 import { BentoSkeleton, CommandPalette } from "@/components/bento"
 import { Identity, LockScreen } from "@/features/identity"
 import { Workspace } from "@/features/workspace"
@@ -190,15 +190,25 @@ function App() {
   return <Identity initialized={data?.initialized} />
 }
 
+if (typeof document !== "undefined") document.addEventListener("touchstart", () => {}, { passive: true })
+
 const toastClass =
-  "rounded-2xl border border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-pop)] text-[13.5px] font-medium"
+  "rounded-[16px] border border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-pop)] text-[13.5px] font-medium"
 
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
     <HashRouter>
       <ConfirmProvider>
-        <App />
-        <Toaster position="top-center" richColors={false} toastOptions={{ className: toastClass }} />
+        <TipProvider>
+          <App />
+        </TipProvider>
+        <Toaster
+          offset="calc(env(safe-area-inset-top) + 12px)"
+          mobileOffset="calc(env(safe-area-inset-top) + 12px)"
+          position="top-center"
+          richColors={false}
+          toastOptions={{ className: toastClass }}
+        />
       </ConfirmProvider>
     </HashRouter>
   </QueryClientProvider>,

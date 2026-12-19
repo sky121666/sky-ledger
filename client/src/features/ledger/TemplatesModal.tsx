@@ -23,6 +23,16 @@ export function TemplatesModal({
   const list = useLibraryItems(mode)
   const confirm = useConfirm()
   const [creating, setCreating] = useState(false)
+  const [applyingId, setApplyingId] = useState<number | null>(null)
+
+  const handleApply = async (id: number) => {
+    setApplyingId(id)
+    try {
+      await applyLibraryItem(mode, id)
+    } finally {
+      setApplyingId((cur) => (cur === id ? null : cur))
+    }
+  }
 
   const handleDelete = async (id: number, name: string) => {
     const ok = await confirm({
@@ -64,7 +74,8 @@ export function TemplatesModal({
                   <Button
                     variant="accent"
                     size="sm"
-                    onClick={() => void applyLibraryItem(mode, item.id)}
+                    loading={applyingId === item.id}
+                    onClick={() => void handleApply(item.id)}
                   >
                     <Play size={12} />
                     <span>记一笔</span>

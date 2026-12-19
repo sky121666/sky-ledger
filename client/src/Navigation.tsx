@@ -1,14 +1,10 @@
-import { useEffect, useRef, useState } from "react"
+import { useRef, type MouseEvent } from "react"
+import { createPortal } from "react-dom"
 import { Link, NavLink, useLocation } from "react-router-dom"
 import {
-  ChevronDown,
-  CreditCard,
-  Eye,
-  EyeOff,
+  ChevronDown, CreditCard, Eye, EyeOff,
   LineChart,
-  Moon,
-  Package,
-  Plus,
+  Moon, Package, Plus,
   Search,
   Settings,
   Sun,
@@ -22,10 +18,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   SlidingPill,
+  Tip,
   buttonVariants,
   useSlidingPill,
 } from "@/components/ui"
 import { useApp } from "@/core"
+import { useIsMobile, useScrollFold } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
 
 const primaryLinks = [
@@ -51,20 +49,6 @@ const moreLabels: Record<string, string> = {
   "/inventory": "物品",
 }
 
-function useIsMobile() {
-  const [mobile, setMobile] = useState(() =>
-    typeof window !== "undefined" ? window.matchMedia("(max-width: 767px)").matches : false,
-  )
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 767px)")
-    const onChange = (e: MediaQueryListEvent) => setMobile(e.matches)
-    setMobile(mq.matches)
-    mq.addEventListener("change", onChange)
-    return () => mq.removeEventListener("change", onChange)
-  }, [])
-  return mobile
-}
-
 export function Navigation({
   dark,
   onOpenCommand,
@@ -76,8 +60,90 @@ export function Navigation({
   const { pathname } = useLocation()
   const navRef = useRef<HTMLElement>(null)
   const isMobile = useIsMobile()
+  const { folded, unfold } = useScrollFold(isMobile)
+  const compact = isMobile && folded
+  const active = [...primaryLinks, ...moreLinks].find(({ path }) => path === pathname)
   const isMoreActive = (isMobile ? mobileMorePaths : desktopMorePaths).has(pathname)
-  const pill = useSlidingPill(navRef, `${pathname}:${prefs.nav_mode}:${isMobile}`)
+  const pill = useSlidingPill(navRef, `${pathname}:${prefs.nav_mode}:${isMobile}:${compact}`)
+
+  function primaryLink(item: (typeof primaryLinks)[number]) {
+    if (compact) return null
+    function scrollTop(event: MouseEvent<HTMLAnchorElement>) {
+      if (pathname !== item.path || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      window.scrollTo({ top: 0, behavior: reduced ? "instant" : "smooth" })
+    }
+    return (
+      <NavLink
+        key={item.path} to={item.path} end={item.path === "/"} onClick={scrollTop}
+        className={cn("sky-nav-item no-underline", item.desktopOnly && "sky-desktop-only")}
+      >
+        {item.label}
+      </NavLink>
+    )
+  }
+
+  const navEl = (
+    <nav
+      ref={navRef} aria-label="主导航" className="sky-nav-group sky-main-nav"
+      data-folded={compact ? "true" : undefined} onFocusCapture={unfold}
+    >
+      <SlidingPill rect={pill} />
+      {compact ? (
+        <button type="button" className="sky-nav-item" data-active="true" onClick={unfold}>
+          {active?.label ?? "更多"}
+        </button>
+      ) : primaryLinks.slice(0, 2).map(primaryLink)}
+
+      <Button
+        variant="primary"
+        size="icon"
+        aria-label="记一笔"
+        onClick={() => quick()}
+        className="sky-mobile-only sky-mobile-quick relative z-[1]"
+      >
+        <Plus size={20} />
+      </Button>
+
+      {primaryLinks.slice(2).map(primaryLink)}
+
+      {!compact && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            data-active={isMoreActive ? "true" : undefined}
+            className="sky-nav-item"
+          >
+            <span>更多</span>
+            {moreLabels[pathname] && (
+              <span className="max-md:hidden text-[var(--muted)]">· {moreLabels[pathname]}</span>
+            )}
+            <ChevronDown size={14} className="opacity-70" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={10}>
+            {moreLinks.map(({ path, label, Icon, mobileOnly }) => (
+              <DropdownMenuItem
+                key={path}
+                asChild
+                className={cn(mobileOnly && "sky-mobile-only")}
+              >
+                <Link
+                  to={path}
+                  className={cn(
+                    "no-underline",
+                    pathname === path && "bg-[var(--slot)] text-[var(--accent-ink)]",
+                  )}
+                >
+                  <Icon size={15} className="opacity-75" />
+                  <span>{label}</span>
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </nav>
+  )
 
   return (
     <div className="sky-header-wrap">
@@ -86,112 +152,58 @@ export function Navigation({
           <BrandMark />
         </Link>
 
-        <nav ref={navRef} aria-label="主导航" className="sky-nav-group sky-main-nav">
-          <SlidingPill rect={pill} />
-          {primaryLinks.slice(0, 2).map((item) => (
-            <NavLink key={item.path} to={item.path} end={item.path === "/"} className="sky-nav-item no-underline">
-              {item.label}
-            </NavLink>
-          ))}
-
-          <Button
-            variant="primary"
-            size="icon"
-            aria-label="记一笔"
-            onClick={() => quick()}
-            className="sky-mobile-only sky-mobile-quick relative z-[1]"
-          >
-            <Plus size={20} />
-          </Button>
-
-          {primaryLinks.slice(2).map((item) => (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              className={cn("sky-nav-item no-underline", item.desktopOnly && "sky-desktop-only")}
-            >
-              {item.label}
-            </NavLink>
-          ))}
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              data-active={isMoreActive ? "true" : undefined}
-              className="sky-nav-item"
-            >
-              <span>更多</span>
-              {moreLabels[pathname] && (
-                <span className="max-md:hidden text-[var(--muted)]">· {moreLabels[pathname]}</span>
-              )}
-              <ChevronDown size={14} className="opacity-70" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={10}>
-              {moreLinks.map(({ path, label, Icon, mobileOnly }) => (
-                <DropdownMenuItem
-                  key={path}
-                  asChild
-                  className={cn(mobileOnly && "sky-mobile-only")}
-                >
-                  <Link
-                    to={path}
-                    className={cn(
-                      "no-underline",
-                      pathname === path && "bg-[var(--slot)] text-[var(--accent-ink)]",
-                    )}
-                  >
-                    <Icon size={15} className="opacity-75" />
-                    <span>{label}</span>
-                  </Link>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </nav>
+        {isMobile && typeof document !== "undefined" ? createPortal(navEl, document.body) : navEl}
 
         <div className="flex flex-wrap items-center gap-1">
-          <Button
-            variant="icon"
-            size="icon"
-            aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}
-            onClick={() => update({ hide_amounts: !prefs.hide_amounts })}
-          >
-            {prefs.hide_amounts ? <EyeOff size={17} /> : <Eye size={17} />}
-          </Button>
-          <Button
-            variant="icon"
-            size="icon"
-            aria-label="切换明暗"
-            onClick={() => update({ color_mode: dark ? "light" : "dark" })}
-          >
-            {dark ? <Sun size={17} /> : <Moon size={17} />}
-          </Button>
-          {onOpenCommand && (
+          <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}>
             <Button
               variant="icon"
               size="icon"
-              aria-label="搜索与命令面板"
-              title="⌘K"
-              onClick={onOpenCommand}
-              className="sky-desktop-only"
+              aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}
+              onClick={() => update({ hide_amounts: !prefs.hide_amounts })}
             >
-              <Search size={17} />
+              {prefs.hide_amounts ? <EyeOff size={17} /> : <Eye size={17} />}
             </Button>
+          </Tip>
+          <Tip label="切换明暗">
+            <Button
+              variant="icon"
+              size="icon"
+              aria-label="切换明暗"
+              onClick={() => update({ color_mode: dark ? "light" : "dark" })}
+            >
+              {dark ? <Sun size={17} /> : <Moon size={17} />}
+            </Button>
+          </Tip>
+          {onOpenCommand && (
+            <Tip label="搜索与命令面板" shortcut="⌘K">
+              <Button
+                variant="icon"
+                size="icon"
+                aria-label="搜索与命令面板"
+                onClick={onOpenCommand}
+                className="sky-desktop-only"
+              >
+                <Search size={17} />
+              </Button>
+            </Tip>
           )}
-          <Link
-            to="/settings"
-            aria-label="设置与外观"
-            className={cn(
-              buttonVariants({ variant: "icon", size: "icon" }),
-              "sky-desktop-only no-underline",
-              pathname === "/settings" && "bg-[var(--slot)] text-[var(--ink)]",
-            )}
-          >
-            <Settings size={17} />
-          </Link>
+          <Tip label="设置与外观">
+            <Link
+              to="/settings"
+              aria-label="设置与外观"
+              className={cn(
+                buttonVariants({ variant: "icon", size: "icon" }),
+                "sky-desktop-only no-underline",
+                pathname === "/settings" && "bg-[var(--slot)] text-[var(--ink)]",
+              )}
+            >
+              <Settings size={17} />
+            </Link>
+          </Tip>
           <Button
             variant="primary"
             size="md"
-            title="⌘K"
             onClick={() => quick()}
             className="sky-desktop-only ml-1"
           >

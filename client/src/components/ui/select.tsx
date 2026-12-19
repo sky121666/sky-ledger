@@ -40,6 +40,7 @@ export function Select({
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
         <SelectPrimitive.Content
+          data-slot="select-content"
           position="popper"
           sideOffset={6}
           className="sky-popover-anim z-[60] max-h-64 min-w-[var(--radix-select-trigger-width)] overflow-y-auto rounded-2xl border border-[var(--edge)] bg-[var(--card)]/96 p-1.5 shadow-[var(--shadow-pop)] backdrop-blur-xl"

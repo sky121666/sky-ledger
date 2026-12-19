@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "name": "sky账本",
+  "short_name": "sky账本",
+  "description": "轻盈纯粹的个人账本与资产看板",
+  "lang": "zh-CN",
+  "display": "standalone",
+  "background_color": "#f5f5f3",
+  "theme_color": "#f5f5f3",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
+  "shortcuts": [
+    { "name": "记一笔", "url": "/#/ledger" },
+    { "name": "统计", "url": "/#/analytics" },
+    { "name": "账户", "url": "/#/accounts" }
+  ]
+}

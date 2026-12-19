@@ -1,4 +1,6 @@
-import { save, useApiQuery } from "@/core"
+import { useQuery } from "@tanstack/react-query"
+import { save } from "@/core"
+import { api } from "@/platform/bridge"
 import type { Account, AccountLogsResponse, AccountType, AccountsResponse } from "@/types/api"
 
 export interface AccountFormPayload {
@@ -23,13 +25,22 @@ export function isLiabilityType(type: AccountType): boolean {
 }
 
 export function useAccounts(includeArchived: boolean) {
-  return useApiQuery<AccountsResponse>(`accounts?include_archived=${includeArchived}`)
+  const path = `accounts?include_archived=${includeArchived}`
+  return useQuery<AccountsResponse>({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<AccountsResponse>,
+    placeholderData: (prev) => prev,
+  })
 }
 
 export function useAccountLogs(accountId: number, page: number, pageSize = 20) {
-  return useApiQuery<AccountLogsResponse>(
-    accountId > 0 ? `accounts/logs?account_id=${accountId}&page=${page}&page_size=${pageSize}` : "",
-  )
+  const path = accountId > 0 ? `accounts/logs?account_id=${accountId}&page=${page}&page_size=${pageSize}` : ""
+  return useQuery<AccountLogsResponse>({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<AccountLogsResponse>,
+    enabled: accountId > 0,
+    placeholderData: (prev) => prev,
+  })
 }
 
 export function toAccountUpdatePayload(account: Account, patch: Partial<AccountFormPayload>): AccountFormPayload {

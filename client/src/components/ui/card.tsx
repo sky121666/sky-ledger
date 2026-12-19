@@ -4,8 +4,9 @@ import { cn } from "@/lib/utils"
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <section
+      data-slot="card"
       className={cn(
-        "bento-card-anim flex min-w-0 flex-col rounded-[22px] border border-[var(--edge)] bg-[var(--card)] p-[22px] shadow-[var(--shadow-card)] max-md:rounded-[20px] max-md:p-[18px]",
+        "bento-card-anim flex min-w-0 flex-col rounded-[20px] border border-[var(--edge)] bg-[var(--card)] p-5 shadow-[var(--shadow-card)] max-md:rounded-[18px] max-md:p-4",
         className,
       )}
       {...props}

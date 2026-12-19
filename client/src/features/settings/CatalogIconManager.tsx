@@ -15,6 +15,7 @@ export function CatalogIconManager() {
   const tags = tab === "tags"
   const path = tags ? "tags" : "categories"
   const rows = useApiList<Category | Tag>(tags ? path : path + "?type=" + tab)
+  const [saving, setSaving] = useState(false)
   const remove = useDeleteEntry()
   const close = () => show(undefined)
 
@@ -30,7 +31,9 @@ export function CatalogIconManager() {
     const name = String(new FormData(e.currentTarget).get("name")).trim()
     const sortOrder = editor?.id ? (editor.sort_order ?? 0) : rows.length
     const body = tags ? { name } : { name, icon, sort_order: sortOrder, type: editor?.id ? undefined : tab }
-    void save(target, body, editor?.id ? "PUT" : "POST", close)
+    if (saving) return
+    setSaving(true)
+    void save(target, body, editor?.id ? "PUT" : "POST", close).finally(() => setSaving(false))
   }
 
   return (
@@ -77,11 +80,11 @@ export function CatalogIconManager() {
             )}
             <div className="flex justify-end gap-2 pt-2">
               {editor.id && (
-                <Button variant="danger" onClick={() => remove(target, editor.name ?? "", close)}>
+                <Button disabled={saving} variant="danger" onClick={() => remove(target, editor.name ?? "", close)}>
                   删除
                 </Button>
               )}
-              <Button type="submit" variant="primary">
+              <Button loading={saving} type="submit" variant="primary">
                 保存
               </Button>
             </div>

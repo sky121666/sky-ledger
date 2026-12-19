@@ -1,12 +1,25 @@
-import { save, useApiList, useApiQuery } from "@/core"
-import type { BudgetsResponse, Category } from "@/types/api"
+import { useQuery } from "@tanstack/react-query"
+import { save } from "@/core"
+import { api } from "@/platform/bridge"
+import type { BudgetsResponse, Category, ListResponse } from "@/types/api"
 
 export function useBudgets(monthValue: string) {
-  return useApiQuery<BudgetsResponse>(`budgets?month=${encodeURIComponent(monthValue)}`)
+  const path = `budgets?month=${encodeURIComponent(monthValue)}`
+  return useQuery<BudgetsResponse>({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<BudgetsResponse>,
+    placeholderData: (prev) => prev,
+  })
 }
 
 export function useExpenseCategories(): Category[] {
-  return useApiList<Category>("categories?type=expense")
+  const path = "categories?type=expense"
+  const query = useQuery<ListResponse<Category>>({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<ListResponse<Category>>,
+    placeholderData: (prev) => prev,
+  })
+  return query.data?.items ?? []
 }
 
 export function saveMonthlyBudget(monthValue: string, limitCents: number, done?: () => void) {

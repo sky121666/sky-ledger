@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Minus, Plus } from "lucide-react"
 import { CleanRow } from "@/components/bento"
-import { Badge, Button, useConfirm } from "@/components/ui"
+import { Badge, Button, Tip, useConfirm } from "@/components/ui"
 import { save } from "@/core"
 import type { InventoryItem, InventoryBatch, ExpiryStatus } from "@/types/api"
 import { batches, markRestock } from "./api"
@@ -47,27 +47,31 @@ export function BatchList({ item, edit }: { item: InventoryItem; edit: (batch: I
             }
             sub={[b.opened_on && "开封 " + b.opened_on, b.location].filter(Boolean).join(" · ")}
           />
-          <Button
-            variant="soft"
-            size="icon-sm"
-            className="rounded-full"
-            aria-label="减少"
-            disabled={busy || !b.quantity}
-            onClick={() => step(b, -1)}
-          >
-            <Minus size={14} />
-          </Button>
+          <Tip label="减少库存">
+            <Button
+              variant="soft"
+              size="icon-sm"
+              className="rounded-full"
+              aria-label="减少"
+              disabled={busy || !b.quantity}
+              onClick={() => step(b, -1)}
+            >
+              <Minus size={14} />
+            </Button>
+          </Tip>
           <span className="min-w-5 text-center text-sm tabular-nums">{b.quantity}</span>
-          <Button
-            variant="soft"
-            size="icon-sm"
-            className="rounded-full"
-            aria-label="增加"
-            disabled={busy}
-            onClick={() => step(b, 1)}
-          >
-            <Plus size={14} />
-          </Button>
+          <Tip label="增加库存">
+            <Button
+              variant="soft"
+              size="icon-sm"
+              className="rounded-full"
+              aria-label="增加"
+              disabled={busy}
+              onClick={() => step(b, 1)}
+            >
+              <Plus size={14} />
+            </Button>
+          </Tip>
         </div>
       ))}
     </div>

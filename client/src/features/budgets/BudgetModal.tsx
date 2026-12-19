@@ -149,7 +149,8 @@ export function BudgetModal({
             <Button
               type="submit"
               variant="primary"
-              disabled={busy || (isNewCategory && categoryOptions.length === 0)}
+              loading={busy}
+              disabled={isNewCategory && categoryOptions.length === 0}
             >
               保存
             </Button>

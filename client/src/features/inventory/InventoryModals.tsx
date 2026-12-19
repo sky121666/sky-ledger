@@ -109,7 +109,7 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
               删除
             </Button>
           )}
-          <Button type="submit" disabled={busy} variant="primary">
+          <Button type="submit" loading={busy} variant="primary">
             保存
           </Button>
         </div>

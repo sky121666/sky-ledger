@@ -1,4 +1,6 @@
-import { save, useApiData } from "@/core"
+import { useQuery } from "@tanstack/react-query"
+import { save } from "@/core"
+import { api } from "@/platform/bridge"
 import type { InventoryBatch, InventoryItem, InventoryResponse } from "@/types/api"
 export const tabs = { all: "全部", medicine: "药箱", expiring: "7天临期", restock: "待买清单" }
 export type EditorState =
@@ -8,7 +10,12 @@ export type EditorState =
 export const items = "inventory/items"
 export const batches = "inventory/batches"
 export function useInventory(tab: keyof typeof tabs, q: string) {
-  return useApiData<InventoryResponse>(`inventory?tab=${tab}&q=${encodeURIComponent(q)}`)
+  const path = `inventory?tab=${tab}&q=${encodeURIComponent(q)}`
+  return useQuery<InventoryResponse>({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<InventoryResponse>,
+    placeholderData: (prev) => prev,
+  })
 }
 export function markRestock({ id, name, category, barcode, unit, is_medicine, note }: InventoryItem) {
   return save(items + "/" + id, { name, category, barcode, unit, is_medicine, note, needs_restock: true }, "PUT")

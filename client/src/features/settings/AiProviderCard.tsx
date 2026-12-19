@@ -3,7 +3,7 @@ import { Pencil, Plus, Sparkles } from "lucide-react"
 import { notify, save, useApiList } from "@/core"
 import type { AIProvider } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
-import { Badge, Button, Field, Input, ResponsiveModal, Switch } from "@/components/ui"
+import { Badge, Button, EmptyState, Field, Input, ResponsiveModal, Switch } from "@/components/ui"
 import { providers, testProvider, useDeleteEntry } from "./api"
 
 const PRESETS = [
@@ -32,8 +32,8 @@ function Probe({ id }: { id: number }) {
   }
   return (
     <div className="flex flex-col items-end gap-1">
-      <Button size="sm" variant="soft" disabled={busy} onClick={probe}>
-        {busy ? "探测中" : "探测"}
+      <Button size="sm" variant="soft" loading={busy} onClick={probe}>
+        探测
       </Button>
       {result && (
         <Badge tone={result.ok ? "accent" : "danger"}>
@@ -50,6 +50,7 @@ export function AiProviderCard() {
   const [editor, show] = useState<Partial<AIProvider>>()
   const [primary, setPrimary] = useState(false)
   const [formKey, setFormKey] = useState(0)
+  const [saving, setSaving] = useState(false)
   const remove = useDeleteEntry()
 
   function open(row?: AIProvider) {
@@ -69,7 +70,9 @@ export function AiProviderCard() {
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const body = { ...Object.fromEntries(new FormData(e.currentTarget)), is_default: primary }
-    void save(target, body, editor?.id ? "PUT" : "POST", close)
+    if (saving) return
+    setSaving(true)
+    void save(target, body, editor?.id ? "PUT" : "POST", close).finally(() => setSaving(false))
   }
 
   return (
@@ -104,7 +107,12 @@ export function AiProviderCard() {
         }
       >
         {rows.length === 0 ? (
-          <p className="py-10 text-center text-[13px] text-[var(--muted)]">未配置外部服务商</p>
+          <EmptyState
+            kind="first-use"
+            size="card"
+            title="未配置外部服务商"
+            action={<Button variant="ghost" size="sm" onClick={() => open()}>立即添加</Button>}
+          />
         ) : (
           rows.map((row) => (
             <CleanRow
@@ -153,11 +161,11 @@ export function AiProviderCard() {
               </CleanRow>
               <div className="flex justify-end gap-2 pt-2">
                 {editor.id && (
-                  <Button variant="danger" onClick={() => remove(target, editor.name ?? "", close)}>
+                  <Button disabled={saving} variant="danger" onClick={() => remove(target, editor.name ?? "", close)}>
                     删除
                   </Button>
                 )}
-                <Button type="submit" variant="primary">
+                <Button loading={saving} type="submit" variant="primary">
                   保存
                 </Button>
               </div>

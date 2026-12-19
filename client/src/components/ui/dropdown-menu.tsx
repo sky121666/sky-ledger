@@ -13,6 +13,7 @@ export function DropdownMenuContent({
   return (
     <DropdownPrimitive.Portal>
       <DropdownPrimitive.Content
+        data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         align={align}
         className={cn(

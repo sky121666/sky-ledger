@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { Trash2 } from "lucide-react"
-import { Button, DatePicker, Field, Input, ResponsiveModal, SegmentedControl, Select, useConfirm } from "@/components/ui"
-import { decimal, evalMoneyCents, makeIdempotencyKey, notify, todayISO, txTypeLabels, useApp } from "@/core"
+import { Button, DatePicker, Field, Input, ResponsiveModal, SegmentedControl, Select, Tip, useConfirm } from "@/components/ui"
+import { decimal, evalMoneyCents, makeIdempotencyKey, todayISO, txTypeLabels, useApp } from "@/core"
 import type { QuickEntryDraft, RecurringItem, Transaction, TxType } from "@/types/api"
 import { AiRecognizeBar } from "./AiRecognizeBar"
 import { deleteTransactionById, submitQuickEntry, useLedgerRefs, type QuickMode } from "./api"
@@ -43,6 +43,7 @@ export function Quick({
   const [tags, setTags] = useState<string[]>(initial.tags || [])
   const [occurredOn, setOccurredOn] = useState(initial.occurred_on || todayISO())
   const [remark, setRemark] = useState(initial.remark || "")
+  const [formError, setFormError] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const categories = type === "income" ? incomeCats : expenseCats
 
@@ -59,6 +60,7 @@ export function Quick({
   }, [categories, categoryId, type])
 
   const handleAccountChange = (id: number) => {
+    setFormError("")
     setAccountId(id)
     if (type === "transfer" && toAccountId === id) {
       setToAccountId(accounts.find((a) => a.id !== id)?.id ?? null)
@@ -66,6 +68,7 @@ export function Quick({
   }
 
   const handleTypeChange = (next: TxType) => {
+    setFormError("")
     setType(next)
     if (next === "transfer") {
       if ((!toAccountId || toAccountId === accountId) && accounts.length > 1) {
@@ -78,6 +81,7 @@ export function Quick({
   }
 
   const handleApplyDraft = (draft: QuickEntryDraft) => {
+    setFormError("")
     setType(draft.type)
     setAmountRaw(decimal(draft.amount_cents))
     setOccurredOn(draft.occurred_on)
@@ -92,12 +96,13 @@ export function Quick({
     try {
       amountCents = evalMoneyCents(amountRaw)
     } catch (err) {
-      return notify(err instanceof Error ? err.message : "金额无效")
+      return setFormError(err instanceof Error ? err.message : "金额无效")
     }
-    if (amountCents <= 0) return notify("金额必须大于零")
-    if (!accountId) return notify("请选择账户")
-    if (type === "transfer" && (!toAccountId || accountId === toAccountId)) return notify("请选不同的转入账户")
-    if (mode !== "transactions" && !name.trim()) return notify("请输入名称")
+    if (amountCents <= 0) return setFormError("金额必须大于零")
+    if (!accountId) return setFormError("请选择账户")
+    if (type === "transfer" && (!toAccountId || accountId === toAccountId)) return setFormError("请选不同的转入账户")
+    if (mode !== "transactions" && !name.trim()) return setFormError("请输入名称")
+    setFormError("")
 
     setSubmitting(true)
     try {
@@ -165,10 +170,10 @@ export function Quick({
             </div>
             {mode !== "transactions" && (
               <Field label="名称">
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="如：房租 / 咖啡" />
+                <Input value={name} onChange={(e) => { setName(e.target.value); setFormError("") }} placeholder="如：房租 / 咖啡" />
               </Field>
             )}
-            <AmountInputBox value={amountRaw} onChange={setAmountRaw} />
+            <AmountInputBox value={amountRaw} onChange={(v) => { setAmountRaw(v); setFormError("") }} />
             <QuickPickersSection
               type={type}
               accounts={accounts}
@@ -179,7 +184,7 @@ export function Quick({
               categoryId={categoryId}
               tags={tags}
               onAccountChange={handleAccountChange}
-              onToAccountChange={setToAccountId}
+              onToAccountChange={(id) => { setToAccountId(id); setFormError("") }}
               onCategoryChange={setCategoryId}
               onTagsChange={setTags}
             />
@@ -187,14 +192,21 @@ export function Quick({
               <DatePicker value={occurredOn} onChange={setOccurredOn} ariaLabel="业务日期" />
               <Input value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="备注（选填）" aria-label="备注" />
             </div>
+            {formError && (
+              <p role="alert" className="m-0 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">
+                {formError}
+              </p>
+            )}
             <div className="mt-1 flex items-center gap-2">
               {initial.id && (
-                <Button variant="danger" size="lg" aria-label="删除交易" onClick={() => void handleDelete()}>
-                  <Trash2 size={16} />
-                </Button>
+                <Tip label="删除交易">
+                  <Button variant="danger" size="lg" aria-label="删除交易" onClick={() => void handleDelete()}>
+                    <Trash2 size={16} />
+                  </Button>
+                </Tip>
               )}
-              <Button variant="primary" size="lg" type="submit" disabled={submitting} className="flex-1">
-                {submitting ? "保存中…" : "保存"}
+              <Button variant="primary" size="lg" type="submit" loading={submitting} className="flex-1">
+                保存
               </Button>
             </div>
           </form>

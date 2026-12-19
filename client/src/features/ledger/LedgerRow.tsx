@@ -1,6 +1,6 @@
 import { Check, Pencil } from "lucide-react"
 import { CleanRow, EntityIcon, MoneyText } from "@/components/bento"
-import { Badge, Button } from "@/components/ui"
+import { Badge, Button, Tip } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
 
@@ -60,9 +60,11 @@ export function LedgerRow({
         signed={!isTransfer}
         className={isIncome ? "text-[14px] text-[var(--accent-ink)]" : "text-[14px] text-[var(--ink)]"}
       />
-      <Button variant="icon" size="icon-sm" aria-label="编辑" onClick={() => onEdit(t)}>
-        <Pencil size={14} />
-      </Button>
+      <Tip label="编辑">
+        <Button variant="icon" size="icon-sm" aria-label="编辑" onClick={() => onEdit(t)}>
+          <Pencil size={14} />
+        </Button>
+      </Tip>
     </CleanRow>
   )
 }

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { BentoGrid, PageTopBar } from "@/components/bento"
+import { BentoGrid, PageTopBar, ScrollFadeRow } from "@/components/bento"
 import { SegmentedControl } from "@/components/ui"
 import { AppearanceBentoCard } from "./AppearanceBentoCard"
 import { CatalogIconManager } from "./CatalogIconManager"
@@ -20,7 +20,9 @@ export function Settings() {
   return (
     <>
       <PageTopBar title="设置">
-        <SegmentedControl value={tab} items={TAB_ITEMS} onChange={setTab} />
+        <ScrollFadeRow>
+          <SegmentedControl value={tab} items={TAB_ITEMS} onChange={setTab} />
+        </ScrollFadeRow>
       </PageTopBar>
       <BentoGrid>
         {tab === "appearance" && <AppearanceBentoCard />}

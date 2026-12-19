@@ -26,10 +26,21 @@
   --on: #ffffff;
   --key-top: #ffffff;
   --key-bot: #f6f5f2;
-  --radius-card: 22px;
+  --radius-modal: 24px;
+  --radius-card: 20px;
+  --radius-panel: 14px;
   --radius-slot: 12px;
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-bounce: cubic-bezier(0.2, 1.45, 0.35, 1);
+  --radius-chip: 8px;
+  --ease-out: cubic-bezier(0, 0, 0.58, 1);
+  --ease-out-strong: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.42, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
+  --ease-overshoot: cubic-bezier(0.2, 1.45, 0.35, 1);
+  --duration-sm: 180ms;
+  --duration-md: 260ms;
+  --duration-lg: 360ms;
+  --ease: var(--ease-out-strong);
+  --ease-bounce: var(--ease-overshoot);
   --spring-panel: linear(
     0, 0.0617, 0.2047, 0.3798, 0.5541, 0.708, 0.8325, 0.9253, 0.9888, 1.0278,
     1.0478, 1.0542, 1.0518, 1.0446, 1.0352, 1.0256, 1.0171, 1.01, 1.0047, 1.0011, 1
@@ -114,8 +125,14 @@
 @layer base {
   * {
     box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge-strong) transparent;
     -webkit-tap-highlight-color: transparent;
   }
+  h1, h2, h3 { text-wrap: balance; }
+  p, li { text-wrap: pretty; }
+  :root:lang(zh) { text-spacing-trim: trim-start; }
+  input, textarea, code, pre { text-autospace: no-autospace; }
   html {
     scrollbar-gutter: stable;
   }
@@ -134,14 +151,28 @@
   }
 }
 
+.scroll-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scroll-none::-webkit-scrollbar { display: none; }
+
+@supports (corner-shape: superellipse(1.25)) {
+  :where(.sky-squircle, [data-slot="card"], [data-slot="dialog-content"], .satin-card, .sky-popover-anim) {
+    corner-shape: superellipse(1.25);
+  }
+  :where(.rounded-full, .sky-nav-group, .sky-nav-item, .sliding-pill) {
+    corner-shape: round;
+  }
+}
+
 /* App Shell & Liquid Glass Navigation */
 .app-shell {
   transform-origin: center top;
-  transition: transform 320ms cubic-bezier(0.2, 0.9, 0.1, 1), filter 320ms var(--ease);
+  transition: transform var(--duration-md) var(--ease-in-out);
 }
-body:has([data-slot="dialog-content"]) .app-shell {
-  transform: scale(0.99);
-  filter: blur(1px);
+body:has([data-slot="dialog-content"][data-state="open"]) .app-shell {
+  transform: scale(0.985);
 }
 
 .sky-header-wrap {
@@ -149,6 +180,18 @@ body:has([data-slot="dialog-content"]) .app-shell {
   top: 0;
   z-index: 30;
   padding-top: env(safe-area-inset-top);
+  background: transparent;
+  border-bottom: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* 玻璃效果独立绘制，避免 iOS Safari 状态栏采样冻结。 */
+.sky-header-wrap::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: var(--glass);
   backdrop-filter: blur(22px) saturate(165%);
   -webkit-backdrop-filter: blur(22px) saturate(165%);
@@ -206,7 +249,7 @@ body:has([data-slot="dialog-content"]) .app-shell {
   background: var(--card);
   border: 1px solid var(--edge);
   box-shadow: 0 2px 8px rgba(28, 25, 23, 0.06), inset 0 1px 0 var(--glass-edge);
-  transition: transform 220ms var(--ease), width 220ms var(--ease), height 220ms var(--ease);
+  transition: transform 220ms var(--ease-in-out), width 220ms var(--ease-in-out), height 220ms var(--ease-in-out);
   pointer-events: none;
   z-index: 0;
 }
@@ -244,6 +287,13 @@ body:has([data-slot="dialog-content"]) .app-shell {
 .bento-card-anim {
   animation: bento-enter 320ms var(--ease) both;
 }
+.bento-grid > .bento-card-anim:nth-child(2) { animation-delay: 26ms; }
+.bento-grid > .bento-card-anim:nth-child(3) { animation-delay: 52ms; }
+.bento-grid > .bento-card-anim:nth-child(4) { animation-delay: 78ms; }
+.bento-grid > .bento-card-anim:nth-child(5) { animation-delay: 104ms; }
+.bento-grid > .bento-card-anim:nth-child(6) { animation-delay: 130ms; }
+.bento-grid > .bento-card-anim:nth-child(7) { animation-delay: 156ms; }
+.bento-grid > .bento-card-anim:nth-child(8) { animation-delay: 182ms; }
 @keyframes bento-enter {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
@@ -251,8 +301,8 @@ body:has([data-slot="dialog-content"]) .app-shell {
 .satin-card {
   position: relative;
   overflow: hidden;
-  padding: 22px;
-  border-radius: 18px;
+  padding: 18px;
+  border-radius: var(--radius-panel);
   background: var(--slot);
   border: 1px solid var(--edge);
   transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
@@ -278,7 +328,9 @@ body:has([data-slot="dialog-content"]) .app-shell {
   overflow: hidden;
   background: var(--slot);
 }
+.skeleton-shimmer[data-slot="row-skeleton-list"] { background: transparent; }
 .skeleton-shimmer::after {
+  pointer-events: none;
   content: "";
   position: absolute;
   inset: 0;
@@ -295,17 +347,50 @@ body:has([data-slot="dialog-content"]) .app-shell {
 
 /* Popover / Menu / Dialog Elastic Entry */
 .sky-popover-anim {
-  transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, top center)));
-  animation: menu-enter 260ms var(--ease-bounce) both, fade-in 140ms ease both;
+  transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, var(--radix-tooltip-content-transform-origin, top center))));
+}
+.sky-popover-anim:is([data-state="open"], :not([data-state])) {
+  animation: menu-enter 240ms var(--ease-overshoot) both, fade-in 120ms var(--ease-out) both;
+}
+.sky-popover-anim[data-state="closed"] {
+  animation: menu-exit 130ms var(--ease-in) both;
+}
+.sky-tooltip-anim {
+  transform-origin: var(--radix-tooltip-content-transform-origin, top center);
+}
+.sky-tooltip-anim:is([data-state="delayed-open"], [data-state="instant-open"]) {
+  animation: tooltip-in 140ms var(--ease-out-strong) both;
+}
+.sky-tooltip-anim[data-state="closed"] {
+  animation: fade-out 80ms var(--ease-in) both;
 }
 .sky-dialog-anim {
-  animation: panel-spring 260ms var(--spring-panel) both, fade-in 120ms ease-out both;
+  animation: panel-spring var(--duration-md) var(--spring-panel) both, fade-in 120ms var(--ease-out) both;
 }
 .sky-fade-anim {
-  animation: fade-in 180ms ease both;
+  animation: fade-in var(--duration-sm) var(--ease-out) both;
+}
+.sky-dialog-anim[data-state="closed"] {
+  animation: panel-exit 140ms var(--ease-in) both;
+}
+.sky-fade-anim[data-state="closed"] {
+  animation: fade-out 140ms var(--ease-in) both;
+}
+@keyframes menu-exit {
+  to { opacity: 0; transform: translateY(-3px) scale(0.96); }
+}
+@keyframes tooltip-in {
+  from { opacity: 0; transform: translateY(-2px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes panel-exit {
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
 }
 @keyframes menu-enter {
-  from { transform: translateY(-5px) scale(0.96, 0.9); }
+  from { transform: translateY(-4px) scale(0.96, 0.88); }
   to { transform: translateY(0) scale(1); }
 }
 @keyframes panel-spring {
@@ -374,6 +459,8 @@ body:has([data-slot="dialog-content"]) .app-shell {
     position: fixed;
     inset: 0 auto 0 0;
     width: 236px;
+  }
+  .rail-shell .sky-header-wrap::before {
     border-bottom: 0;
     border-right: 1px solid var(--edge);
   }
@@ -429,13 +516,28 @@ body:has([data-slot="dialog-content"]) .app-shell {
     transform: translateX(-50%);
     width: min(94%, 408px);
     padding: 5px;
-    background: color-mix(in srgb, var(--card) 86%, transparent);
+    background: transparent;
+    border: 0;
+    justify-content: space-around;
+    z-index: 35;
+    transition: width var(--duration-md) var(--ease-in-out);
+  }
+  .sky-nav-group.sky-main-nav[data-folded="true"] {
+    width: min(94%, 184px);
+    justify-content: center;
+  }
+  .sky-nav-group.sky-main-nav::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    z-index: 0;
+    pointer-events: none;
+    background: color-mix(in srgb, var(--card) 88%, transparent);
     backdrop-filter: blur(24px) saturate(180%);
     -webkit-backdrop-filter: blur(24px) saturate(180%);
     border: 1px solid var(--edge);
     box-shadow: var(--shadow-pop), inset 0 1px 0 var(--glass-edge);
-    justify-content: space-around;
-    z-index: 35;
   }
   .sky-nav-group.sky-main-nav > :not(.sliding-pill) {
     flex: 1;
@@ -458,7 +560,20 @@ body:has([data-slot="dialog-content"]) .app-shell {
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: opacity 60ms linear !important;
+    scroll-behavior: auto !important;
+  }
+  :is(.sky-popover-anim, .sky-tooltip-anim, .sky-dialog-anim, .sky-fade-anim, .bento-card-anim) {
+    animation: fade-in 60ms linear both !important;
+  }
+  :is(.sky-popover-anim, .sky-tooltip-anim, .sky-dialog-anim, .sky-fade-anim)[data-state="closed"] {
+    animation: fade-out 60ms linear both !important;
+  }
+  .app-shell, .satin-card, .btn-keycap:active, .btn-primary-key:active {
+    transform: none !important;
+  }
+  button:active {
+    scale: none !important;
   }
 }

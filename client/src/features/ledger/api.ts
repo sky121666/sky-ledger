@@ -1,4 +1,5 @@
-import { client, makeIdempotencyKey, run, useApiList, useApiQuery } from "@/core"
+import { useQuery } from "@tanstack/react-query"
+import { client, makeIdempotencyKey, run, useApiList } from "@/core"
 import { api, download, record } from "@/platform/bridge"
 import {
   quickEntryDraftSchema,
@@ -51,7 +52,12 @@ export function hasActiveFilters(filters: LedgerFilters, defaultMonth: string): 
 }
 
 export function useTransactionsQuery(filters: LedgerFilters, page: number, pageSize = 30) {
-  return useApiQuery<TransactionsResponse>(`transactions?${buildLedgerQuery(filters, page, pageSize)}`)
+  const path = `transactions?${buildLedgerQuery(filters, page, pageSize)}`
+  return useQuery<TransactionsResponse>({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<TransactionsResponse>,
+    placeholderData: (prev) => prev,
+  })
 }
 
 export function useLedgerRefs() {

@@ -1,10 +1,35 @@
 import { BentoCard, MoneyText } from "@/components/bento"
-import { Badge, Button } from "@/components/ui"
-import { useApiList } from "@/core"
-import type { InstallmentPlan } from "@/types/api"
-import { endpoint, type OpenEditor } from "./api"
+import { Badge, Button, EmptyState, Skeleton, useDelayedFlag } from "@/components/ui"
+import { useInstallmentPlans, type OpenEditor } from "./api"
 export function PlanGrid({ open }: { open: OpenEditor }) {
-  const rows = useApiList<InstallmentPlan>(endpoint("plans"))
+  const { data, isLoading } = useInstallmentPlans()
+  const showSkeleton = useDelayedFlag(isLoading && !data)
+  if (showSkeleton) {
+    return (
+      <>
+        <Skeleton className="col-span-6 h-[180px] rounded-[22px] max-md:col-span-12" />
+        <Skeleton className="col-span-6 h-[180px] rounded-[22px] max-md:col-span-12" />
+      </>
+    )
+  }
+  if (!data) return isLoading ? <div className="col-span-12 h-[180px]" aria-hidden /> : null
+  const rows = data.items ?? []
+  if (rows.length === 0) {
+    return (
+      <BentoCard span={12}>
+        <EmptyState
+          kind="first-use"
+          title="暂无分期计划"
+          description="录入信用卡或消费分期，自动追踪已还期数与本月待还"
+          action={
+            <Button variant="primary" size="sm" onClick={() => open()}>
+              新增分期
+            </Button>
+          }
+        />
+      </BentoCard>
+    )
+  }
   return rows.map((row) => (
     <BentoCard
       key={row.id}

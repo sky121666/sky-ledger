@@ -10,10 +10,16 @@ export function BackupSecurityCard() {
   const picker = useRef<HTMLInputElement>(null)
   const ask = useConfirm()
   const [bio, setBio] = useState(localStorage.bio === "on")
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<"export" | "restore" | "demo" | "reset">()
+  const [saving, setSaving] = useState(false)
+
+  function exportBackup() {
+    setBusy("export")
+    void run(() => download("backup/export", "sky-ledger.json")).finally(() => setBusy(undefined))
+  }
 
   async function restore(file: File) {
-    setBusy(true)
+    setBusy("restore")
     await run(async () => {
       const data = JSON.parse(await file.text())
       if (data?.format !== "sky-ledger-v2" || data.schema_version !== 1) throw Error("无效的备份格式或版本")
@@ -27,7 +33,7 @@ export function BackupSecurityCard() {
       await api("backup/restore", "POST", file)
       location.reload()
     })
-    setBusy(false)
+    setBusy(undefined)
   }
 
   async function fillDemo() {
@@ -37,12 +43,12 @@ export function BackupSecurityCard() {
       confirmLabel: "立即填充",
     })
     if (!ok) return
-    setBusy(true)
+    setBusy("demo")
     await run(async () => {
       const res = await api("backup/seed-demo", "POST", {})
       return `已生成 ${res.months} 个月 · ${res.transactions} 笔演示交易`
     })
-    setBusy(false)
+    setBusy(undefined)
   }
 
   async function resetLedger() {
@@ -53,9 +59,9 @@ export function BackupSecurityCard() {
       destructive: true,
     })
     if (!ok) return
-    setBusy(true)
+    setBusy("reset")
     await run(() => api("backup/clear-data", "POST", {}))
-    setBusy(false)
+    setBusy(undefined)
   }
 
   function toggleBio(next: boolean) {
@@ -68,8 +74,11 @@ export function BackupSecurityCard() {
 
   function password(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (saving) return
+    setSaving(true)
     const form = e.currentTarget
     void save("auth/password", Object.fromEntries(new FormData(form)), "POST", () => form.reset())
+      .finally(() => setSaving(false))
   }
 
   return (
@@ -77,7 +86,7 @@ export function BackupSecurityCard() {
       <BentoCard span={6} title="数据与演示">
         <div className="flex flex-col">
           <CleanRow title="全量备份">
-            <Button size="sm" onClick={() => run(() => download("backup/export", "sky-ledger.json"))}>
+            <Button size="sm" loading={busy === "export"} disabled={!!busy} onClick={exportBackup}>
               导出
             </Button>
             <input
@@ -93,17 +102,17 @@ export function BackupSecurityCard() {
                 if (file) void restore(file)
               }}
             />
-            <Button size="sm" variant="soft" disabled={busy} onClick={() => picker.current?.click()}>
+            <Button size="sm" variant="soft" loading={busy === "restore"} disabled={!!busy} onClick={() => picker.current?.click()}>
               恢复
             </Button>
           </CleanRow>
           <CleanRow title="演示数据">
-            <Button size="sm" variant="primary" disabled={busy} onClick={() => void fillDemo()}>
+            <Button size="sm" variant="primary" loading={busy === "demo"} disabled={!!busy} onClick={() => void fillDemo()}>
               填充 1 年数据
             </Button>
           </CleanRow>
           <CleanRow title="重置账本">
-            <Button size="sm" variant="danger" disabled={busy} onClick={() => void resetLedger()}>
+            <Button size="sm" variant="danger" loading={busy === "reset"} disabled={!!busy} onClick={() => void resetLedger()}>
               清空账务
             </Button>
           </CleanRow>
@@ -127,7 +136,7 @@ export function BackupSecurityCard() {
             <Button variant="ghost" onClick={logout}>
               退出登录
             </Button>
-            <Button variant="primary" type="submit">
+            <Button variant="primary" type="submit" loading={saving}>
               修改密码
             </Button>
           </div>

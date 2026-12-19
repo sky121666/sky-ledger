@@ -2,7 +2,7 @@ import { useState } from "react"
 import { Plus } from "lucide-react"
 import { accountKindLabels, cn } from "@/core"
 import { BentoCard, BentoGrid, BentoSkeleton, EntityIcon, MoneyText, PageTopBar } from "@/components/bento"
-import { Badge, Button, Switch } from "@/components/ui"
+import { Badge, Button, EmptyState, Switch } from "@/components/ui"
 import { AccountDetailPanel } from "./AccountDetailPanel"
 import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
 import { useAccounts } from "./api"
@@ -14,7 +14,7 @@ export function Accounts() {
   const [selectedId, setSelectedId] = useState(0)
   const [includeArchived, setIncludeArchived] = useState(false)
   const [modal, setModal] = useState<ModalMode>(null)
-  const { data, isLoading } = useAccounts(includeArchived)
+  const { data, isLoading, isFetching } = useAccounts(includeArchived)
 
   const items = data?.items ?? []
   const activeAccount = items.find((r) => r.id === selectedId) ?? items[0]
@@ -50,9 +50,9 @@ export function Accounts() {
             }
           >
             {items.length === 0 ? (
-              <p className="py-10 text-center text-[13px] text-[var(--muted)]">暂无账户</p>
+              <EmptyState kind="first-use" size="card" title="暂无账户" className="py-10" />
             ) : (
-              <div className="flex flex-col gap-1.5">
+              <div className={cn("flex flex-col gap-1.5 transition-opacity duration-150", isFetching && "opacity-70")}>
                 {items.map((item) => {
                   const selected = activeAccount?.id === item.id
                   const archived = Boolean(item.is_archived)

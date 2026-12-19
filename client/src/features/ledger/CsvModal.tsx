@@ -19,11 +19,21 @@ export function CsvModal({
   const [accountId, setAccountId] = useState<string>(accounts[0] ? String(accounts[0].id) : "")
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!accountId && accounts[0]) setAccountId(String(accounts[0].id))
   }, [accountId, accounts])
+
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      await exportLedgerCsv(start, end)
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const handleImport = async () => {
     if (!file || !accountId) return
@@ -52,8 +62,9 @@ export function CsvModal({
           <Button
             variant="secondary"
             size="lg"
+            loading={exporting}
             className="w-full"
-            onClick={() => void exportLedgerCsv(start, end)}
+            onClick={() => void handleExport()}
           >
             <Download size={15} />
             <span>导出 sky-ledger.csv</span>
@@ -90,12 +101,13 @@ export function CsvModal({
           <Button
             variant="primary"
             size="lg"
-            disabled={!file || !accountId || busy}
+            disabled={!file || !accountId}
+            loading={busy}
             onClick={() => void handleImport()}
             className="w-full"
           >
             <Upload size={15} />
-            <span>{busy ? "导入中…" : "导入 CSV"}</span>
+            <span>导入 CSV</span>
           </Button>
         </div>
       </div>

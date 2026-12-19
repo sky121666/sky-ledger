@@ -17,11 +17,13 @@ export function useConfirm() {
 }
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false)
   const [opts, setOpts] = useState<ConfirmOptions | null>(null)
   const resolver = useRef<((ok: boolean) => void) | null>(null)
 
   const confirm = useCallback((options: ConfirmOptions) => {
     setOpts(options)
+    setOpen(true)
     return new Promise<boolean>((resolve) => {
       resolver.current = resolve
     })
@@ -30,17 +32,17 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const finish = (result: boolean) => {
     const fn = resolver.current
     resolver.current = null
-    setOpts(null)
+    setOpen(false)
     fn?.(result)
   }
 
   return (
     <ConfirmContext.Provider value={confirm}>
       {children}
-      <AlertPrimitive.Root open={!!opts} onOpenChange={(open) => !open && finish(false)}>
+      <AlertPrimitive.Root open={open} onOpenChange={(open) => !open && finish(false)}>
         <AlertPrimitive.Portal>
           <AlertPrimitive.Overlay className="sky-fade-anim fixed inset-0 z-[70] bg-black/30 backdrop-blur-[4px]" />
-          <AlertPrimitive.Content className="sky-dialog-anim fixed top-1/2 left-1/2 z-[80] w-[min(92vw,380px)] -translate-x-1/2 -translate-y-1/2 rounded-[24px] border border-[var(--edge)] bg-[var(--card)] p-6 shadow-[var(--shadow-pop)] outline-none">
+          <AlertPrimitive.Content data-slot="dialog-content" className="sky-dialog-anim fixed top-1/2 left-1/2 z-[80] w-[min(92vw,380px)] -translate-x-1/2 -translate-y-1/2 rounded-[24px] border border-[var(--edge)] bg-[var(--card)] p-6 shadow-[var(--shadow-pop)] outline-none">
             <AlertPrimitive.Title className="m-0 text-[16px] font-semibold text-[var(--ink)]">
               {opts?.title}
             </AlertPrimitive.Title>
