@@ -12,6 +12,7 @@ export function Inventory() {
   const [editor, open] = useState<EditorState>()
   const { data, isLoading, isFetching } = useInventory(tab, q)
   const showSkeleton = useDelayedFlag(isLoading && !data)
+  const dimGrid = useDelayedFlag(isFetching && !!data, 240, 300)
   const counts = data?.counts
   const query = q.trim()
 
@@ -64,7 +65,7 @@ export function Inventory() {
           counts={counts && { ...counts, expiring: counts.expiring + counts.expired }}
         />
       </ScrollFadeRow>
-      <BentoGrid className={cn("transition-opacity duration-150", isFetching && data && "opacity-70")}>
+      <BentoGrid className={cn("transition-opacity duration-150", dimGrid && "opacity-70")}>
         {showSkeleton ? (
           <>
             <Skeleton className="col-span-6 h-[188px] rounded-[22px] max-md:col-span-12" />

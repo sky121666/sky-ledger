@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom"
 import { QueryClientProvider, useQuery } from "@tanstack/react-query"
@@ -11,7 +11,7 @@ import { Identity, LockScreen } from "@/features/identity"
 import { Workspace } from "@/features/workspace"
 import type { AuthStatus, Preferences, WidgetsBundle } from "@/types/api"
 import { Navigation } from "./Navigation"
-import { clearBootSession, readBootAuth, readBootPrefs, writeBootAuth, writeBootPrefs } from "@/lib/bootCache"
+import { applyThemeDom, clearBootSession, prefetchPrimaryRoutes, readBootAuth, readBootPrefs, writeBootAuth, writeBootPrefs } from "@/lib/bootCache"
 import { Ledger, Quick } from "@/features/ledger"
 import { Accounts } from "@/features/accounts"
 import { Analytics } from "@/features/analytics"
@@ -71,11 +71,10 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
     [prefs],
   )
 
-  useEffect(() => {
-    Object.assign(document.documentElement.dataset, { theme: prefs.theme, accent: prefs.accent, dark: String(dark) })
-    document.documentElement.style.colorScheme = dark ? "dark" : "light"
-    document.title = prefs.brand_title
-  }, [prefs, dark])
+  useLayoutEffect(() => {
+    applyThemeDom({ theme: prefs.theme, accent: prefs.accent, dark, title: prefs.brand_title })
+  }, [prefs.theme, prefs.accent, prefs.brand_title, dark])
+  useEffect(() => { if (verified) prefetchPrimaryRoutes(client, monthISO()) }, [verified])
 
   useEffect(() => {
     const onTheme = () => setSystemDark(media.matches)

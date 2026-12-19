@@ -23,8 +23,15 @@ function groupLogsByDate(items: AccountLog[]): Array<{ date: string; rows: Accou
 
 function AccountLogs({ account }: { account: Account }) {
   const [page, setPage] = useState(1)
-  const { data, isLoading, isFetching } = useAccountLogs(account.id, page, PAGE_SIZE)
+  const [prevId, setPrevId] = useState(account.id)
+  if (prevId !== account.id) {
+    setPrevId(account.id)
+    if (page !== 1) setPage(1)
+  }
+  const effectivePage = prevId !== account.id ? 1 : page
+  const { data, isLoading, isFetching } = useAccountLogs(account.id, effectivePage, PAGE_SIZE)
   const showSkeleton = useDelayedFlag(isLoading && !data)
+  const dimLogs = useDelayedFlag(isFetching && !!data, 240, 300)
   const liability = isLiabilityType(account.type)
   const groups = groupLogsByDate(data?.items ?? [])
 
@@ -44,7 +51,7 @@ function AccountLogs({ account }: { account: Account }) {
       ) : groups.length === 0 ? (
         <EmptyState kind="first-use" size="card" title="暂无余额流水" />
       ) : (
-        <div className={cn("flex flex-col gap-3 transition-opacity duration-150", isFetching && "opacity-70")}>
+        <div className={cn("flex flex-col gap-3 transition-opacity duration-150", dimLogs && "opacity-70")}>
           {groups.map((group) => (
             <div key={group.date}>
               <div className="mb-1 text-[12px] font-medium tabular-nums text-[var(--muted)]">{group.date}</div>
@@ -83,7 +90,7 @@ function AccountLogs({ account }: { account: Account }) {
         </div>
       )}
 
-      <Pager page={page} total={data?.total} size={PAGE_SIZE} onChange={setPage} />
+      <Pager page={effectivePage} total={data?.total} size={PAGE_SIZE} onChange={setPage} />
     </div>
   )
 }
@@ -184,7 +191,7 @@ export function AccountDetailPanel({
         </Button>
       </div>
 
-      <AccountLogs key={account.id} account={account} />
+      <AccountLogs account={account} />
     </BentoCard>
   )
 }

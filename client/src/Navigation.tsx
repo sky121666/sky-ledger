@@ -109,7 +109,7 @@ export function Navigation({
       {primaryLinks.slice(2).map(primaryLink)}
 
       {!compact && (
-        <DropdownMenu>
+        <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             data-active={isMoreActive ? "true" : undefined}
             className="sky-nav-item"

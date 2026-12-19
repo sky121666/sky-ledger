@@ -4,12 +4,15 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { Button, EmptyState, TipProvider, useDelayedFlag } from "./components/ui"
 import { defaultPreferences } from "./core"
 import { Identity } from "./features/identity"
-import { clearBootSession, readBootAuth, readBootPrefs, writeBootAuth, writeBootPrefs } from "./lib/bootCache"
+import { applyThemeDom, clearBootSession, readBootAuth, readBootPrefs, writeBootAuth, writeBootPrefs } from "./lib/bootCache"
 
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  document.documentElement.dataset.theme = "stone"
+  document.documentElement.dataset.accent = "emerald"
   document.documentElement.dataset.dark = "false"
+  delete document.documentElement.dataset.switching
   document.documentElement.style.colorScheme = ""
   vi.useRealTimers()
 })
@@ -130,4 +133,29 @@ it("Identity 首次初始化确认密码不一致时显示行内错误", () => {
 
   const alert = screen.getByRole("alert")
   expect(alert.textContent).toContain("两次输入的密码不一致")
+})
+
+it("applyThemeDom 原子切换主题并在下一帧解除 switching", () => {
+  let rafCb: FrameRequestCallback | undefined
+  vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+    rafCb = cb
+    return 1
+  })
+  vi.stubGlobal("cancelAnimationFrame", vi.fn())
+  try {
+    applyThemeDom({ theme: "zinc", accent: "indigo", dark: true, title: "账本" })
+    const root = document.documentElement
+    expect(root.dataset.switching).toBe("true")
+    expect(root.dataset.theme).toBe("zinc")
+    expect(root.dataset.accent).toBe("indigo")
+    expect(root.dataset.dark).toBe("true")
+    expect(document.title).toBe("账本")
+
+    act(() => {
+      rafCb?.(16)
+    })
+    expect(root.dataset.switching).toBeUndefined()
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

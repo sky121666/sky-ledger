@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react"
 import { Moon, RefreshCw, Sun } from "lucide-react"
 import { Badge, Button, Tip } from "@/components/ui"
 import { client } from "@/core"
+import { applyThemeDom } from "@/lib/bootCache"
 import { readBrandTitle, writeColorMode } from "./api"
 import { AuthCardForm } from "./AuthCard"
 import { ConnectionForm, LockCard } from "./LockCard"
@@ -43,9 +44,7 @@ function AuthTray({ children }: { children: ReactNode }) {
 
   const toggleDark = () => {
     const nextDark = !dark
-    const root = document.documentElement
-    root.dataset.dark = String(nextDark)
-    root.style.colorScheme = nextDark ? "dark" : "light"
+    applyThemeDom({ dark: nextDark })
     writeColorMode(nextDark)
     setDark(nextDark)
   }

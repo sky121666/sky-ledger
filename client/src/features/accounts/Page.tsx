@@ -20,6 +20,7 @@ export function Accounts() {
   const activeAccount = items.find((r) => r.id === selectedId) ?? items[0]
   const closeModal = () => setModal(null)
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
+  const dimList = useDelayedFlag(isFetching && !!data, 240, 300)
 
   return (
     <>
@@ -55,7 +56,7 @@ export function Accounts() {
             {items.length === 0 ? (
               <EmptyState kind="first-use" size="card" title="暂无账户" className="py-10" />
             ) : (
-              <div className={cn("flex flex-col gap-1.5 transition-opacity duration-150", isFetching && "opacity-70")}>
+              <div className={cn("flex flex-col gap-1.5 transition-opacity duration-150", dimList && "opacity-70")}>
                 {items.map((item) => {
                   const selected = activeAccount?.id === item.id
                   const archived = Boolean(item.is_archived)

@@ -13,11 +13,16 @@ export function useSlidingPill(
     const measure = () => {
       const target =
         Array.from(root.querySelectorAll<HTMLElement>(selector)).find((el) => el.offsetWidth > 0) ?? null
-      if (!target) {
-        setRect(null)
-        return
-      }
-      setRect({ x: target.offsetLeft, y: target.offsetTop, w: target.offsetWidth, h: target.offsetHeight })
+      const next = target
+        ? { x: target.offsetLeft, y: target.offsetTop, w: target.offsetWidth, h: target.offsetHeight }
+        : null
+      setRect((prev) =>
+        !next
+          ? prev === null ? prev : null
+          : prev && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h
+            ? prev
+            : next,
+      )
     }
     measure()
     const frame = requestAnimationFrame(measure)

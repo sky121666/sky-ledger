@@ -1,4 +1,4 @@
-import { useId } from "react"
+import { useId, useLayoutEffect, useRef, useState } from "react"
 import {
   Area,
   AreaChart,
@@ -7,13 +7,31 @@ import {
   Cell,
   Pie,
   PieChart,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
 } from "recharts"
 import { useApp } from "@/core"
 import { formatMoney } from "@/lib/utils"
 import type { CategoryRank, TrendPoint } from "@/types/api"
+
+function useBoxWidth() {
+  const ref = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const measure = () => {
+      const next = Math.floor(el.getBoundingClientRect().width)
+      setWidth((prev) => (prev === next ? prev : next))
+    }
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width] as const
+}
 
 function ChartTooltipBox({
   active,
@@ -51,6 +69,7 @@ export function SmoothAreaChart({
   color?: string
 }) {
   const gid = useId().replace(/:/g, "")
+  const [boxRef, width] = useBoxWidth()
   if (!rows.length) {
     return (
       <div className="flex items-center justify-center text-[13px] text-[var(--muted)]" style={{ height }}>
@@ -64,9 +83,9 @@ export function SmoothAreaChart({
   }))
   const showAxis = data.length > 1
   return (
-    <div style={{ width: "100%", height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={data} margin={{ top: 8, right: 12, left: 12, bottom: 0 }}>
+    <div ref={boxRef} style={{ width: "100%", height }}>
+      {width > 0 && (
+        <AreaChart width={width} height={height} data={data} margin={{ top: 8, right: 12, left: 12, bottom: 0 }}>
           <defs>
             <linearGradient id={`area-${gid}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={color} stopOpacity={0.22} />
@@ -99,7 +118,7 @@ export function SmoothAreaChart({
             isAnimationActive={false}
           />
         </AreaChart>
-      </ResponsiveContainer>
+      )}
     </div>
   )
 }
@@ -111,6 +130,7 @@ export function RoundedBarChart({
   rows?: TrendPoint[]
   height?: number
 }) {
+  const [boxRef, width] = useBoxWidth()
   if (!rows.length) {
     return (
       <div className="flex items-center justify-center text-[13px] text-[var(--muted)]" style={{ height }}>
@@ -124,9 +144,9 @@ export function RoundedBarChart({
     收入: Number(r.income_cents ?? 0),
   }))
   return (
-    <div style={{ width: "100%", height }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} margin={{ top: 8, right: 12, left: 12, bottom: 0 }} barGap={3}>
+    <div ref={boxRef} style={{ width: "100%", height }}>
+      {width > 0 && (
+        <BarChart width={width} height={height} data={data} margin={{ top: 8, right: 12, left: 12, bottom: 0 }} barGap={3}>
           <XAxis
             dataKey="x"
             axisLine={false}
@@ -140,7 +160,7 @@ export function RoundedBarChart({
           <Bar dataKey="收入" fill="var(--accent)" radius={[5, 5, 5, 5]} maxBarSize={14} isAnimationActive={false} />
           <Bar dataKey="支出" fill="var(--ink)" fillOpacity={0.28} radius={[5, 5, 5, 5]} maxBarSize={14} isAnimationActive={false} />
         </BarChart>
-      </ResponsiveContainer>
+      )}
     </div>
   )
 }
@@ -160,28 +180,26 @@ export function RoundedDonutChart({
   const data = rows.slice(0, 6).map((r) => ({ name: r.name, value: Number(r.amount_cents) }))
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <ResponsiveContainer width="100%" height="100%">
-        <PieChart>
-          <Pie
-            data={data}
-            dataKey="value"
-            nameKey="name"
-            cx="50%"
-            cy="50%"
-            innerRadius="68%"
-            outerRadius="92%"
-            paddingAngle={3}
-            cornerRadius={6}
-            stroke="none"
-            isAnimationActive={false}
-          >
-            {data.map((d, i) => (
-              <Cell key={d.name} fill="var(--accent)" fillOpacity={donutShades[i] ?? 0.18} />
-            ))}
-          </Pie>
-          <Tooltip content={<ChartTooltipBox />} />
-        </PieChart>
-      </ResponsiveContainer>
+      <PieChart width={size} height={size}>
+        <Pie
+          data={data}
+          dataKey="value"
+          nameKey="name"
+          cx="50%"
+          cy="50%"
+          innerRadius="68%"
+          outerRadius="92%"
+          paddingAngle={3}
+          cornerRadius={6}
+          stroke="none"
+          isAnimationActive={false}
+        >
+          {data.map((d, i) => (
+            <Cell key={d.name} fill="var(--accent)" fillOpacity={donutShades[i] ?? 0.18} />
+          ))}
+        </Pie>
+        <Tooltip content={<ChartTooltipBox />} />
+      </PieChart>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className="text-[11px] font-medium text-[var(--muted)]">合计</span>
         <span className="mt-0.5 max-w-[82%] truncate text-[13px] font-bold tabular-nums text-[var(--ink)]">

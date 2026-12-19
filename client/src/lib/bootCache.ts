@@ -1,3 +1,5 @@
+import type { QueryClient } from "@tanstack/react-query"
+import { api } from "@/platform/bridge"
 import type { AuthStatus, Preferences } from "@/types/api"
 
 const PREFS = "sky_prefs_v2"
@@ -67,4 +69,54 @@ export function writeBootAuth(status: AuthStatus): void {
 
 export function clearBootSession(): void {
   writeBootAuth({ initialized: true, authenticated: false, user: null })
+}
+
+let switchRaf = 0
+
+export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boolean; title?: string }): void {
+  if (typeof document === "undefined") return
+  const root = document.documentElement
+  const nextTheme = opts.theme ?? root.dataset.theme ?? "stone"
+  const nextAccent = opts.accent ?? root.dataset.accent ?? "emerald"
+  const nextDark = String(opts.dark)
+  const scheme = opts.dark ? "dark" : "light"
+  if (root.dataset.theme !== nextTheme || root.dataset.accent !== nextAccent || root.dataset.dark !== nextDark) {
+    if (switchRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(switchRaf)
+    root.dataset.switching = "true"
+    root.dataset.theme = nextTheme
+    root.dataset.accent = nextAccent
+    root.dataset.dark = nextDark
+    root.style.colorScheme = scheme
+    void root.offsetHeight
+    if (typeof requestAnimationFrame === "function") {
+      switchRaf = requestAnimationFrame(() => {
+        delete root.dataset.switching
+        switchRaf = 0
+      })
+    } else {
+      delete root.dataset.switching
+      switchRaf = 0
+    }
+  } else if (!root.style.colorScheme) {
+    root.style.colorScheme = scheme
+  }
+  if (opts.title) document.title = opts.title
+}
+
+export function prefetchPrimaryRoutes(queryClient: QueryClient, ym: string): void {
+  const paths = [
+    `widgets/bundle?month=${ym}`,
+    `transactions?month=${ym}&page=1&page_size=30`,
+    "accounts?include_archived=false",
+    `analytics/overview?period=month&value=${ym}`,
+    `analytics/trend?period=month&value=${ym}`,
+    `analytics/categories?period=month&value=${ym}&type=expense`,
+    `budgets?month=${ym}`,
+    "inventory?tab=all&q=",
+    "liabilities/overview",
+    "liabilities/plans",
+  ]
+  for (const path of paths) {
+    void queryClient.prefetchQuery({ queryKey: [path], queryFn: () => api(path) })
+  }
 }

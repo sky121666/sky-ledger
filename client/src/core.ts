@@ -18,7 +18,7 @@ export function notify(message: string) {
 
 export const client = new QueryClient({
   queryCache: new QueryCache({ onError: (e) => notify(e.message) }),
-  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
+  defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 } },
 })
 
 export function useApiQuery<T>(path: string) {
@@ -26,6 +26,7 @@ export function useApiQuery<T>(path: string) {
     queryKey: [path],
     queryFn: () => api(path) as Promise<T>,
     enabled: !!path,
+    placeholderData: (prev) => prev,
   })
 }
 

@@ -44,6 +44,7 @@ export function Ledger() {
   const allCats = [...expenseCats, ...incomeCats]
   const { data, isLoading, isFetching } = useTransactionsQuery(filters, page)
   const showSkeleton = useDelayedFlag(isLoading && !data)
+  const dimList = useDelayedFlag(isFetching && !!data, 240, 300)
   const hasFilters = Boolean(
     filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end,
   )
@@ -141,7 +142,7 @@ export function Ledger() {
             />
           )
         ) : (
-          <div className={cn("flex flex-col transition-opacity duration-150", isFetching && data && "opacity-65")}>
+          <div className={cn("flex flex-col transition-opacity duration-150", dimList && "opacity-65")}>
             {data.items.map((t) => (
               <LedgerRow
                 key={t.id}
