@@ -26,10 +26,12 @@ export interface ModelOption {
   id: string
   name?: string
 }
+export type ModelDiscoveryKind = "chat" | "all"
 export function discoverModels(input: {
   provider_id?: number
   base_url: string
   api_key?: string
+  kind?: ModelDiscoveryKind
   allow_private_ip: boolean
 }): Promise<{ models: ModelOption[] }> {
   return api(providers + "/discover", "POST", input)

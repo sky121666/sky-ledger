@@ -66,6 +66,29 @@ func TestAIProviderModelDiscovery(t *testing.T) {
 	}
 }
 
+func TestAIProviderModelDiscoveryAcceptsModelsEnvelope(t *testing.T) {
+	f := setup(t)
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"models":[{"id":"qwen"}]}`))}, nil
+	})
+	r := f.request("POST", "/ai/providers/discover", object{"base_url": "https://example.invalid/v1"}, 200, "")
+	eq(t, r["models"].([]any)[0].(object)["id"], "qwen")
+}
+
+func TestAIProviderModelDiscoveryCanRequestAllKinds(t *testing.T) {
+	f := setup(t)
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		eq(t, r.URL.Query().Get("kind"), "all")
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"data":[{"id":"image-model"}]}`))}, nil
+	})
+	r := f.request("POST", "/ai/providers/discover", object{"base_url": "https://example.invalid/v1", "kind": "all"}, 200, "")
+	eq(t, r["models"].([]any)[0].(object)["id"], "image-model")
+}
+
 func TestAIProviderModelDiscoveryReusesStoredKey(t *testing.T) {
 	f := setup(t)
 	key := "sk-stored-discovery-1234"

@@ -5,6 +5,7 @@ import type { AIProvider } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Badge, Button, EmptyState, Field, Input, ResponsiveModal, Switch } from "@/components/ui"
 import { providers, testProvider, useDeleteEntry } from "./api"
+import type { ModelDiscoveryKind } from "./api"
 import { AiModelField } from "./AiModelField"
 
 const PRESETS = [
@@ -55,6 +56,7 @@ export function AiProviderCard() {
   const [baseURL, setBaseURL] = useState("")
   const [apiKey, setApiKey] = useState("")
   const [model, setModel] = useState("")
+  const [modelKind, setModelKind] = useState<ModelDiscoveryKind>("chat")
   const [formKey, setFormKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const remove = useDeleteEntry()
@@ -67,6 +69,7 @@ export function AiProviderCard() {
     setBaseURL(row?.base_url ?? "")
     setApiKey("")
     setModel(row?.model ?? "")
+    setModelKind("chat")
     setFormKey((k) => k + 1)
   }
 
@@ -168,7 +171,7 @@ export function AiProviderCard() {
               <Field label="服务地址">
                 <Input required name="base_url" type="url" value={baseURL} onChange={(e) => setBaseURL(e.target.value)} placeholder="https://api.example.com/v1" />
               </Field>
-              <AiModelField key={formKey} providerId={editor.id} baseUrl={baseURL} apiKey={apiKey} allowPrivateIP={allowPrivateIP} value={model} onChange={setModel} resetKey={formKey} />
+              <AiModelField key={formKey} providerId={editor.id} baseUrl={baseURL} apiKey={apiKey} allowPrivateIP={allowPrivateIP} kind={modelKind} onKindChange={setModelKind} value={model} onChange={setModel} resetKey={formKey} />
               <Field label={editor.id ? "密钥（留空保留）" : "密钥"}>
                 <Input name="api_key" type="password" autoComplete="new-password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
               </Field>
