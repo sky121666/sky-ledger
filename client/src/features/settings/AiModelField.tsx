@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { notify } from "@/core"
-import { Button, Field, Input } from "@/components/ui"
+import { Button, Field, Input, Select } from "@/components/ui"
 import { discoverModels, type ModelDiscoveryKind, type ModelOption } from "./api"
 
 export function AiModelField({
@@ -44,11 +44,15 @@ export function AiModelField({
     }
   }
 
-  const listId = "ai-model-list-" + (providerId ?? "new")
+  const selectedModel = models.some((model) => model.id === value) ? value : ""
+  const modelOptions = models.map((model) => ({
+    value: model.id,
+    label: model.name && model.name !== model.id ? `${model.id} · ${model.name}` : model.id,
+  }))
   return (
     <Field label="模型">
       <div className="flex gap-2">
-        <Input required name="model" value={value} list={listId} onChange={(e) => onChange(e.target.value)} placeholder="输入或获取模型" />
+        <Input required name="model" value={value} onChange={(e) => onChange(e.target.value)} placeholder="输入或获取模型" />
         <select
           aria-label="模型范围"
           value={kind}
@@ -65,13 +69,17 @@ export function AiModelField({
       </div>
       {models.length > 0 && (
         <p className="text-[11.5px] leading-relaxed text-[var(--muted)]">
-          服务商返回 {models.length} 个{kind === "all" ? "类型" : "文本"}模型。下拉列表会按当前输入筛选，未出现在列表中的模型也可以手动填写。
+          服务商返回 {models.length} 个{kind === "all" ? "类型" : "文本"}模型。未出现在列表中的模型也可以手动填写。
         </p>
       )}
       {models.length > 0 && (
-        <datalist id={listId}>
-          {models.map((model) => <option key={model.id} value={model.id} label={model.name} />)}
-        </datalist>
+        <Select
+          ariaLabel="已获取模型"
+          value={selectedModel}
+          onValueChange={onChange}
+          options={modelOptions}
+          placeholder={`从 ${models.length} 个模型中选择`}
+        />
       )}
     </Field>
   )
