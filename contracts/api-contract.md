@@ -28,6 +28,7 @@ Response `201`: `{ "token": "...", "user": { "id": 1, "username": "Sky", "displa
 ### `POST /api/v1/auth/login` (public)
 Request: `{ "username": "Sky", "password": "..." }`
 Response `200`: `{ "token": "...", "user": UserProfile }`
+限流：同一 IP 在 5 分钟内连续失败 5 次返回 `429 Too Many Requests`（带 `Retry-After` 秒数），登录成功重置计数。
 
 ### `POST /api/v1/auth/logout` (public/auth)
 Response `200`: `{ "ok": true }`
@@ -38,7 +39,7 @@ Response `200`: `UserProfile`
 
 ### `POST /api/v1/auth/password`
 Request: `{ "current_password": "...", "new_password": "..." }`
-Response `200`: `{ "ok": true }`
+Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签发新 Bearer Token）
 
 ### `GET /api/v1/auth/preferences` / `PUT /api/v1/auth/preferences`
 ```json
@@ -135,10 +136,10 @@ Response `200`: `{ "ok": true }`
 - `PUT /api/v1/transactions/:id` -> 事务内回滚原账目影响并重算新账目影响 -> `200 Transaction`
 - `DELETE /api/v1/transactions/:id` -> 事务内回滚账户余额并写 `account_logs` -> `200 { "ok": true }`
 - `POST /api/v1/transactions/batch-delete` -> `{ "ids": int64[] }` -> `200 { "deleted": int }`
-- `POST /api/v1/transactions/import/csv` -> `{ "csv_content": string, "default_account_id": int64 }` -> `200 { "imported": int, "skipped": int, "errors": string[] }`
+- `POST /api/v1/transactions/import/csv` -> `{ "csv_content": string, "default_account_id": int64 }` -> `200 { "imported": int, "skipped": int, "duplicated"?: int, "source"?: "sky"|"wechat"|"alipay", "errors": string[] }`（自动识别标准 `sky-ledger.csv`、微信支付账单明细及支付宝交易明细，跳过说明行与关闭/未付/不计收支行，按交易单号幂等防重）
 - `GET /api/v1/transactions/export/csv?start=&end=` -> `text/csv` attachment
 - `GET|POST /api/v1/templates`, `POST /api/v1/templates/:id/apply`, `DELETE /api/v1/templates/:id`
-- `GET|POST /api/v1/recurring`, `POST /api/v1/recurring/:id/execute`, `DELETE /api/v1/recurring/:id`
+- `GET|POST|PUT /api/v1/recurring`, `POST /api/v1/recurring/:id/execute`, `POST /api/v1/recurring/run-due`, `DELETE /api/v1/recurring/:id`（规则支持可选字段 `auto_enabled: bool`、`next_run_on: "YYYY-MM-DD"`、`last_run_on?: "YYYY-MM-DD"`，后台 15 分钟调度器自动执行到期规则并推进 `next_run_on`）
 
 ## 6. Budgets
 - `GET /api/v1/budgets?month=YYYY-MM` -> `{ "month", "monthly": { "id", "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "month_progress_percent", "days_remaining", "daily_available_cents", "status" }, "categories": [{ "id", "category_id", "category_name", "category_icon", "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "status" }] }`
@@ -186,19 +187,26 @@ Response `200`: `{ "ok": true }`
   - 无外部 Provider 或外部请求失败时，自动降级至本地中文正则解析引擎（识别金额、收/支动词、昨天/前天/日期、餐饮/交通/购物等常见关键词），确保开箱即用且不报错丢输入！
 
 ## 11. Backup & Restore
-- `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "sky-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... }, "images"?: [{ "item_id", "mime_type", "data", "updated_at" }] }`）
-- `POST /api/v1/backup/restore` -> 接收导出 JSON（兼容无 `images` 的旧备份），校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码或明确按需处理），返回各表导入计数。
+- `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "sky-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... }, "images"?: [{ "item_id", "mime_type", "data", "updated_at" }], "notification_channels"?: [...] }`；`notification_channels` 脱敏所有密钥字段）
+- `POST /api/v1/backup/restore` -> 接收导出 JSON（兼容无 `images` / 无 `notification_channels` 的旧备份），校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码，按 `(id, type)` 回填本机原有通知密钥），返回各表导入计数。
 - `POST /api/v1/backup/seed-demo` -> 单事务重置业务账务表并填充过去 12 个月（截至今日）严格平账的演示数据（保留 `users`、`preferences` 与 `providers`），返回 `{ "ok": true, "months": 12, "transactions": int }`。
 - `POST /api/v1/backup/clear-data` -> 单事务清空业务账务表（保留 `users`、`preferences`、`providers` 与默认收支分类），返回 `{ "ok": true }`。
 
 ## 12. Notifications (多通道消息通知)
-- 支持通道 `type` ∈ `wecom | dingtalk | email | wechat_mp`；订阅事件 `events` ⊆ `budget_alert | inventory_expiry | liability_due | daily_summary`；`schedule_hour` ∈ `-1`（关闭自动推送）或 `0..23`。
+- 支持通道 `type` ∈ `wecom | dingtalk | feishu | email | wechat_mp | bark | webhook`；订阅事件 `events` ⊆ `budget_alert | inventory_expiry | liability_due | daily_summary`；`schedule_hour` ∈ `-1`（关闭自动推送）或 `0..23`。
 - `NotificationChannel`: `{ "id", "type", "name", "enabled", "events": string[], "schedule_hour": int, "config": object, "has_secret": bool, "secret_preview": string, "last_status": ""|"sent"|"failed", "last_error": string, "last_sent_at": string, "created_at", "updated_at" }`。
-  - 敏感字段（`webhook_url`、`secret`、`corp_secret`、`password`、`app_secret`、`push_token`）读取时置空，更新时留空表示保留原密钥。
+  - 敏感字段（`webhook_url`、`secret`、`corp_secret`、`password`、`app_secret`、`push_token`、`device_key`、`bearer_token`）读取时置空，更新时留空表示保留原密钥。
   - `wecom`：`mode: "webhook"`（`webhook_url`, `mention_all?`）或 `mode: "app"`（`corp_id`, `agent_id`, `corp_secret`, `to_user`）。
   - `dingtalk`：`webhook_url`, `secret?`（HMAC-SHA256 加签）。
+  - `feishu`：`webhook_url`, `secret?`（秒级时间戳 + HMAC-SHA256 飞书签名校验）。
   - `email`：`smtp_host`, `smtp_port`, `use_tls`, `username?`, `password?`, `from_addr?`, `to_addrs`（逗号分隔）。
   - `wechat_mp`：`mode: "official"`（`app_id`, `app_secret`, `template_id`, `open_id`, `jump_url?`）或 `mode: "bridge"`（`bridge_provider`: `wxpusher|pushplus|serverchan`, `push_token`, `uid?`）。
+  - `bark`：`server_url`（默认 `https://api.day.app`）, `device_key`, `group?`, `sound?`, `level?`。
+  - `webhook`：`webhook_url`, `method`（`POST|GET`）, `bearer_token?`, `custom_headers?`, `body_template?`（支持 `{{title}}`/`{{content}}`/`{{event}}`/`{{timestamp}}`）, `block_private_ip?`（可选禁止访问本机/私网/链路本地/CGNAT 地址）。
+- 摘要巡检与实时预警：
+  - `budget_alert` 同时检查月度总预算与分类预算（`>=85%` 接近上限、`>100%` 已超支）；记账突破 `100%` 实时异步推送（按「通道 + 事件键 + 当日」去重）。
+  - 库存批次更新或删除导致总库存归零时自动置 `needs_restock = true`，并按日去重实时推送。
+  - 周期记账后台自动执行成功后推送汇总通知（按日去重）。
 - `GET /api/v1/notifications/channels` -> `{ "items": NotificationChannel[] }`
 - `POST /api/v1/notifications/channels` -> `201 NotificationChannel`
 - `PUT /api/v1/notifications/channels/:id` -> `200 NotificationChannel`
@@ -206,3 +214,13 @@ Response `200`: `{ "ok": true }`
 - `POST /api/v1/notifications/channels/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`
 - `POST /api/v1/notifications/dispatch` -> `{ "total": int, "sent": int, "failed": int, "skipped": int }`
 - `GET /api/v1/notifications/logs` -> `{ "items": NotificationLog[] }`（最近 30 条：`{ "id", "channel_id", "channel_name", "channel_type", "event", "title", "status", "error", "latency_ms", "created_at" }`）
+
+## 13. Inbound Webhooks (快捷记账开放接口)
+- `WebhookToken`: `{ "id", "name", "token_preview", "default_account_id", "enabled", "last_used_at", "use_count", "created_at" }`（数据库仅存 SHA-256 `token_hash`，明文 `sky_wh_...` 仅在创建响应返回一次）。
+- `GET /api/v1/webhooks/tokens` -> `{ "items": WebhookToken[] }`
+- `POST /api/v1/webhooks/tokens` -> `{ "name", "default_account_id"? }` -> `201 { "token": "sky_wh_...", "item": WebhookToken }`
+- `PATCH /api/v1/webhooks/tokens/:id` -> `{ "name"?, "default_account_id"?, "enabled"? }` -> `200 WebhookToken`
+- `DELETE /api/v1/webhooks/tokens/:id` -> `200 { "ok": true }`
+- `POST /api/v1/webhooks/quick-record` (public, Token 鉴权：`Authorization: Bearer <token>` / `X-Webhook-Token: <token>` / `?token=<token>`；失败限流同登录接口 `429`)
+  - Request：自然语言 `{ "text": "午饭麻辣烫28元", "account_id"?, "occurred_on"?, "tags"? }` 或结构化直写 `{ "type"?: "expense"|"income"|"transfer", "amount_cents"?: int64, "amount"?: "28.50", "account_id"?, "account_name"?, "to_account_id"?, "category_id"?, "category_name"?, "occurred_on"?, "remark"?, "tags"? }`（支持 `Idempotency-Key` 幂等）。
+  - Response `201`: `{ "ok": true, "source": "direct"|"ai"|"local", "transaction": Transaction }`

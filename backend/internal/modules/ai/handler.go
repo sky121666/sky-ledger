@@ -42,20 +42,9 @@ func Register(a httpx.API) {
 		if e != nil {
 			return nil, e
 		}
-		d, e := Local(c, b.Text)
+		source, d, e := ParseQuickInput(c, b)
 		if e != nil {
 			return nil, e
-		}
-		source := "local"
-		rows, e := db.Select[Provider](c.Q, providers+" limit 1")
-		if e != nil {
-			return nil, e
-		}
-		if len(rows) > 0 {
-			v, ok := call(c, rows[0], b, "今天是"+c.Today()+"，提取账单，只返回 JSON，字段 type(expense/income/transfer), amount_cents(整数分), occurred_on(YYYY-MM-DD), remark。输入："+b.Text)
-			if ok && parse(v, &d) {
-				source = "ai"
-			}
 		}
 		return gin.H{"source": source, "draft": d}, nil
 	})

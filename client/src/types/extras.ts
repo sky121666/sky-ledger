@@ -179,6 +179,8 @@ export interface WidgetsBundle {
 export interface CsvImportResult {
   imported: number
   skipped: number
+  duplicated?: number
+  source?: "sky" | "wechat" | "alipay"
   errors: string[]
 }
 
@@ -189,7 +191,14 @@ export interface BackupEnvelope {
   data: Record<string, unknown>
 }
 
-export type NotificationChannelType = "wecom" | "dingtalk" | "email" | "wechat_mp"
+export type NotificationChannelType =
+  | "wecom"
+  | "dingtalk"
+  | "feishu"
+  | "email"
+  | "wechat_mp"
+  | "bark"
+  | "webhook"
 export type NotificationEvent = "budget_alert" | "inventory_expiry" | "liability_due" | "daily_summary"
 
 export interface NotificationChannel {
@@ -227,4 +236,20 @@ export interface NotificationDispatchResult {
   sent: number
   failed: number
   skipped: number
+}
+
+export interface WebhookToken {
+  id: number
+  name: string
+  token_preview: string
+  default_account_id: number
+  enabled: boolean
+  last_used_at: string
+  use_count: number
+  created_at: string
+}
+
+export interface WebhookTokenCreated {
+  token: string
+  item: WebhookToken
 }

@@ -200,3 +200,139 @@ func TestNotificationsDeliveryAndDigest(t *testing.T) {
 		t.Fatalf("expected >=6 outbound HTTP requests, got %v", seen)
 	}
 }
+
+func TestNotificationsFeishuBarkWebhookAndRealtime(t *testing.T) {
+	f := setup(t)
+	f.account("cash", 0)
+	var feishuBody, barkBody, hookBody string
+	var hookAuth string
+	hookCount := 0
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		raw, _ := io.ReadAll(r.Body)
+		switch r.URL.Host {
+		case "open.feishu.cn":
+			feishuBody = string(raw)
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":0,"msg":"success"}`))}, nil
+		case "api.day.app":
+			barkBody = string(raw)
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":200,"message":"success"}`))}, nil
+		case "hooks.example.com":
+			hookBody = string(raw)
+			hookAuth = r.Header.Get("Authorization")
+			hookCount++
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"ok":true}`))}, nil
+		default:
+			return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"code":0}`))}, nil
+		}
+	})
+
+	// 1. Feishu with signature
+	fs := f.create("/notifications/channels", object{
+		"type":   "feishu",
+		"name":   "飞书群",
+		"events": []string{"budget_alert", "inventory_expiry"},
+		"config": object{"webhook_url": "https://open.feishu.cn/open-apis/bot/v2/hook/abc123", "secret": "feishu-sec"},
+	})
+	eq(t, f.request("POST", "/notifications/channels/"+JSON(fs["id"])+"/test", nil, 200, "")["ok"], true)
+	if !strings.Contains(feishuBody, `"timestamp"`) || !strings.Contains(feishuBody, `"sign"`) {
+		t.Fatalf("missing feishu signature in payload: %s", feishuBody)
+	}
+
+	// 2. Bark
+	bk := f.create("/notifications/channels", object{
+		"type":   "bark",
+		"name":   "iPhone Bark",
+		"events": []string{"budget_alert"},
+		"config": object{"device_key": "https://api.day.app/bark-key-7788", "group": "账本", "level": "timeSensitive"},
+	})
+	eq(t, bk["has_secret"], true)
+	eq(t, f.request("POST", "/notifications/channels/"+JSON(bk["id"])+"/test", nil, 200, "")["ok"], true)
+	if !strings.Contains(barkBody, `"device_key":"bark-key-7788"`) || !strings.Contains(barkBody, `"group":"账本"`) {
+		t.Fatalf("unexpected bark payload: %s", barkBody)
+	}
+
+	// 3. Custom webhook with template escaping & bearer token
+	wh := f.create("/notifications/channels", object{
+		"type":   "webhook",
+		"name":   "自定义Webhook",
+		"events": []string{"budget_alert", "inventory_expiry"},
+		"config": object{
+			"webhook_url":      "https://hooks.example.com/notify",
+			"method":           "POST",
+			"bearer_token":     "wh-secret-token",
+			"body_template":    `{"evt":"{{event}}","t":"{{title}}","body":"{{content}}"}`,
+			"block_private_ip": false,
+		},
+	})
+	if strings.Contains(JSON(wh), "wh-secret-token") {
+		t.Fatalf("leaked bearer_token: %s", JSON(wh))
+	}
+	eq(t, f.request("POST", "/notifications/channels/"+JSON(wh["id"])+"/test", nil, 200, "")["ok"], true)
+	if hookAuth != "Bearer wh-secret-token" {
+		t.Fatalf("missing bearer auth header, got %q", hookAuth)
+	}
+	decodedHook := Decode(hookBody)
+	if decodedHook["evt"] != "test" || !strings.Contains(Str(decodedHook["body"]), "\n") {
+		t.Fatalf("template JSON escaping failed: %s", hookBody)
+	}
+
+	// 4. SSRF private IP blocking
+	ssrf := f.create("/notifications/channels", object{
+		"type":   "webhook",
+		"name":   "SSRF拦截测试",
+		"events": []string{"daily_summary"},
+		"config": object{"webhook_url": "http://127.0.0.1:9/hook", "block_private_ip": true},
+	})
+	ssrfRes := f.request("POST", "/notifications/channels/"+JSON(ssrf["id"])+"/test", nil, 200, "")
+	eq(t, ssrfRes["ok"], false)
+	if !strings.Contains(Str(ssrfRes["message"]), "内网") {
+		t.Fatalf("expected private IP block message, got %v", ssrfRes)
+	}
+
+	// 5. Category budget overrun realtime push + same-day dedup
+	today := time.Now().Format(time.DateOnly)
+	f.request("PUT", "/budgets/categories", object{"month": today[:7], "category_id": 1, "limit_cents": 1000}, 200, "")
+	before := hookCount
+	b := tx("expense", 1200, today)
+	b["category_id"] = 1
+	f.create("/transactions", b)
+	if hookCount != before+1 {
+		t.Fatalf("expected 1 realtime budget overrun push, got %d (before=%d)", hookCount, before)
+	}
+	// Second expense in same category/day should be deduped
+	f.create("/transactions", b)
+	if hookCount != before+1 {
+		t.Fatalf("expected deduped realtime push, got %d (before=%d)", hookCount, before)
+	}
+
+	// 6. Inventory depletion marks needs_restock=true and triggers realtime push
+	item := f.create("/inventory/items", object{"name": "维生素C", "initial_batch": object{"quantity": 1}})
+	batchID := JSON(item["batches"].([]any)[0].(object)["id"])
+	beforeStock := hookCount
+	f.request("PATCH", "/inventory/batches/"+batchID, object{"quantity": 0}, 200, "")
+	items := rows(f.get("/inventory"))
+	eq(t, items[0].(object)["needs_restock"], true)
+	if hookCount != beforeStock+1 {
+		t.Fatalf("expected 1 realtime stock-zero push, got %d (before=%d)", hookCount, beforeStock)
+	}
+
+	// 7. Backup exports redacted notification_channels and restores preserving secrets
+	bkup := f.get("/backup/export")
+	if strings.Contains(JSON(bkup), "wh-secret-token") || strings.Contains(JSON(bkup), "feishu-sec") || strings.Contains(JSON(bkup), "bark-key-7788") {
+		t.Fatal("backup leaked notification secret")
+	}
+	if len(bkup["notification_channels"].([]any)) != 4 {
+		t.Fatalf("expected 4 channels in backup, got %d", len(bkup["notification_channels"].([]any)))
+	}
+	f.request("POST", "/backup/restore", bkup, 200, "")
+	restored := rows(f.get("/notifications/channels"))
+	eq(t, len(restored), 4)
+	for _, raw := range restored {
+		ch := raw.(object)
+		if ch["has_secret"] != true {
+			t.Fatalf("secret lost after backup restore: %s", JSON(ch))
+		}
+	}
+}

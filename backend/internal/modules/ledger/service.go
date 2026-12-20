@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"sky-ledger/internal/modules/accounts"
+	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -86,7 +87,44 @@ func write(c *httpx.C, id int64, b Input) (Transaction, error) {
 	if e = effect(c, t, false); e != nil {
 		return zero, e
 	}
-	return t, validateDebt(c.Q)
+	if e = validateDebt(c.Q); e != nil {
+		return zero, e
+	}
+	if t.Type == "expense" && c.Context != nil && c.DB != nil {
+		targetDB, now, occ, cat := c.DB, c.Now, t.OccurredOn, t.CategoryID
+		c.OnCommit(func() { notifications.TriggerBudgetOver(targetDB, now, occ, cat) })
+	}
+	return t, nil
+}
+
+// CreateWithKey inserts a transaction with optional idempotency-key deduplication.
+func CreateWithKey(c *httpx.C, b Input, key string) (Transaction, error) {
+	if key != "" {
+		var saved string
+		e := c.Q.QueryRow("select response from requests where key=?", key).Scan(&saved)
+		if e == nil {
+			var tx Transaction
+			if json.Unmarshal([]byte(saved), &tx) == nil {
+				return tx, nil
+			}
+		} else if e != sql.ErrNoRows {
+			return Transaction{}, e
+		}
+	}
+	t, e := write(c, 0, b)
+	if e != nil {
+		return Transaction{}, e
+	}
+	if key != "" {
+		raw, e := json.Marshal(t)
+		if e != nil {
+			return Transaction{}, e
+		}
+		if _, e = c.Q.Exec("insert into requests(key,response) values(?,?)", key, string(raw)); e != nil {
+			return Transaction{}, e
+		}
+	}
+	return t, nil
 }
 
 func save(c *httpx.C) (any, error) {
@@ -105,20 +143,10 @@ func save(c *httpx.C) (any, error) {
 	if e != nil {
 		return nil, e
 	}
-	t, e := write(c, c.ID, b)
-	if e != nil {
-		return nil, e
+	if c.ID == 0 {
+		return CreateWithKey(c, b, key)
 	}
-	if key != "" && c.ID == 0 {
-		raw, e := json.Marshal(t)
-		if e != nil {
-			return nil, e
-		}
-		if _, e = c.Q.Exec("insert into requests(key,response) values(?,?)", key, string(raw)); e != nil {
-			return nil, e
-		}
-	}
-	return t, nil
+	return write(c, c.ID, b)
 }
 
 func erase(c *httpx.C, ids []int64) error {

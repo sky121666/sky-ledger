@@ -104,10 +104,12 @@ if (fs.existsSync(goModulesDir)) {
     'analytics->ledger', 'analytics->accounts', 'analytics->catalog',
     'budgets->ledger', 'budgets->catalog',
     'liabilities->accounts', 'liabilities->ledger',
-    'ledger->accounts', 'ledger->catalog',
+    'ledger->accounts', 'ledger->catalog', 'ledger->notifications',
+    'inventory->notifications',
     'ai->catalog', 'ai->accounts',
-    'ops->identity', 'ops->accounts', 'ops->catalog', 'ops->ledger', 'ops->budgets', 'ops->liabilities', 'ops->inventory', 'ops->ai',
+    'ops->identity', 'ops->accounts', 'ops->catalog', 'ops->ledger', 'ops->budgets', 'ops->liabilities', 'ops->inventory', 'ops->ai', 'ops->notifications',
     'identity->catalog',
+    'webhooks->ai', 'webhooks->ledger',
   ])
   const goImportRegex = /"sky-ledger\/internal\/modules\/([^"/]+)/g
   for (const file of walk(goModulesDir)) {

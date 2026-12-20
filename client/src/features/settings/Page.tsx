@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Bell, Database, LayoutGrid, Palette, ShieldCheck, Sparkles, Tags } from "lucide-react"
+import { Bell, Database, LayoutGrid, Palette, ShieldCheck, Sparkles, Tags, Webhook } from "lucide-react"
 import { BentoCard, PageTopBar, ScrollFadeRow } from "@/components/bento"
 import { cn } from "@/lib/utils"
 import { WidgetLayoutList } from "@/features/workspace"
@@ -9,8 +9,9 @@ import { AppearanceBentoCard } from "./AppearanceBentoCard"
 import { CatalogIconManager } from "./CatalogIconManager"
 import { DataBackupCard } from "./DataBackupCard"
 import { NotificationCenterCard } from "./NotificationCenterCard"
+import { WebhookTokenCard } from "./WebhookTokenCard"
 
-type SettingsTab = "appearance" | "home" | "catalog" | "ai" | "notifications" | "data" | "account"
+type SettingsTab = "appearance" | "home" | "catalog" | "ai" | "notifications" | "webhooks" | "data" | "account"
 
 const NAV_GROUPS: Array<{
   title: string
@@ -29,6 +30,7 @@ const NAV_GROUPS: Array<{
       { id: "catalog", label: "分类与标签", Icon: Tags },
       { id: "ai", label: "AI 快记", Icon: Sparkles },
       { id: "notifications", label: "消息通知", Icon: Bell },
+      { id: "webhooks", label: "快捷 Webhook", Icon: Webhook },
     ],
   },
   {
@@ -120,6 +122,7 @@ export function Settings() {
           {tab === "catalog" && <CatalogIconManager />}
           {tab === "ai" && <AiProviderCard />}
           {tab === "notifications" && <NotificationCenterCard />}
+          {tab === "webhooks" && <WebhookTokenCard />}
           {tab === "data" && <DataBackupCard />}
           {tab === "account" && <AccountSecurityCard />}
         </div>

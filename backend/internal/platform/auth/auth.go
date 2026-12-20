@@ -44,7 +44,8 @@ func (k Key) Valid(c *gin.Context, ro db.Query) error {
 
 func Set(c *gin.Context, s string, age int) {
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(Cookie, s, age, "/", "", c.Request.TLS != nil, true)
+	secure := c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https")
+	c.SetCookie(Cookie, s, age, "/", "", secure, true)
 }
 
 func (k Key) Issue(c *gin.Context, epoch int64) (string, error) {

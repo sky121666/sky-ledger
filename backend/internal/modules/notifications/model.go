@@ -10,16 +10,18 @@ import (
 	"sky-ledger/internal/platform/httpx"
 )
 
-const validTypes = "wecom dingtalk email wechat_mp"
+const validTypes = "wecom dingtalk feishu email wechat_mp bark webhook"
 const validEvents = "budget_alert inventory_expiry liability_due daily_summary"
 
 var secretKeys = map[string]bool{
-	"webhook_url": true,
-	"secret":      true,
-	"corp_secret": true,
-	"password":    true,
-	"app_secret":  true,
-	"push_token":  true,
+	"webhook_url":  true,
+	"secret":       true,
+	"corp_secret":  true,
+	"password":     true,
+	"app_secret":   true,
+	"push_token":   true,
+	"device_key":   true,
+	"bearer_token": true,
 }
 
 type Channel struct {
@@ -122,7 +124,7 @@ func redactConfig(cfg map[string]any) (map[string]any, bool, string) {
 	safe := map[string]any{}
 	hasSecret := false
 	preview := ""
-	order := []string{"webhook_url", "corp_secret", "password", "app_secret", "push_token", "secret"}
+	order := []string{"webhook_url", "corp_secret", "password", "app_secret", "push_token", "device_key", "bearer_token", "secret"}
 	for k, v := range cfg {
 		if secretKeys[k] {
 			if cfgStr(cfg, k) != "" {
@@ -202,9 +204,30 @@ func validateChannel(typ, name string, events []string, hour int, cfg map[string
 		if !validHTTPURL(cfgStr(cfg, "webhook_url")) {
 			return errs.Invalid()
 		}
-	case "dingtalk":
+	case "dingtalk", "feishu":
 		if !validHTTPURL(cfgStr(cfg, "webhook_url")) {
 			return errs.Invalid()
+		}
+	case "bark":
+		server := cfgStr(cfg, "server_url")
+		if server == "" {
+			server = "https://api.day.app"
+		}
+		if !validHTTPURL(server) || cfgStr(cfg, "device_key") == "" {
+			return errs.Invalid()
+		}
+	case "webhook":
+		if !validHTTPURL(cfgStr(cfg, "webhook_url")) {
+			return errs.Invalid()
+		}
+		method := strings.ToUpper(cfgStr(cfg, "method"))
+		if method != "" && method != "POST" && method != "GET" {
+			return errs.Invalid()
+		}
+		if raw := cfgStr(cfg, "custom_headers"); raw != "" {
+			if _, err := parseCustomHeaders(raw); err != nil {
+				return errs.Invalid()
+			}
 		}
 	case "email":
 		host, port, to := cfgStr(cfg, "smtp_host"), cfgInt(cfg, "smtp_port", 0), cfgStr(cfg, "to_addrs")

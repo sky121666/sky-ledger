@@ -5,7 +5,7 @@ import type { AuthStatus } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Button, Field, Input, Switch } from "@/components/ui"
 import { Connection } from "@/features/identity"
-import { api, mobile, unlock } from "@/platform/bridge"
+import { api, mobile, native, unlock } from "@/platform/bridge"
 import { logout } from "./api"
 
 export function AccountSecurityCard() {
@@ -37,8 +37,13 @@ export function AccountSecurityCard() {
     if (savingPwd) return
     setSavingPwd(true)
     const form = e.currentTarget
-    void save("auth/password", Object.fromEntries(new FormData(form)), "POST", () => form.reset())
-      .finally(() => setSavingPwd(false))
+    const payload = Object.fromEntries(new FormData(form))
+    void run(async () => {
+      const res = (await api("auth/password", "POST", payload)) as { token?: string }
+      if (native && res?.token) sessionStorage.setItem("token", res.token)
+      form.reset()
+      return "密码已更新"
+    }).finally(() => setSavingPwd(false))
   }
 
   return (

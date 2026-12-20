@@ -4,8 +4,47 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"path/filepath"
 	"testing"
 )
+
+func TestMigrateLegacyNotificationChannelsConstraint(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "legacy.db")
+	raw, e := sql.Open("sqlite", p+"?_pragma=foreign_keys(1)")
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = raw.Exec(schema); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = raw.Exec(`DROP TABLE notification_logs; DROP TABLE notification_channels;
+CREATE TABLE notification_channels(id INTEGER PRIMARY KEY AUTOINCREMENT,type TEXT NOT NULL CHECK(type IN ('wecom','dingtalk','email','wechat_mp')),name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,events TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(events)),schedule_hour INTEGER NOT NULL DEFAULT 9,config TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config)),last_status TEXT DEFAULT '',last_error TEXT DEFAULT '',last_sent_at TEXT DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL) STRICT;
+CREATE TABLE notification_logs(id INTEGER PRIMARY KEY AUTOINCREMENT,channel_id INTEGER REFERENCES notification_channels(id) ON DELETE CASCADE,channel_name TEXT NOT NULL,channel_type TEXT NOT NULL,event TEXT NOT NULL,title TEXT NOT NULL,status TEXT NOT NULL,error TEXT DEFAULT '',latency_ms INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL) STRICT;
+INSERT INTO notification_channels(type,name,enabled,events,schedule_hour,config,created_at,updated_at) VALUES('wecom','old',1,'[]',9,'{}','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z');
+INSERT INTO notification_logs(channel_id,channel_name,channel_type,event,title,status,created_at) VALUES(1,'old','wecom','test','hello','sent','2026-01-01T00:00:00Z');`); e != nil {
+		t.Fatal(e)
+	}
+	_ = raw.Close()
+
+	d, e := Open(p)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer d.Close()
+
+	var chCount, logCount int
+	if e = d.RO.QueryRow("select count(*) from notification_channels where name='old'").Scan(&chCount); e != nil || chCount != 1 {
+		t.Fatalf("channels lost: %d %v", chCount, e)
+	}
+	if e = d.RO.QueryRow("select count(*) from notification_logs where title='hello'").Scan(&logCount); e != nil || logCount != 1 {
+		t.Fatalf("logs lost: %d %v", logCount, e)
+	}
+	for _, typ := range []string{"webhook", "bark", "feishu"} {
+		if _, e = d.RW.Exec("insert into notification_channels(type,name,created_at,updated_at) values(?,?,?,?)", typ, typ, "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z"); e != nil {
+			t.Fatalf("insert %s failed after migration: %v", typ, e)
+		}
+	}
+}
 
 func TestWALPools(t *testing.T) {
 	d, e := Open(":memory:")

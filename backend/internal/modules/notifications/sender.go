@@ -247,7 +247,7 @@ func sendEmail(ctx context.Context, cfg map[string]any, title, content string) e
 	return wc.Close()
 }
 
-func deliver(ctx context.Context, typ string, cfg map[string]any, title, content string) (int64, error) {
+func deliver(ctx context.Context, typ string, cfg map[string]any, event, title, content string) (int64, error) {
 	start := time.Now()
 	var err error
 	switch typ {
@@ -255,10 +255,16 @@ func deliver(ctx context.Context, typ string, cfg map[string]any, title, content
 		err = sendWeCom(ctx, cfg, title, content)
 	case "dingtalk":
 		err = sendDingTalk(ctx, cfg, title, content)
+	case "feishu":
+		err = sendFeishu(ctx, cfg, title, content)
 	case "email":
 		err = sendEmail(ctx, cfg, title, content)
 	case "wechat_mp":
 		err = sendWeChatMP(ctx, cfg, title, content)
+	case "bark":
+		err = sendBark(ctx, cfg, title, content)
+	case "webhook":
+		err = sendCustomWebhook(ctx, cfg, event, title, content)
 	default:
 		err = errors.New("未知的通知通道")
 	}

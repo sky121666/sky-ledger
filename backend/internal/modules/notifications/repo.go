@@ -178,10 +178,125 @@ func listLogs(q db.Query) ([]Log, error) {
 }
 
 func sentToday(q db.Query, channelID int64, today string) (bool, error) {
+	return sentEventToday(q, channelID, "daily_digest", today)
+}
+
+func sentEventToday(q db.Query, channelID int64, event, today string) (bool, error) {
 	var ok bool
 	err := q.QueryRow(
-		"select exists(select 1 from notification_logs where channel_id=? and event='daily_digest' and status='sent' and substr(created_at,1,10)=?)",
-		channelID, today,
+		"select exists(select 1 from notification_logs where channel_id=? and event=? and status='sent' and substr(created_at,1,10)=?)",
+		channelID, event, today,
 	).Scan(&ok)
 	return ok, err
+}
+
+// BackupChannel carries a redacted notification channel configuration for backup/restore.
+type BackupChannel struct {
+	ID           int64          `json:"id"`
+	Type         string         `json:"type"`
+	Name         string         `json:"name"`
+	Enabled      bool           `json:"enabled"`
+	Events       []string       `json:"events"`
+	ScheduleHour int            `json:"schedule_hour"`
+	Config       map[string]any `json:"config"`
+	CreatedAt    string         `json:"created_at"`
+	UpdatedAt    string         `json:"updated_at"`
+}
+
+func ExportBackupChannels(q db.Query) ([]BackupChannel, error) {
+	rows, err := q.Query(selectChannels + " order by id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []BackupChannel{}
+	for rows.Next() {
+		ch, _, err := scanChannel(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, BackupChannel{
+			ID:           ch.ID,
+			Type:         ch.Type,
+			Name:         ch.Name,
+			Enabled:      ch.Enabled,
+			Events:       ch.Events,
+			ScheduleHour: ch.ScheduleHour,
+			Config:       ch.Config,
+			CreatedAt:    ch.CreatedAt,
+			UpdatedAt:    ch.UpdatedAt,
+		})
+	}
+	return out, rows.Err()
+}
+
+func RestoreBackupChannels(q db.Query, items []BackupChannel) error {
+	existing := map[string]map[string]any{}
+	rows, err := q.Query(selectChannels + " order by id")
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		ch, cfg, err := scanChannel(rows)
+		if err != nil {
+			_ = rows.Close()
+			return err
+		}
+		existing[keyForChannel(ch.ID, ch.Type)] = cfg
+	}
+	_ = rows.Close()
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	if _, err = q.Exec("delete from notification_channels"); err != nil {
+		return err
+	}
+	for _, it := range items {
+		if !httpx.In(it.Type, validTypes) || strings.TrimSpace(it.Name) == "" {
+			return errs.Invalid()
+		}
+		if it.ScheduleHour < -1 || it.ScheduleHour > 23 {
+			return errs.Invalid()
+		}
+		events := it.Events
+		if events == nil {
+			events = []string{}
+		}
+		for _, ev := range events {
+			if !httpx.In(ev, validEvents) {
+				return errs.Invalid()
+			}
+		}
+		cfg := it.Config
+		if cfg == nil {
+			cfg = map[string]any{}
+		}
+		if oldCfg, ok := existing[keyForChannel(it.ID, it.Type)]; ok {
+			cfg = mergeSecrets(oldCfg, cfg)
+		}
+		evJSON, err := json.Marshal(events)
+		if err != nil {
+			return err
+		}
+		cfgJSON, err := json.Marshal(cfg)
+		if err != nil {
+			return err
+		}
+		enabled := 0
+		if it.Enabled {
+			enabled = 1
+		}
+		if _, err = q.Exec(
+			"insert into notification_channels(id,type,name,enabled,events,schedule_hour,config,created_at,updated_at) values(?,?,?,?,?,?,?,?,?)",
+			it.ID, it.Type, strings.TrimSpace(it.Name), enabled, string(evJSON), it.ScheduleHour, string(cfgJSON), it.CreatedAt, it.UpdatedAt,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func keyForChannel(id int64, typ string) string {
+	b, _ := json.Marshal([]any{id, typ})
+	return string(b)
 }

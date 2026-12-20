@@ -8,10 +8,36 @@ import (
 	"strings"
 	"time"
 
+	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/httpx"
 
 	"github.com/gin-gonic/gin"
 )
+
+// ParseQuickInput runs local regex parsing and optionally enhances with the default AI provider.
+func ParseQuickInput(c *httpx.C, b quick) (string, Draft, error) {
+	d, e := Local(c, b.Text)
+	if e != nil {
+		return "local", d, e
+	}
+	source := "local"
+	rows, e := db.Select[Provider](c.Q, providers+" limit 1")
+	if e != nil {
+		return source, d, e
+	}
+	if len(rows) > 0 {
+		v, ok := call(c, rows[0], b, "今天是"+c.Today()+"，提取账单，只返回 JSON，字段 type(expense/income/transfer), amount_cents(整数分), occurred_on(YYYY-MM-DD), remark。输入："+b.Text)
+		if ok && parse(v, &d) {
+			source = "ai"
+		}
+	}
+	return source, d, nil
+}
+
+// ParseQuickText parses natural language quick-entry text without an image attachment.
+func ParseQuickText(c *httpx.C, text string) (string, Draft, error) {
+	return ParseQuickInput(c, quick{Text: text})
+}
 
 func call(c *httpx.C, r Provider, b quick, text string) (string, bool) {
 	base := strings.TrimRight(r.BaseURL, "/")

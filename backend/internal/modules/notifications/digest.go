@@ -42,6 +42,26 @@ func buildDigest(q db.Query, now time.Time, events []string) (string, string, bo
 				lines = append(lines, fmt.Sprintf("• 预算预警：%s（%d%%），已花 %s / 总额 %s", label, pct, moneyStr(spent), moneyStr(limit)))
 			}
 		}
+		rows, err := q.Query(`select c.name, b.limit_cents, coalesce((select sum(t.amount_cents) from transactions t where t.type='expense' and t.category_id=b.category_id and substr(t.occurred_on,1,7)=?),0)
+			from budgets b join categories c on c.id=b.category_id
+			where b.month=? and b.category_id is not null and b.limit_cents>0 order by c.sort_order, c.id`, month, month)
+		if err == nil {
+			defer rows.Close()
+			for rows.Next() {
+				var name string
+				var catLimit, catSpent int64
+				if rows.Scan(&name, &catLimit, &catSpent) == nil && catLimit > 0 {
+					pct := catSpent * 100 / catLimit
+					if pct >= 85 {
+						label := "接近上限"
+						if pct > 100 {
+							label = "已超支"
+						}
+						lines = append(lines, fmt.Sprintf("• 分类预算：%s%s（%d%%），已花 %s / 限额 %s", name, label, pct, moneyStr(catSpent), moneyStr(catLimit)))
+					}
+				}
+			}
+		}
 	}
 
 	if want["inventory_expiry"] {
@@ -124,7 +144,7 @@ func dispatchDue(ctx context.Context, d *db.DB, now time.Time, manual bool) (Dis
 			res.Skipped++
 			continue
 		}
-		ms, sendErr := deliver(ctx, ch.Type, cfgs[i], title, body)
+		ms, sendErr := deliver(ctx, ch.Type, cfgs[i], "daily_digest", title, body)
 		status, errMsg := "sent", ""
 		if sendErr != nil {
 			status, errMsg = "failed", sendErr.Error()
@@ -139,15 +159,27 @@ func dispatchDue(ctx context.Context, d *db.DB, now time.Time, manual bool) (Dis
 	return res, nil
 }
 
-func StartScheduler(ctx context.Context, d *db.DB) {
+func StartScheduler(ctx context.Context, d *db.DB, stepFns ...func(context.Context, *db.DB, time.Time)) {
+	run := func(now time.Time) {
+		for _, fn := range stepFns {
+			if fn != nil {
+				fn(ctx, d, now)
+			}
+		}
+		_, _ = dispatchDue(ctx, d, now, false)
+	}
+	initTimer := time.NewTimer(3 * time.Second)
+	defer initTimer.Stop()
 	ticker := time.NewTicker(15 * time.Minute)
 	defer ticker.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case now := <-initTimer.C:
+			run(now)
 		case now := <-ticker.C:
-			_, _ = dispatchDue(ctx, d, now, false)
+			run(now)
 		}
 	}
 }

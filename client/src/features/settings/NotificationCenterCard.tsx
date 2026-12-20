@@ -115,7 +115,7 @@ export function NotificationCenterCard() {
             kind="first-use"
             size="card"
             title="尚未绑定任何通知渠道"
-            description="点击上方卡片绑定企业微信、钉钉、邮箱或微信公众号/订阅号"
+            description="点击上方卡片绑定自定义 Webhook、Bark、飞书、企微、钉钉、邮箱或微信"
           />
         ) : (
           <div className="flex flex-col">

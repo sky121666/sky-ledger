@@ -1,4 +1,4 @@
-import { Bell, Mail, MessageSquare, Send } from "lucide-react"
+import { Bell, BellRing, Mail, MessageSquare, Send, Smartphone, Webhook } from "lucide-react"
 import { useApiList } from "@/core"
 import { api } from "@/platform/bridge"
 import type {
@@ -13,6 +13,27 @@ export const CHANNEL_META: Record<
   NotificationChannelType,
   { label: string; short: string; desc: string; tint: string; Icon: typeof Mail }
 > = {
+  webhook: {
+    label: "通用 Webhook",
+    short: "Webhook",
+    desc: "自定义 URL / 请求头 / JSON 模板",
+    tint: "#4f46e5",
+    Icon: Webhook,
+  },
+  bark: {
+    label: "Bark 推送",
+    short: "Bark",
+    desc: "iOS 原生 APNs 极速提醒",
+    tint: "#e11d48",
+    Icon: Smartphone,
+  },
+  feishu: {
+    label: "飞书机器人",
+    short: "飞书",
+    desc: "群机器人 + 签名校验",
+    tint: "#0ea5e9",
+    Icon: BellRing,
+  },
   wecom: {
     label: "企业微信",
     short: "企微",
@@ -43,7 +64,15 @@ export const CHANNEL_META: Record<
   },
 }
 
-export const CHANNEL_ORDER: NotificationChannelType[] = ["wecom", "dingtalk", "email", "wechat_mp"]
+export const CHANNEL_ORDER: NotificationChannelType[] = [
+  "webhook",
+  "bark",
+  "feishu",
+  "wecom",
+  "dingtalk",
+  "email",
+  "wechat_mp",
+]
 
 export const EVENT_ITEMS: Array<{ id: NotificationEvent; label: string }> = [
   { id: "budget_alert", label: "预算预警" },

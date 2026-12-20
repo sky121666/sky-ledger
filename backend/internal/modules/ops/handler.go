@@ -3,6 +3,7 @@ package ops
 import (
 	"encoding/base64"
 
+	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/platform/httpx"
 
 	"github.com/gin-gonic/gin"
@@ -34,6 +35,11 @@ func export(c *httpx.C) (any, error) {
 	if e = imgRows.Err(); e != nil {
 		return nil, e
 	}
+	chs, e := notifications.ExportBackupChannels(c.Q)
+	if e != nil {
+		return nil, e
+	}
+	b.NotificationChannels = chs
 	c.Header("Content-Disposition", "attachment; filename=sky-ledger.json")
 	return b, nil
 }

@@ -40,8 +40,10 @@ export function CsvModal({
     setBusy(true)
     try {
       const res = await importLedgerCsv(Number(accountId), file)
+      const label = res.source === "wechat" ? "微信账单" : res.source === "alipay" ? "支付宝账单" : "CSV"
+      const dup = res.duplicated ? `（含去重 ${res.duplicated} 笔）` : ""
       const tail = res.errors?.length ? ` · ${res.errors[0]}` : ""
-      notify(`导入 ${res.imported} 笔，跳过 ${res.skipped} 笔${tail}`)
+      notify(`${label}导入 ${res.imported} 笔，跳过 ${res.skipped} 笔${dup}${tail}`)
       setFile(null)
       if (fileRef.current) fileRef.current.value = ""
       close()
@@ -95,8 +97,9 @@ export function CsvModal({
           >
             <FileSpreadsheet size={18} className="text-[var(--muted)]" />
             <span className="max-w-full truncate text-[13px] font-medium text-[var(--ink-secondary)]">
-              {file ? file.name : "选择 CSV 文件"}
+              {file ? file.name : "选择微信账单 / 支付宝账单 / sky-ledger.csv"}
             </span>
+            <span className="text-[11px] text-[var(--muted)]">自动识别 UTF-8 / GBK 编码并按订单号去重</span>
           </Button>
           <Button
             variant="primary"

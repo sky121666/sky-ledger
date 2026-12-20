@@ -182,8 +182,20 @@ export function exportLedgerCsv(start: string, end: string) {
   })
 }
 
+export function toggleRecurringAuto(item: RecurringItem, enabled: boolean) {
+  return run(() => api(`recurring/${item.id}`, "PUT", { ...item, auto_enabled: enabled }), undefined, "recurring")
+}
+
+export function decodeCsvBytes(buffer: ArrayBuffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(buffer)
+  } catch {
+    return new TextDecoder("gb18030").decode(buffer)
+  }
+}
+
 export async function importLedgerCsv(defaultAccountId: number, file: File): Promise<CsvImportResult> {
-  const text = await file.text()
+  const text = decodeCsvBytes(await file.arrayBuffer())
   const res = (await api("transactions/import/csv", "POST", {
     default_account_id: defaultAccountId,
     csv_content: text,

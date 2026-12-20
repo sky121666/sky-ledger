@@ -24,6 +24,7 @@ import (
 	"sky-ledger/internal/modules/liabilities"
 	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/modules/ops"
+	"sky-ledger/internal/modules/webhooks"
 	"sky-ledger/internal/modules/widgets"
 	"sky-ledger/internal/platform/auth"
 	"sky-ledger/internal/platform/config"
@@ -44,7 +45,7 @@ func cors(origins []string) gin.HandlerFunc {
 		allowed := false
 		if e == nil {
 			scheme := "http"
-			if c.Request.TLS != nil {
+			if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
 				scheme = "https"
 			}
 			allowed = o == scheme+"://"+c.Request.Host
@@ -70,15 +71,19 @@ func cors(origins []string) gin.HandlerFunc {
 	}
 }
 
-func router(d *db.DB, cfg config.Config) *gin.Engine {
+func setupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 	gin.SetMode(cfg.Mode)
 	r := gin.New()
 	r.Use(cors(cfg.Origins), httpx.Compress())
+	engine := notifications.NewEngine(d, cfg.Mode != "test")
+	loginLim := auth.NewLimiter(5, 5*time.Minute)
+	webhookLim := auth.NewLimiter(5, 5*time.Minute)
 	a := httpx.API{RouterGroup: r.Group("/api/v1"), DB: d}
 	key := auth.Key(cfg.Secret)
-	identity.Register(a, key)
+	identity.Register(a, key, loginLim)
+	webhooks.RegisterPublic(a, webhookLim)
 	a.Check = key.Valid
-	for _, register := range []func(httpx.API){accounts.Register, ledger.Register, catalog.Register, inventory.Register, ai.Register, liabilities.Register, analytics.Register, budgets.Register, notifications.Register, ops.Register, widgets.Register} {
+	for _, register := range []func(httpx.API){accounts.Register, ledger.Register, catalog.Register, inventory.Register, ai.Register, liabilities.Register, analytics.Register, budgets.Register, notifications.Register, webhooks.Register, ops.Register, widgets.Register} {
 		register(a)
 	}
 	r.NoRoute(func(c *gin.Context) {
@@ -119,6 +124,11 @@ func router(d *db.DB, cfg config.Config) *gin.Engine {
 		}
 		http.ServeContent(c.Writer, c.Request, name, info.ModTime(), f)
 	})
+	return r, engine.Close
+}
+
+func router(d *db.DB, cfg config.Config) *gin.Engine {
+	r, _ := setupRouter(d, cfg)
 	return r
 }
 
@@ -129,10 +139,14 @@ func main() {
 		log.Fatal(e)
 	}
 	defer d.Close()
-	srv := http.Server{Addr: ":" + cfg.Port, Handler: router(d, cfg), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}
+	r, stopNotify := setupRouter(d, cfg)
+	defer stopNotify()
+	srv := http.Server{Addr: ":" + cfg.Port, Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go notifications.StartScheduler(ctx, d)
+	go notifications.StartScheduler(ctx, d, func(c context.Context, dbx *db.DB, now time.Time) {
+		_, _ = ledger.RunDueRecurring(c, dbx, now)
+	})
 	go func() {
 		if e := srv.ListenAndServe(); !errors.Is(e, http.ErrServerClosed) {
 			log.Fatal(e)

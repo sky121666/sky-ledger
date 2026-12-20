@@ -154,6 +154,9 @@ export interface TemplateItem {
 
 export interface RecurringItem extends TemplateItem {
   frequency: "monthly" | "weekly" | "daily"
+  auto_enabled?: boolean
+  next_run_on?: string
+  last_run_on?: string
 }
 
 export type BudgetStatus = "unset" | "normal" | "near" | "over"

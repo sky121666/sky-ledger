@@ -2,6 +2,7 @@ package identity
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"sky-ledger/internal/platform/auth"
@@ -11,7 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func Register(a httpx.API, k auth.Key) {
+func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 	a.Route("GET", "/health", func(c *httpx.C) (any, error) {
 		ok, e := initialized(c.Q)
 		return gin.H{"status": "ok", "version": "2.0.0", "schema_version": 1, "initialized": ok}, e
@@ -33,7 +34,24 @@ func Register(a httpx.API, k auth.Key) {
 		if op == "login" {
 			routes = a.ReadOnly()
 		}
-		routes.Route("POST", "/auth/"+op, func(c *httpx.C) (any, error) { return login(c, k, op == "init") })
+		isInit := op == "init"
+		routes.Route("POST", "/auth/"+op, func(c *httpx.C) (any, error) {
+			if !isInit {
+				ip := c.ClientIP()
+				if wait, blocked := lim.Check(ip, c.Now); blocked {
+					c.Header("Retry-After", strconv.Itoa(wait))
+					return nil, errs.TooManyRequests("尝试次数过多，请稍后再试")
+				}
+				out, err := login(c, k, false)
+				if err != nil {
+					lim.RecordFailure(ip, c.Now)
+					return nil, err
+				}
+				lim.Reset(ip)
+				return out, nil
+			}
+			return login(c, k, true)
+		})
 	}
 	a.ReadOnly().Route("POST", "/auth/logout", func(c *httpx.C) (any, error) { auth.Set(c.Context, "", -1); return httpx.OK() })
 	a.Check = k.Valid

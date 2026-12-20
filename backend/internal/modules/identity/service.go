@@ -75,8 +75,9 @@ func change(c *httpx.C, k auth.Key) (any, error) {
 	if _, e = c.Q.Exec("update users set password=?,epoch=epoch+1", h); e != nil {
 		return nil, e
 	}
-	if _, e = k.Issue(c.Context, epoch+1); e != nil {
+	token, e := k.Issue(c.Context, epoch+1)
+	if e != nil {
 		return nil, e
 	}
-	return httpx.OK()
+	return gin.H{"ok": true, "token": token}, nil
 }

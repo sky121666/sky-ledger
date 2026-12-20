@@ -1,11 +1,45 @@
 package inventory
 
 import (
+	"database/sql"
 	"time"
 
+	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
 )
+
+func batchItemState(c *httpx.C, batchID int64) (int64, string, float64) {
+	var itemID int64
+	var name string
+	var total float64
+	err := c.Q.QueryRow(`select b.item_id, i.name, coalesce((select sum(quantity) from batches where item_id=b.item_id),0)
+		from batches b join inventory_items i on i.id=b.item_id where b.id=?`, batchID).Scan(&itemID, &name, &total)
+	if err == sql.ErrNoRows || err != nil {
+		return 0, "", 0
+	}
+	return itemID, name, total
+}
+
+func markRestockIfDepleted(c *httpx.C, itemID int64, itemName string, prevTotal float64) error {
+	if itemID <= 0 || prevTotal <= 0 {
+		return nil
+	}
+	var newTotal float64
+	if err := c.Q.QueryRow("select coalesce(sum(quantity),0) from batches where item_id=?", itemID).Scan(&newTotal); err != nil {
+		return err
+	}
+	if newTotal == 0 {
+		if _, err := c.Q.Exec("update inventory_items set needs_restock=1,snoozed_until='' where id=?", itemID); err != nil {
+			return err
+		}
+		if c.DB != nil {
+			targetDB, now := c.DB, c.Now
+			c.OnCommit(func() { notifications.TriggerStockZero(targetDB, now, itemID, itemName) })
+		}
+	}
+	return nil
+}
 
 func Register(a httpx.API) {
 	const path = "/inventory/items"
@@ -62,9 +96,27 @@ func Register(a httpx.API) {
 		if e != nil {
 			return nil, e
 		}
-		return batch(c, c.ID, 0, p)
+		itemID, itemName, prevTotal := batchItemState(c, c.ID)
+		res, e := batch(c, c.ID, 0, p)
+		if e != nil {
+			return nil, e
+		}
+		if e = markRestockIfDepleted(c, itemID, itemName, prevTotal); e != nil {
+			return nil, e
+		}
+		return res, nil
 	})
-	a.DeleteRow("/inventory/batches", "batches")
+	a.Route("DELETE", "/inventory/batches/:id", func(c *httpx.C) (any, error) {
+		itemID, itemName, prevTotal := batchItemState(c, c.ID)
+		out, e := c.Remove("batches")
+		if e != nil {
+			return nil, e
+		}
+		if e = markRestockIfDepleted(c, itemID, itemName, prevTotal); e != nil {
+			return nil, e
+		}
+		return out, nil
+	})
 	a.Route("POST", path+"/:id/snooze", func(c *httpx.C) (any, error) {
 		b, e := httpx.Bind[snooze](c)
 		if e != nil {

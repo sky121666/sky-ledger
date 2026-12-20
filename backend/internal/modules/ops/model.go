@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"sky-ledger/internal/modules/identity"
+	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
 )
@@ -23,11 +24,12 @@ type backupImage struct {
 
 type dataSet map[string][]httpx.Patch
 type backup struct {
-	Format        string        `json:"format"`
-	SchemaVersion int64         `json:"schema_version"`
-	ExportedAt    string        `json:"exported_at"`
-	Data          dataSet       `json:"data"`
-	Images        []backupImage `json:"images,omitempty"`
+	Format               string                        `json:"format"`
+	SchemaVersion        int64                         `json:"schema_version"`
+	ExportedAt           string                        `json:"exported_at"`
+	Data                 dataSet                       `json:"data"`
+	Images               []backupImage                 `json:"images,omitempty"`
+	NotificationChannels []notifications.BackupChannel `json:"notification_channels,omitempty"`
 }
 
 type secret struct {

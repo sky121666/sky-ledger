@@ -18,11 +18,19 @@ import (
 
 type C struct {
 	*gin.Context
-	Q          db.Query
-	Now        time.Time
-	ID         int64
-	StatusCode int
-	Limit      int64
+	Q           db.Query
+	DB          *db.DB
+	Now         time.Time
+	ID          int64
+	StatusCode  int
+	Limit       int64
+	afterCommit []func()
+}
+
+func (c *C) OnCommit(fn func()) {
+	if fn != nil {
+		c.afterCommit = append(c.afterCommit, fn)
+	}
 }
 
 type Handler func(*C) (any, error)
@@ -79,7 +87,7 @@ func (a API) ReadOnly() API         { a.readOnly = true; return a }
 func (a API) WithLimit(n int64) API { a.limit = n; return a }
 func (a API) Route(method, path string, h Handler) {
 	a.Handle(method, path, func(g *gin.Context) {
-		c := &C{Context: g, Now: time.Now(), StatusCode: 200, Limit: 1 << 20}
+		c := &C{Context: g, DB: a.DB, Now: time.Now(), StatusCode: 200, Limit: 1 << 20}
 		if a.Check != nil {
 			if e := a.Check(g, a.DB.RO); e != nil {
 				WriteError(g, e)
@@ -137,6 +145,9 @@ func (a API) Route(method, path string, h Handler) {
 		if e != nil {
 			WriteError(g, e)
 			return
+		}
+		for _, fn := range c.afterCommit {
+			fn()
 		}
 		if out != nil {
 			WriteJSON(g, c.StatusCode, out)

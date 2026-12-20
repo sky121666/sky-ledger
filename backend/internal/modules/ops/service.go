@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"sky-ledger/internal/modules/inventory"
+	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 )
@@ -53,6 +54,12 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 		if _, e = q.Exec("insert into inventory_images(item_id,mime_type,sha256,data,updated_at) values(?,?,?,?,?)", img.ItemID, mime, sum, data, img.UpdatedAt); e != nil {
 			return nil, e
 		}
+	}
+	if b.NotificationChannels != nil {
+		if e = notifications.RestoreBackupChannels(q, b.NotificationChannels); e != nil {
+			return nil, e
+		}
+		counts["notification_channels"] = len(b.NotificationChannels)
 	}
 	for _, p := range keys {
 		if _, e = q.Exec("update providers set api_key=? where id=? and base_url=?", p.APIKey, p.ID, p.BaseURL); e != nil {

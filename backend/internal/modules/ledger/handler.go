@@ -32,6 +32,10 @@ func Register(a httpx.API) {
 	})
 	a.Route("GET", "/transactions/export/csv", exportCSV)
 	a.WithLimit(16<<20).Route("POST", "/transactions/import/csv", importCSV)
+	a.ReadOnly().Route("POST", "/recurring/run-due", func(c *httpx.C) (any, error) {
+		n, e := RunDueRecurring(c.Request.Context(), a.DB, c.Now)
+		return gin.H{"executed": n}, e
+	})
 	for table, action := range map[string]string{"templates": "apply", "recurring": "execute"} {
 		path := "/" + table
 		a.Route("GET", path, func(c *httpx.C) (any, error) {
@@ -55,8 +59,25 @@ func Register(a httpx.API) {
 			if e != nil {
 				return nil, e
 			}
+			if c.ID > 0 {
+				old, e := db.One[stored](c.Q, "select * from "+table+" where id=?", c.ID)
+				if e != nil {
+					return nil, e
+				}
+				var merged httpx.Patch
+				if json.Unmarshal([]byte(old.Body), &merged) != nil || merged == nil {
+					return nil, errs.Invalid()
+				}
+				maps.Copy(merged, b)
+				b = merged
+			}
 			if _, e = inputFrom(b); e != nil {
 				return nil, e
+			}
+			if table == "recurring" {
+				if e = prepareRecurring(b, c.Today()); e != nil {
+					return nil, e
+				}
 			}
 			raw, e := json.Marshal(b)
 			if e != nil {
@@ -96,7 +117,16 @@ func Register(a httpx.API) {
 			if e != nil {
 				return nil, e
 			}
-			return write(c, 0, v)
+			tx, e := write(c, 0, v)
+			if e != nil {
+				return nil, e
+			}
+			if table == "recurring" {
+				if e = advanceRuleIfDue(c.Q, c.ID, b, c.Today()); e != nil {
+					return nil, e
+				}
+			}
+			return tx, nil
 		})
 		a.DeleteRow(path, table)
 	}

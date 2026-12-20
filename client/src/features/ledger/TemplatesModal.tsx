@@ -1,10 +1,10 @@
 import { useState } from "react"
 import { Play, Plus, Trash2 } from "lucide-react"
 import { CleanRow, EntityIcon, MoneyText } from "@/components/bento"
-import { Badge, Button, EmptyState, ResponsiveModal, useConfirm } from "@/components/ui"
+import { Badge, Button, EmptyState, ResponsiveModal, Switch, useConfirm } from "@/components/ui"
 import { txTypeLabels } from "@/core"
 import type { RecurringItem } from "@/types/api"
-import { applyLibraryItem, deleteLibraryItem, useLedgerRefs, useLibraryItems } from "./api"
+import { applyLibraryItem, deleteLibraryItem, toggleRecurringAuto, useLedgerRefs, useLibraryItems } from "./api"
 import { Quick } from "./QuickEntryModal"
 
 const freqLabel: Record<string, string> = {
@@ -71,15 +71,22 @@ export function TemplatesModal({
         ) : (
           <div className="flex flex-col">
             {list.map((item) => {
-              const freq = "frequency" in item ? freqLabel[(item as RecurringItem).frequency] : ""
+              const recurring = !isTemplate ? (item as RecurringItem) : undefined
+              const freq = recurring ? freqLabel[recurring.frequency] : ""
+              const autoEnabled = recurring ? recurring.auto_enabled !== false : false
+              const scheduleTip = recurring
+                ? autoEnabled && recurring.next_run_on
+                  ? `下次自动 ${recurring.next_run_on}`
+                  : "自动已暂停"
+                : ""
               const isTransfer = item.type === "transfer"
               const isIncome = item.type === "income"
               const cat = item.category_id ? categoryById.get(item.category_id) : undefined
               const acctName = accountById.get(item.account_id)
               const toName = item.to_account_id ? accountById.get(item.to_account_id) : undefined
               const sub = isTransfer
-                ? toName && acctName ? `转账 · ${acctName} → ${toName}` : "转账"
-                : [txTypeLabels[item.type], acctName].filter(Boolean).join(" · ")
+                ? [toName && acctName ? `转账 · ${acctName} → ${toName}` : "转账", scheduleTip].filter(Boolean).join(" · ")
+                : [txTypeLabels[item.type], acctName, scheduleTip].filter(Boolean).join(" · ")
               const signedAmount = isTransfer ? item.amount_cents : isIncome ? item.amount_cents : -item.amount_cents
               return (
                 <CleanRow
@@ -93,6 +100,13 @@ export function TemplatesModal({
                   }
                   sub={sub}
                 >
+                  {recurring && (
+                    <Switch
+                      aria-label={`自动执行${item.name}`}
+                      checked={autoEnabled}
+                      onCheckedChange={(checked) => void toggleRecurringAuto(recurring, checked)}
+                    />
+                  )}
                   <MoneyText
                     value={signedAmount}
                     signed={!isTransfer}

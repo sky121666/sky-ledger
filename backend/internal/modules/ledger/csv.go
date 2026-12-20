@@ -3,7 +3,6 @@ package ledger
 import (
 	"encoding/csv"
 	"encoding/json"
-	"io"
 	"strconv"
 	"strings"
 
@@ -101,20 +100,18 @@ func importCSV(c *httpx.C) (any, error) {
 	}
 	reader := csv.NewReader(strings.NewReader(strings.TrimPrefix(b.CSVContent, "\ufeff")))
 	reader.FieldsPerRecord = -1
-	keys, e := reader.Read()
-	if e != nil {
+	rows, e := reader.ReadAll()
+	if e != nil || len(rows) == 0 {
 		return nil, errs.Invalid()
 	}
+	if source, headerIdx := detectBillSource(rows); source != "" {
+		return importThirdPartyBill(c, source, rows, headerIdx, b.DefaultAccountID)
+	}
+	keys := rows[0]
 	failures := []string{}
 	count := 0
-	for i := 2; ; i++ {
-		line, e := reader.Read()
-		if e == io.EOF {
-			break
-		}
-		if e != nil {
-			return nil, errs.Invalid()
-		}
+	for idx := 1; idx < len(rows); idx++ {
+		line := rows[idx]
 		if _, e = c.Q.Exec("savepoint line"); e != nil {
 			return nil, e
 		}
@@ -122,7 +119,7 @@ func importCSV(c *httpx.C) (any, error) {
 			if _, e = c.Q.Exec("rollback to line"); e != nil {
 				return nil, e
 			}
-			failures = append(failures, "无效行 "+strconv.Itoa(i))
+			failures = append(failures, "无效行 "+strconv.Itoa(idx+1))
 		} else {
 			count++
 		}
@@ -130,5 +127,5 @@ func importCSV(c *httpx.C) (any, error) {
 			return nil, e
 		}
 	}
-	return gin.H{"errors": failures, "skipped": len(failures), "imported": count}, nil
+	return gin.H{"errors": failures, "skipped": len(failures), "duplicated": 0, "source": "sky", "imported": count}, nil
 }

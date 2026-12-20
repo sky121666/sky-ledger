@@ -1,0 +1,68 @@
+import { invalidateDomainQueries, notify, useApiList } from "@/core"
+import { api, server } from "@/platform/bridge"
+import type { WebhookToken, WebhookTokenCreated } from "@/types/api"
+
+export const WEBHOOK_TOKENS_PATH = "webhooks/tokens"
+
+export function useWebhookTokens() {
+  return useApiList<WebhookToken>(WEBHOOK_TOKENS_PATH)
+}
+
+export async function createWebhookToken(name: string, defaultAccountId: number) {
+  const res = (await api(WEBHOOK_TOKENS_PATH, "POST", {
+    name: name.trim(),
+    default_account_id: defaultAccountId,
+  })) as WebhookTokenCreated
+  await invalidateDomainQueries("webhooks")
+  return res
+}
+
+export async function patchWebhookToken(id: number, patch: { enabled?: boolean; name?: string; default_account_id?: number }) {
+  const res = (await api(`${WEBHOOK_TOKENS_PATH}/${id}`, "PATCH", patch)) as WebhookToken
+  await invalidateDomainQueries("webhooks")
+  return res
+}
+
+export async function deleteWebhookToken(id: number) {
+  await api(`${WEBHOOK_TOKENS_PATH}/${id}`, "DELETE")
+  await invalidateDomainQueries("webhooks")
+}
+
+export function webhookEndpoint(): string {
+  const base = server() || (typeof window !== "undefined" ? window.location.origin : "https://your-ledger.example.com")
+  return `${base.replace(/\/$/, "")}/api/v1/webhooks/quick-record`
+}
+
+export function buildCurlSnippet(token = "sky_wh_YOUR_TOKEN"): string {
+  return `curl -X POST '${webhookEndpoint()}' \\
+  -H 'Authorization: Bearer ${token}' \\
+  -H 'Content-Type: application/json' \\
+  -d '{"text":"午饭麻辣烫28元"}'`
+}
+
+export function buildShortcutConfig(token = "sky_wh_YOUR_TOKEN"): string {
+  return JSON.stringify(
+    {
+      url: webhookEndpoint(),
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: {
+        text: "午饭麻辣烫28元",
+      },
+    },
+    null,
+    2,
+  )
+}
+
+export async function copyText(text: string, label: string) {
+  try {
+    await navigator.clipboard.writeText(text)
+    notify(`已复制${label}`)
+  } catch {
+    notify("复制失败，请手动选中复制")
+  }
+}

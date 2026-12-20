@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
 	_ "modernc.org/sqlite"
 )
@@ -89,8 +90,9 @@ func migrate(tx *sql.Tx) error {
 		}
 	}
 	_, e := tx.Exec(`CREATE TABLE IF NOT EXISTS inventory_images(item_id INTEGER PRIMARY KEY REFERENCES inventory_items(id) ON DELETE CASCADE,mime_type TEXT NOT NULL,sha256 TEXT NOT NULL,data BLOB NOT NULL,updated_at TEXT NOT NULL) STRICT;
- CREATE TABLE IF NOT EXISTS notification_channels(id INTEGER PRIMARY KEY AUTOINCREMENT,type TEXT NOT NULL CHECK(type IN ('wecom','dingtalk','email','wechat_mp')),name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,events TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(events)),schedule_hour INTEGER NOT NULL DEFAULT 9,config TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config)),last_status TEXT DEFAULT '',last_error TEXT DEFAULT '',last_sent_at TEXT DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL) STRICT;
+ CREATE TABLE IF NOT EXISTS notification_channels(id INTEGER PRIMARY KEY AUTOINCREMENT,type TEXT NOT NULL CHECK(length(type)>0),name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,events TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(events)),schedule_hour INTEGER NOT NULL DEFAULT 9,config TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config)),last_status TEXT DEFAULT '',last_error TEXT DEFAULT '',last_sent_at TEXT DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL) STRICT;
  CREATE TABLE IF NOT EXISTS notification_logs(id INTEGER PRIMARY KEY AUTOINCREMENT,channel_id INTEGER REFERENCES notification_channels(id) ON DELETE CASCADE,channel_name TEXT NOT NULL,channel_type TEXT NOT NULL,event TEXT NOT NULL,title TEXT NOT NULL,status TEXT NOT NULL,error TEXT DEFAULT '',latency_ms INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL) STRICT;
+ CREATE TABLE IF NOT EXISTS webhook_tokens(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,token_preview TEXT NOT NULL,default_account_id INTEGER NOT NULL DEFAULT 0,enabled INTEGER NOT NULL DEFAULT 1,last_used_at TEXT DEFAULT '',use_count INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL) STRICT;
  CREATE INDEX IF NOT EXISTS notify_log_time ON notification_logs(created_at DESC,id DESC);
  CREATE INDEX IF NOT EXISTS plan_due ON plans(status,next_due_date);
  CREATE INDEX IF NOT EXISTS active_batch ON batches(item_id,expires_on) WHERE quantity>0 AND expires_on<>'';
@@ -102,6 +104,25 @@ func migrate(tx *sql.Tx) error {
  CREATE INDEX IF NOT EXISTS tx_type_date ON transactions(type,occurred_on);
  CREATE INDEX IF NOT EXISTS batch_item ON batches(item_id,id);
  CREATE INDEX IF NOT EXISTS record_lending ON records(lending_id,id);`)
+	if e != nil {
+		return e
+	}
+	var createSQL string
+	if e = tx.QueryRow("SELECT sql FROM sqlite_master WHERE type='table' AND name='notification_channels'").Scan(&createSQL); e != nil {
+		return e
+	}
+	if strings.Contains(createSQL, "'wechat_mp'") {
+		_, e = tx.Exec(`CREATE TEMP TABLE _tmp_nlogs AS SELECT id,channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at FROM notification_logs;
+DROP TABLE notification_logs;
+CREATE TABLE notification_channels_new(id INTEGER PRIMARY KEY AUTOINCREMENT,type TEXT NOT NULL CHECK(length(type)>0),name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,events TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(events)),schedule_hour INTEGER NOT NULL DEFAULT 9,config TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config)),last_status TEXT DEFAULT '',last_error TEXT DEFAULT '',last_sent_at TEXT DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL) STRICT;
+INSERT INTO notification_channels_new(id,type,name,enabled,events,schedule_hour,config,last_status,last_error,last_sent_at,created_at,updated_at) SELECT id,type,name,enabled,events,schedule_hour,config,last_status,last_error,last_sent_at,created_at,updated_at FROM notification_channels;
+DROP TABLE notification_channels;
+ALTER TABLE notification_channels_new RENAME TO notification_channels;
+CREATE TABLE notification_logs(id INTEGER PRIMARY KEY AUTOINCREMENT,channel_id INTEGER REFERENCES notification_channels(id) ON DELETE CASCADE,channel_name TEXT NOT NULL,channel_type TEXT NOT NULL,event TEXT NOT NULL,title TEXT NOT NULL,status TEXT NOT NULL,error TEXT DEFAULT '',latency_ms INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL) STRICT;
+CREATE INDEX IF NOT EXISTS notify_log_time ON notification_logs(created_at DESC,id DESC);
+INSERT INTO notification_logs(id,channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at) SELECT id,channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at FROM _tmp_nlogs;
+DROP TABLE _tmp_nlogs;`)
+	}
 	return e
 }
 

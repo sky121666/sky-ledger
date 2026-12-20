@@ -23,7 +23,7 @@ func Register(a httpx.API) {
 		}
 		title := "sky账本通知测试"
 		body := "通道「" + ch.Name + "」已连接成功。\n发送时间：" + c.Now.Format("2006-01-02 15:04:05")
-		ms, sendErr := deliver(c.Request.Context(), ch.Type, cfg, title, body)
+		ms, sendErr := deliver(c.Request.Context(), ch.Type, cfg, "test", title, body)
 		status, errMsg, msg := "sent", "", "测试消息已送达"
 		ok := true
 		if sendErr != nil {

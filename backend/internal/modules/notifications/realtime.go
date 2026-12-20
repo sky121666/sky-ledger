@@ -1,0 +1,227 @@
+package notifications
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+
+	"sky-ledger/internal/platform/db"
+)
+
+// Engine dispatches realtime notification triggers either synchronously (tests) or via a bounded queue (server).
+type Engine struct {
+	db     *db.DB
+	async  bool
+	jobs   chan func()
+	wg     sync.WaitGroup
+	mu     sync.RWMutex
+	closed bool
+}
+
+var (
+	activeMu     sync.RWMutex
+	activeEngine *Engine
+)
+
+func NewEngine(d *db.DB, async bool) *Engine {
+	e := &Engine{db: d, async: async}
+	if async {
+		e.jobs = make(chan func(), 64)
+		e.wg.Add(1)
+		go func() {
+			defer e.wg.Done()
+			for fn := range e.jobs {
+				fn()
+			}
+		}()
+	}
+	activeMu.Lock()
+	activeEngine = e
+	activeMu.Unlock()
+	return e
+}
+
+func (e *Engine) submit(fn func()) {
+	if e == nil || fn == nil {
+		return
+	}
+	if !e.async {
+		fn()
+		return
+	}
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	if e.closed {
+		return
+	}
+	select {
+	case e.jobs <- fn:
+	default:
+	}
+}
+
+func (e *Engine) Close() {
+	if e == nil {
+		return
+	}
+	e.mu.Lock()
+	if e.closed {
+		e.mu.Unlock()
+		return
+	}
+	e.closed = true
+	if e.async {
+		close(e.jobs)
+	}
+	e.mu.Unlock()
+	e.wg.Wait()
+	activeMu.Lock()
+	if activeEngine == e {
+		activeEngine = nil
+	}
+	activeMu.Unlock()
+}
+
+func getEngineFor(d *db.DB) *Engine {
+	activeMu.RLock()
+	e := activeEngine
+	activeMu.RUnlock()
+	if e != nil && e.db == d {
+		return e
+	}
+	return nil
+}
+
+func sendRealtime(ctx context.Context, d *db.DB, now time.Time, matchEvents []string, eventKey, title, body string) {
+	roTx, err := d.RO.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return
+	}
+	chs, cfgs, err := listRawChannels(roTx)
+	_ = roTx.Rollback()
+	if err != nil || len(chs) == 0 {
+		return
+	}
+	today := now.Format(time.DateOnly)
+	stamp := now.UTC().Format(time.RFC3339)
+	for i, ch := range chs {
+		subscribed := false
+		for _, want := range matchEvents {
+			if slices.Contains(ch.Events, want) {
+				subscribed = true
+				break
+			}
+		}
+		if !subscribed {
+			continue
+		}
+		already, err := sentEventToday(d.RO, ch.ID, eventKey, today)
+		if err != nil || already {
+			continue
+		}
+		ms, sendErr := deliver(ctx, ch.Type, cfgs[i], eventKey, title, body)
+		status, errMsg := "sent", ""
+		if sendErr != nil {
+			status, errMsg = "failed", sendErr.Error()
+		}
+		_ = d.WithTx(ctx, func(wtx *sql.Tx) error {
+			return recordDelivery(wtx, ch, eventKey, title, status, errMsg, ms, stamp)
+		})
+	}
+}
+
+func TriggerBudgetOver(d *db.DB, now time.Time, occurredOn string, categoryID *int64) {
+	if d == nil || len(occurredOn) < 7 {
+		return
+	}
+	month := occurredOn[:7]
+	var catCopy *int64
+	if categoryID != nil {
+		v := *categoryID
+		catCopy = &v
+	}
+	run := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		var limit, spent int64
+		_ = d.RO.QueryRowContext(ctx, "select coalesce(sum(limit_cents),0) from budgets where month=? and category_id is null", month).Scan(&limit)
+		if limit > 0 {
+			_ = d.RO.QueryRowContext(ctx, "select coalesce(sum(amount_cents),0) from transactions where type='expense' and substr(occurred_on,1,7)=?", month).Scan(&spent)
+			if spent > limit {
+				pct := spent * 100 / limit
+				sendRealtime(
+					ctx, d, now, []string{"budget_alert"},
+					"realtime_budget:monthly:"+month,
+					"预算超支提醒 · "+month,
+					fmt.Sprintf("本月总预算已超支（%d%%）\n已花 %s / 限额 %s", pct, moneyStr(spent), moneyStr(limit)),
+				)
+			}
+		}
+		if catCopy != nil {
+			var name string
+			var catLimit, catSpent int64
+			err := d.RO.QueryRowContext(ctx, `select c.name, b.limit_cents, coalesce((select sum(t.amount_cents) from transactions t where t.type='expense' and t.category_id=b.category_id and substr(t.occurred_on,1,7)=?),0)
+				from budgets b join categories c on c.id=b.category_id where b.month=? and b.category_id=? and b.limit_cents>0`, month, month, *catCopy).Scan(&name, &catLimit, &catSpent)
+			if err == nil && catLimit > 0 && catSpent > catLimit {
+				pct := catSpent * 100 / catLimit
+				sendRealtime(
+					ctx, d, now, []string{"budget_alert"},
+					fmt.Sprintf("realtime_budget:cat:%d:%s", *catCopy, month),
+					"分类预算超支 · "+name,
+					fmt.Sprintf("%s分类本月已超支（%d%%）\n已花 %s / 限额 %s", name, pct, moneyStr(catSpent), moneyStr(catLimit)),
+				)
+			}
+		}
+	}
+	if e := getEngineFor(d); e != nil {
+		e.submit(run)
+		return
+	}
+	run()
+}
+
+func TriggerStockZero(d *db.DB, now time.Time, itemID int64, itemName string) {
+	if d == nil || itemID <= 0 {
+		return
+	}
+	run := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		sendRealtime(
+			ctx, d, now, []string{"inventory_expiry"},
+			fmt.Sprintf("realtime_stock_zero:%d", itemID),
+			"库存归零提醒 · "+itemName,
+			fmt.Sprintf("物品「%s」库存已归零，已自动加入待买清单。", itemName),
+		)
+	}
+	if e := getEngineFor(d); e != nil {
+		e.submit(run)
+		return
+	}
+	run()
+}
+
+func TriggerRecurringSummary(d *db.DB, now time.Time, count int, summary string) {
+	if d == nil || count <= 0 {
+		return
+	}
+	today := now.Format(time.DateOnly)
+	run := func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		sendRealtime(
+			ctx, d, now, []string{"daily_summary", "liability_due"},
+			"realtime_recurring:"+today,
+			fmt.Sprintf("周期记账已自动入账 %d 笔", count),
+			summary,
+		)
+	}
+	if e := getEngineFor(d); e != nil {
+		e.submit(run)
+		return
+	}
+	run()
+}
