@@ -52,6 +52,11 @@ export function invalidateDomainQueries(hint?: string) {
       predicate: (q) => keyStarts(q.queryKey[0], ["ai/"]),
     })
   }
+  if (clean.startsWith("notifications")) {
+    return client.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["notifications/"]),
+    })
+  }
   if (clean.startsWith("templates") || clean.startsWith("recurring")) {
     return client.invalidateQueries({
       predicate: (q) => keyStarts(q.queryKey[0], LIB_PREFIXES),

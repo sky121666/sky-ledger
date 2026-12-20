@@ -1,0 +1,102 @@
+import { Bell, Mail, MessageSquare, Send } from "lucide-react"
+import { useApiList } from "@/core"
+import { api } from "@/platform/bridge"
+import type {
+  NotificationChannel,
+  NotificationChannelType,
+  NotificationDispatchResult,
+  NotificationEvent,
+  NotificationLog,
+} from "@/types/api"
+
+export const CHANNEL_META: Record<
+  NotificationChannelType,
+  { label: string; short: string; desc: string; tint: string; Icon: typeof Mail }
+> = {
+  wecom: {
+    label: "企业微信",
+    short: "企微",
+    desc: "群机器人 / 自建应用",
+    tint: "#0284c7",
+    Icon: MessageSquare,
+  },
+  dingtalk: {
+    label: "钉钉通知",
+    short: "钉钉",
+    desc: "群机器人 + 加签校验",
+    tint: "#2563eb",
+    Icon: Send,
+  },
+  email: {
+    label: "邮箱通知",
+    short: "邮箱",
+    desc: "SMTP SSL / STARTTLS",
+    tint: "#d97706",
+    Icon: Mail,
+  },
+  wechat_mp: {
+    label: "微信公众号 / 订阅号",
+    short: "微信",
+    desc: "模板消息 / 订阅号桥接",
+    tint: "#059669",
+    Icon: Bell,
+  },
+}
+
+export const CHANNEL_ORDER: NotificationChannelType[] = ["wecom", "dingtalk", "email", "wechat_mp"]
+
+export const EVENT_ITEMS: Array<{ id: NotificationEvent; label: string }> = [
+  { id: "budget_alert", label: "预算预警" },
+  { id: "inventory_expiry", label: "临期药品" },
+  { id: "liability_due", label: "到期还款" },
+  { id: "daily_summary", label: "每日汇总" },
+]
+
+export const EVENT_LABELS = Object.fromEntries(EVENT_ITEMS.map((e) => [e.id, e.label])) as Record<
+  NotificationEvent,
+  string
+>
+
+export const SMTP_PRESETS = [
+  { label: "QQ 邮箱", host: "smtp.qq.com", port: 465, use_tls: true },
+  { label: "163 邮箱", host: "smtp.163.com", port: 465, use_tls: true },
+  { label: "Gmail", host: "smtp.gmail.com", port: 587, use_tls: false },
+  { label: "阿里企业邮", host: "smtp.qiye.aliyun.com", port: 465, use_tls: true },
+]
+
+export const BRIDGE_ITEMS: Record<string, string> = {
+  wxpusher: "WxPusher",
+  pushplus: "PushPlus",
+  serverchan: "Server酱",
+}
+
+export const HOUR_OPTIONS: Array<{ value: number; label: string }> = [
+  { value: -1, label: "仅手动 / 关闭自动" },
+  ...Array.from({ length: 15 }, (_, idx) => {
+    const hour = idx + 8
+    return { value: hour, label: `每日 ${String(hour).padStart(2, "0")}:00` }
+  }),
+]
+
+export const NOTIFY_CHANNELS_PATH = "notifications/channels"
+export const NOTIFY_LOGS_PATH = "notifications/logs"
+
+export function useNotificationChannels() {
+  return useApiList<NotificationChannel>(NOTIFY_CHANNELS_PATH)
+}
+
+export function useNotificationLogs() {
+  return useApiList<NotificationLog>(NOTIFY_LOGS_PATH)
+}
+
+export function testNotificationChannel(id: number) {
+  return api(`${NOTIFY_CHANNELS_PATH}/${id}/test`, "POST", {}) as Promise<{
+    ok: boolean
+    latency_ms: number
+    message: string
+  }>
+}
+
+export function dispatchNotifications() {
+  return api("notifications/dispatch", "POST", {}) as Promise<NotificationDispatchResult>
+}

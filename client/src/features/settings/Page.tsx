@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Database, LayoutGrid, Palette, ShieldCheck, Sparkles, Tags } from "lucide-react"
+import { Bell, Database, LayoutGrid, Palette, ShieldCheck, Sparkles, Tags } from "lucide-react"
 import { BentoCard, PageTopBar, ScrollFadeRow } from "@/components/bento"
 import { cn } from "@/lib/utils"
 import { WidgetLayoutList } from "@/features/workspace"
@@ -8,8 +8,9 @@ import { AiProviderCard } from "./AiProviderCard"
 import { AppearanceBentoCard } from "./AppearanceBentoCard"
 import { CatalogIconManager } from "./CatalogIconManager"
 import { DataBackupCard } from "./DataBackupCard"
+import { NotificationCenterCard } from "./NotificationCenterCard"
 
-type SettingsTab = "appearance" | "home" | "catalog" | "ai" | "data" | "account"
+type SettingsTab = "appearance" | "home" | "catalog" | "ai" | "notifications" | "data" | "account"
 
 const NAV_GROUPS: Array<{
   title: string
@@ -27,6 +28,7 @@ const NAV_GROUPS: Array<{
     items: [
       { id: "catalog", label: "分类与标签", Icon: Tags },
       { id: "ai", label: "AI 快记", Icon: Sparkles },
+      { id: "notifications", label: "消息通知", Icon: Bell },
     ],
   },
   {
@@ -117,6 +119,7 @@ export function Settings() {
           )}
           {tab === "catalog" && <CatalogIconManager />}
           {tab === "ai" && <AiProviderCard />}
+          {tab === "notifications" && <NotificationCenterCard />}
           {tab === "data" && <DataBackupCard />}
           {tab === "account" && <AccountSecurityCard />}
         </div>

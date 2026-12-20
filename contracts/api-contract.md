@@ -190,3 +190,19 @@ Response `200`: `{ "ok": true }`
 - `POST /api/v1/backup/restore` -> 接收导出 JSON（兼容无 `images` 的旧备份），校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码或明确按需处理），返回各表导入计数。
 - `POST /api/v1/backup/seed-demo` -> 单事务重置业务账务表并填充过去 12 个月（截至今日）严格平账的演示数据（保留 `users`、`preferences` 与 `providers`），返回 `{ "ok": true, "months": 12, "transactions": int }`。
 - `POST /api/v1/backup/clear-data` -> 单事务清空业务账务表（保留 `users`、`preferences`、`providers` 与默认收支分类），返回 `{ "ok": true }`。
+
+## 12. Notifications (多通道消息通知)
+- 支持通道 `type` ∈ `wecom | dingtalk | email | wechat_mp`；订阅事件 `events` ⊆ `budget_alert | inventory_expiry | liability_due | daily_summary`；`schedule_hour` ∈ `-1`（关闭自动推送）或 `0..23`。
+- `NotificationChannel`: `{ "id", "type", "name", "enabled", "events": string[], "schedule_hour": int, "config": object, "has_secret": bool, "secret_preview": string, "last_status": ""|"sent"|"failed", "last_error": string, "last_sent_at": string, "created_at", "updated_at" }`。
+  - 敏感字段（`webhook_url`、`secret`、`corp_secret`、`password`、`app_secret`、`push_token`）读取时置空，更新时留空表示保留原密钥。
+  - `wecom`：`mode: "webhook"`（`webhook_url`, `mention_all?`）或 `mode: "app"`（`corp_id`, `agent_id`, `corp_secret`, `to_user`）。
+  - `dingtalk`：`webhook_url`, `secret?`（HMAC-SHA256 加签）。
+  - `email`：`smtp_host`, `smtp_port`, `use_tls`, `username?`, `password?`, `from_addr?`, `to_addrs`（逗号分隔）。
+  - `wechat_mp`：`mode: "official"`（`app_id`, `app_secret`, `template_id`, `open_id`, `jump_url?`）或 `mode: "bridge"`（`bridge_provider`: `wxpusher|pushplus|serverchan`, `push_token`, `uid?`）。
+- `GET /api/v1/notifications/channels` -> `{ "items": NotificationChannel[] }`
+- `POST /api/v1/notifications/channels` -> `201 NotificationChannel`
+- `PUT /api/v1/notifications/channels/:id` -> `200 NotificationChannel`
+- `DELETE /api/v1/notifications/channels/:id` -> `200 { "ok": true }`
+- `POST /api/v1/notifications/channels/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`
+- `POST /api/v1/notifications/dispatch` -> `{ "total": int, "sent": int, "failed": int, "skipped": int }`
+- `GET /api/v1/notifications/logs` -> `{ "items": NotificationLog[] }`（最近 30 条：`{ "id", "channel_id", "channel_name", "channel_type", "event", "title", "status", "error", "latency_ms", "created_at" }`）

@@ -22,6 +22,7 @@ import (
 	"sky-ledger/internal/modules/inventory"
 	"sky-ledger/internal/modules/ledger"
 	"sky-ledger/internal/modules/liabilities"
+	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/modules/ops"
 	"sky-ledger/internal/modules/widgets"
 	"sky-ledger/internal/platform/auth"
@@ -77,7 +78,7 @@ func router(d *db.DB, cfg config.Config) *gin.Engine {
 	key := auth.Key(cfg.Secret)
 	identity.Register(a, key)
 	a.Check = key.Valid
-	for _, register := range []func(httpx.API){accounts.Register, ledger.Register, catalog.Register, inventory.Register, ai.Register, liabilities.Register, analytics.Register, budgets.Register, ops.Register, widgets.Register} {
+	for _, register := range []func(httpx.API){accounts.Register, ledger.Register, catalog.Register, inventory.Register, ai.Register, liabilities.Register, analytics.Register, budgets.Register, notifications.Register, ops.Register, widgets.Register} {
 		register(a)
 	}
 	r.NoRoute(func(c *gin.Context) {
@@ -131,6 +132,7 @@ func main() {
 	srv := http.Server{Addr: ":" + cfg.Port, Handler: router(d, cfg), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	go notifications.StartScheduler(ctx, d)
 	go func() {
 		if e := srv.ListenAndServe(); !errors.Is(e, http.ErrServerClosed) {
 			log.Fatal(e)

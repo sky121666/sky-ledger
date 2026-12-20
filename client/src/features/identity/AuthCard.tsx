@@ -85,7 +85,7 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
             name="username"
             autoComplete="username"
             autoFocus={!focusPwdFirst}
-            className={cn("h-11 pl-9 text-[14px]", username.length > 0 && "pr-10")}
+            className={cn("h-11 rounded-[13px] pl-9 text-[14px]", username.length > 0 && "pr-10")}
             value={username}
             onChange={(e) => { setUsername(e.target.value); clearError() }}
             required
@@ -137,7 +137,7 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
             type={showPwd ? "text" : "password"}
             autoComplete={initialized ? "current-password" : "new-password"}
             autoFocus={focusPwdFirst}
-            className="h-11 pl-9 pr-10 text-[14px]"
+            className="h-11 rounded-[13px] pl-9 pr-10 text-[14px]"
             value={password}
             {...pwdEvents}
             onChange={(e) => { setPassword(e.target.value); clearError() }}
@@ -168,7 +168,7 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
               name="confirm_password"
               type={showPwd ? "text" : "password"}
               autoComplete="new-password"
-              className="h-11 pl-9 text-[14px]"
+              className="h-11 rounded-[13px] pl-9 text-[14px]"
               value={confirmPassword}
               {...pwdEvents}
               onChange={(e) => { setConfirmPassword(e.target.value); clearError() }}
@@ -185,7 +185,14 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
         </div>
       )}
 
-      <Button type="submit" variant="primary" size="lg" loading={busy} aria-label={submitLabel} className="mt-1.5 w-full">
+      <Button
+        type="submit"
+        variant="ghost"
+        size="lg"
+        loading={busy}
+        aria-label={submitLabel}
+        className="btn-auth-primary mt-2 h-11 w-full rounded-[13px] text-[14px] font-semibold"
+      >
         {unlocked ? (
           <>
             <Check aria-hidden size={16} className="check-pop" />

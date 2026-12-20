@@ -188,3 +188,43 @@ export interface BackupEnvelope {
   exported_at: string
   data: Record<string, unknown>
 }
+
+export type NotificationChannelType = "wecom" | "dingtalk" | "email" | "wechat_mp"
+export type NotificationEvent = "budget_alert" | "inventory_expiry" | "liability_due" | "daily_summary"
+
+export interface NotificationChannel {
+  id: number
+  type: NotificationChannelType
+  name: string
+  enabled: boolean
+  events: NotificationEvent[]
+  schedule_hour: number
+  config: Record<string, unknown>
+  has_secret: boolean
+  secret_preview: string
+  last_status: "" | "sent" | "failed"
+  last_error: string
+  last_sent_at: string
+  created_at: string
+  updated_at: string
+}
+
+export interface NotificationLog {
+  id: number
+  channel_id: number
+  channel_name: string
+  channel_type: NotificationChannelType
+  event: string
+  title: string
+  status: "sent" | "failed"
+  error: string
+  latency_ms: number
+  created_at: string
+}
+
+export interface NotificationDispatchResult {
+  total: number
+  sent: number
+  failed: number
+  skipped: number
+}
