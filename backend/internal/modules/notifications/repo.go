@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"strings"
+	"time"
 
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
@@ -182,10 +183,16 @@ func sentToday(q db.Query, channelID int64, today string) (bool, error) {
 }
 
 func sentEventToday(q db.Query, channelID int64, event, today string) (bool, error) {
+	day, err := time.ParseInLocation(time.DateOnly, today, time.Local)
+	if err != nil {
+		return false, err
+	}
+	start := day.UTC().Format(time.RFC3339)
+	end := day.AddDate(0, 0, 1).UTC().Format(time.RFC3339)
 	var ok bool
-	err := q.QueryRow(
-		"select exists(select 1 from notification_logs where channel_id=? and event=? and status='sent' and substr(created_at,1,10)=?)",
-		channelID, event, today,
+	err = q.QueryRow(
+		"select exists(select 1 from notification_logs where channel_id=? and event=? and status='sent' and created_at>=? and created_at<?)",
+		channelID, event, start, end,
 	).Scan(&ok)
 	return ok, err
 }

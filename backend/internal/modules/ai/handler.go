@@ -24,6 +24,7 @@ func Register(a httpx.API) {
 	})
 	a.Writes(path, save)
 	a.DeleteRow(path, "providers")
+	a.ReadOnly().Route("POST", path+"/discover", discoverModels)
 	a.ReadOnly().Route("POST", path+"/:id/test", func(c *httpx.C) (any, error) {
 		r, e := get(c.Q, c.ID)
 		if e != nil {

@@ -5,6 +5,7 @@ import type { AIProvider } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Badge, Button, EmptyState, Field, Input, ResponsiveModal, Switch } from "@/components/ui"
 import { providers, testProvider, useDeleteEntry } from "./api"
+import { AiModelField } from "./AiModelField"
 
 const PRESETS = [
   { name: "DeepSeek", base_url: "https://api.deepseek.com/v1", model: "deepseek-chat" },
@@ -51,6 +52,9 @@ export function AiProviderCard() {
   const [primary, setPrimary] = useState(false)
   const [allowDataUpload, setAllowDataUpload] = useState(false)
   const [allowPrivateIP, setAllowPrivateIP] = useState(false)
+  const [baseURL, setBaseURL] = useState("")
+  const [apiKey, setApiKey] = useState("")
+  const [model, setModel] = useState("")
   const [formKey, setFormKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const remove = useDeleteEntry()
@@ -60,11 +64,16 @@ export function AiProviderCard() {
     setPrimary(row?.is_default ?? false)
     setAllowDataUpload(row?.allow_data_upload ?? false)
     setAllowPrivateIP(row?.allow_private_ip ?? false)
+    setBaseURL(row?.base_url ?? "")
+    setApiKey("")
+    setModel(row?.model ?? "")
     setFormKey((k) => k + 1)
   }
 
   function applyPreset(preset: (typeof PRESETS)[number]) {
     show((prev) => ({ ...prev, ...preset }))
+    setBaseURL(preset.base_url)
+    setModel(preset.model)
     setFormKey((k) => k + 1)
   }
 
@@ -157,13 +166,11 @@ export function AiProviderCard() {
                 <Input required name="name" defaultValue={editor.name} />
               </Field>
               <Field label="服务地址">
-                <Input required name="base_url" type="url" defaultValue={editor.base_url} />
+                <Input required name="base_url" type="url" value={baseURL} onChange={(e) => setBaseURL(e.target.value)} placeholder="https://api.example.com/v1" />
               </Field>
-              <Field label="模型">
-                <Input required name="model" defaultValue={editor.model} />
-              </Field>
+              <AiModelField key={formKey} providerId={editor.id} baseUrl={baseURL} apiKey={apiKey} allowPrivateIP={allowPrivateIP} value={model} onChange={setModel} resetKey={formKey} />
               <Field label={editor.id ? "密钥（留空保留）" : "密钥"}>
-                <Input name="api_key" type="password" autoComplete="new-password" />
+                <Input name="api_key" type="password" autoComplete="new-password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
               </Field>
               <CleanRow title="默认服务商">
                 <Switch aria-label="默认服务商" checked={primary} onCheckedChange={setPrimary} />

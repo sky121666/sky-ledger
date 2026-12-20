@@ -44,6 +44,57 @@ func TestAITransport(t *testing.T) {
 	eq(t, r["draft"].(object)["amount_cents"], 2560)
 }
 
+func TestAIProviderModelDiscovery(t *testing.T) {
+	f := setup(t)
+	key := "sk-discovery-1234"
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		eq(t, r.Method, http.MethodGet)
+		eq(t, r.URL.Path, "/v1/models")
+		eq(t, r.Header.Get("Authorization"), "Bearer "+key)
+		body := `{"data":[{"id":"group/group","display_name":"文本组"},{"id":"group/group","name":"重复"},{"id":"","name":"空"},{"id":"qwen"}]}`
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	r := f.request("POST", "/ai/providers/discover", object{"base_url": "https://example.invalid/v1", "api_key": key}, 200, "")
+	models := r["models"].([]any)
+	eq(t, len(models), 2)
+	eq(t, models[0].(object)["id"], "group/group")
+	eq(t, models[0].(object)["name"], "文本组")
+	if strings.Contains(JSON(r), key) {
+		t.Fatal("model discovery exposed API key")
+	}
+}
+
+func TestAIProviderModelDiscoveryReusesStoredKey(t *testing.T) {
+	f := setup(t)
+	key := "sk-stored-discovery-1234"
+	f.create("/ai/providers", object{"name": "stored", "api_key": key, "model": "old", "base_url": "https://example.invalid/v1", "allow_private_ip": false})
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		eq(t, r.Header.Get("Authorization"), "Bearer "+key)
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"data":[{"id":"new-model"}]}`))}, nil
+	})
+	r := f.request("POST", "/ai/providers/discover", object{"provider_id": 1, "base_url": "https://example.invalid/v1", "allow_private_ip": false}, 200, "")
+	eq(t, r["models"].([]any)[0].(object)["id"], "new-model")
+}
+
+func TestAIProviderModelDiscoveryBlocksPrivateURL(t *testing.T) {
+	f := setup(t)
+	called := false
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(*http.Request) (*http.Response, error) {
+		called = true
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"data":[]}`))}, nil
+	})
+	f.request("POST", "/ai/providers/discover", object{"base_url": "http://127.0.0.1:3425/v1", "allow_private_ip": false}, 400, "")
+	if called {
+		t.Fatal("model discovery reached a private URL without opt-in")
+	}
+}
+
 func TestAIQuickEntryRequiresExplicitDefaultProvider(t *testing.T) {
 	f := setup(t)
 	f.create("/ai/providers", object{"name": "configured-but-not-default", "model": "demo", "base_url": "https://example.invalid/v1"})

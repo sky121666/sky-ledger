@@ -180,6 +180,7 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 - `GET /api/v1/ai/providers` -> `{ "items": AIProvider[] }`（绝不回传明文 `api_key`，仅返回 `has_api_key: bool`、`api_key_preview: "sk-***1234"`，以及 `allow_data_upload`、`allow_private_ip`）
 - `POST /api/v1/ai/providers` -> `{ name, base_url, model, api_key, is_default, allow_data_upload, allow_private_ip }`。新服务商默认不发送账单内容，也不允许访问本机或内网地址。
 - `PUT /api/v1/ai/providers/:id`（`api_key` 为空字符串表示保留原密钥）
+- `POST /api/v1/ai/providers/discover` -> `{ base_url, api_key?, provider_id?, allow_private_ip? }`，从兼容服务商的 `GET {base_url}/models` 获取 `{ "models": [{ "id": string, "name"?: string }] }`。编辑已有服务商时，`api_key` 留空会复用已保存密钥，地址改变时不会复用旧密钥。
 - `DELETE /api/v1/ai/providers/:id`
 - `POST /api/v1/ai/providers/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`
 - `POST /api/v1/ai/quick-entry` -> `{ "text": string, "image_base64"?: string, "mime_type"?: string }`

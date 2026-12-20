@@ -22,6 +22,18 @@ export function useDeleteEntry() {
   }
 }
 export const providers = "ai/providers"
+export interface ModelOption {
+  id: string
+  name?: string
+}
+export function discoverModels(input: {
+  provider_id?: number
+  base_url: string
+  api_key?: string
+  allow_private_ip: boolean
+}): Promise<{ models: ModelOption[] }> {
+  return api(providers + "/discover", "POST", input)
+}
 export function testProvider(id: number): Promise<{ ok: boolean; latency_ms: number; message: string }> {
   return api(providers + "/" + id + "/test", "POST", {})
 }
