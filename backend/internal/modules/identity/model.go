@@ -16,14 +16,16 @@ type Profile struct {
 }
 
 type Preferences struct {
-	Theme        string   `json:"theme"`
-	ColorMode    string   `json:"color_mode"`
-	Accent       string   `json:"accent"`
-	BrandMode    string   `json:"brand_mode"`
-	BrandTitle   string   `json:"brand_title"`
-	NavMode      string   `json:"nav_mode"`
-	HideAmounts  *bool    `json:"hide_amounts"`
-	BentoWidgets []string `json:"bento_widgets"`
+	Theme              string   `json:"theme"`
+	ColorMode          string   `json:"color_mode"`
+	Accent             string   `json:"accent"`
+	BrandMode          string   `json:"brand_mode"`
+	BrandTitle         string   `json:"brand_title"`
+	NavMode            string   `json:"nav_mode"`
+	HideAmounts        *bool    `json:"hide_amounts"`
+	BentoWidgets       []string `json:"bento_widgets"`
+	InventoryCardStyle string   `json:"inventory_card_style"`
+	InventoryBgOpacity int      `json:"inventory_bg_opacity"`
 }
 
 type credentials struct {
@@ -36,10 +38,25 @@ type passwordChange struct {
 	NewPassword     string `json:"new_password"`
 }
 
-const defaults = `{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","nav_mode":"top","hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"]}`
+const defaults = `{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","nav_mode":"top","hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20}`
+
+func Normalize(p *Preferences) {
+	if p.InventoryCardStyle == "" {
+		p.InventoryCardStyle = "ambient"
+	}
+	if p.InventoryBgOpacity == 0 {
+		p.InventoryBgOpacity = 20
+	}
+}
 
 func Validate(p Preferences) error {
 	if !httpx.In(p.Theme, "zinc stone") || !httpx.In(p.ColorMode, "dark light system") || !httpx.In(p.Accent, "emerald indigo mono") || !httpx.In(p.BrandMode, "both icon text") || !httpx.In(p.NavMode, "top rail") || strings.TrimSpace(p.BrandTitle) == "" || utf8.RuneCountInString(p.BrandTitle) > 24 || p.HideAmounts == nil || p.BentoWidgets == nil {
+		return errs.Invalid()
+	}
+	if p.InventoryCardStyle != "" && !httpx.In(p.InventoryCardStyle, "ambient thumb cover") {
+		return errs.Invalid()
+	}
+	if p.InventoryBgOpacity != 0 && (p.InventoryBgOpacity < 8 || p.InventoryBgOpacity > 34) {
 		return errs.Invalid()
 	}
 	for _, v := range p.BentoWidgets {

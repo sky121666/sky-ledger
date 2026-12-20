@@ -1,19 +1,38 @@
 package ops
 
 import (
+	"encoding/base64"
+
 	"sky-ledger/internal/platform/httpx"
 
 	"github.com/gin-gonic/gin"
 )
 
 func export(c *httpx.C) (any, error) {
-	b := backup{format, 1, c.Stamp(), dataSet{}}
+	b := backup{Format: format, SchemaVersion: 1, ExportedAt: c.Stamp(), Data: dataSet{}}
 	for _, t := range tables {
 		rows, e := dump(c.Q, t)
 		if e != nil {
 			return nil, e
 		}
 		b.Data[t] = rows
+	}
+	imgRows, e := c.Q.Query("select item_id,mime_type,data,updated_at from inventory_images order by item_id")
+	if e != nil {
+		return nil, e
+	}
+	defer imgRows.Close()
+	for imgRows.Next() {
+		var itemID int64
+		var mime, updatedAt string
+		var raw []byte
+		if e = imgRows.Scan(&itemID, &mime, &raw, &updatedAt); e != nil {
+			return nil, e
+		}
+		b.Images = append(b.Images, backupImage{ItemID: itemID, MimeType: mime, Data: base64.StdEncoding.EncodeToString(raw), UpdatedAt: updatedAt})
+	}
+	if e = imgRows.Err(); e != nil {
+		return nil, e
 	}
 	c.Header("Content-Disposition", "attachment; filename=sky-ledger.json")
 	return b, nil

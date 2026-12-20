@@ -3,6 +3,7 @@ export type ColorMode = "light" | "dark" | "system"
 export type AccentName = "emerald" | "indigo" | "mono"
 export type BrandMode = "both" | "icon" | "text"
 export type NavMode = "top" | "rail"
+export type InventoryCardStyle = "ambient" | "thumb" | "cover"
 export type WidgetId =
   | "monthly_flow"
   | "budget"
@@ -22,6 +23,8 @@ export interface Preferences {
   nav_mode: NavMode
   hide_amounts: boolean
   bento_widgets: WidgetId[]
+  inventory_card_style: InventoryCardStyle
+  inventory_bg_opacity: number
 }
 
 export interface UserProfile {

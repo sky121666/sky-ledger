@@ -28,8 +28,9 @@ type recent struct {
 	OccurredOn   string `json:"occurred_on"`
 	Remark       string `json:"remark"`
 	CategoryName string `json:"category_name"`
-	CategoryIcon string `json:"category_icon"`
-	AccountName  string `json:"account_name"`
+	CategoryIcon  string `json:"category_icon"`
+	AccountName   string `json:"account_name"`
+	ToAccountName string `json:"to_account_name"`
 }
 
 type preview struct {

@@ -8,7 +8,7 @@ import (
 )
 
 func recentRows(q db.Query, v string) ([]recent, error) {
-	return db.Select[recent](q, `select t.id,t.type,t.amount_cents,t.occurred_on,t.remark,coalesce(k.name,'') category_name,coalesce(k.icon,'') category_icon,a.name account_name from transactions t join accounts a on a.id=t.account_id left join categories k on k.id=t.category_id where t.occurred_on between ? and ? order by t.occurred_on desc,t.id desc limit 5`, v, v+"-99")
+	return db.Select[recent](q, `select t.id,t.type,t.amount_cents,t.occurred_on,t.remark,coalesce(k.name,'') category_name,coalesce(k.icon,'') category_icon,a.name account_name,coalesce(ta.name,'') to_account_name from transactions t join accounts a on a.id=t.account_id left join accounts ta on ta.id=t.to_account_id left join categories k on k.id=t.category_id where t.occurred_on between ? and ? order by t.occurred_on desc,t.id desc limit 5`, v, v+"-99")
 }
 
 func previews(q db.Query) ([]preview, error) {

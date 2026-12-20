@@ -31,6 +31,9 @@ export function invalidateDomainQueries(hint?: string) {
   const keyStarts = (k: unknown, prefixes: string[]) =>
     typeof k === "string" && prefixes.some((p) => k === p || k.startsWith(p))
 
+  if (clean.startsWith("auth/profile")) {
+    return client.invalidateQueries({ queryKey: ["status"] })
+  }
   if (clean.startsWith("auth/")) {
     return client.invalidateQueries({ queryKey: ["preferences"] })
   }

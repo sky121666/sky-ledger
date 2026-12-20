@@ -1,13 +1,16 @@
 import { useApp } from "@/core"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Input, SegmentedControl, Switch } from "@/components/ui"
-import { WidgetLayoutList } from "@/features/workspace"
+import { InventoryStyleCard } from "./InventoryStyleCard"
 
-const groups = [
-  ["brand_mode", "品牌展示", { both: "图文", icon: "仅图", text: "仅字" }],
+const THEME_GROUPS = [
   ["theme", "背景色调", { stone: "暖灰", zinc: "冷灰" }],
   ["color_mode", "明暗模式", { light: "浅色", dark: "深色", system: "系统" }],
   ["accent", "主题主色", { emerald: "翡翠", indigo: "靛蓝", mono: "单色" }],
+] as const
+
+const BRAND_GROUPS = [
+  ["brand_mode", "品牌展示", { both: "图文", icon: "仅图", text: "仅字" }],
   ["nav_mode", "导航布局", { top: "顶部", rail: "侧栏" }],
 ] as const
 
@@ -15,7 +18,24 @@ export function AppearanceBentoCard() {
   const { prefs, update } = useApp()
   return (
     <>
-      <BentoCard span={7} title="外观与品牌">
+      <BentoCard title="视觉主题">
+        <div className="flex flex-col">
+          {THEME_GROUPS.map(([key, label, items]) => (
+            <CleanRow key={key} title={label}>
+              <SegmentedControl<string> value={prefs[key]} items={items} onChange={(v) => update({ [key]: v })} />
+            </CleanRow>
+          ))}
+          <CleanRow title="隐藏金额" sub="隐藏首页、明细与小组件中的敏感数字">
+            <Switch
+              aria-label="隐藏金额"
+              checked={prefs.hide_amounts}
+              onCheckedChange={(hide_amounts) => update({ hide_amounts })}
+            />
+          </CleanRow>
+        </div>
+      </BentoCard>
+
+      <BentoCard title="品牌与导航">
         <div className="flex flex-col">
           <CleanRow title="品牌名称">
             <Input
@@ -34,23 +54,15 @@ export function AppearanceBentoCard() {
               }}
             />
           </CleanRow>
-          {groups.map(([key, label, items]) => (
+          {BRAND_GROUPS.map(([key, label, items]) => (
             <CleanRow key={key} title={label}>
               <SegmentedControl<string> value={prefs[key]} items={items} onChange={(v) => update({ [key]: v })} />
             </CleanRow>
           ))}
-          <CleanRow title="隐藏金额">
-            <Switch
-              aria-label="隐藏金额"
-              checked={prefs.hide_amounts}
-              onCheckedChange={(hide_amounts) => update({ hide_amounts })}
-            />
-          </CleanRow>
         </div>
       </BentoCard>
-      <BentoCard span={5} title="首页卡片">
-        <WidgetLayoutList />
-      </BentoCard>
+
+      <InventoryStyleCard />
     </>
   )
 }

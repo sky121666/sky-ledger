@@ -1,10 +1,13 @@
+import { useState, type CSSProperties } from "react"
 import { Clock } from "lucide-react"
 import { BentoCard, EntityIcon } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
-import { save } from "@/core"
+import { cn, save, useApp } from "@/core"
 import type { InventoryItem } from "@/types/api"
 import { items, markRestock, type EditorState } from "./api"
 import { BatchList, ExpiryBadge } from "./BatchList"
+import { resolveItemImageSrc } from "./imageUtils"
+import { InventoryLightbox } from "./InventoryLightbox"
 
 function resolveInventoryIcon(item: InventoryItem): string {
   if (item.is_medicine) return "pill"
@@ -13,63 +16,114 @@ function resolveInventoryIcon(item: InventoryItem): string {
 }
 
 export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (state: EditorState) => void }) {
+  const { prefs } = useApp()
+  const [zoomOpen, setZoomOpen] = useState(false)
+  const style = prefs.inventory_card_style || "ambient"
+  const bgOpacity = Math.min(34, Math.max(8, prefs.inventory_bg_opacity || 20)) / 100
+  const imgSrc = resolveItemImageSrc(item.image_url)
+  const hasPhoto = Boolean(imgSrc)
+  const showAmbient = hasPhoto && style === "ambient"
+  const showCover = hasPhoto && style === "cover"
+  const showThumb = hasPhoto && (style === "ambient" || style === "thumb")
   const showSnooze =
     item.urgency_status === "expired" ||
     item.urgency_status === "expiring_soon" ||
     item.needs_restock
+
   return (
-    <BentoCard
-      span={6}
-      className="flex flex-col"
-      title={
-        <span className="flex min-w-0 items-center gap-2.5">
-          <EntityIcon name={resolveInventoryIcon(item)} size="md" />
-          <span className="min-w-0">
-            <span className="block truncate font-semibold text-[var(--ink)]">{item.name}</span>
-            {item.category && (
-              <span className="block truncate text-[11.5px] font-normal text-[var(--muted)]">{item.category}</span>
+    <>
+      <BentoCard span={6} className="relative flex flex-col overflow-hidden">
+        {showAmbient && (
+          <div className="inv-ambient-wrap" aria-hidden="true">
+            <img
+              src={imgSrc}
+              alt=""
+              loading="lazy"
+              className="inv-ambient-img"
+              style={{ "--inv-bg-opacity": String(bgOpacity) } as CSSProperties}
+            />
+          </div>
+        )}
+
+        {showCover && (
+          <button
+            type="button"
+            onClick={() => setZoomOpen(true)}
+            aria-label={`查看${item.name}大图`}
+            className="relative z-[1] -mx-5 -mt-5 mb-4 h-[108px] cursor-zoom-in overflow-hidden border-b border-[var(--edge)] bg-[var(--slot)] p-0 max-md:-mx-4 max-md:-mt-4 max-md:mb-3.5"
+          >
+            <img src={imgSrc} alt={item.name} loading="lazy" className="inv-cover-img h-full w-full object-cover object-center transition-transform duration-300 hover:scale-[1.03]" />
+          </button>
+        )}
+
+        <div className="relative z-[1] flex flex-1 flex-col">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <span className="flex min-w-0 items-center gap-2.5">
+              {showThumb ? (
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  aria-label={`查看${item.name}大图`}
+                  className={cn(
+                    "shrink-0 cursor-zoom-in overflow-hidden border border-[var(--edge-strong)] bg-[var(--slot)] p-0 shadow-[0_2px_6px_rgba(0,0,0,0.06)] transition-transform duration-150 hover:scale-105",
+                    style === "thumb" ? "h-12 w-12 rounded-[13px]" : "h-[42px] w-[42px] rounded-[12px]",
+                  )}
+                >
+                  <img src={imgSrc} alt={item.name} loading="lazy" className="inv-thumb-img h-full w-full object-cover" />
+                </button>
+              ) : (
+                <EntityIcon name={resolveInventoryIcon(item)} size="md" />
+              )}
+              <span className="min-w-0">
+                <span className="block truncate text-[14.5px] font-semibold text-[var(--ink)]">{item.name}</span>
+                {item.category && (
+                  <span className="block truncate text-[11.5px] font-normal text-[var(--muted)]">{item.category}</span>
+                )}
+              </span>
+            </span>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <Badge tone="neutral" className="font-semibold tabular-nums">
+                {item.total_quantity} {item.unit}
+              </Badge>
+              <Button size="sm" variant="ghost" onClick={() => open({ mode: "编辑物品", item })}>
+                编辑
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {item.is_medicine && <Badge>药箱</Badge>}
+            <ExpiryBadge status={item.urgency_status} />
+            {item.needs_restock && <Badge tone="accent">待买</Badge>}
+            {item.barcode && <Badge className="max-w-full truncate font-mono">{item.barcode}</Badge>}
+          </div>
+
+          {item.batches && item.batches.length > 0 && (
+            <div className="mt-3 rounded-2xl bg-[var(--slot)]/80 px-3 py-1.5">
+              <BatchList item={item} edit={(batch) => open({ mode: "编辑批次", batch })} />
+            </div>
+          )}
+
+          <div className="mt-auto flex flex-wrap gap-2 pt-4">
+            <Button variant="secondary" size="sm" onClick={() => open({ mode: "补货", item })}>
+              补货
+            </Button>
+            {showSnooze && (
+              <Button variant="soft" size="sm" onClick={() => save(items + "/" + item.id + "/snooze", { hours: 24 })}>
+                <Clock size={14} />
+                24h 稍后
+              </Button>
             )}
-          </span>
-        </span>
-      }
-      action={
-        <div className="flex items-center gap-1.5">
-          <Badge tone="neutral" className="font-semibold tabular-nums">
-            {item.total_quantity} {item.unit}
-          </Badge>
-          <Button size="sm" variant="ghost" onClick={() => open({ mode: "编辑物品", item })}>
-            编辑
-          </Button>
+            {!item.needs_restock && (
+              <Button variant="ghost" size="sm" onClick={() => markRestock(item)}>
+                待买
+              </Button>
+            )}
+          </div>
         </div>
-      }
-    >
-      <div className="flex flex-wrap gap-1.5">
-        {item.is_medicine && <Badge>药箱</Badge>}
-        <ExpiryBadge status={item.urgency_status} />
-        {item.needs_restock && <Badge tone="accent">待买</Badge>}
-        {item.barcode && <Badge className="max-w-full truncate font-mono">{item.barcode}</Badge>}
-      </div>
-      {item.batches && item.batches.length > 0 && (
-        <div className="mt-3 rounded-2xl bg-[var(--slot)]/65 px-3 py-1.5">
-          <BatchList item={item} edit={(batch) => open({ mode: "编辑批次", batch })} />
-        </div>
-      )}
-      <div className="mt-auto flex flex-wrap gap-2 pt-4">
-        <Button variant="secondary" size="sm" onClick={() => open({ mode: "补货", item })}>
-          补货
-        </Button>
-        {showSnooze && (
-          <Button variant="soft" size="sm" onClick={() => save(items + "/" + item.id + "/snooze", { hours: 24 })}>
-            <Clock size={14} />
-            24h 稍后
-          </Button>
-        )}
-        {!item.needs_restock && (
-          <Button variant="ghost" size="sm" onClick={() => markRestock(item)}>
-            待买
-          </Button>
-        )}
-      </div>
-    </BentoCard>
+      </BentoCard>
+
+      {zoomOpen && hasPhoto && <InventoryLightbox item={item} onClose={() => setZoomOpen(false)} />}
+    </>
   )
 }

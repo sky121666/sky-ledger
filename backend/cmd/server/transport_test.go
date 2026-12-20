@@ -206,3 +206,83 @@ func TestUnifiedNetWorthIncludesOpenLendings(t *testing.T) {
 	eq(t, f.get("/accounts")["net_worth"].(object)["net_assets_cents"], expected)
 	eq(t, f.get("/widgets/bundle")["net_worth"].(object)["net_assets_cents"], expected)
 }
+
+func TestPreferencesInventoryStyleAndWidgetsTransfer(t *testing.T) {
+	f := setup(t)
+	p := f.get("/auth/preferences")
+	eq(t, p["inventory_card_style"], "ambient")
+	eq(t, p["inventory_bg_opacity"], 20)
+
+	p["inventory_card_style"] = "cover"
+	p["inventory_bg_opacity"] = 28
+	eq(t, f.request("PUT", "/auth/preferences", p, 200, "")["inventory_card_style"], "cover")
+
+	bad := f.get("/auth/preferences")
+	bad["inventory_card_style"] = "invalid"
+	f.request("PUT", "/auth/preferences", bad, 400, "")
+	bad["inventory_card_style"] = "ambient"
+	bad["inventory_bg_opacity"] = 99
+	f.request("PUT", "/auth/preferences", bad, 400, "")
+
+	a1 := f.create("/accounts", object{"name": "储蓄卡", "type": "bank", "initial_balance_cents": 50000})
+	a2 := f.create("/accounts", object{"name": "现金", "type": "cash", "initial_balance_cents": 0})
+	f.create("/transactions", object{"type": "transfer", "amount_cents": 1000, "account_id": a1["id"], "to_account_id": a2["id"], "occurred_on": "2026-12-20"})
+	recent := f.get("/widgets/bundle?month=2026-12")["recent_transactions"].([]any)
+	eq(t, recent[0].(object)["to_account_name"], "现金")
+}
+
+func TestInventoryImageLifecycleAndBackup(t *testing.T) {
+	f := setup(t)
+	item := f.create("/inventory/items", object{"name": "蒙脱石散", "unit": "盒", "is_medicine": true})
+	id := item["id"]
+	// 1x1 valid PNG
+	pngData := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	updated := f.request("PUT", "/inventory/items/"+JSON(id)+"/image", object{"image_base64": "data:image/png;base64," + pngData, "mime_type": "image/png"}, 200, "")
+	imgURL := Str(updated["image_url"])
+	if !strings.HasPrefix(imgURL, "/api/v1/inventory/items/") || !strings.Contains(imgURL, "?v=") {
+		t.Fatalf("unexpected image_url: %q", imgURL)
+	}
+
+	req := httptest.NewRequest("GET", imgURL, nil)
+	req.Header.Set("Authorization", "Bearer "+f.token)
+	w := httptest.NewRecorder()
+	f.r.ServeHTTP(w, req)
+	eq(t, w.Code, 200)
+	eq(t, w.Header().Get("Content-Type"), "image/png")
+	eq(t, w.Header().Get("X-Content-Type-Options"), "nosniff")
+	etag := w.Header().Get("ETag")
+	if etag == "" {
+		t.Fatal("missing ETag")
+	}
+
+	req304 := httptest.NewRequest("GET", imgURL, nil)
+	req304.Header.Set("Authorization", "Bearer "+f.token)
+	req304.Header.Set("If-None-Match", etag)
+	w304 := httptest.NewRecorder()
+	f.r.ServeHTTP(w304, req304)
+	eq(t, w304.Code, 304)
+
+	// Reject non-image SVG payload
+	svgB64 := "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjwvc3ZnPg=="
+	f.request("PUT", "/inventory/items/"+JSON(id)+"/image", object{"image_base64": svgB64}, 400, "")
+
+	// Reject oversized payload (> 256 KB raw)
+	big := strings.Repeat("AAAA", (260<<10)/3)
+	f.request("PUT", "/inventory/items/"+JSON(id)+"/image", object{"image_base64": big}, 400, "")
+
+	// Backup round-trip keeps image intact
+	snap := f.get("/backup/export")
+	f.request("POST", "/backup/clear-data", object{}, 200, "")
+	f.request("POST", "/backup/restore", snap, 200, "")
+	restored := f.get("/inventory")["items"].([]any)[0].(object)
+	eq(t, restored["image_url"], imgURL)
+
+	// Delete image clears image_url and serves 404
+	cleared := f.request("DELETE", "/inventory/items/"+JSON(id)+"/image", nil, 200, "")
+	eq(t, cleared["image_url"], "")
+	req404 := httptest.NewRequest("GET", imgURL, nil)
+	req404.Header.Set("Authorization", "Bearer "+f.token)
+	w404 := httptest.NewRecorder()
+	f.r.ServeHTTP(w404, req404)
+	eq(t, w404.Code, 404)
+}

@@ -88,7 +88,8 @@ func migrate(tx *sql.Tx) error {
 			return e
 		}
 	}
-	_, e := tx.Exec(`CREATE INDEX IF NOT EXISTS plan_due ON plans(status,next_due_date);
+	_, e := tx.Exec(`CREATE TABLE IF NOT EXISTS inventory_images(item_id INTEGER PRIMARY KEY REFERENCES inventory_items(id) ON DELETE CASCADE,mime_type TEXT NOT NULL,sha256 TEXT NOT NULL,data BLOB NOT NULL,updated_at TEXT NOT NULL) STRICT;
+ CREATE INDEX IF NOT EXISTS plan_due ON plans(status,next_due_date);
  CREATE INDEX IF NOT EXISTS active_batch ON batches(item_id,expires_on) WHERE quantity>0 AND expires_on<>'';
  CREATE INDEX IF NOT EXISTS restock ON inventory_items(snoozed_until) WHERE needs_restock=1;
  CREATE INDEX IF NOT EXISTS account_preview ON accounts(is_archived,sort_order,id);

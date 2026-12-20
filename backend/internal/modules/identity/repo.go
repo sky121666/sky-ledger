@@ -49,5 +49,10 @@ func preferences(c *httpx.C) (any, error) {
 	if e := c.Q.QueryRow("select body from preferences").Scan(&raw); e != nil {
 		return nil, e
 	}
-	return json.RawMessage(raw), nil
+	var p Preferences
+	if e := json.Unmarshal([]byte(raw), &p); e != nil {
+		return nil, e
+	}
+	Normalize(&p)
+	return p, nil
 }

@@ -77,13 +77,13 @@ export function AiProviderCard() {
 
   return (
     <>
-      <BentoCard span={5} title="内置引擎">
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-3 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/65 p-4">
+      <BentoCard title="内置引擎">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
               <Sparkles size={18} />
             </span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-[14px] font-semibold text-[var(--ink)]">本地中文解析</span>
                 <Badge tone="accent">已就绪</Badge>
@@ -91,13 +91,10 @@ export function AiProviderCard() {
               <div className="mt-0.5 text-[12px] text-[var(--muted)]">金额 · 日期 · 收支分类</div>
             </div>
           </div>
-          <CleanRow title="外部失败兜底">
-            <Badge tone="neutral">自动回退</Badge>
-          </CleanRow>
+          <Badge tone="neutral">外部失败自动回退</Badge>
         </div>
       </BentoCard>
       <BentoCard
-        span={7}
         title="外部模型"
         action={
           <Button variant="primary" size="sm" onClick={() => open()}>

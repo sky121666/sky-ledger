@@ -14,12 +14,20 @@ var tables = strings.Fields("preferences accounts categories tags transactions r
 
 const format = "sky-ledger-v2"
 
+type backupImage struct {
+	ItemID    int64  `json:"item_id"`
+	MimeType  string `json:"mime_type"`
+	Data      string `json:"data"`
+	UpdatedAt string `json:"updated_at"`
+}
+
 type dataSet map[string][]httpx.Patch
 type backup struct {
-	Format        string  `json:"format"`
-	SchemaVersion int64   `json:"schema_version"`
-	ExportedAt    string  `json:"exported_at"`
-	Data          dataSet `json:"data"`
+	Format        string        `json:"format"`
+	SchemaVersion int64         `json:"schema_version"`
+	ExportedAt    string        `json:"exported_at"`
+	Data          dataSet       `json:"data"`
+	Images        []backupImage `json:"images,omitempty"`
 }
 
 type secret struct {

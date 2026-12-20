@@ -3,6 +3,7 @@ package ops
 import (
 	"strings"
 
+	"sky-ledger/internal/modules/inventory"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 )
@@ -13,6 +14,9 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 	}
 	keys, e := db.Select[secret](q, "select id,base_url,api_key from providers")
 	if e != nil {
+		return nil, e
+	}
+	if _, e = q.Exec("delete from inventory_images"); e != nil {
 		return nil, e
 	}
 	for i := len(tables) - 1; i >= 0; i-- {
@@ -40,6 +44,15 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 			}
 		}
 		counts[t] = len(rows)
+	}
+	for _, img := range b.Images {
+		data, mime, sum, err := inventory.DecodeImage(img.Data)
+		if err != nil {
+			return nil, err
+		}
+		if _, e = q.Exec("insert into inventory_images(item_id,mime_type,sha256,data,updated_at) values(?,?,?,?,?)", img.ItemID, mime, sum, data, img.UpdatedAt); e != nil {
+			return nil, e
+		}
 	}
 	for _, p := range keys {
 		if _, e = q.Exec("update providers set api_key=? where id=? and base_url=?", p.APIKey, p.ID, p.BaseURL); e != nil {

@@ -137,7 +137,7 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
         const isTransfer = t.type === "transfer"
         const isIncome = t.type === "income"
         const displayAmount = isTransfer ? t.amount_cents : isIncome ? t.amount_cents : -(t.amount_cents ?? 0)
-        const title = t.remark || t.category_name || (isTransfer ? `${t.account_name} → ${t.to_account_name}` : "未命名")
+        const title = t.remark || t.category_name || (isTransfer ? `${t.account_name} → ${t.to_account_name || "转入账户"}` : "未命名")
         const sub = [t.occurred_on, t.account_name].filter(Boolean).join(" · ")
         return (
           <CleanRow

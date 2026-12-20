@@ -37,6 +37,9 @@ func Register(a httpx.API) {
 		return item(c, id)
 	})
 	a.DeleteRow(path, "inventory_items")
+	a.Route("GET", path+"/:id/image", serveImage)
+	a.WithLimit(512<<10).Route("PUT", path+"/:id/image", putImage)
+	a.Route("DELETE", path+"/:id/image", deleteImage)
 	a.Route("POST", path+"/:id/restock", func(c *httpx.C) (any, error) {
 		b, e := httpx.Bind[httpx.Patch](c)
 		if e != nil {

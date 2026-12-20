@@ -20,3 +20,9 @@ export function useInventory(tab: keyof typeof tabs, q: string) {
 export function markRestock({ id, name, category, barcode, unit, is_medicine, note }: InventoryItem) {
   return save(items + "/" + id, { name, category, barcode, unit, is_medicine, note, needs_restock: true }, "PUT")
 }
+export function uploadItemImage(id: number, payload: { image_base64: string; mime_type: string }) {
+  return api(`${items}/${id}/image`, "PUT", payload) as Promise<InventoryItem>
+}
+export function deleteItemImage(id: number) {
+  return api(`${items}/${id}/image`, "DELETE") as Promise<InventoryItem>
+}

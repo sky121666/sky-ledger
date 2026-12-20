@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from "react"
 import { Button, DatePicker, Field, Input, ResponsiveModal, Switch, useConfirm } from "@/components/ui"
-import { save } from "@/core"
-import { items, batches, type EditorState } from "./api"
+import { run, save } from "@/core"
+import { api } from "@/platform/bridge"
+import type { InventoryItem } from "@/types/api"
+import { batches, deleteItemImage, items, uploadItemImage, type EditorState } from "./api"
+import { InventoryImagePicker } from "./InventoryImagePicker"
+import type { CompressedImage } from "./imageUtils"
 
 export function InventoryModals({ editor, close }: { editor: EditorState; close: () => void }) {
   const { mode } = editor
@@ -11,6 +15,8 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
   const [restock, setRestock] = useState(item?.needs_restock ?? false)
   const [opened, setOpened] = useState(batch?.opened_on ?? "")
   const [expires, setExpires] = useState(batch?.expires_on ?? "")
+  const [pendingImage, setPendingImage] = useState<CompressedImage | null>(null)
+  const [removeImage, setRemoveImage] = useState(false)
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const ask = useConfirm()
@@ -51,7 +57,23 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
             initial_batch: !item && quantity ? lot : undefined,
           }
     setBusy(true)
-    if (!(await save(target, body, batch ? "PATCH" : item ? "PUT" : "POST", close))) setBusy(false)
+    if (mode === "补货" || batch) {
+      if (!(await save(target, body, batch ? "PATCH" : "POST", close))) setBusy(false)
+      return
+    }
+    const ok = await run(
+      async () => {
+        const saved = (await api(target, item ? "PUT" : "POST", body)) as InventoryItem
+        if (pendingImage) {
+          await uploadItemImage(saved.id, { image_base64: pendingImage.image_base64, mime_type: pendingImage.mime_type })
+        } else if (item && removeImage && item.image_url) {
+          await deleteItemImage(saved.id)
+        }
+      },
+      close,
+      "inventory",
+    )
+    if (!ok) setBusy(false)
   }
 
   async function remove() {
@@ -67,6 +89,21 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
       <form className="grid grid-cols-2 gap-3" onSubmit={submit}>
         {(mode === "新增物品" || item) && (
           <>
+            <InventoryImagePicker
+              existingUrl={item?.image_url}
+              pending={pendingImage}
+              removed={removeImage}
+              disabled={busy}
+              onSelect={(img) => {
+                setPendingImage(img)
+                setRemoveImage(false)
+              }}
+              onRemove={() => {
+                setPendingImage(null)
+                setRemoveImage(true)
+              }}
+              onError={setError}
+            />
             <Field label="物品名称">
               <Input name="name" required defaultValue={item?.name} placeholder="如：布洛芬缓释胶囊" />
             </Field>

@@ -16,6 +16,7 @@ type Item struct {
 	NeedsRestock   bool    `json:"needs_restock"`
 	SnoozedUntil   string  `json:"snoozed_until"`
 	Note           string  `json:"note"`
+	ImageURL       string  `json:"image_url"`
 	TotalQuantity  float64 `json:"total_quantity"`
 	EarliestExpiry string  `json:"earliest_expiry"`
 	UrgencyStatus  string  `json:"urgency_status"`

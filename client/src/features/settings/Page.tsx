@@ -1,35 +1,126 @@
 import { useState } from "react"
-import { BentoGrid, PageTopBar, ScrollFadeRow } from "@/components/bento"
-import { SegmentedControl } from "@/components/ui"
+import { Database, LayoutGrid, Palette, ShieldCheck, Sparkles, Tags } from "lucide-react"
+import { BentoCard, PageTopBar, ScrollFadeRow } from "@/components/bento"
+import { cn } from "@/lib/utils"
+import { WidgetLayoutList } from "@/features/workspace"
+import { AccountSecurityCard } from "./AccountSecurityCard"
+import { AiProviderCard } from "./AiProviderCard"
 import { AppearanceBentoCard } from "./AppearanceBentoCard"
 import { CatalogIconManager } from "./CatalogIconManager"
-import { AiProviderCard } from "./AiProviderCard"
-import { BackupSecurityCard } from "./BackupSecurityCard"
+import { DataBackupCard } from "./DataBackupCard"
 
-type SettingsTab = "appearance" | "catalog" | "ai" | "data"
+type SettingsTab = "appearance" | "home" | "catalog" | "ai" | "data" | "account"
 
-const TAB_ITEMS: Record<SettingsTab, string> = {
-  appearance: "外观与首页",
-  catalog: "分类与标签",
-  ai: "AI 快记",
-  data: "数据与安全",
-}
+const NAV_GROUPS: Array<{
+  title: string
+  items: Array<{ id: SettingsTab; label: string; Icon: typeof Palette }>
+}> = [
+  {
+    title: "体验与外观",
+    items: [
+      { id: "appearance", label: "外观与显示", Icon: Palette },
+      { id: "home", label: "首页布局", Icon: LayoutGrid },
+    ],
+  },
+  {
+    title: "记账与智能",
+    items: [
+      { id: "catalog", label: "分类与标签", Icon: Tags },
+      { id: "ai", label: "AI 快记", Icon: Sparkles },
+    ],
+  },
+  {
+    title: "数据与账号",
+    items: [
+      { id: "data", label: "数据与备份", Icon: Database },
+      { id: "account", label: "账号与安全", Icon: ShieldCheck },
+    ],
+  },
+]
+
+const ALL_ITEMS = NAV_GROUPS.flatMap((g) => g.items)
 
 export function Settings() {
   const [tab, setTab] = useState<SettingsTab>("appearance")
   return (
     <>
-      <PageTopBar title="设置">
+      <PageTopBar title="设置" />
+
+      <div className="mb-4 md:hidden">
         <ScrollFadeRow>
-          <SegmentedControl value={tab} items={TAB_ITEMS} onChange={setTab} />
+          <div role="tablist" aria-label="设置分组" className="inline-flex items-center gap-1.5 pb-1">
+            {ALL_ITEMS.map(({ id, label, Icon }) => {
+              const active = tab === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setTab(id)}
+                  className={cn(
+                    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors",
+                    active
+                      ? "border-[var(--ink)]/15 bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-key)]"
+                      : "border-[var(--edge)] bg-[var(--slot)]/75 text-[var(--muted)]",
+                  )}
+                >
+                  <Icon size={14} />
+                  <span>{label}</span>
+                </button>
+              )
+            })}
+          </div>
         </ScrollFadeRow>
-      </PageTopBar>
-      <BentoGrid>
-        {tab === "appearance" && <AppearanceBentoCard />}
-        {tab === "catalog" && <CatalogIconManager />}
-        {tab === "ai" && <AiProviderCard />}
-        {tab === "data" && <BackupSecurityCard />}
-      </BentoGrid>
+      </div>
+
+      <div className="flex items-start gap-6 max-md:block">
+        <aside
+          aria-label="设置导航"
+          className="sticky top-[84px] flex w-[212px] shrink-0 flex-col gap-5 max-md:hidden"
+        >
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="flex flex-col gap-1">
+              <div className="px-3 pb-1 text-[11.5px] font-semibold tracking-[0.02em] text-[var(--muted)]">
+                {group.title}
+              </div>
+              {group.items.map(({ id, label, Icon }) => {
+                const active = tab === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setTab(id)}
+                    className={cn(
+                      "flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-transparent px-3 text-left text-[13.5px] font-medium transition-colors",
+                      active
+                        ? "border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-key)]"
+                        : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
+                    )}
+                  >
+                    <Icon size={16} className={active ? "text-[var(--accent-ink)]" : "text-[var(--muted)]"} />
+                    <span>{label}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ))}
+        </aside>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-4">
+          {tab === "appearance" && <AppearanceBentoCard />}
+          {tab === "home" && (
+            <BentoCard title="首页卡片">
+              <WidgetLayoutList />
+            </BentoCard>
+          )}
+          {tab === "catalog" && <CatalogIconManager />}
+          {tab === "ai" && <AiProviderCard />}
+          {tab === "data" && <DataBackupCard />}
+          {tab === "account" && <AccountSecurityCard />}
+        </div>
+      </div>
     </>
   )
 }

@@ -15,6 +15,8 @@ export const defaultPreferences: Preferences = {
   nav_mode: "top",
   hide_amounts: false,
   bento_widgets: ["monthly_flow", "budget", "spending", "recent", "net_worth", "accounts"],
+  inventory_card_style: "ambient",
+  inventory_bg_opacity: 20,
 }
 
 export const txTypeLabels = {

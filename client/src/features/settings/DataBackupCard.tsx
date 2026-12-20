@@ -1,17 +1,13 @@
-import { useRef, useState, type FormEvent } from "react"
-import { run, save } from "@/core"
+import { useRef, useState } from "react"
+import { run } from "@/core"
 import { BentoCard, CleanRow } from "@/components/bento"
-import { Button, Field, Input, Switch, useConfirm } from "@/components/ui"
-import { Connection } from "@/features/identity"
-import { api, download, mobile, unlock } from "@/platform/bridge"
-import { logout } from "./api"
+import { Button, useConfirm } from "@/components/ui"
+import { api, download } from "@/platform/bridge"
 
-export function BackupSecurityCard() {
+export function DataBackupCard() {
   const picker = useRef<HTMLInputElement>(null)
   const ask = useConfirm()
-  const [bio, setBio] = useState(localStorage.bio === "on")
   const [busy, setBusy] = useState<"export" | "restore" | "demo" | "reset">()
-  const [saving, setSaving] = useState(false)
 
   function exportBackup() {
     setBusy("export")
@@ -25,7 +21,7 @@ export function BackupSecurityCard() {
       if (data?.format !== "sky-ledger-v2" || data.schema_version !== 1) throw Error("无效的备份格式或版本")
       const ok = await ask({
         title: "恢复备份？",
-        description: "将原子替换全部账务数据，此操作不可撤销。",
+        description: "将原子替换全部账务数据与物品图片，此操作不可撤销。",
         confirmLabel: "替换并恢复",
         destructive: true,
       })
@@ -64,31 +60,16 @@ export function BackupSecurityCard() {
     setBusy(undefined)
   }
 
-  function toggleBio(next: boolean) {
-    return run(async () => {
-      if (!(await unlock())) throw Error("验证失败")
-      localStorage.bio = next ? "on" : "off"
-      setBio(next)
-    })
-  }
-
-  function password(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    if (saving) return
-    setSaving(true)
-    const form = e.currentTarget
-    void save("auth/password", Object.fromEntries(new FormData(form)), "POST", () => form.reset())
-      .finally(() => setSaving(false))
-  }
-
   return (
     <>
-      <BentoCard span={6} title="数据与演示">
+      <BentoCard title="备份与恢复">
         <div className="flex flex-col">
-          <CleanRow title="全量备份" sub="导出或恢复 JSON 全量备份">
-            <Button size="sm" loading={busy === "export"} disabled={!!busy} onClick={exportBackup}>
-              导出
+          <CleanRow title="全量备份" sub="导出 JSON 文件，包含账务、设置与物品图片">
+            <Button size="sm" variant="primary" loading={busy === "export"} disabled={!!busy} onClick={exportBackup}>
+              导出备份
             </Button>
+          </CleanRow>
+          <CleanRow title="从备份恢复" sub="兼容旧版备份文件，恢复时原子替换当前账本">
             <input
               type="file"
               className="sr-only"
@@ -103,44 +84,25 @@ export function BackupSecurityCard() {
               }}
             />
             <Button size="sm" variant="soft" loading={busy === "restore"} disabled={!!busy} onClick={() => picker.current?.click()}>
-              恢复
+              选择文件恢复
             </Button>
           </CleanRow>
-          <CleanRow title="演示数据" sub="生成近 12 个月完整示例账务">
-            <Button size="sm" variant="primary" loading={busy === "demo"} disabled={!!busy} onClick={() => void fillDemo()}>
+        </div>
+      </BentoCard>
+
+      <BentoCard title="演示与重置">
+        <div className="flex flex-col">
+          <CleanRow title="演示数据" sub="覆盖当前账务并生成近 12 个月完整示例数据">
+            <Button size="sm" variant="secondary" loading={busy === "demo"} disabled={!!busy} onClick={() => void fillDemo()}>
               填充 1 年数据
             </Button>
           </CleanRow>
-          <CleanRow title="重置账本" sub="清空流水与预算，保留账号与分类">
+          <CleanRow title="清空账务" sub="不可撤销，保留账号、偏好与分类">
             <Button size="sm" variant="danger" loading={busy === "reset"} disabled={!!busy} onClick={() => void resetLedger()}>
               清空账务
             </Button>
           </CleanRow>
         </div>
-      </BentoCard>
-      <BentoCard span={6} title="账号与安全">
-        <Connection />
-        {mobile && (
-          <CleanRow title="生物识别">
-            <Switch checked={bio} aria-label="生物识别" onCheckedChange={toggleBio} />
-          </CleanRow>
-        )}
-        <form className="grid gap-3 pt-1" onSubmit={password}>
-          <Field label="当前密码">
-            <Input required name="current_password" type="password" autoComplete="current-password" />
-          </Field>
-          <Field label="新密码">
-            <Input required minLength={6} name="new_password" type="password" autoComplete="new-password" placeholder="至少 6 位" />
-          </Field>
-          <div className="flex items-center justify-between pt-2">
-            <Button variant="ghost" onClick={logout}>
-              退出登录
-            </Button>
-            <Button variant="primary" type="submit" loading={saving}>
-              修改密码
-            </Button>
-          </div>
-        </form>
       </BentoCard>
     </>
   )

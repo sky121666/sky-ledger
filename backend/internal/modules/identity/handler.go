@@ -60,6 +60,7 @@ func Register(a httpx.API, k auth.Key) {
 		if e != nil {
 			return nil, e
 		}
+		Normalize(&p)
 		if e = Validate(p); e != nil {
 			return nil, e
 		}

@@ -12,11 +12,11 @@ func load(c *httpx.C, id int64) ([]Item, error) {
 	where, batches := "", ""
 	var args []any
 	if id != 0 {
-		where = " where id=?"
+		where = " where i.id=?"
 		batches = " where item_id=?"
 		args = append(args, id)
 	}
-	rows, e := db.Select[Item](c.Q, "select * from inventory_items"+where+" order by id desc", args...)
+	rows, e := db.Select[Item](c.Q, "select i.*,case when img.sha256 is not null and img.sha256<>'' then '/api/v1/inventory/items/'||i.id||'/image?v='||substr(img.sha256,1,12) else '' end as image_url from inventory_items i left join inventory_images img on img.item_id=i.id"+where+" order by i.id desc", args...)
 	if e != nil {
 		return nil, e
 	}

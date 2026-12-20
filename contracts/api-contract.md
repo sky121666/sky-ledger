@@ -50,10 +50,12 @@ Response `200`: `{ "ok": true }`
   "brand_title": "sky账本",
   "nav_mode": "top",
   "hide_amounts": false,
-  "bento_widgets": ["monthly_flow", "budget", "spending", "recent", "net_worth", "accounts"]
+  "bento_widgets": ["monthly_flow", "budget", "spending", "recent", "net_worth", "accounts"],
+  "inventory_card_style": "ambient",
+  "inventory_bg_opacity": 20
 }
 ```
-枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`nav_mode` ∈ `top|rail`；`brand_title` 长度 1..24 字符。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`。
+枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`nav_mode` ∈ `top|rail`；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`。
 
 ## 2. Widgets Bundle (5 端首页 + 双端桌面小组件唯一快照)
 ### `GET /api/v1/widgets/bundle?month=YYYY-MM`
@@ -84,7 +86,7 @@ Response `200`: `{ "ok": true }`
     { "category_id": 1, "name": "居住", "icon": "home", "amount_cents": 408640, "percent": 58.1 }
   ],
   "recent_transactions": [
-    { "id": 1, "type": "expense", "amount_cents": 3600, "occurred_on": "2026-12-19", "remark": "小区停车费", "category_name": "交通", "category_icon": "car", "account_name": "现金" }
+    { "id": 1, "type": "expense", "amount_cents": 3600, "occurred_on": "2026-12-19", "remark": "小区停车费", "category_name": "交通", "category_icon": "car", "account_name": "现金", "to_account_name": "" }
   ],
   "net_worth": {
     "total_assets_cents": 6382580,
@@ -161,10 +163,13 @@ Response `200`: `{ "ok": true }`
 ## 9. Inventory (7 天临期边界 + 药箱 + 待买清单 + 条码)
 - 批次状态由服务端按业务日 `today` 实时计算：`status` ∈ `expired` (`expires_on < today`) | `expiring_soon` (`0 <= days <= 7`) | `future` (`days > 7`) | `no_expiry` (`expires_on == ""`)。
 - `GET /api/v1/inventory?tab=all|medicine|expiring|restock&q=` -> `{ "items": InventoryItem[], "counts": { "all", "medicine", "expiring", "expired", "restock" } }`
-- `InventoryItem`: `{ id, name, category, is_medicine, barcode, unit, needs_restock, snoozed_until, note, total_quantity, earliest_expiry, urgency_status, batches: InventoryBatch[] }`
+- `InventoryItem`: `{ id, name, category, is_medicine, barcode, unit, needs_restock, snoozed_until, note, image_url, total_quantity, earliest_expiry, urgency_status, batches: InventoryBatch[] }`
 - `InventoryBatch`: `{ id, item_id, quantity, unit, opened_on, expires_on, days_until_expiry, status, location, note }`
 - `POST /api/v1/inventory/items` -> `{ name, category, is_medicine, barcode?, unit?, needs_restock?, note?, initial_batch?: { quantity, opened_on?, expires_on?, location?, note? } }`
 - `PUT|DELETE /api/v1/inventory/items/:id`
+- `GET /api/v1/inventory/items/:id/image` -> 返回图片二进制流，携带 `ETag`、`Cache-Control: private, max-age=31536000, immutable`、`X-Content-Type-Options: nosniff`，匹配 `If-None-Match` 时返回 `304`。
+- `PUT /api/v1/inventory/items/:id/image` -> `{ "image_base64": string, "mime_type"?: string }`（解码后 `<= 256 KB`，服务端按魔数校验 `image/webp | image/jpeg | image/png`）-> `200 InventoryItem`
+- `DELETE /api/v1/inventory/items/:id/image` -> `200 InventoryItem`
 - `POST /api/v1/inventory/items/:id/restock` -> `{ quantity, unit?, opened_on?, expires_on?, location?, note? }`（同一事务新增批次 + 将 `needs_restock = false`！）
 - `PATCH /api/v1/inventory/batches/:id` -> `{ quantity?, opened_on?, expires_on?, location?, note? }`（支持数量步进，归零可选自动标记待买）
 - `DELETE /api/v1/inventory/batches/:id`
@@ -181,7 +186,7 @@ Response `200`: `{ "ok": true }`
   - 无外部 Provider 或外部请求失败时，自动降级至本地中文正则解析引擎（识别金额、收/支动词、昨天/前天/日期、餐饮/交通/购物等常见关键词），确保开箱即用且不报错丢输入！
 
 ## 11. Backup & Restore
-- `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "sky-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... } }`）
-- `POST /api/v1/backup/restore` -> 接收导出 JSON，校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码或明确按需处理），返回各表导入计数。
+- `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "sky-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... }, "images"?: [{ "item_id", "mime_type", "data", "updated_at" }] }`）
+- `POST /api/v1/backup/restore` -> 接收导出 JSON（兼容无 `images` 的旧备份），校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码或明确按需处理），返回各表导入计数。
 - `POST /api/v1/backup/seed-demo` -> 单事务重置业务账务表并填充过去 12 个月（截至今日）严格平账的演示数据（保留 `users`、`preferences` 与 `providers`），返回 `{ "ok": true, "months": 12, "transactions": int }`。
 - `POST /api/v1/backup/clear-data` -> 单事务清空业务账务表（保留 `users`、`preferences`、`providers` 与默认收支分类），返回 `{ "ok": true }`。

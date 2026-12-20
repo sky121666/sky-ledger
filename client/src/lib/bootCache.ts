@@ -10,7 +10,20 @@ const widgets = new Set([
 ])
 
 function preferences(value: Preferences): Preferences | undefined {
-  const { theme, accent, color_mode, brand_mode, brand_title, nav_mode, hide_amounts, bento_widgets } = value
+  const {
+    theme,
+    accent,
+    color_mode,
+    brand_mode,
+    brand_title,
+    nav_mode,
+    hide_amounts,
+    bento_widgets,
+    inventory_card_style,
+    inventory_bg_opacity,
+  } = value
+  const invStyle = inventory_card_style ?? "ambient"
+  const invOpacity = inventory_bg_opacity ?? 20
   if (
     !["stone", "zinc"].includes(theme) ||
     !["emerald", "indigo", "mono"].includes(accent) ||
@@ -19,9 +32,22 @@ function preferences(value: Preferences): Preferences | undefined {
     typeof brand_title !== "string" || !brand_title.trim() ||
     !["top", "rail"].includes(nav_mode) ||
     typeof hide_amounts !== "boolean" ||
-    !Array.isArray(bento_widgets) || !bento_widgets.every((id) => widgets.has(id))
+    !Array.isArray(bento_widgets) || !bento_widgets.every((id) => widgets.has(id)) ||
+    !["ambient", "thumb", "cover"].includes(invStyle) ||
+    typeof invOpacity !== "number" || !Number.isInteger(invOpacity) || invOpacity < 8 || invOpacity > 34
   ) return
-  return { theme, accent, color_mode, brand_mode, brand_title, nav_mode, hide_amounts, bento_widgets }
+  return {
+    theme,
+    accent,
+    color_mode,
+    brand_mode,
+    brand_title,
+    nav_mode,
+    hide_amounts,
+    bento_widgets,
+    inventory_card_style: invStyle,
+    inventory_bg_opacity: invOpacity,
+  }
 }
 
 function auth(value: AuthStatus): AuthStatus | undefined {

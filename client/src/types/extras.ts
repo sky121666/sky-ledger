@@ -100,6 +100,7 @@ export interface InventoryItem {
   needs_restock: boolean
   snoozed_until: string
   note: string
+  image_url?: string
   total_quantity: number
   earliest_expiry: string
   urgency_status: ExpiryStatus
