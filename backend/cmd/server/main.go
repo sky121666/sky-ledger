@@ -78,10 +78,11 @@ func setupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 	engine := notifications.NewEngine(d, cfg.Mode != "test")
 	loginLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookLim := auth.NewLimiter(5, 5*time.Minute)
+	webhookSuccessLim := auth.NewLimiter(60, time.Minute)
 	a := httpx.API{RouterGroup: r.Group("/api/v1"), DB: d}
 	key := auth.Key(cfg.Secret)
 	identity.Register(a, key, loginLim)
-	webhooks.RegisterPublic(a, webhookLim)
+	webhooks.RegisterPublic(a, webhookLim, webhookSuccessLim)
 	a.Check = key.Valid
 	for _, register := range []func(httpx.API){accounts.Register, ledger.Register, catalog.Register, inventory.Register, ai.Register, liabilities.Register, analytics.Register, budgets.Register, notifications.Register, webhooks.Register, ops.Register, widgets.Register} {
 		register(a)

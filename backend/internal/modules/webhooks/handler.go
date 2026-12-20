@@ -10,20 +10,26 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func RegisterPublic(a httpx.API, lim *auth.Limiter) {
+func RegisterPublic(a httpx.API, failureLim, successLim *auth.Limiter) {
 	a.Route("POST", "/webhooks/quick-record", func(c *httpx.C) (any, error) {
 		ip := c.ClientIP()
-		if wait, blocked := lim.Check(ip, c.Now); blocked {
+		if wait, blocked := failureLim.Check(ip, c.Now); blocked {
 			c.Header("Retry-After", strconv.Itoa(wait))
 			return nil, errs.TooManyRequests("尝试次数过多，请稍后再试")
 		}
 		plain := extractBearer(c)
 		tok, err := findActiveByPlain(c.Q, plain)
 		if err != nil {
-			lim.RecordFailure(ip, c.Now)
+			failureLim.RecordFailure(ip, c.Now)
 			return nil, err
 		}
-		lim.Reset(ip)
+		key := "token:" + strconv.FormatInt(tok.ID, 10)
+		if wait, blocked := successLim.Check(key, c.Now); blocked {
+			c.Header("Retry-After", strconv.Itoa(wait))
+			return nil, errs.TooManyRequests("Webhook Token 调用过于频繁，请稍后再试")
+		}
+		successLim.RecordFailure(key, c.Now)
+		failureLim.Reset(ip)
 		source, tx, err := handleQuickRecord(c, tok)
 		if err != nil {
 			return nil, err

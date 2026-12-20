@@ -77,7 +77,7 @@ export function CsvPreviewPanel({
         <div className="grid gap-2 border-t border-[var(--edge)] pt-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[12px] font-semibold text-[var(--ink)]">
-              发现 {conflicts.length} 笔疑似与手动记账撞车
+              发现 {conflicts.length} 笔疑似与已有账单撞车
             </span>
             <span className="text-[11px] text-[var(--muted)]">默认跳过，点击可保留</span>
           </div>

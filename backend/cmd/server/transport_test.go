@@ -20,7 +20,7 @@ func (t transport) RoundTrip(r *http.Request) (*http.Response, error) { return t
 func TestAITransport(t *testing.T) {
 	f := setup(t)
 	key := "sk-provider-1234"
-	r := f.create("/ai/providers", object{"name": "demo", "api_key": key, "model": "demo", "base_url": "https://example.invalid/v1"})
+	r := f.create("/ai/providers", object{"name": "demo", "api_key": key, "model": "demo", "base_url": "https://example.invalid/v1", "is_default": true})
 	if strings.Contains(JSON(r), key) {
 		t.Fatal("exposed key")
 	}
@@ -42,6 +42,23 @@ func TestAITransport(t *testing.T) {
 	r = f.request("POST", "/ai/quick-entry", body, 200, "")
 	eq(t, r["source"], "local")
 	eq(t, r["draft"].(object)["amount_cents"], 2560)
+}
+
+func TestAIQuickEntryRequiresExplicitDefaultProvider(t *testing.T) {
+	f := setup(t)
+	f.create("/ai/providers", object{"name": "configured-but-not-default", "model": "demo", "base_url": "https://example.invalid/v1"})
+	called := false
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		called = true
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
+	})
+	local := f.request("POST", "/ai/quick-entry", object{"text": "早餐12元"}, 200, "")
+	eq(t, local["source"], "local")
+	if called {
+		t.Fatal("quick entry called a provider without is_default=true")
+	}
 }
 
 func TestAICategoryClassificationWhitelist(t *testing.T) {

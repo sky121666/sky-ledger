@@ -18,6 +18,7 @@ type manualCandidate struct {
 	CategoryID   *int64
 	CategoryName string
 	Remark       string
+	Source       string
 	claimed      bool
 }
 
@@ -80,8 +81,10 @@ func loadManualBuckets(q db.Query) (map[string][]*manualCandidate, error) {
 		}
 		var tags []string
 		_ = json.Unmarshal([]byte(tagsRaw), &tags)
-		if slices.Contains(tags, "微信账单") || slices.Contains(tags, "支付宝账单") {
-			continue
+		if slices.Contains(tags, "微信账单") {
+			cand.Source = "wechat"
+		} else if slices.Contains(tags, "支付宝账单") {
+			cand.Source = "alipay"
 		}
 		key := reconcileBucketKey(dateStr, txType, amount)
 		copyCand := cand
@@ -146,6 +149,7 @@ func matchManualCandidate(
 	amountCents, accountID int64,
 	catID *int64,
 	remark string,
+	incomingSource string,
 	claim bool,
 ) (*manualCandidate, int, string) {
 	list := buckets[reconcileBucketKey(dateStr, txType, amountCents)]
@@ -156,8 +160,19 @@ func matchManualCandidate(
 		if cand.claimed {
 			continue
 		}
+		if cand.Source != "" && cand.Source == incomingSource {
+			continue
+		}
+		sharedToken := hasSharedToken(remark, cand.Remark+" "+cand.CategoryName)
 		score := 65
 		reasons := []string{"同日同额"}
+		crossPlatform := cand.Source != "" && incomingSource != "" && cand.Source != incomingSource
+		if crossPlatform {
+			if cand.AccountID != accountID && !sharedToken {
+				continue
+			}
+			reasons = append(reasons, "跨平台账单")
+		}
 		if accountID > 0 && accountID == cand.AccountID {
 			score += 20
 			reasons = append(reasons, "同账户")
@@ -166,7 +181,7 @@ func matchManualCandidate(
 			score += 10
 			reasons = append(reasons, "同分类")
 		}
-		if hasSharedToken(remark, cand.Remark+" "+cand.CategoryName) {
+		if sharedToken {
 			score += 12
 			reasons = append(reasons, "商户/备注吻合")
 		}
@@ -186,6 +201,15 @@ func matchManualCandidate(
 		best.claimed = true
 	}
 	return best, bestScore, bestReason
+}
+
+func recordDuplicateKeys(q db.Query, cand *manualCandidate, idempKey string) {
+	if idempKey != "" {
+		_, _ = q.Exec("insert or ignore into requests(key,response) values(?,?)", idempKey, `{"dedup":"manual"}`)
+	}
+	if cand.Source == "" {
+		_, _ = q.Exec("insert or ignore into requests(key,response) values(?,?)", "bill:reconciled:"+strconv.FormatInt(cand.ID, 10), `{"dedup":"reconciled"}`)
+	}
 }
 
 func addRouteStat(stats map[int64]*AccountRouteStat, id int64, name string, amountCents int64) {

@@ -74,6 +74,33 @@ func TestInboundWebhookQuickRecord(t *testing.T) {
 	}
 }
 
+func TestInboundWebhookSuccessRateLimit(t *testing.T) {
+	f := setup(t)
+	f.account("cash", 0)
+	created := f.create("/webhooks/tokens", object{"name": "限流测试"})
+	plain := Str(created["token"])
+	body := JSON(object{"amount_cents": 1})
+	for i := 0; i < 60; i++ {
+		req := httptest.NewRequest("POST", "/api/v1/webhooks/quick-record", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+plain)
+		req.Header.Set("Idempotency-Key", "success-rate-limit")
+		req.RemoteAddr = "10.0.0.20:12345"
+		w := httptest.NewRecorder()
+		f.r.ServeHTTP(w, req)
+		if w.Code != 201 {
+			t.Fatalf("request %d got %d want 201: %s", i+1, w.Code, w.Body.String())
+		}
+	}
+	req := httptest.NewRequest("POST", "/api/v1/webhooks/quick-record", strings.NewReader(body))
+	req.Header.Set("Authorization", "Bearer "+plain)
+	req.RemoteAddr = "10.0.0.20:12345"
+	w := httptest.NewRecorder()
+	f.r.ServeHTTP(w, req)
+	if w.Code != 429 || w.Header().Get("Retry-After") == "" {
+		t.Fatalf("expected successful webhook rate limit, got %d %v", w.Code, w.Header())
+	}
+}
+
 func TestRecurringAutoRunner(t *testing.T) {
 	f := setup(t)
 	f.account("bank", 100000)
@@ -157,6 +184,37 @@ func TestThirdPartyBillCSVImport(t *testing.T) {
 
 	// Balance: 100000 - 1850 - 23840 + 125 = 74435
 	eq(t, rows(f.get("/accounts"))[0].(object)["balance_cents"], 74435)
+}
+
+func TestCrossPlatformBillDedup(t *testing.T) {
+	f := setup(t)
+	f.create("/accounts", object{"name": "招商银行", "type": "bank", "initial_balance_cents": 100000, "note": "尾号1234"})
+	wxCSV := strings.Join([]string{
+		"微信支付账单明细",
+		"交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户订单号,备注",
+		"2026-12-22 12:30:00,商户消费,瑞幸咖啡,生椰拿铁,支出,¥18.50,招商银行储蓄卡(1234),支付成功,WX_CROSS_1,M1,/",
+	}, "\n")
+	aliCSV := strings.Join([]string{
+		"支付宝交易记录明细",
+		"交易时间,交易分类,交易对方,对方账号,商品说明,收/支,金额,收/付款方式,交易状态,交易订单号,商家订单号,备注",
+		"2026-12-22 12:31:00,餐饮美食,瑞幸咖啡,lk@ex,生椰拿铁,支出,18.50,招商银行储蓄卡(1234),交易成功,ALI_CROSS_1,A1,",
+	}, "\n")
+
+	wx := f.request("POST", "/transactions/import/csv", object{"csv_content": wxCSV, "default_account_id": 1}, 200, "")
+	eq(t, wx["imported"], 1)
+	preview := f.request("POST", "/transactions/import/csv", object{"csv_content": aliCSV, "default_account_id": 1, "dry_run": true}, 200, "")
+	eq(t, preview["ready_count"], 0)
+	eq(t, preview["duplicated"], 1)
+	conflicts := preview["conflicts"].([]any)
+	if len(conflicts) != 1 || !strings.Contains(Str(conflicts[0].(object)["reason"]), "跨平台账单") {
+		t.Fatalf("expected cross-platform conflict, got %v", preview["conflicts"])
+	}
+
+	forced := f.request("POST", "/transactions/import/csv", object{
+		"csv_content": aliCSV, "default_account_id": 1, "force_row_keys": []string{"ALI_CROSS_1"},
+	}, 200, "")
+	eq(t, forced["imported"], 1)
+	eq(t, f.get("/transactions")["total"], 2)
 }
 
 func TestSecurityAndProtocolFixes(t *testing.T) {

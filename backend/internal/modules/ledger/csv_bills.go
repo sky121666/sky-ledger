@@ -256,7 +256,7 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 			previewRows = append(previewRows, billPreviewRow(rowKey, dateStr, txType, amtCents, remark, payMethod, accNames[accountID], cats, catID))
 		}
 		if skipManualDup {
-			if cand, score, reason := matchManualCandidate(buckets, dateStr, txType, amtCents, accountID, localCatID, remark, !forced[rowKey]); cand != nil {
+			if cand, score, reason := matchManualCandidate(buckets, dateStr, txType, amtCents, accountID, localCatID, remark, source, !forced[rowKey]); cand != nil {
 				conflicts = append(conflicts, BillConflict{
 					RowKey: rowKey, OccurredOn: dateStr, Type: txType, AmountCents: amtCents,
 					Remark: remark, PayMethod: payMethod, AccountName: accNames[accountID],
@@ -265,10 +265,7 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 				})
 				if !forced[rowKey] {
 					if !req.DryRun {
-						if idempKey != "" {
-							_, _ = c.Q.Exec("insert or ignore into requests(key,response) values(?,?)", idempKey, `{"dedup":"manual"}`)
-						}
-						_, _ = c.Q.Exec("insert or ignore into requests(key,response) values(?,?)", "bill:reconciled:"+strconv.FormatInt(cand.ID, 10), `{"dedup":"reconciled"}`)
+						recordDuplicateKeys(c.Q, cand, idempKey)
 					}
 					duplicated++
 					skipped++

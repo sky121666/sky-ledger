@@ -21,7 +21,7 @@ func ParseQuickInput(c *httpx.C, b quick) (string, Draft, error) {
 		return "local", d, e
 	}
 	source := "local"
-	rows, e := db.Select[Provider](c.Q, providers+" limit 1")
+	rows, e := db.Select[Provider](c.Q, "select * from providers where is_default=1 order by id limit 1")
 	if e != nil {
 		return source, d, e
 	}
