@@ -84,7 +84,7 @@ function AccountLogs({ account }: { account: Account }) {
                           signed
                           className={cn(
                             "text-[13.5px]",
-                            isGoodDelta ? "text-[var(--accent-ink)]" : row.delta_cents === 0 ? "text-[var(--muted)]" : "text-[var(--ink)]",
+                            isGoodDelta ? "text-[var(--income)]" : row.delta_cents === 0 ? "text-[var(--muted)]" : "text-[var(--ink)]",
                           )}
                         />
                         <span className="text-[11.5px] text-[var(--muted)]">

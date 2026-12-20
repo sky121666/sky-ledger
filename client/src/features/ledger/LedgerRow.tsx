@@ -78,7 +78,7 @@ export function LedgerRow({
       <MoneyText
         value={amount}
         signed={!isTransfer}
-        className={isIncome ? "text-[14px] text-[var(--accent-ink)]" : "text-[14px] text-[var(--ink)]"}
+        className={isIncome ? "text-[14px] text-[var(--income)]" : "text-[14px] text-[var(--ink)]"}
       />
       <Button
         variant="icon"

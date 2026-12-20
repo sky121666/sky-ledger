@@ -177,6 +177,14 @@ func TestCompressionAndStaticCaching(t *testing.T) {
 	eq(t, w.Code, 304)
 	eq(t, w.Header().Get("Content-Encoding"), "")
 	eq(t, w.Body.Len(), 0)
+
+	// HEAD static asset check
+	req = httptest.NewRequest(http.MethodHead, "/assets/app-hash.js", nil)
+	w = httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	eq(t, w.Code, 200)
+	eq(t, w.Header().Get("Cache-Control"), "public, max-age=31536000, immutable")
+	eq(t, w.Body.Len(), 0)
 }
 
 func TestLedgerSearchMatchesCategoryAndAccount(t *testing.T) {

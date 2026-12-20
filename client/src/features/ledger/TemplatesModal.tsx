@@ -96,7 +96,7 @@ export function TemplatesModal({
                   <MoneyText
                     value={signedAmount}
                     signed={!isTransfer}
-                    className={isIncome ? "text-[13.5px] text-[var(--accent-ink)]" : "text-[13.5px] text-[var(--ink)]"}
+                    className={isIncome ? "text-[13.5px] text-[var(--income)]" : "text-[13.5px] text-[var(--ink)]"}
                   />
                   <Button
                     variant="accent"

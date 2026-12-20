@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react"
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react"
 import { useApp } from "@/core"
 import { cn, decimal } from "@/lib/utils"
 import type { BudgetStatus, BudgetSummary, CategoryRank } from "@/types/api"
@@ -138,7 +138,14 @@ export function RankList({
                 </span>
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--slot)]">
-                <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.min(100, Math.max(0, r.percent))}%`, background: resolveIconColor(r.icon), opacity: 0.9 }} />
+                <div
+                  className="rank-bar-fill h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${Math.min(100, Math.max(0, r.percent))}%`,
+                    "--bar-tint": resolveIconColor(r.icon),
+                    "--mono-opacity": String(Math.max(0.28, 0.92 - i * 0.14)),
+                  } as CSSProperties}
+                />
               </div>
             </div>
           </>

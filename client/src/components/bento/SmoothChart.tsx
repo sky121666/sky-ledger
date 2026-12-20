@@ -32,7 +32,7 @@ function ChartTooltipBox({ active, payload, label }: { active?: boolean; payload
       {label && <div className="mb-1 font-medium text-[var(--muted)] tabular-nums">{label}</div>}
       {payload.map((entry, idx) => (
         <div key={idx} className="flex items-center justify-between gap-3 font-semibold text-[var(--ink)] tabular-nums">
-          {entry.name && <span className="font-normal text-[var(--muted)]">{entry.name}</span>}
+          {entry.name && entry.name !== "v" && <span className="font-normal text-[var(--muted)]">{entry.name}</span>}
           <span>{hidden ? "****" : formatMoney(Number(entry.value ?? 0))}</span>
         </div>
       ))}
@@ -64,6 +64,8 @@ function useHoverDedup(rows: TrendPoint[], onHoverPoint?: (p: TrendPoint | null)
 
 const EMPTY_ROWS: TrendPoint[] = []
 const EMPTY_CATS: CategoryRank[] = []
+const FIELD_LABELS = { expense_cents: "支出", income_cents: "收入", balance_cents: "结余" } as const
+const MONO_SHADES = [0.92, 0.72, 0.54, 0.38, 0.25, 0.16]
 
 export const SmoothAreaChart = memo(function SmoothAreaChart({
   rows = EMPTY_ROWS,
@@ -100,7 +102,7 @@ export const SmoothAreaChart = memo(function SmoothAreaChart({
             <XAxis dataKey="x" axisLine={false} tickLine={false} padding={{ left: 8, right: 8 }} minTickGap={32} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(v: string) => (v.length === 10 ? v.slice(5) : v)} />
           )}
           <Tooltip content={<ChartTooltipBox />} cursor={{ stroke: "var(--edge-strong)", strokeWidth: 1, strokeDasharray: "3 4" }} />
-          <Area type="monotone" dataKey="v" stroke={color} strokeWidth={2.25} fill={`url(#area-${gid})`} activeDot={{ r: 5, fill: "var(--card)", stroke: color, strokeWidth: 2.5 }} dot={false} isAnimationActive={false} />
+          <Area type="monotone" dataKey="v" name={FIELD_LABELS[field]} stroke={color} strokeWidth={2.25} fill={`url(#area-${gid})`} activeDot={{ r: 5, fill: "var(--card)", stroke: color, strokeWidth: 2.5 }} dot={false} isAnimationActive={false} />
         </AreaChart>
       )}
     </div>
@@ -150,7 +152,9 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
   centerLabel?: string
   centerValue?: number
 }) {
-  const hidden = useApp().prefs.hide_amounts
+  const { prefs } = useApp()
+  const hidden = prefs.hide_amounts
+  const mono = prefs.accent === "mono"
   const { data, total } = useMemo(() => {
     const sum = rows.reduce((acc, r) => acc + Number(r.amount_cents || 0), 0)
     return {
@@ -164,7 +168,11 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
       <PieChart width={size} height={size}>
         <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius="68%" outerRadius="92%" paddingAngle={3} cornerRadius={6} stroke="none" isAnimationActive={false}>
           {data.map((d, i) => (
-            <Cell key={d.name} fill={resolveIconColor(d.icon)} fillOpacity={activeIndex === null || activeIndex === i ? 0.94 : 0.35} />
+            <Cell
+              key={d.name}
+              fill={mono ? "var(--ink)" : resolveIconColor(d.icon)}
+              fillOpacity={mono ? (activeIndex === i ? 1 : (MONO_SHADES[i] ?? 0.16) * (activeIndex != null ? 0.45 : 1)) : (activeIndex === null || activeIndex === i ? 0.94 : 0.35)}
+            />
           ))}
         </Pie>
         <Tooltip content={<ChartTooltipBox />} />

@@ -110,7 +110,7 @@ export function Ledger() {
                 <div className="mb-1 flex items-center justify-between gap-2 rounded-xl bg-[var(--slot)]/75 px-3 py-1.5 text-[12px] font-medium text-[var(--muted)]">
                   <span className="tabular-nums">{group.label}</span>
                   <span className="flex shrink-0 items-center gap-3 tabular-nums">
-                    {group.incomeCents > 0 && <span>收 <MoneyText value={group.incomeCents} className="text-[var(--accent-ink)]" /></span>}
+                    {group.incomeCents > 0 && <span>收 <MoneyText value={group.incomeCents} className="text-[var(--income)]" /></span>}
                     {group.expenseCents > 0 && <span>支 <MoneyText value={group.expenseCents} className="text-[var(--ink-secondary)]" /></span>}
                   </span>
                 </div>

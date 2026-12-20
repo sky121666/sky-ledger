@@ -82,7 +82,7 @@ func router(d *db.DB, cfg config.Config) *gin.Engine {
 	}
 	r.NoRoute(func(c *gin.Context) {
 		p := c.Request.URL.Path
-		if strings.HasPrefix(p, "/api/") || c.Request.Method != "GET" {
+		if strings.HasPrefix(p, "/api/") || (c.Request.Method != http.MethodGet && c.Request.Method != http.MethodHead) {
 			httpx.WriteError(c, errs.NotFound("接口不存在"))
 			return
 		}

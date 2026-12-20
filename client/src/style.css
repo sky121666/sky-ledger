@@ -146,6 +146,14 @@
   color: var(--ink);
   border-color: var(--edge);
 }
+.rank-bar-fill {
+  background: var(--bar-tint, var(--accent));
+  opacity: 0.9;
+}
+:root[data-accent="mono"] .rank-bar-fill {
+  background: var(--ink);
+  opacity: var(--mono-opacity, 0.72);
+}
 
 @layer base {
   * {
