@@ -197,6 +197,7 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 	imported, readyCount, skipped, duplicated, matchedAccounts := 0, 0, 0, 0, 0
 	failures := []string{}
 	conflicts := []BillConflict{}
+	previewRows := []BillPreviewRow{}
 	routeStats := map[int64]*AccountRouteStat{}
 
 	for i := headerIdx + 1; i < len(rows); i++ {
@@ -250,8 +251,12 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 			remark = string(r[:120])
 		}
 		catID := matchBillCategory(cats, txType, catText+" "+peer+" "+goods)
+		localCatID := catID
+		if req.DryRun {
+			previewRows = append(previewRows, billPreviewRow(rowKey, dateStr, txType, amtCents, remark, payMethod, accNames[accountID], cats, catID))
+		}
 		if skipManualDup {
-			if cand, score, reason := matchManualCandidate(buckets, dateStr, txType, amtCents, accountID, catID, remark); cand != nil {
+			if cand, score, reason := matchManualCandidate(buckets, dateStr, txType, amtCents, accountID, localCatID, remark, !forced[rowKey]); cand != nil {
 				conflicts = append(conflicts, BillConflict{
 					RowKey: rowKey, OccurredOn: dateStr, Type: txType, AmountCents: amtCents,
 					Remark: remark, PayMethod: payMethod, AccountName: accNames[accountID],
@@ -270,6 +275,9 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 					continue
 				}
 			}
+		}
+		if overrideID, ok := req.CategoryOverrides[rowKey]; ok {
+			catID = applyCategoryOverride(cats, txType, catID, overrideID)
 		}
 		if req.DryRun {
 			readyCount++
@@ -306,6 +314,6 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 		"dry_run": req.DryRun, "ready_count": readyCount, "imported": imported,
 		"skipped": skipped, "duplicated": duplicated, "matched_accounts": matchedAccounts,
 		"source": source, "account_breakdown": sortedRouteStats(routeStats),
-		"conflicts": conflicts, "errors": failures,
+		"conflicts": conflicts, "preview_rows": previewRows, "errors": failures,
 	}, nil
 }

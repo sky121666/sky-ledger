@@ -6,6 +6,7 @@ import {
   type Account,
   type Category,
   type CsvImportResult,
+  type CsvCategorySuggestion,
   type QuickEntryDraft,
   type RecurringItem,
   type Tag,
@@ -208,10 +209,29 @@ export async function previewLedgerCsv(
   })) as CsvImportResult
 }
 
+export async function classifyCsvCategories(
+  type: "expense" | "income",
+  items: Array<{ row_key: string; type: "expense" | "income"; text: string }>,
+): Promise<{ available: boolean; suggestions: CsvCategorySuggestion[]; message?: string }> {
+  return (await api("ai/classify-categories", "POST", {
+    type,
+    items: items.map(({ row_key, text }) => ({ row_key, text })),
+  })) as {
+    available: boolean
+    suggestions: CsvCategorySuggestion[]
+    message?: string
+  }
+}
+
 export async function importLedgerCsv(
   defaultAccountId: number,
   fileOrText: File | string,
-  opts?: { autoMatchAccount?: boolean; skipManualDuplicates?: boolean; forceRowKeys?: string[] },
+  opts?: {
+    autoMatchAccount?: boolean
+    skipManualDuplicates?: boolean
+    forceRowKeys?: string[]
+    categoryOverrides?: Record<string, number>
+  },
 ): Promise<CsvImportResult> {
   const text = typeof fileOrText === "string" ? fileOrText : decodeCsvBytes(await fileOrText.arrayBuffer())
   const res = (await api("transactions/import/csv", "POST", {
@@ -220,6 +240,7 @@ export async function importLedgerCsv(
     auto_match_account: opts?.autoMatchAccount ?? true,
     skip_manual_duplicates: opts?.skipManualDuplicates ?? true,
     force_row_keys: opts?.forceRowKeys ?? [],
+    category_overrides: opts?.categoryOverrides ?? {},
   })) as CsvImportResult
   await invalidateDomainQueries("transactions/import")
   return res

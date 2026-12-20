@@ -48,4 +48,5 @@ func Register(a httpx.API) {
 		}
 		return gin.H{"source": source, "draft": d}, nil
 	})
+	a.ReadOnly().Route("POST", "/ai/classify-categories", classifyCategories)
 }

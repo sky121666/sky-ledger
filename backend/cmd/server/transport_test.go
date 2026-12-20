@@ -44,6 +44,44 @@ func TestAITransport(t *testing.T) {
 	eq(t, r["draft"].(object)["amount_cents"], 2560)
 }
 
+func TestAICategoryClassificationWhitelist(t *testing.T) {
+	f := setup(t)
+	items := []object{{"row_key": "wx-1", "text": "瑞幸咖啡 美式"}, {"row_key": "wx-2", "text": "未知商户"}}
+	withoutProvider := f.request("POST", "/ai/classify-categories", object{"type": "expense", "items": items}, 200, "")
+	eq(t, withoutProvider["available"], false)
+	eq(t, len(withoutProvider["suggestions"].([]any)), 0)
+	f.create("/ai/providers", object{"name": "classifier", "model": "classifier", "api_key": "classify-key", "base_url": "https://example.invalid", "is_default": true})
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(body), "餐饮") {
+			t.Fatalf("category whitelist missing from prompt: %s", body)
+		}
+		content := JSON([]object{
+			{"row_key": "wx-1", "category_id": 1, "confidence": 0.91},
+			{"row_key": "wx-2", "category_id": 999999, "confidence": 0.99},
+			{"row_key": "outside", "category_id": 1, "confidence": 0.99},
+		})
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(JSON(object{"choices": []object{{"message": object{"content": content}}}})))}, nil
+	})
+	result := f.request("POST", "/ai/classify-categories", object{"type": "expense", "items": items}, 200, "")
+	eq(t, result["available"], true)
+	suggestions := result["suggestions"].([]any)
+	eq(t, len(suggestions), 1)
+	eq(t, suggestions[0].(object)["row_key"], "wx-1")
+	eq(t, suggestions[0].(object)["category_id"], 1)
+	eq(t, suggestions[0].(object)["category_name"], "餐饮")
+	eq(t, suggestions[0].(object)["confidence"], 0.91)
+	http.DefaultTransport = transport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 503, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
+	})
+	failed := f.request("POST", "/ai/classify-categories", object{"type": "expense", "items": items}, 200, "")
+	eq(t, failed["available"], false)
+	eq(t, len(failed["suggestions"].([]any)), 0)
+	f.request("POST", "/ai/classify-categories", object{"type": "transfer", "items": items}, 400, "")
+}
+
 func TestCors(t *testing.T) {
 	f := setup(t)
 	for origin, status := range map[string]int{"http://localhost:6173": 204, "tauri://localhost": 204, "http://localhost:1234.example.com": 403} {

@@ -148,6 +148,7 @@ func importCSV(c *httpx.C) (any, error) {
 			"source":            "sky",
 			"account_breakdown": []AccountRouteStat{},
 			"conflicts":         []BillConflict{},
+			"preview_rows":      []BillPreviewRow{},
 			"errors":            failures,
 		}, nil
 	}

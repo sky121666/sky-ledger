@@ -51,12 +51,13 @@ type batch struct {
 }
 
 type csvRequest struct {
-	CSVContent           string   `json:"csv_content"`
-	DefaultAccountID     int64    `json:"default_account_id"`
-	AutoMatchAccount     *bool    `json:"auto_match_account"`
-	SkipManualDuplicates *bool    `json:"skip_manual_duplicates"`
-	DryRun               bool     `json:"dry_run"`
-	ForceRowKeys         []string `json:"force_row_keys"`
+	CSVContent           string           `json:"csv_content"`
+	DefaultAccountID     int64            `json:"default_account_id"`
+	AutoMatchAccount     *bool            `json:"auto_match_account"`
+	SkipManualDuplicates *bool            `json:"skip_manual_duplicates"`
+	DryRun               bool             `json:"dry_run"`
+	ForceRowKeys         []string         `json:"force_row_keys"`
+	CategoryOverrides    map[string]int64 `json:"category_overrides"`
 }
 
 type stored struct {

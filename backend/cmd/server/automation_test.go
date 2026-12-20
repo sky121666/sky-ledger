@@ -223,11 +223,11 @@ func TestSecurityAndProtocolFixes(t *testing.T) {
 
 func TestBillAccountRoutingAndManualDedup(t *testing.T) {
 	f := setup(t)
-	f.create("/accounts", object{"name": "微信", "type": "wallet", "initial_balance_cents": 10000})          // id=1
-	f.create("/accounts", object{"name": "支付宝", "type": "wallet", "initial_balance_cents": 10000})         // id=2
-	f.create("/accounts", object{"name": "招行理财", "type": "bank", "initial_balance_cents": 500000})         // id=3
-	f.create("/accounts", object{"name": "招行信用卡", "type": "credit", "initial_balance_cents": 0, "note": "尾号8888"}) // id=4
-	f.create("/accounts", object{"name": "银行卡", "type": "bank", "initial_balance_cents": 200000, "note": "尾号1234"})  // id=5
+	f.create("/accounts", object{"name": "微信", "type": "wallet", "initial_balance_cents": 10000})                   // id=1
+	f.create("/accounts", object{"name": "支付宝", "type": "wallet", "initial_balance_cents": 10000})                  // id=2
+	f.create("/accounts", object{"name": "招行理财", "type": "bank", "initial_balance_cents": 500000})                  // id=3
+	f.create("/accounts", object{"name": "招行信用卡", "type": "credit", "initial_balance_cents": 0, "note": "尾号8888"})  // id=4
+	f.create("/accounts", object{"name": "银行卡", "type": "bank", "initial_balance_cents": 200000, "note": "尾号1234"}) // id=5
 
 	// User manually recorded 1 coffee of ¥18.50 on 2026-12-18 before importing monthly bills.
 	manual := tx("expense", 1850, "2026-12-18")
@@ -249,7 +249,7 @@ func TestBillAccountRoutingAndManualDedup(t *testing.T) {
 		"default_account_id": 1,
 	}, 200, "")
 	eq(t, resWx["source"], "wechat")
-	eq(t, resWx["imported"], 3)         // 1 manual deduped, 2nd coffee + cc + debit imported
+	eq(t, resWx["imported"], 3) // 1 manual deduped, 2nd coffee + cc + debit imported
 	eq(t, resWx["duplicated"], 1)
 	eq(t, resWx["matched_accounts"], 4) // all 4 rows resolved accounts before dedup check
 
@@ -288,7 +288,7 @@ func TestBillAccountRoutingAndManualDedup(t *testing.T) {
 
 func TestBillDryRunPreviewAndForceOverride(t *testing.T) {
 	f := setup(t)
-	f.create("/accounts", object{"name": "微信", "type": "wallet", "initial_balance_cents": 10000})          // id=1
+	f.create("/accounts", object{"name": "微信", "type": "wallet", "initial_balance_cents": 10000})                  // id=1
 	f.create("/accounts", object{"name": "招行信用卡", "type": "credit", "initial_balance_cents": 0, "note": "尾号8888"}) // id=2
 
 	manual := tx("expense", 1850, "2026-12-18")
@@ -348,4 +348,36 @@ func TestBillDryRunPreviewAndForceOverride(t *testing.T) {
 	eq(t, skyPrev["source"], "sky")
 	eq(t, skyPrev["ready_count"], 1)
 	eq(t, f.get("/transactions")["total"], 3) // unchanged!
+
+	// 4. An accepted category suggestion is applied after duplicate matching.
+	unknownCSV := strings.Join([]string{
+		"微信支付账单明细",
+		"交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注",
+		"2026-12-21 12:00:00,商户消费,神秘商户,午餐,支出,12.00,零钱,支付成功,WX_CATEGORY_1,M4,/",
+	}, "\n")
+	f.request("POST", "/transactions/import/csv", object{
+		"csv_content": unknownCSV, "default_account_id": 1,
+		"category_overrides": object{"WX_CATEGORY_1": 1},
+	}, 200, "")
+	items := rows(f.get("/transactions"))
+	eq(t, items[0].(object)["category_id"], 1)
+}
+
+func TestForcedDuplicateDoesNotConsumeManualSlot(t *testing.T) {
+	f := setup(t)
+	f.account("cash", 100000)
+	manual := tx("expense", 1850, "2026-12-18")
+	manual["remark"] = "手动咖啡"
+	f.create("/transactions", manual)
+	csv := strings.Join([]string{
+		"微信支付账单明细",
+		"交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注",
+		"2026-12-18 09:00:00,商户消费,咖啡店,早咖啡,支出,18.50,零钱,支付成功,WX_FORCE,M1,/",
+		"2026-12-18 14:00:00,商户消费,咖啡店,下午咖啡,支出,18.50,零钱,支付成功,WX_SKIP,M2,/",
+	}, "\n")
+	res := f.request("POST", "/transactions/import/csv", object{
+		"csv_content": csv, "default_account_id": 1, "force_row_keys": []string{"WX_FORCE"},
+	}, 200, "")
+	eq(t, res["imported"], 1)
+	eq(t, res["duplicated"], 1)
 }

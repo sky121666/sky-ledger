@@ -4,7 +4,9 @@ import { Button, Field, ResponsiveModal, Select, Switch } from "@/components/ui"
 import { notify } from "@/core"
 import type { Account, CsvImportResult } from "@/types/api"
 import { decodeCsvBytes, exportLedgerCsv, importLedgerCsv, previewLedgerCsv } from "./api"
+import { CsvAiCategoryPanel } from "./CsvAiCategoryPanel"
 import { CsvPreviewPanel } from "./CsvPreviewPanel"
+import { useCsvAiCategoryAssist } from "./useCsvAiCategoryAssist"
 
 export function CsvModal({
   accounts,
@@ -29,6 +31,7 @@ export function CsvModal({
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const ai = useCsvAiCategoryAssist(preview)
 
   useEffect(() => {
     if (!accountId && accounts[0]) setAccountId(String(accounts[0].id))
@@ -99,11 +102,13 @@ export function CsvModal({
         autoMatchAccount: autoMatch,
         skipManualDuplicates: skipManualDup,
         forceRowKeys,
+        categoryOverrides: ai.overrides,
       })
       const label = res.source === "wechat" ? "微信账单" : res.source === "alipay" ? "支付宝账单" : "CSV"
       const parts: string[] = []
       if (res.matched_accounts) parts.push(`分流 ${res.matched_accounts} 笔`)
       if (res.duplicated) parts.push(`跳过重复 ${res.duplicated} 笔`)
+      if (Object.keys(ai.overrides).length) parts.push(`应用分类 ${Object.keys(ai.overrides).length} 笔`)
       const extra = parts.length ? `（${parts.join("，")}）` : ""
       const tail = res.errors?.length ? ` · ${res.errors[0]}` : ""
       notify(`${label}已导入 ${res.imported} 笔，跳过 ${res.skipped} 笔${extra}${tail}`)
@@ -180,6 +185,15 @@ export function CsvModal({
             preview={preview}
             forceRowKeys={forceRowKeys}
             onToggleForce={handleToggleForce}
+          />
+          <CsvAiCategoryPanel
+            unknownCount={ai.unknownCount}
+            loading={ai.loading}
+            suggestions={ai.suggestions}
+            appliedCount={Object.keys(ai.overrides).length}
+            message={ai.message}
+            onRun={() => void ai.run()}
+            onApply={ai.apply}
           />
           <Button
             variant="primary"

@@ -43,6 +43,18 @@ type AccountRouteStat struct {
 	AmountCents int64  `json:"amount_cents"`
 }
 
+type BillPreviewRow struct {
+	RowKey       string `json:"row_key"`
+	OccurredOn   string `json:"occurred_on"`
+	Type         string `json:"type"`
+	AmountCents  int64  `json:"amount_cents"`
+	Remark       string `json:"remark"`
+	PayMethod    string `json:"pay_method"`
+	AccountName  string `json:"account_name"`
+	CategoryID   *int64 `json:"category_id,omitempty"`
+	CategoryName string `json:"category_name"`
+}
+
 func reconcileBucketKey(dateStr, txType string, amountCents int64) string {
 	return dateStr + "|" + txType + "|" + strconv.FormatInt(amountCents, 10)
 }
@@ -134,6 +146,7 @@ func matchManualCandidate(
 	amountCents, accountID int64,
 	catID *int64,
 	remark string,
+	claim bool,
 ) (*manualCandidate, int, string) {
 	list := buckets[reconcileBucketKey(dateStr, txType, amountCents)]
 	var best *manualCandidate
@@ -169,7 +182,9 @@ func matchManualCandidate(
 	if best == nil {
 		return nil, 0, ""
 	}
-	best.claimed = true
+	if claim {
+		best.claimed = true
+	}
 	return best, bestScore, bestReason
 }
 
@@ -195,4 +210,34 @@ func sortedRouteStats(stats map[int64]*AccountRouteStat) []AccountRouteStat {
 		return out[i].AccountID < out[j].AccountID
 	})
 	return out
+}
+
+func categoryName(cats []catChoice, id *int64) string {
+	if id == nil {
+		return ""
+	}
+	for _, cat := range cats {
+		if cat.ID == *id {
+			return cat.Name
+		}
+	}
+	return ""
+}
+
+func applyCategoryOverride(cats []catChoice, txType string, current *int64, override int64) *int64 {
+	for _, cat := range cats {
+		if cat.ID == override && cat.Type == txType {
+			id := cat.ID
+			return &id
+		}
+	}
+	return current
+}
+
+func billPreviewRow(rowKey, dateStr, txType string, amount int64, remark, payMethod, accountName string, cats []catChoice, catID *int64) BillPreviewRow {
+	return BillPreviewRow{
+		RowKey: rowKey, OccurredOn: dateStr, Type: txType, AmountCents: amount,
+		Remark: remark, PayMethod: payMethod, AccountName: accountName,
+		CategoryID: catID, CategoryName: categoryName(cats, catID),
+	}
 }
