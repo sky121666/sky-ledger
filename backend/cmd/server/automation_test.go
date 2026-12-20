@@ -220,3 +220,132 @@ func TestSecurityAndProtocolFixes(t *testing.T) {
 		t.Fatalf("expected error envelope, got %s", blocked.Body.String())
 	}
 }
+
+func TestBillAccountRoutingAndManualDedup(t *testing.T) {
+	f := setup(t)
+	f.create("/accounts", object{"name": "微信", "type": "wallet", "initial_balance_cents": 10000})          // id=1
+	f.create("/accounts", object{"name": "支付宝", "type": "wallet", "initial_balance_cents": 10000})         // id=2
+	f.create("/accounts", object{"name": "招行理财", "type": "bank", "initial_balance_cents": 500000})         // id=3
+	f.create("/accounts", object{"name": "招行信用卡", "type": "credit", "initial_balance_cents": 0, "note": "尾号8888"}) // id=4
+	f.create("/accounts", object{"name": "银行卡", "type": "bank", "initial_balance_cents": 200000, "note": "尾号1234"})  // id=5
+
+	// User manually recorded 1 coffee of ¥18.50 on 2026-12-18 before importing monthly bills.
+	manual := tx("expense", 1850, "2026-12-18")
+	manual["account_id"] = 1
+	manual["remark"] = "早上手动记的咖啡"
+	f.create("/transactions", manual)
+
+	wxCSV := strings.Join([]string{
+		"微信支付账单明细",
+		"交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注",
+		"2026-12-18 09:00:00,商户消费,瑞幸咖啡,早咖啡,支出,¥18.50,零钱,支付成功,WX_DUP_1,M1,/",
+		"2026-12-18 14:00:00,商户消费,瑞幸咖啡,下午咖啡,支出,¥18.50,零钱,支付成功,WX_DUP_2,M2,/",
+		"2026-12-18 19:00:00,商户消费,海底捞,聚餐,支出,¥300.00,招商银行信用卡(8888),支付成功,WX_CC_1,M3,/",
+		"2026-12-18 20:00:00,商户消费,山姆会员店,采购,支出,¥500.00,招商银行储蓄卡(1234),支付成功,WX_BK_1,M4,/",
+	}, "\n")
+
+	resWx := f.request("POST", "/transactions/import/csv", object{
+		"csv_content":        wxCSV,
+		"default_account_id": 1,
+	}, 200, "")
+	eq(t, resWx["source"], "wechat")
+	eq(t, resWx["imported"], 3)         // 1 manual deduped, 2nd coffee + cc + debit imported
+	eq(t, resWx["duplicated"], 1)
+	eq(t, resWx["matched_accounts"], 4) // all 4 rows resolved accounts before dedup check
+
+	// Alipay bill on same day has its own ¥18.50 coffee via 余额宝&红包 (must NOT be swallowed since slot was consumed!)
+	aliCSV := strings.Join([]string{
+		"支付宝交易记录明细",
+		"交易时间,交易分类,交易对方,对方账号,商品说明,收/支,金额,收/付款方式,交易状态,交易订单号,商家订单号,备注",
+		"2026-12-18 16:00:00,饮品,星巴克,sb@ex,美式,支出,18.50,余额宝&红包,交易成功,ALI_COF_1,S1,",
+	}, "\n")
+	resAli := f.request("POST", "/transactions/import/csv", object{
+		"csv_content":        aliCSV,
+		"default_account_id": 1,
+	}, 200, "")
+	eq(t, resAli["source"], "alipay")
+	eq(t, resAli["imported"], 1)
+	eq(t, resAli["duplicated"], 0)
+	eq(t, resAli["matched_accounts"], 1)
+
+	accs := rows(f.get("/accounts"))
+	balByName := map[string]any{}
+	for _, raw := range accs {
+		a := raw.(object)
+		balByName[Str(a["name"])] = a["balance_cents"]
+	}
+	// 微信: 10000 - 1850 (manual) - 1850 (2nd wx coffee) = 6300
+	eq(t, balByName["微信"], 6300)
+	// 支付宝: 10000 - 1850 = 8150
+	eq(t, balByName["支付宝"], 8150)
+	// 招行理财: untouched!
+	eq(t, balByName["招行理财"], 500000)
+	// 招行信用卡: debt increases positively to 30000
+	eq(t, balByName["招行信用卡"], 30000)
+	// 银行卡: 200000 - 50000 = 150000
+	eq(t, balByName["银行卡"], 150000)
+}
+
+func TestBillDryRunPreviewAndForceOverride(t *testing.T) {
+	f := setup(t)
+	f.create("/accounts", object{"name": "微信", "type": "wallet", "initial_balance_cents": 10000})          // id=1
+	f.create("/accounts", object{"name": "招行信用卡", "type": "credit", "initial_balance_cents": 0, "note": "尾号8888"}) // id=2
+
+	manual := tx("expense", 1850, "2026-12-18")
+	manual["account_id"] = 1
+	manual["category_id"] = 1
+	manual["remark"] = "瑞幸咖啡"
+	f.create("/transactions", manual)
+
+	wxCSV := strings.Join([]string{
+		"微信支付账单明细",
+		"交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注",
+		"2026-12-18 09:00:00,商户消费,瑞幸咖啡,早咖啡,支出,¥18.50,零钱,支付成功,WX_PREVIEW_1,M1,/",
+		"2026-12-18 19:00:00,商户消费,海底捞,聚餐,支出,¥200.00,招商银行信用卡(8888),支付成功,WX_PREVIEW_2,M2,/",
+	}, "\n")
+
+	// 1. Dry-run preview produces breakdown & conflict score without writing any rows.
+	prev := f.request("POST", "/transactions/import/csv", object{
+		"csv_content":        wxCSV,
+		"default_account_id": 1,
+		"dry_run":            true,
+	}, 200, "")
+	eq(t, prev["dry_run"], true)
+	eq(t, prev["ready_count"], 1)
+	eq(t, prev["imported"], 0)
+	eq(t, prev["duplicated"], 1)
+	eq(t, f.get("/transactions")["total"], 1) // unchanged!
+
+	conflicts := prev["conflicts"].([]any)
+	eq(t, len(conflicts), 1)
+	c0 := conflicts[0].(object)
+	eq(t, c0["row_key"], "WX_PREVIEW_1")
+	if !strings.Contains(Str(c0["reason"]), "同账户") || !strings.Contains(Str(c0["reason"]), "商户/备注吻合") {
+		t.Fatalf("unexpected conflict reason: %v", c0)
+	}
+	breakdown := prev["account_breakdown"].([]any)
+	eq(t, len(breakdown), 1)
+	eq(t, breakdown[0].(object)["account_name"], "招行信用卡")
+
+	// 2. User unchecks skip (forces WX_PREVIEW_1 to import) -> both rows land cleanly.
+	imp := f.request("POST", "/transactions/import/csv", object{
+		"csv_content":        wxCSV,
+		"default_account_id": 1,
+		"force_row_keys":     []string{"WX_PREVIEW_1"},
+	}, 200, "")
+	eq(t, imp["imported"], 2)
+	eq(t, imp["duplicated"], 0)
+	eq(t, f.get("/transactions")["total"], 3)
+	eq(t, rows(f.get("/accounts"))[1].(object)["balance_cents"], 20000)
+
+	// 3. Dry-run on standard sky-ledger.csv also performs zero writes.
+	skyCSV := "occurred_on,type,amount_cents,account_id,remark\n2026-12-20,expense,500,1,测试预检"
+	skyPrev := f.request("POST", "/transactions/import/csv", object{
+		"csv_content":        skyCSV,
+		"default_account_id": 1,
+		"dry_run":            true,
+	}, 200, "")
+	eq(t, skyPrev["source"], "sky")
+	eq(t, skyPrev["ready_count"], 1)
+	eq(t, f.get("/transactions")["total"], 3) // unchanged!
+}

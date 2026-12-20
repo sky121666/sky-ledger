@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react"
 import { Download, FileSpreadsheet, Upload } from "lucide-react"
-import { Button, Field, ResponsiveModal, Select } from "@/components/ui"
+import { Button, Field, ResponsiveModal, Select, Switch } from "@/components/ui"
 import { notify } from "@/core"
-import type { Account } from "@/types/api"
-import { exportLedgerCsv, importLedgerCsv } from "./api"
+import type { Account, CsvImportResult } from "@/types/api"
+import { decodeCsvBytes, exportLedgerCsv, importLedgerCsv, previewLedgerCsv } from "./api"
+import { CsvPreviewPanel } from "./CsvPreviewPanel"
 
 export function CsvModal({
   accounts,
@@ -17,7 +18,14 @@ export function CsvModal({
   close: () => void
 }) {
   const [accountId, setAccountId] = useState<string>(accounts[0] ? String(accounts[0].id) : "")
-  const [file, setFile] = useState<File | null>(null)
+  const [autoMatch, setAutoMatch] = useState(true)
+  const [skipManualDup, setSkipManualDup] = useState(true)
+  const [fileName, setFileName] = useState("")
+  const [csvText, setCsvText] = useState("")
+  const [preview, setPreview] = useState<CsvImportResult | null>(null)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewError, setPreviewError] = useState("")
+  const [forceRowKeys, setForceRowKeys] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -25,6 +33,52 @@ export function CsvModal({
   useEffect(() => {
     if (!accountId && accounts[0]) setAccountId(String(accounts[0].id))
   }, [accountId, accounts])
+
+  useEffect(() => {
+    if (!csvText || !accountId) {
+      setPreview(null)
+      setPreviewError("")
+      setForceRowKeys([])
+      return
+    }
+    let cancelled = false
+    setPreviewLoading(true)
+    setPreviewError("")
+    setForceRowKeys([])
+    void previewLedgerCsv(Number(accountId), csvText, {
+      autoMatchAccount: autoMatch,
+      skipManualDuplicates: skipManualDup,
+    })
+      .then((res) => {
+        if (!cancelled) setPreview(res)
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setPreview(null)
+          setPreviewError(err instanceof Error ? err.message : "预检失败")
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [csvText, accountId, autoMatch, skipManualDup])
+
+  const handleFileChange = async (file?: File | null) => {
+    if (!file) {
+      setFileName("")
+      setCsvText("")
+      return
+    }
+    setFileName(file.name)
+    setCsvText(decodeCsvBytes(await file.arrayBuffer()))
+  }
+
+  const handleToggleForce = (rowKey: string) => {
+    setForceRowKeys((prev) => (prev.includes(rowKey) ? prev.filter((k) => k !== rowKey) : [...prev, rowKey]))
+  }
 
   const handleExport = async () => {
     setExporting(true)
@@ -35,16 +89,28 @@ export function CsvModal({
     }
   }
 
+  const effectiveImportCount = preview ? (preview.ready_count ?? 0) + forceRowKeys.length : 0
+
   const handleImport = async () => {
-    if (!file || !accountId) return
+    if (!csvText || !accountId || !preview) return
     setBusy(true)
     try {
-      const res = await importLedgerCsv(Number(accountId), file)
+      const res = await importLedgerCsv(Number(accountId), csvText, {
+        autoMatchAccount: autoMatch,
+        skipManualDuplicates: skipManualDup,
+        forceRowKeys,
+      })
       const label = res.source === "wechat" ? "微信账单" : res.source === "alipay" ? "支付宝账单" : "CSV"
-      const dup = res.duplicated ? `（含去重 ${res.duplicated} 笔）` : ""
+      const parts: string[] = []
+      if (res.matched_accounts) parts.push(`分流 ${res.matched_accounts} 笔`)
+      if (res.duplicated) parts.push(`跳过重复 ${res.duplicated} 笔`)
+      const extra = parts.length ? `（${parts.join("，")}）` : ""
       const tail = res.errors?.length ? ` · ${res.errors[0]}` : ""
-      notify(`${label}导入 ${res.imported} 笔，跳过 ${res.skipped} 笔${dup}${tail}`)
-      setFile(null)
+      notify(`${label}已导入 ${res.imported} 笔，跳过 ${res.skipped} 笔${extra}${tail}`)
+      setFileName("")
+      setCsvText("")
+      setPreview(null)
+      setForceRowKeys([])
       if (fileRef.current) fileRef.current.value = ""
       close()
     } catch (err) {
@@ -56,38 +122,45 @@ export function CsvModal({
 
   return (
     <ResponsiveModal title="导入与导出" onClose={close}>
-      <div className="grid gap-5">
-        <div className="grid gap-2 rounded-2xl bg-[var(--slot)]/70 p-4">
+      <div className="grid gap-4">
+        <div className="grid gap-2 rounded-2xl bg-[var(--slot)]/70 p-3.5">
           <div className="text-[12.5px] font-medium text-[var(--muted)]">
             {start || end ? `范围 ${start || "不限"} ~ ${end || "不限"}` : "全部交易"}
           </div>
-          <Button
-            variant="secondary"
-            size="lg"
-            loading={exporting}
-            className="w-full"
-            onClick={() => void handleExport()}
-          >
+          <Button variant="secondary" size="md" loading={exporting} className="w-full" onClick={() => void handleExport()}>
             <Download size={15} />
             <span>导出 sky-ledger.csv</span>
           </Button>
         </div>
 
-        <div className="grid gap-3 border-t border-[var(--edge)] pt-4">
-          <Field label="默认账户">
+        <div className="grid gap-3 border-t border-[var(--edge)] pt-3.5">
+          <Field label="默认兜底账户（未匹配到银行卡时使用）">
             <Select
               value={accountId}
               onValueChange={setAccountId}
-              placeholder="选择默认账户"
+              placeholder="选择默认兜底账户"
               options={accounts.map((a) => ({ value: String(a.id), label: a.name }))}
             />
           </Field>
+          <p className="-mt-1.5 m-0 text-[11.5px] text-[var(--muted)]">
+            账户名或备注填写 4 位卡尾号（如 1234）可 100% 精准匹配银行卡
+          </p>
+          <div className="grid gap-2">
+            <label className="flex h-10 cursor-pointer items-center justify-between rounded-xl border border-[var(--edge)] bg-[var(--slot)]/60 px-3 text-[13px] font-medium text-[var(--ink)]">
+              <span>按支付方式自动分流至对应银行卡 / 零钱</span>
+              <Switch checked={autoMatch} onCheckedChange={setAutoMatch} />
+            </label>
+            <label className="flex h-10 cursor-pointer items-center justify-between rounded-xl border border-[var(--edge)] bg-[var(--slot)]/60 px-3 text-[13px] font-medium text-[var(--ink)]">
+              <span>预检疑似重复的手动记账并默认跳过</span>
+              <Switch checked={skipManualDup} onCheckedChange={setSkipManualDup} />
+            </label>
+          </div>
           <input
             ref={fileRef}
             type="file"
             accept=".csv,text/csv"
             className="hidden"
-            onChange={(e) => setFile(e.target.files?.[0] || null)}
+            onChange={(e) => void handleFileChange(e.target.files?.[0])}
           />
           <Button
             variant="soft"
@@ -97,20 +170,27 @@ export function CsvModal({
           >
             <FileSpreadsheet size={18} className="text-[var(--muted)]" />
             <span className="max-w-full truncate text-[13px] font-medium text-[var(--ink-secondary)]">
-              {file ? file.name : "选择微信账单 / 支付宝账单 / sky-ledger.csv"}
+              {fileName || "选择微信账单 / 支付宝账单 / sky-ledger.csv"}
             </span>
-            <span className="text-[11px] text-[var(--muted)]">自动识别 UTF-8 / GBK 编码并按订单号去重</span>
+            <span className="text-[11px] text-[var(--muted)]">自动识别 UTF-8 / GBK，选完立即预检不落库</span>
           </Button>
+          <CsvPreviewPanel
+            loading={previewLoading}
+            error={previewError}
+            preview={preview}
+            forceRowKeys={forceRowKeys}
+            onToggleForce={handleToggleForce}
+          />
           <Button
             variant="primary"
             size="lg"
-            disabled={!file || !accountId}
+            disabled={!preview || previewLoading || effectiveImportCount === 0}
             loading={busy}
             onClick={() => void handleImport()}
             className="w-full"
           >
             <Upload size={15} />
-            <span>导入 CSV</span>
+            <span>{preview ? `确认导入 (${effectiveImportCount} 笔)` : "导入 CSV"}</span>
           </Button>
         </div>
       </div>

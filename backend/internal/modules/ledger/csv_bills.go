@@ -82,18 +82,11 @@ func parseYuanCents(raw string) (int64, error) {
 		frac += "0"
 	}
 	w, err := strconv.ParseInt(whole, 10, 64)
-	if err != nil {
+	f, err2 := strconv.ParseInt(frac, 10, 64)
+	if err != nil || err2 != nil || w > (1<<62)/100 || w*100+f <= 0 {
 		return 0, errs.Invalid()
 	}
-	f, err := strconv.ParseInt(frac, 10, 64)
-	if err != nil || w > (1<<62)/100 {
-		return 0, errs.Invalid()
-	}
-	cents := w*100 + f
-	if cents <= 0 {
-		return 0, errs.Invalid()
-	}
-	return cents, nil
+	return w*100 + f, nil
 }
 
 func extractBillDate(raw string) (string, error) {
@@ -125,17 +118,11 @@ func shouldSkipBillRow(txType, status string) bool {
 
 func matchBillCategory(cats []catChoice, typ, text string) *int64 {
 	kw := map[string]string{
-		"餐饮": "餐饮 美食 外卖 饭店 餐厅 早餐 午餐 晚餐 火锅 烧烤 面馆",
-		"饮品": "咖啡 奶茶 瑞幸 星巴克 喜茶 茶百道 霸王茶姬 蜜雪",
-		"交通": "交通 打车 滴滴 出租 地铁 公交 加油 停车 高铁 火车 机票",
-		"购物": "购物 服饰 日用 百货 淘宝 京东 拼多多 超市 便利店 盒马",
-		"居住": "房租 物业 水电 燃气 宽带 话费 住房 家居",
-		"医疗": "医疗 医院 药店 诊所 药品 体检 挂号",
-		"娱乐": "娱乐 电影 游戏 视频 音乐 会员 KTV 运动 健身",
-		"学习": "学习 教育 书籍 课程 培训",
-		"工资": "工资 薪水 薪酬 薪资 奖金 绩效",
-		"理财": "理财 利息 基金 收益 分红",
-		"礼金": "红包 礼金 转账 收款",
+		"餐饮": "餐饮 美食 外卖 饭店 餐厅 早餐 午餐 晚餐 火锅 烧烤 面馆", "饮品": "咖啡 奶茶 瑞幸 星巴克 喜茶 茶百道 霸王茶姬 蜜雪",
+		"交通": "交通 打车 滴滴 出租 地铁 公交 加油 停车 高铁 火车 机票", "购物": "购物 服饰 日用 百货 淘宝 京东 拼多多 超市 便利店 盒马",
+		"居住": "房租 物业 水电 燃气 宽带 话费 住房 家居", "医疗": "医疗 医院 药店 诊所 药品 体检 挂号",
+		"娱乐": "娱乐 电影 游戏 视频 音乐 会员 KTV 运动 健身", "学习": "学习 教育 书籍 课程 培训",
+		"工资": "工资 薪水 薪酬 薪资 奖金 绩效", "理财": "理财 利息 基金 收益 分红", "礼金": "红包 礼金 转账 收款",
 	}
 	var bestID *int64
 	bestScore := 0
@@ -166,9 +153,15 @@ func matchBillCategory(cats []catChoice, typ, text string) *int64 {
 	return bestID
 }
 
-func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx int, defaultAccountID int64) (any, error) {
-	if defaultAccountID <= 0 {
+func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx int, req csvRequest) (any, error) {
+	if req.DefaultAccountID <= 0 {
 		return nil, errs.Invalid()
+	}
+	autoMatch := req.AutoMatchAccount == nil || *req.AutoMatchAccount
+	skipManualDup := req.SkipManualDuplicates == nil || *req.SkipManualDuplicates
+	forced := map[string]bool{}
+	for _, k := range req.ForceRowKeys {
+		forced[strings.TrimSpace(k)] = true
 	}
 	cols := headerIndexMap(rows[headerIdx])
 	cell := func(row []string, names ...string) string {
@@ -185,25 +178,31 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 	if err != nil {
 		return nil, err
 	}
-	prefix := "bill:wx:"
-	if source == "alipay" {
-		prefix = "bill:ali:"
+	accs, err := loadBillAccounts(c.Q)
+	if err != nil {
+		return nil, err
 	}
-	imported, skipped, duplicated := 0, 0, 0
+	accNames := map[int64]string{}
+	for _, a := range accs {
+		accNames[a.ID] = a.Name
+	}
+	var buckets map[string][]*manualCandidate
+	if skipManualDup {
+		if buckets, err = loadManualBuckets(c.Q); err != nil {
+			return nil, err
+		}
+	}
+	prefix := map[string]string{"wechat": "bill:wx:", "alipay": "bill:ali:"}[source]
+	sourceTag := map[string]string{"wechat": "微信账单", "alipay": "支付宝账单"}[source]
+	imported, readyCount, skipped, duplicated, matchedAccounts := 0, 0, 0, 0, 0
 	failures := []string{}
+	conflicts := []BillConflict{}
+	routeStats := map[int64]*AccountRouteStat{}
 
 	for i := headerIdx + 1; i < len(rows); i++ {
 		row := rows[i]
-		dir := cell(row, "收/支")
-		txType := ""
-		switch dir {
-		case "支出":
-			txType = "expense"
-		case "收入":
-			txType = "income"
-		}
-		status := cell(row, "当前状态", "交易状态")
-		if shouldSkipBillRow(txType, status) {
+		txType := map[string]string{"支出": "expense", "收入": "income"}[cell(row, "收/支")]
+		if shouldSkipBillRow(txType, cell(row, "当前状态", "交易状态")) {
 			skipped++
 			continue
 		}
@@ -219,6 +218,10 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 			continue
 		}
 		orderID := cell(row, "交易单号", "交易订单号", "交易号")
+		rowKey := orderID
+		if rowKey == "" {
+			rowKey = "row:" + strconv.Itoa(i+1)
+		}
 		idempKey := ""
 		if orderID != "" {
 			idempKey = prefix + orderID
@@ -229,9 +232,16 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 				continue
 			}
 		}
-		peer := cell(row, "交易对方")
-		goods := cell(row, "商品", "商品说明")
-		catText := cell(row, "交易分类", "交易类型")
+		payMethod := cell(row, "支付方式", "收/付款方式")
+		accountID := req.DefaultAccountID
+		if autoMatch {
+			var matched bool
+			accountID, matched = resolveBillAccount(accs, source, payMethod, req.DefaultAccountID)
+			if matched {
+				matchedAccounts++
+			}
+		}
+		peer, goods, catText := cell(row, "交易对方"), cell(row, "商品", "商品说明"), cell(row, "交易分类", "交易类型")
 		remark := strings.Trim(strings.Join([]string{peer, goods}, " · "), " ·")
 		if remark == "" {
 			remark = catText
@@ -240,15 +250,33 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 			remark = string(r[:120])
 		}
 		catID := matchBillCategory(cats, txType, catText+" "+peer+" "+goods)
-		in := Input{
-			Type:        txType,
-			AmountCents: amtCents,
-			AccountID:   defaultAccountID,
-			CategoryID:  catID,
-			Tags:        Tags{map[string]string{"wechat": "微信账单", "alipay": "支付宝账单"}[source]},
-			OccurredOn:  dateStr,
-			Remark:      remark,
+		if skipManualDup {
+			if cand, score, reason := matchManualCandidate(buckets, dateStr, txType, amtCents, accountID, catID, remark); cand != nil {
+				conflicts = append(conflicts, BillConflict{
+					RowKey: rowKey, OccurredOn: dateStr, Type: txType, AmountCents: amtCents,
+					Remark: remark, PayMethod: payMethod, AccountName: accNames[accountID],
+					ExistingID: cand.ID, ExistingRemark: cand.Remark, ExistingAccountName: cand.AccountName,
+					Score: score, Reason: reason,
+				})
+				if !forced[rowKey] {
+					if !req.DryRun {
+						if idempKey != "" {
+							_, _ = c.Q.Exec("insert or ignore into requests(key,response) values(?,?)", idempKey, `{"dedup":"manual"}`)
+						}
+						_, _ = c.Q.Exec("insert or ignore into requests(key,response) values(?,?)", "bill:reconciled:"+strconv.FormatInt(cand.ID, 10), `{"dedup":"reconciled"}`)
+					}
+					duplicated++
+					skipped++
+					continue
+				}
+			}
 		}
+		if req.DryRun {
+			readyCount++
+			addRouteStat(routeStats, accountID, accNames[accountID], amtCents)
+			continue
+		}
+		in := Input{Type: txType, AmountCents: amtCents, AccountID: accountID, CategoryID: catID, Tags: Tags{sourceTag}, OccurredOn: dateStr, Remark: remark}
 		if _, err = c.Q.Exec("savepoint bill_line"); err != nil {
 			return nil, err
 		}
@@ -270,14 +298,14 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 				}
 			}
 			imported++
+			addRouteStat(routeStats, accountID, accNames[accountID], amtCents)
 		}
 		_, _ = c.Q.Exec("release bill_line")
 	}
 	return gin.H{
-		"imported":   imported,
-		"skipped":    skipped,
-		"duplicated": duplicated,
-		"source":     source,
-		"errors":     failures,
+		"dry_run": req.DryRun, "ready_count": readyCount, "imported": imported,
+		"skipped": skipped, "duplicated": duplicated, "matched_accounts": matchedAccounts,
+		"source": source, "account_breakdown": sortedRouteStats(routeStats),
+		"conflicts": conflicts, "errors": failures,
 	}, nil
 }

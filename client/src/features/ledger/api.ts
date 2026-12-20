@@ -194,11 +194,32 @@ export function decodeCsvBytes(buffer: ArrayBuffer): string {
   }
 }
 
-export async function importLedgerCsv(defaultAccountId: number, file: File): Promise<CsvImportResult> {
-  const text = decodeCsvBytes(await file.arrayBuffer())
+export async function previewLedgerCsv(
+  defaultAccountId: number,
+  csvContent: string,
+  opts?: { autoMatchAccount?: boolean; skipManualDuplicates?: boolean },
+): Promise<CsvImportResult> {
+  return (await api("transactions/import/csv", "POST", {
+    default_account_id: defaultAccountId,
+    csv_content: csvContent,
+    auto_match_account: opts?.autoMatchAccount ?? true,
+    skip_manual_duplicates: opts?.skipManualDuplicates ?? true,
+    dry_run: true,
+  })) as CsvImportResult
+}
+
+export async function importLedgerCsv(
+  defaultAccountId: number,
+  fileOrText: File | string,
+  opts?: { autoMatchAccount?: boolean; skipManualDuplicates?: boolean; forceRowKeys?: string[] },
+): Promise<CsvImportResult> {
+  const text = typeof fileOrText === "string" ? fileOrText : decodeCsvBytes(await fileOrText.arrayBuffer())
   const res = (await api("transactions/import/csv", "POST", {
     default_account_id: defaultAccountId,
     csv_content: text,
+    auto_match_account: opts?.autoMatchAccount ?? true,
+    skip_manual_duplicates: opts?.skipManualDuplicates ?? true,
+    force_row_keys: opts?.forceRowKeys ?? [],
   })) as CsvImportResult
   await invalidateDomainQueries("transactions/import")
   return res

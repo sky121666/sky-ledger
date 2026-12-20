@@ -105,7 +105,7 @@ func importCSV(c *httpx.C) (any, error) {
 		return nil, errs.Invalid()
 	}
 	if source, headerIdx := detectBillSource(rows); source != "" {
-		return importThirdPartyBill(c, source, rows, headerIdx, b.DefaultAccountID)
+		return importThirdPartyBill(c, source, rows, headerIdx, b)
 	}
 	keys := rows[0]
 	failures := []string{}
@@ -115,17 +115,41 @@ func importCSV(c *httpx.C) (any, error) {
 		if _, e = c.Q.Exec("savepoint line"); e != nil {
 			return nil, e
 		}
-		if e = importLine(c, keys, line, b.DefaultAccountID); e != nil {
+		rowC := c
+		if b.DryRun {
+			tmp := *c
+			tmp.DB = nil
+			rowC = &tmp
+		}
+		if e = importLine(rowC, keys, line, b.DefaultAccountID); e != nil {
 			if _, e = c.Q.Exec("rollback to line"); e != nil {
 				return nil, e
 			}
 			failures = append(failures, "无效行 "+strconv.Itoa(idx+1))
 		} else {
 			count++
+			if b.DryRun {
+				if _, e = c.Q.Exec("rollback to line"); e != nil {
+					return nil, e
+				}
+			}
 		}
 		if _, e = c.Q.Exec("release line"); e != nil {
 			return nil, e
 		}
+	}
+	if b.DryRun {
+		return gin.H{
+			"dry_run":           true,
+			"ready_count":       count,
+			"imported":          0,
+			"skipped":           len(failures),
+			"duplicated":        0,
+			"source":            "sky",
+			"account_breakdown": []AccountRouteStat{},
+			"conflicts":         []BillConflict{},
+			"errors":            failures,
+		}, nil
 	}
 	return gin.H{"errors": failures, "skipped": len(failures), "duplicated": 0, "source": "sky", "imported": count}, nil
 }

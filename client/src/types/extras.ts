@@ -176,14 +176,6 @@ export interface WidgetsBundle {
   alerts: WidgetAlerts
 }
 
-export interface CsvImportResult {
-  imported: number
-  skipped: number
-  duplicated?: number
-  source?: "sky" | "wechat" | "alipay"
-  errors: string[]
-}
-
 export interface BackupEnvelope {
   format: string
   schema_version: number
