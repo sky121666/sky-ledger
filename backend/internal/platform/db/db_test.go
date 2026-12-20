@@ -46,6 +46,41 @@ INSERT INTO notification_logs(channel_id,channel_name,channel_type,event,title,s
 	}
 }
 
+func TestMigrateLegacyProvidersAddsAIConsentColumns(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "legacy-providers.db")
+	raw, err := sql.Open("sqlite", p+"?_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = raw.Exec(schema); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	if _, err = raw.Exec(`CREATE TABLE providers_legacy(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,base_url TEXT NOT NULL,model TEXT NOT NULL,api_key TEXT DEFAULT '',is_default INTEGER DEFAULT 0) STRICT;
+INSERT INTO providers_legacy(name,base_url,model,api_key,is_default) VALUES('legacy','https://example.invalid/v1','demo','',1);
+DROP TABLE providers;
+ALTER TABLE providers_legacy RENAME TO providers;`); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	if err = raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	d, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	var upload, private bool
+	if err = d.RO.QueryRow("select allow_data_upload,allow_private_ip from providers where id=1").Scan(&upload, &private); err != nil {
+		t.Fatal(err)
+	}
+	if upload || private {
+		t.Fatalf("legacy provider was not safely defaulted: upload=%v private=%v", upload, private)
+	}
+}
+
 func TestWALPools(t *testing.T) {
 	d, e := Open(":memory:")
 	if e != nil {

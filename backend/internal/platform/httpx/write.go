@@ -88,7 +88,7 @@ func (p Patch) Save(q db.Query, table string, id int64, fields string) (int64, e
 			}
 		case strings.HasSuffix(k, "_id") || strings.HasSuffix(k, "_cents") || In(k, "id due_day paid_periods total_periods sort_order"):
 			v = new(int64)
-		case strings.HasPrefix(k, "is_") || k == "needs_restock":
+		case strings.HasPrefix(k, "is_") || k == "needs_restock" || In(k, "allow_data_upload allow_private_ip"):
 			v = new(bool)
 		case k == "quantity":
 			v = new(float64)

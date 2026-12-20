@@ -49,6 +49,8 @@ export function AiProviderCard() {
   const rows = useApiList<AIProvider>(providers)
   const [editor, show] = useState<Partial<AIProvider>>()
   const [primary, setPrimary] = useState(false)
+  const [allowDataUpload, setAllowDataUpload] = useState(false)
+  const [allowPrivateIP, setAllowPrivateIP] = useState(false)
   const [formKey, setFormKey] = useState(0)
   const [saving, setSaving] = useState(false)
   const remove = useDeleteEntry()
@@ -56,6 +58,8 @@ export function AiProviderCard() {
   function open(row?: AIProvider) {
     show(row ?? {})
     setPrimary(row?.is_default ?? false)
+    setAllowDataUpload(row?.allow_data_upload ?? false)
+    setAllowPrivateIP(row?.allow_private_ip ?? false)
     setFormKey((k) => k + 1)
   }
 
@@ -69,7 +73,12 @@ export function AiProviderCard() {
 
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const body = { ...Object.fromEntries(new FormData(e.currentTarget)), is_default: primary }
+    const body = {
+      ...Object.fromEntries(new FormData(e.currentTarget)),
+      is_default: primary,
+      allow_data_upload: allowDataUpload,
+      allow_private_ip: allowPrivateIP,
+    }
     if (saving) return
     setSaving(true)
     void save(target, body, editor?.id ? "PUT" : "POST", close).finally(() => setSaving(false))
@@ -103,6 +112,9 @@ export function AiProviderCard() {
           </Button>
         }
       >
+        <p className="mb-3 rounded-xl bg-[var(--warn-soft)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--warn)]">
+          开启后，AI 快记和账单分类会把输入文本或图片发送给该服务商。连接 Magpie、Ollama 等本机服务时，还需单独允许内网地址。
+        </p>
         {rows.length === 0 ? (
           <EmptyState
             kind="first-use"
@@ -120,7 +132,7 @@ export function AiProviderCard() {
                   {row.is_default && <Badge tone="accent">默认</Badge>}
                 </span>
               }
-              sub={[row.model, row.api_key_preview].filter(Boolean).join(" · ")}
+              sub={[row.model, row.api_key_preview, row.allow_data_upload ? "允许发送账单" : "仅本地解析"].filter(Boolean).join(" · ")}
             >
               <Probe key={[row.id, row.base_url, row.model, row.api_key_preview].join(":")} id={row.id} />
               <Button variant="icon" size="icon-sm" aria-label={"编辑" + row.name} onClick={() => open(row)}>
@@ -155,6 +167,12 @@ export function AiProviderCard() {
               </Field>
               <CleanRow title="默认服务商">
                 <Switch aria-label="默认服务商" checked={primary} onCheckedChange={setPrimary} />
+              </CleanRow>
+              <CleanRow title="允许发送账单内容" sub="关闭后只使用本地解析，不会调用该服务商">
+                <Switch aria-label="允许发送账单内容" checked={allowDataUpload} onCheckedChange={setAllowDataUpload} />
+              </CleanRow>
+              <CleanRow title="允许访问本机或内网地址" sub="仅用于 Magpie、Ollama 等本地服务，高风险地址需明确授权">
+                <Switch aria-label="允许访问本机或内网地址" checked={allowPrivateIP} onCheckedChange={setAllowPrivateIP} />
               </CleanRow>
               <div className="flex justify-end gap-2 pt-2">
                 {editor.id && (

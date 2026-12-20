@@ -25,7 +25,7 @@ func ParseQuickInput(c *httpx.C, b quick) (string, Draft, error) {
 	if e != nil {
 		return source, d, e
 	}
-	if len(rows) > 0 {
+	if len(rows) > 0 && rows[0].AllowDataUpload {
 		v, ok := call(c, rows[0], b, "今天是"+c.Today()+"，提取账单，只返回 JSON，字段 type(expense/income/transfer), amount_cents(整数分), occurred_on(YYYY-MM-DD), remark。输入："+b.Text)
 		if ok && parse(v, &d) {
 			source = "ai"
@@ -63,8 +63,7 @@ func call(c *httpx.C, r Provider, b quick, text string) (string, bool) {
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	client := http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	res, e := client.Do(req)
+	res, e := aiHTTPClient(r.AllowPrivateIP).Do(req)
 	if e != nil {
 		return "", false
 	}

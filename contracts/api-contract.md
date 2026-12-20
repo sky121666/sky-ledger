@@ -177,8 +177,8 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 - `POST /api/v1/inventory/items/:id/snooze` -> `{ "hours": 24 }`（将 `snoozed_until` 设为当前时间 + 24h）
 
 ## 10. AI Quick Entry (支持外部 OpenAI 兼容 API + 本地智能中文兜底)
-- `GET /api/v1/ai/providers` -> `{ "items": AIProvider[] }`（绝不回传明文 `api_key`，仅返回 `has_api_key: bool`、`api_key_preview: "sk-***1234"`）
-- `POST /api/v1/ai/providers` -> `{ name, base_url, model, api_key, is_default }`
+- `GET /api/v1/ai/providers` -> `{ "items": AIProvider[] }`（绝不回传明文 `api_key`，仅返回 `has_api_key: bool`、`api_key_preview: "sk-***1234"`，以及 `allow_data_upload`、`allow_private_ip`）
+- `POST /api/v1/ai/providers` -> `{ name, base_url, model, api_key, is_default, allow_data_upload, allow_private_ip }`。新服务商默认不发送账单内容，也不允许访问本机或内网地址。
 - `PUT /api/v1/ai/providers/:id`（`api_key` 为空字符串表示保留原密钥）
 - `DELETE /api/v1/ai/providers/:id`
 - `POST /api/v1/ai/providers/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`

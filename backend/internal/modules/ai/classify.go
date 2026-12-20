@@ -134,6 +134,9 @@ func classifyCategories(c *httpx.C) (any, error) {
 	if len(rows) == 0 || len(cats) == 0 {
 		return gin.H{"available": false, "suggestions": []categorySuggestion{}}, nil
 	}
+	if !rows[0].AllowDataUpload {
+		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": "请先允许将账单文本发送给默认 AI 服务商"}, nil
+	}
 	raw, ok := call(c, rows[0], quick{}, categoryPrompt(b.Type, b.Items, cats))
 	if !ok {
 		return gin.H{"available": false, "suggestions": []categorySuggestion{}}, nil

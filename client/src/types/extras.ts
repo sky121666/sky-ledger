@@ -128,6 +128,8 @@ export interface AIProvider {
   has_api_key: boolean
   api_key_preview: string
   is_default: boolean
+  allow_data_upload: boolean
+  allow_private_ip: boolean
 }
 
 export const quickEntryDraftSchema = z.object({

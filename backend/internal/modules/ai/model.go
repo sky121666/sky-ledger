@@ -23,14 +23,16 @@ type quick struct {
 }
 
 type Provider struct {
-	ID        int64  `json:"id"`
-	Name      string `json:"name"`
-	BaseURL   string `json:"base_url"`
-	Model     string `json:"model"`
-	APIKey    string `json:"-" db:"api_key"`
-	IsDefault bool   `json:"is_default"`
-	HasKey    bool   `json:"has_api_key"`
-	Preview   string `json:"api_key_preview"`
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	BaseURL         string `json:"base_url"`
+	Model           string `json:"model"`
+	APIKey          string `json:"-" db:"api_key"`
+	IsDefault       bool   `json:"is_default"`
+	AllowDataUpload bool   `json:"allow_data_upload"`
+	AllowPrivateIP  bool   `json:"allow_private_ip"`
+	HasKey          bool   `json:"has_api_key"`
+	Preview         string `json:"api_key_preview"`
 }
 
 func (p *Provider) redact() {

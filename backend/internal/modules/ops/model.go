@@ -39,6 +39,14 @@ type secret struct {
 }
 
 func validate(table string, r httpx.Patch, fields []string) error {
+	if table == "providers" {
+		if r["allow_data_upload"] == nil {
+			_ = r.Set("allow_data_upload", false)
+		}
+		if r["allow_private_ip"] == nil {
+			_ = r.Set("allow_private_ip", false)
+		}
+	}
 	if len(r) != len(fields) {
 		return errs.Invalid()
 	}

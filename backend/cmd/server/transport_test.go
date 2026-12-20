@@ -20,7 +20,7 @@ func (t transport) RoundTrip(r *http.Request) (*http.Response, error) { return t
 func TestAITransport(t *testing.T) {
 	f := setup(t)
 	key := "sk-provider-1234"
-	r := f.create("/ai/providers", object{"name": "demo", "api_key": key, "model": "demo", "base_url": "https://example.invalid/v1", "is_default": true})
+	r := f.create("/ai/providers", object{"name": "demo", "api_key": key, "model": "demo", "base_url": "https://example.invalid/v1", "is_default": true, "allow_data_upload": true})
 	if strings.Contains(JSON(r), key) {
 		t.Fatal("exposed key")
 	}
@@ -61,13 +61,55 @@ func TestAIQuickEntryRequiresExplicitDefaultProvider(t *testing.T) {
 	}
 }
 
+func TestAIQuickEntryRequiresDataUploadAndPrivateNetworkOptIn(t *testing.T) {
+	f := setup(t)
+	f.create("/ai/providers", object{"name": "local-magpie", "model": "demo", "base_url": "http://127.0.0.1:3425/v1", "is_default": true, "allow_data_upload": true})
+	called := false
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		called = true
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"choices":[{"message":{"content":"{\"type\":\"expense\",\"amount_cents\":1200,\"occurred_on\":\"2026-12-20\"}"}}]}`))}, nil
+	})
+	blocked := f.request("POST", "/ai/quick-entry", object{"text": "早餐12元"}, 200, "")
+	eq(t, blocked["source"], "local")
+	if called {
+		t.Fatal("AI request reached a private address without opt-in")
+	}
+	f.request("PUT", "/ai/providers/1", object{"allow_private_ip": true}, 200, "")
+	allowed := f.request("POST", "/ai/quick-entry", object{"text": "早餐12元"}, 200, "")
+	eq(t, allowed["source"], "ai")
+}
+
+func TestAIQuickEntryRequiresExplicitDataUpload(t *testing.T) {
+	f := setup(t)
+	f.create("/ai/providers", object{"name": "external", "model": "demo", "base_url": "https://example.invalid/v1", "is_default": true})
+	called := false
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		called = true
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
+	})
+	local := f.request("POST", "/ai/quick-entry", object{"text": "早餐12元"}, 200, "")
+	eq(t, local["source"], "local")
+	if called {
+		t.Fatal("AI request sent data before explicit upload opt-in")
+	}
+}
+
 func TestAICategoryClassificationWhitelist(t *testing.T) {
 	f := setup(t)
 	items := []object{{"row_key": "wx-1", "text": "瑞幸咖啡 美式"}, {"row_key": "wx-2", "text": "未知商户"}}
 	withoutProvider := f.request("POST", "/ai/classify-categories", object{"type": "expense", "items": items}, 200, "")
 	eq(t, withoutProvider["available"], false)
 	eq(t, len(withoutProvider["suggestions"].([]any)), 0)
-	f.create("/ai/providers", object{"name": "classifier", "model": "classifier", "api_key": "classify-key", "base_url": "https://example.invalid", "is_default": true})
+	f.create("/ai/providers", object{"name": "classifier-no-consent", "model": "classifier", "base_url": "https://example.invalid", "is_default": true})
+	withoutConsent := f.request("POST", "/ai/classify-categories", object{"type": "expense", "items": items}, 200, "")
+	eq(t, withoutConsent["available"], false)
+	eq(t, withoutConsent["message"], "请先允许将账单文本发送给默认 AI 服务商")
+	f.request("DELETE", "/ai/providers/1", nil, 200, "")
+	f.create("/ai/providers", object{"name": "classifier", "model": "classifier", "api_key": "classify-key", "base_url": "https://example.invalid", "is_default": true, "allow_data_upload": true})
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()
 	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {

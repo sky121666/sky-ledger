@@ -27,7 +27,7 @@ func save(c *httpx.C) (any, error) {
 	if c.ID > 0 && string(b["api_key"]) == `""` {
 		delete(b, "api_key")
 	}
-	id, e := b.Save(c.Q, "providers", c.ID, "name base_url model api_key is_default")
+	id, e := b.Save(c.Q, "providers", c.ID, "name base_url model api_key is_default allow_data_upload allow_private_ip")
 	if e != nil {
 		return nil, e
 	}

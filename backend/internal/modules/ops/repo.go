@@ -48,7 +48,7 @@ func dump(q db.Query, t string) ([]httpx.Patch, error) {
 		r := httpx.Patch{}
 		for i, k := range fields {
 			v := values[i]
-			if strings.HasPrefix(k, "is_") || k == "needs_restock" {
+			if strings.HasPrefix(k, "is_") || k == "needs_restock" || k == "allow_data_upload" || k == "allow_private_ip" {
 				v = v == int64(1)
 			}
 			if e = r.Set(k, v); e != nil {

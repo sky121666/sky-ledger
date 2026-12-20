@@ -109,6 +109,12 @@ func migrate(tx *sql.Tx) error {
 	if e != nil {
 		return e
 	}
+	if e = ensureProviderColumn(tx, "allow_data_upload", "INTEGER NOT NULL DEFAULT 0"); e != nil {
+		return e
+	}
+	if e = ensureProviderColumn(tx, "allow_private_ip", "INTEGER NOT NULL DEFAULT 0"); e != nil {
+		return e
+	}
 	var createSQL string
 	if e = tx.QueryRow("SELECT sql FROM sqlite_master WHERE type='table' AND name='notification_channels'").Scan(&createSQL); e != nil {
 		return e
@@ -126,6 +132,21 @@ INSERT INTO notification_logs(id,channel_id,channel_name,channel_type,event,titl
 DROP TABLE _tmp_nlogs;`)
 	}
 	return e
+}
+
+func ensureProviderColumn(tx *sql.Tx, name, definition string) error {
+	rows, err := tx.Query("select name from pragma_table_info('providers') where name=?", name)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	if rows.Next() {
+		return rows.Err()
+	}
+	if _, err = tx.Exec("alter table providers add column " + name + " " + definition); err != nil {
+		return err
+	}
+	return nil
 }
 
 // The driver's _txlock=immediate issues BEGIN IMMEDIATE on every RW connection.
