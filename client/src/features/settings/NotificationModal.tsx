@@ -5,6 +5,7 @@ import { Button, Field, Input, ResponsiveModal } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import { useDeleteEntry } from "./api"
 import { NotificationChannelFields } from "./NotificationChannelFields"
+import { NotificationAdvancedSection } from "./NotificationAdvancedSection"
 import { CHANNEL_META, EVENT_ITEMS, HOUR_OPTIONS, NOTIFY_CHANNELS_PATH } from "./notificationConfig"
 import { NotificationWebhookFields } from "./NotificationWebhookFields"
 
@@ -81,41 +82,45 @@ export function NotificationModal({
           />
         )}
 
-        <div className="grid gap-1.5 pt-1">
-          <span className="text-[12px] font-medium text-[var(--muted)]">提醒事件</span>
-          <div className="flex flex-wrap gap-1.5">
-            {EVENT_ITEMS.map(({ id, label }) => {
-              const active = events.includes(id)
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => toggleEvent(id)}
-                  className={cn(
-                    "cursor-pointer rounded-full border px-3 py-1 text-[12px] font-medium transition-colors",
-                    active
-                      ? "border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                      : "border-[var(--edge)] bg-[var(--slot)]/60 text-[var(--muted)] hover:text-[var(--ink)]",
-                  )}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-        </div>
+        <NotificationAdvancedSection title="提醒规则" hint={`${events.length} 个事件 · ${hour < 0 ? "仅手动" : `每日 ${String(hour).padStart(2, "0")}:00`}`}>
+          <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <span className="text-[12px] font-medium text-[var(--muted)]">提醒事件</span>
+              <div className="flex flex-wrap gap-1.5">
+                {EVENT_ITEMS.map(({ id, label }) => {
+                  const active = events.includes(id)
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => toggleEvent(id)}
+                      className={cn(
+                        "cursor-pointer rounded-full border px-3 py-1 text-[12px] font-medium transition-colors",
+                        active
+                          ? "border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+                          : "border-[var(--edge)] bg-[var(--slot)]/60 text-[var(--muted)] hover:text-[var(--ink)]",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
 
-        <Field label="每日自动推送时间">
-          <select
-            value={hour}
-            onChange={(e) => setHour(Number(e.target.value))}
-            className="h-10 w-full rounded-xl border border-[var(--edge-strong)] bg-[var(--slot)] px-3 text-[13.5px] text-[var(--ink)] outline-none focus:border-[var(--accent)]"
-          >
-            {HOUR_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>{o.label}</option>
-            ))}
-          </select>
-        </Field>
+            <Field label="每日自动推送时间">
+              <select
+                value={hour}
+                onChange={(e) => setHour(Number(e.target.value))}
+                className="h-10 w-full rounded-xl border border-[var(--edge-strong)] bg-[var(--slot)] px-3 text-[13.5px] text-[var(--ink)] outline-none focus:border-[var(--accent)]"
+              >
+                {HOUR_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+        </NotificationAdvancedSection>
 
         <div className="mt-1 flex items-center justify-between gap-2 pt-1">
           <div>

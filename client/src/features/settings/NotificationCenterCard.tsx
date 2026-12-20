@@ -1,9 +1,9 @@
 import { useState, type CSSProperties } from "react"
-import { Pencil, SendHorizontal } from "lucide-react"
+import { Pencil, Plus, SendHorizontal } from "lucide-react"
 import { invalidateDomainQueries, notify, save } from "@/core"
 import type { NotificationChannel, NotificationChannelType } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
-import { Badge, Button, EmptyState, Switch } from "@/components/ui"
+import { Badge, Button, EmptyState, Select, Switch } from "@/components/ui"
 import {
   CHANNEL_META,
   CHANNEL_ORDER,
@@ -71,41 +71,38 @@ export function NotificationCenterCard() {
   return (
     <>
       <BentoCard
-        title="绑定通知渠道"
+        title="通知渠道"
         action={
-          <Button size="sm" variant="secondary" loading={dispatching} disabled={channels.length === 0} onClick={() => void handleDispatch()}>
-            <SendHorizontal size={13.5} />
-            <span>立即推送提醒</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Select
+              value=""
+              onValueChange={(value) => setModal({ type: value as NotificationChannelType })}
+              ariaLabel="添加通知渠道"
+              placeholder="添加通知渠道"
+              disabled={CHANNEL_ORDER.length === 0}
+              className="h-9 w-[160px] rounded-full text-[12px]"
+              options={CHANNEL_ORDER.map((type) => ({
+                value: type,
+                label: `添加 ${CHANNEL_META[type].short}`,
+              }))}
+            />
+            <Button size="sm" variant="secondary" loading={dispatching} disabled={channels.length === 0} onClick={() => void handleDispatch()}>
+              <SendHorizontal size={13.5} />
+              <span>立即推送</span>
+            </Button>
+          </div>
         }
       >
-        <div className="grid grid-cols-2 gap-2.5 max-sm:grid-cols-1">
-          {CHANNEL_ORDER.map((type) => {
-            const meta = CHANNEL_META[type]
-            const count = channels.filter((c) => c.type === type).length
-            return (
-              <button
-                key={type}
-                type="button"
-                onClick={() => setModal({ type })}
-                className="flex cursor-pointer items-center gap-3 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/55 p-3.5 text-left transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]"
-              >
-                <span
-                  style={{ "--icon-tint": meta.tint } as CSSProperties}
-                  className="entity-icon grid h-10 w-10 shrink-0 place-items-center rounded-[12px]"
-                >
-                  <meta.Icon size={18} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-[13.5px] font-semibold text-[var(--ink)]">{meta.label}</span>
-                    {count > 0 && <Badge tone="accent">{count}</Badge>}
-                  </div>
-                  <div className="mt-0.5 truncate text-[11.5px] text-[var(--muted)]">{meta.desc}</div>
-                </div>
-              </button>
-            )
-          })}
+        <div className="flex items-center gap-3 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/45 p-3.5">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            <Plus size={18} />
+          </span>
+          <div className="min-w-0">
+            <div className="text-[13.5px] font-semibold text-[var(--ink)]">
+              {channels.length ? `已添加 ${channels.length} 个通知渠道` : "还没有添加通知渠道"}
+            </div>
+            <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">先选择需要的渠道，未添加的配置不会出现在页面中</div>
+          </div>
         </div>
       </BentoCard>
 
@@ -115,7 +112,7 @@ export function NotificationCenterCard() {
             kind="first-use"
             size="card"
             title="尚未绑定任何通知渠道"
-            description="点击上方卡片绑定自定义 Webhook、Bark、飞书、企微、钉钉、邮箱或微信"
+            description="使用右上角的添加入口绑定 Webhook、Bark、飞书、企微、钉钉、邮箱或微信"
           />
         ) : (
           <div className="flex flex-col">
