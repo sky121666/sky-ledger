@@ -85,9 +85,9 @@ func saveChannel(c *httpx.C) (any, error) {
 	typ := strings.TrimSpace(in.Type)
 	events := in.Events
 	if events == nil {
-		events = []string{"budget_alert", "inventory_expiry", "liability_due", "daily_summary"}
+		events = []string{}
 	}
-	hour := 9
+	hour := -1
 	if in.ScheduleHour != nil {
 		hour = *in.ScheduleHour
 	}

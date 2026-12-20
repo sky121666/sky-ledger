@@ -14,14 +14,15 @@ const validTypes = "wecom dingtalk feishu email wechat_mp bark webhook"
 const validEvents = "budget_alert inventory_expiry liability_due daily_summary"
 
 var secretKeys = map[string]bool{
-	"webhook_url":  true,
-	"secret":       true,
-	"corp_secret":  true,
-	"password":     true,
-	"app_secret":   true,
-	"push_token":   true,
-	"device_key":   true,
-	"bearer_token": true,
+	"webhook_url":    true,
+	"secret":         true,
+	"corp_secret":    true,
+	"password":       true,
+	"app_secret":     true,
+	"push_token":     true,
+	"device_key":     true,
+	"bearer_token":   true,
+	"custom_headers": true,
 }
 
 type Channel struct {

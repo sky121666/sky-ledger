@@ -9,15 +9,13 @@ import { NotificationAdvancedSection } from "./NotificationAdvancedSection"
 import { CHANNEL_META, EVENT_ITEMS, HOUR_OPTIONS, NOTIFY_CHANNELS_PATH } from "./notificationConfig"
 import { NotificationWebhookFields } from "./NotificationWebhookFields"
 
-const ALL_EVENTS: NotificationEvent[] = ["budget_alert", "inventory_expiry", "liability_due", "daily_summary"]
-
 function initConfig(type: NotificationChannelType, existing?: Record<string, unknown>): Record<string, unknown> {
   if (existing && Object.keys(existing).length) return { ...existing }
   if (type === "wecom") return { mode: "webhook", mention_all: false }
   if (type === "email") return { smtp_port: 465, use_tls: true }
   if (type === "wechat_mp") return { mode: "official", bridge_provider: "pushplus" }
   if (type === "bark") return { server_url: "https://api.day.app", group: "sky账本", level: "active" }
-  if (type === "webhook") return { method: "POST", block_private_ip: false }
+  if (type === "webhook") return { method: "POST", allow_private_ip: false }
   return {}
 }
 
@@ -32,8 +30,8 @@ export function NotificationModal({
 }) {
   const type = editing?.type ?? initialType
   const [name, setName] = useState(editing?.name ?? CHANNEL_META[type].label)
-  const [events, setEvents] = useState<NotificationEvent[]>(editing?.events ?? ALL_EVENTS)
-  const [hour, setHour] = useState<number>(editing?.schedule_hour ?? 9)
+  const [events, setEvents] = useState<NotificationEvent[]>(editing?.events ?? [])
+  const [hour, setHour] = useState<number>(editing?.schedule_hour ?? -1)
   const [cfg, setCfg] = useState<Record<string, unknown>>(() => initConfig(type, editing?.config))
   const [saving, setSaving] = useState(false)
   const remove = useDeleteEntry()

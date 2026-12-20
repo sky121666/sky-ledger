@@ -50,6 +50,17 @@ func TestNotificationsCRUDRedactionAndValidation(t *testing.T) {
 	eq(t, len(rows(f.get("/notifications/channels"))), 0)
 }
 
+func TestNotificationDefaultsAreManual(t *testing.T) {
+	f := setup(t)
+	ch := f.create("/notifications/channels", object{
+		"type":   "dingtalk",
+		"name":   "默认手动",
+		"config": object{"webhook_url": "https://oapi.dingtalk.com/robot/send?access_token=test"},
+	})
+	eq(t, ch["events"], []any{})
+	eq(t, ch["schedule_hour"], -1)
+}
+
 func TestNotificationsDeliveryAndDigest(t *testing.T) {
 	f := setup(t)
 	var seen []string
@@ -183,7 +194,7 @@ func TestNotificationsDeliveryAndDigest(t *testing.T) {
 		"type":   "email",
 		"name":   "邮箱",
 		"events": []string{"daily_summary"},
-		"config": object{"smtp_host": "127.0.0.1", "smtp_port": port, "use_tls": false, "from_addr": "bot@example.com", "to_addrs": "sky@example.com"},
+		"config": object{"smtp_host": "127.0.0.1", "smtp_port": port, "use_tls": false, "from_addr": "bot@example.com", "to_addrs": "sky@example.com", "allow_private_ip": true},
 	})
 	eq(t, f.request("POST", "/notifications/channels/"+JSON(em["id"])+"/test", nil, 200, "")["ok"], true)
 
@@ -259,15 +270,15 @@ func TestNotificationsFeishuBarkWebhookAndRealtime(t *testing.T) {
 		"name":   "自定义Webhook",
 		"events": []string{"budget_alert", "inventory_expiry"},
 		"config": object{
-			"webhook_url":      "https://hooks.example.com/notify",
-			"method":           "POST",
-			"bearer_token":     "wh-secret-token",
-			"body_template":    `{"evt":"{{event}}","t":"{{title}}","body":"{{content}}"}`,
-			"block_private_ip": false,
+			"webhook_url":    "https://hooks.example.com/notify",
+			"method":         "POST",
+			"bearer_token":   "wh-secret-token",
+			"custom_headers": "X-Api-Key: header-secret\nX-Source: sky-ledger",
+			"body_template":  `{"evt":"{{event}}","t":"{{title}}","body":"{{content}}"}`,
 		},
 	})
-	if strings.Contains(JSON(wh), "wh-secret-token") {
-		t.Fatalf("leaked bearer_token: %s", JSON(wh))
+	if strings.Contains(JSON(wh), "wh-secret-token") || strings.Contains(JSON(wh), "header-secret") {
+		t.Fatalf("leaked webhook secret: %s", JSON(wh))
 	}
 	eq(t, f.request("POST", "/notifications/channels/"+JSON(wh["id"])+"/test", nil, 200, "")["ok"], true)
 	if hookAuth != "Bearer wh-secret-token" {
@@ -283,7 +294,7 @@ func TestNotificationsFeishuBarkWebhookAndRealtime(t *testing.T) {
 		"type":   "webhook",
 		"name":   "SSRF拦截测试",
 		"events": []string{"daily_summary"},
-		"config": object{"webhook_url": "http://127.0.0.1:9/hook", "block_private_ip": true},
+		"config": object{"webhook_url": "http://127.0.0.1:9/hook"},
 	})
 	ssrfRes := f.request("POST", "/notifications/channels/"+JSON(ssrf["id"])+"/test", nil, 200, "")
 	eq(t, ssrfRes["ok"], false)

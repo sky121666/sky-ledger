@@ -37,7 +37,7 @@ func postJSON(ctx context.Context, endpoint string, payload any, out any) error 
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	res, err := httpClient().Do(req)
+	res, err := safeHTTPClient(true).Do(req)
 	if err != nil {
 		return err
 	}
@@ -62,7 +62,7 @@ func getJSON(ctx context.Context, endpoint string, out any) error {
 	if err != nil {
 		return err
 	}
-	res, err := httpClient().Do(req)
+	res, err := safeHTTPClient(true).Do(req)
 	if err != nil {
 		return err
 	}
@@ -189,10 +189,12 @@ func sendEmail(ctx context.Context, cfg map[string]any, title, content string) e
 	if len(recipients) == 0 {
 		return errors.New("收件人为空")
 	}
-	addr := net.JoinHostPort(host, strconv.Itoa(port))
+	addr, err := resolveDialAddr(ctx, host, strconv.Itoa(port), cfgBool(cfg, "allow_private_ip"))
+	if err != nil {
+		return err
+	}
 	dialer := &net.Dialer{Timeout: 10 * time.Second}
 	var conn net.Conn
-	var err error
 	useTLS := cfgBool(cfg, "use_tls") || port == 465
 	if useTLS {
 		conn, err = tls.DialWithDialer(dialer, "tcp", addr, &tls.Config{ServerName: host, MinVersion: tls.VersionTLS12})

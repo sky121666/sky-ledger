@@ -80,8 +80,8 @@ export function NotificationWebhookFields({
           </div>
         )}
         <label className="flex h-10 cursor-pointer items-center justify-between rounded-xl border border-[var(--edge)] bg-[var(--slot)]/60 px-3 text-[13px] font-medium text-[var(--ink)]">
-          <span>禁止请求局域网 / 本机地址（SSRF 防护）</span>
-          <Switch checked={Boolean(cfg.block_private_ip)} onCheckedChange={(v) => setField("block_private_ip", v)} />
+          <span>允许请求局域网 / 本机地址（高风险）</span>
+          <Switch checked={Boolean(cfg.allow_private_ip)} onCheckedChange={(v) => setField("allow_private_ip", v)} />
         </label>
       </NotificationAdvancedSection>
     </>

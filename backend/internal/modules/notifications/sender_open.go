@@ -10,66 +10,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
 	"time"
 )
-
-var cgnatPrefix = netip.MustParsePrefix("100.64.0.0/10")
-
-func isBlockedIP(ip net.IP) bool {
-	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
-		return true
-	}
-	if addr, ok := netip.AddrFromSlice(ip); ok {
-		addr = addr.Unmap()
-		if cgnatPrefix.Contains(addr) {
-			return true
-		}
-	}
-	return false
-}
-
-func safeHTTPClient(blockPrivate bool) *http.Client {
-	if !blockPrivate {
-		return httpClient()
-	}
-	dialer := &net.Dialer{Timeout: 8 * time.Second}
-	tr := &http.Transport{
-		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
-			host, port, err := net.SplitHostPort(addr)
-			if err != nil {
-				return nil, err
-			}
-			ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
-			if err != nil {
-				return nil, err
-			}
-			if len(ips) == 0 {
-				return nil, errors.New("域名解析失败")
-			}
-			var allowed net.IP
-			for _, ipAddr := range ips {
-				if isBlockedIP(ipAddr.IP) {
-					return nil, errors.New("已拦截内网或本机地址")
-				}
-				if allowed == nil {
-					allowed = ipAddr.IP
-				}
-			}
-			return dialer.DialContext(ctx, network, net.JoinHostPort(allowed.String(), port))
-		},
-	}
-	return &http.Client{
-		Timeout:       10 * time.Second,
-		Transport:     tr,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-}
 
 func parseCustomHeaders(raw string) (map[string]string, error) {
 	out := map[string]string{}
@@ -272,7 +218,7 @@ func sendCustomWebhook(ctx context.Context, cfg map[string]any, event, title, co
 	} else {
 		return err
 	}
-	res, err := safeHTTPClient(cfgBool(cfg, "block_private_ip")).Do(req)
+	res, err := safeHTTPClient(!cfgBool(cfg, "allow_private_ip")).Do(req)
 	if err != nil {
 		return err
 	}
