@@ -21,7 +21,7 @@ func extractBearer(c *httpx.C) string {
 	if h := strings.TrimSpace(c.GetHeader("X-Webhook-Token")); h != "" {
 		return h
 	}
-	return strings.TrimSpace(c.Query("token"))
+	return ""
 }
 
 func resolveAccountID(q db.Query, explicitID *int64, name string, fallbackID int64) (int64, error) {

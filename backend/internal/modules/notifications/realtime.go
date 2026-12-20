@@ -11,14 +11,15 @@ import (
 	"sky-ledger/internal/platform/db"
 )
 
-// Engine dispatches realtime notification triggers either synchronously (tests) or via a bounded queue (server).
+// Engine dispatches realtime notification triggers synchronously in tests and through a lossless queue in the server.
 type Engine struct {
-	db     *db.DB
-	async  bool
-	jobs   chan func()
-	wg     sync.WaitGroup
-	mu     sync.RWMutex
-	closed bool
+	db      *db.DB
+	async   bool
+	pending []func()
+	wake    chan struct{}
+	wg      sync.WaitGroup
+	mu      sync.Mutex
+	closed  bool
 }
 
 var (
@@ -27,15 +28,12 @@ var (
 )
 
 func NewEngine(d *db.DB, async bool) *Engine {
-	e := &Engine{db: d, async: async}
+	e := &Engine{db: d, async: async, wake: make(chan struct{}, 1)}
 	if async {
-		e.jobs = make(chan func(), 64)
 		e.wg.Add(1)
 		go func() {
 			defer e.wg.Done()
-			for fn := range e.jobs {
-				fn()
-			}
+			e.runAsync()
 		}()
 	}
 	activeMu.Lock()
@@ -52,14 +50,44 @@ func (e *Engine) submit(fn func()) {
 		fn()
 		return
 	}
-	e.mu.RLock()
-	defer e.mu.RUnlock()
+	e.mu.Lock()
 	if e.closed {
+		e.mu.Unlock()
 		return
 	}
+	e.pending = append(e.pending, fn)
+	e.mu.Unlock()
 	select {
-	case e.jobs <- fn:
+	case e.wake <- struct{}{}:
 	default:
+	}
+}
+
+func (e *Engine) runAsync() {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-e.wake:
+		case <-ticker.C:
+		}
+		for {
+			e.mu.Lock()
+			if len(e.pending) == 0 {
+				closed := e.closed
+				e.mu.Unlock()
+				if closed {
+					return
+				}
+				break
+			}
+			fn := e.pending[0]
+			e.pending[0] = nil
+			e.pending = e.pending[1:]
+			e.mu.Unlock()
+			fn()
+		}
+		_ = processDueJobs(context.Background(), e.db)
 	}
 }
 
@@ -73,10 +101,11 @@ func (e *Engine) Close() {
 		return
 	}
 	e.closed = true
-	if e.async {
-		close(e.jobs)
-	}
 	e.mu.Unlock()
+	select {
+	case e.wake <- struct{}{}:
+	default:
+	}
 	e.wg.Wait()
 	activeMu.Lock()
 	if activeEngine == e {
@@ -122,10 +151,11 @@ func sendRealtime(ctx context.Context, d *db.DB, now time.Time, matchEvents []st
 		if err != nil || already {
 			continue
 		}
-		ms, sendErr := deliver(ctx, ch.Type, cfgs[i], eventKey, title, body)
+		ms, sendErr := deliverWithRetry(ctx, ch.Type, cfgs[i], eventKey, title, body)
 		status, errMsg := "sent", ""
 		if sendErr != nil {
 			status, errMsg = "failed", sendErr.Error()
+			errMsg = sanitizeError(errMsg, cfgs[i])
 		}
 		_ = d.WithTx(ctx, func(wtx *sql.Tx) error {
 			return recordDelivery(wtx, ch, eventKey, title, status, errMsg, ms, stamp)
@@ -152,8 +182,8 @@ func TriggerBudgetOver(d *db.DB, now time.Time, occurredOn string, categoryID *i
 			_ = d.RO.QueryRowContext(ctx, "select coalesce(sum(amount_cents),0) from transactions where type='expense' and substr(occurred_on,1,7)=?", month).Scan(&spent)
 			if spent > limit {
 				pct := spent * 100 / limit
-				sendRealtime(
-					ctx, d, now, []string{"budget_alert"},
+				queueRealtime(
+					d, now, []string{"budget_alert"},
 					"realtime_budget:monthly:"+month,
 					"预算超支提醒 · "+month,
 					fmt.Sprintf("本月总预算已超支（%d%%）\n已花 %s / 限额 %s", pct, moneyStr(spent), moneyStr(limit)),
@@ -167,8 +197,8 @@ func TriggerBudgetOver(d *db.DB, now time.Time, occurredOn string, categoryID *i
 				from budgets b join categories c on c.id=b.category_id where b.month=? and b.category_id=? and b.limit_cents>0`, month, month, *catCopy).Scan(&name, &catLimit, &catSpent)
 			if err == nil && catLimit > 0 && catSpent > catLimit {
 				pct := catSpent * 100 / catLimit
-				sendRealtime(
-					ctx, d, now, []string{"budget_alert"},
+				queueRealtime(
+					d, now, []string{"budget_alert"},
 					fmt.Sprintf("realtime_budget:cat:%d:%s", *catCopy, month),
 					"分类预算超支 · "+name,
 					fmt.Sprintf("%s分类本月已超支（%d%%）\n已花 %s / 限额 %s", name, pct, moneyStr(catSpent), moneyStr(catLimit)),
@@ -188,10 +218,8 @@ func TriggerStockZero(d *db.DB, now time.Time, itemID int64, itemName string) {
 		return
 	}
 	run := func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		sendRealtime(
-			ctx, d, now, []string{"inventory_expiry"},
+		queueRealtime(
+			d, now, []string{"inventory_expiry"},
 			fmt.Sprintf("realtime_stock_zero:%d", itemID),
 			"库存归零提醒 · "+itemName,
 			fmt.Sprintf("物品「%s」库存已归零，已自动加入待买清单。", itemName),
@@ -210,10 +238,8 @@ func TriggerRecurringSummary(d *db.DB, now time.Time, count int, summary string)
 	}
 	today := now.Format(time.DateOnly)
 	run := func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		sendRealtime(
-			ctx, d, now, []string{"daily_summary", "liability_due"},
+		queueRealtime(
+			d, now, []string{"daily_summary", "liability_due"},
 			"realtime_recurring:"+today,
 			fmt.Sprintf("周期记账已自动入账 %d 笔", count),
 			summary,

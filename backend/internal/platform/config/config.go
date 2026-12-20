@@ -8,6 +8,7 @@ import (
 
 type Config struct {
 	Port, Path, Web, Mode, Secret string
+	TLSCertFile, TLSKeyFile       string
 	Origins                       []string
 }
 
@@ -18,5 +19,14 @@ func env(k, d string) string {
 	return d
 }
 func Load() Config {
-	return Config{env("PORT", "8080"), env("DB_PATH", "ledger.db"), env("WEB_DIST", "web"), env("MODE", "release"), env("JWT_SECRET", rand.Text()+rand.Text()), strings.Split(env("CORS_ORIGINS", "tauri://localhost,http://tauri.localhost,capacitor://localhost,http://localhost:*,http://127.0.0.1:*"), ",")}
+	return Config{
+		Port:        env("PORT", "8080"),
+		Path:        env("DB_PATH", "ledger.db"),
+		Web:         env("WEB_DIST", "web"),
+		Mode:        env("MODE", "release"),
+		Secret:      env("JWT_SECRET", rand.Text()+rand.Text()),
+		TLSCertFile: env("TLS_CERT_FILE", ""),
+		TLSKeyFile:  env("TLS_KEY_FILE", ""),
+		Origins:     strings.Split(env("CORS_ORIGINS", "tauri://localhost,http://tauri.localhost,capacitor://localhost,http://localhost:*,http://127.0.0.1:*"), ","),
+	}
 }

@@ -26,6 +26,6 @@ COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENV LEDGER_PORT=8080 LEDGER_DB_PATH=/data/ledger.db LEDGER_WEB_DIST=/app/web TZ=Asia/Shanghai
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget -q -O /dev/null "http://127.0.0.1:${LEDGER_PORT}/api/v1/health" || exit 1
+    CMD if [ -n "${LEDGER_TLS_CERT_FILE:-}" ] && [ -n "${LEDGER_TLS_KEY_FILE:-}" ]; then wget --no-check-certificate -q -O /dev/null "https://127.0.0.1:${LEDGER_PORT}/api/v1/health"; else wget -q -O /dev/null "http://127.0.0.1:${LEDGER_PORT}/api/v1/health"; fi || exit 1
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["/app/server"]

@@ -22,6 +22,13 @@ func TestInboundWebhookQuickRecord(t *testing.T) {
 	if strings.Contains(JSON(f.get("/webhooks/tokens")), plain) {
 		t.Fatal("token list leaked plaintext token")
 	}
+	queryToken := httptest.NewRequest("POST", "/api/v1/webhooks/quick-record?token="+plain, strings.NewReader(`{"amount_cents":1}`))
+	queryToken.RemoteAddr = "10.0.0.8:12345"
+	queryTokenW := httptest.NewRecorder()
+	f.r.ServeHTTP(queryTokenW, queryToken)
+	if queryTokenW.Code != 401 {
+		t.Fatalf("query token authentication must be rejected, got %d", queryTokenW.Code)
+	}
 
 	callWebhook := func(tok string, body object, idemp string, want int) (object, http.Header) {
 		t.Helper()

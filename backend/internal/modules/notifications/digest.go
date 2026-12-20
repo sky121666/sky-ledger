@@ -123,7 +123,7 @@ func dispatchDue(ctx context.Context, d *db.DB, now time.Time, manual bool) (Dis
 
 	for i, ch := range chs {
 		if !manual {
-			if ch.ScheduleHour < 0 || ch.ScheduleHour != now.Hour() {
+			if ch.ScheduleHour < 0 || ch.ScheduleHour > now.Hour() {
 				res.Skipped++
 				continue
 			}
@@ -144,10 +144,11 @@ func dispatchDue(ctx context.Context, d *db.DB, now time.Time, manual bool) (Dis
 			res.Skipped++
 			continue
 		}
-		ms, sendErr := deliver(ctx, ch.Type, cfgs[i], "daily_digest", title, body)
+		ms, sendErr := deliverWithRetry(ctx, ch.Type, cfgs[i], "daily_digest", title, body)
 		status, errMsg := "sent", ""
 		if sendErr != nil {
 			status, errMsg = "failed", sendErr.Error()
+			errMsg = sanitizeError(errMsg, cfgs[i])
 			res.Failed++
 		} else {
 			res.Sent++

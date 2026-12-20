@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"log"
 	"net/http"
@@ -143,13 +144,25 @@ func main() {
 	r, stopNotify := setupRouter(d, cfg)
 	defer stopNotify()
 	srv := http.Server{Addr: ":" + cfg.Port, Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}
+	if (cfg.TLSCertFile == "") != (cfg.TLSKeyFile == "") {
+		log.Fatal("LEDGER_TLS_CERT_FILE and LEDGER_TLS_KEY_FILE must be configured together")
+	}
+	if cfg.TLSCertFile != "" {
+		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go notifications.StartScheduler(ctx, d, func(c context.Context, dbx *db.DB, now time.Time) {
 		_, _ = ledger.RunDueRecurring(c, dbx, now)
 	})
 	go func() {
-		if e := srv.ListenAndServe(); !errors.Is(e, http.ErrServerClosed) {
+		var e error
+		if cfg.TLSCertFile != "" {
+			e = srv.ListenAndServeTLS(cfg.TLSCertFile, cfg.TLSKeyFile)
+		} else {
+			e = srv.ListenAndServe()
+		}
+		if !errors.Is(e, http.ErrServerClosed) {
 			log.Fatal(e)
 		}
 	}()

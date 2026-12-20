@@ -222,6 +222,6 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 - `POST /api/v1/webhooks/tokens` -> `{ "name", "default_account_id"? }` -> `201 { "token": "sky_wh_...", "item": WebhookToken }`
 - `PATCH /api/v1/webhooks/tokens/:id` -> `{ "name"?, "default_account_id"?, "enabled"? }` -> `200 WebhookToken`
 - `DELETE /api/v1/webhooks/tokens/:id` -> `200 { "ok": true }`
-- `POST /api/v1/webhooks/quick-record` (public, Token 鉴权：`Authorization: Bearer <token>` / `X-Webhook-Token: <token>` / `?token=<token>`；失败限流同登录接口 `429`)
+- `POST /api/v1/webhooks/quick-record` (public, Token 鉴权：`Authorization: Bearer <token>` 或 `X-Webhook-Token: <token>`；不接受 URL 查询参数 Token；失败限流同登录接口 `429`)
   - Request：自然语言 `{ "text": "午饭麻辣烫28元", "account_id"?, "occurred_on"?, "tags"? }` 或结构化直写 `{ "type"?: "expense"|"income"|"transfer", "amount_cents"?: int64, "amount"?: "28.50", "account_id"?, "account_name"?, "to_account_id"?, "category_id"?, "category_name"?, "occurred_on"?, "remark"?, "tags"? }`（支持 `Idempotency-Key` 幂等）。
   - Response `201`: `{ "ok": true, "source": "direct"|"ai"|"local", "transaction": Transaction }`
