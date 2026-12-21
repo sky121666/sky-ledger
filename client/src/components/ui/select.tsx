@@ -43,16 +43,17 @@ export function Select({
           data-slot="select-content"
           position="popper"
           sideOffset={6}
-          className="sky-popover-anim z-[60] max-h-64 min-w-[var(--radix-select-trigger-width)] overflow-y-auto rounded-2xl border border-[var(--edge)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-pop)]"
+          className="sky-popover-anim z-[60] max-h-64 min-w-[var(--radix-select-trigger-width)] max-w-[min(90vw,32rem)] overflow-y-auto rounded-2xl border border-[var(--edge)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-pop)]"
         >
           <SelectPrimitive.Viewport>
             {options.map((opt) => (
               <SelectPrimitive.Item
                 key={opt.value}
                 value={opt.value}
-                className="relative flex min-h-[36px] cursor-pointer items-center justify-between rounded-xl px-3 pr-8 text-[13.5px] font-medium text-[var(--ink)] outline-none select-none data-[highlighted]:bg-[var(--slot)]"
+                title={opt.label}
+                className="relative flex min-h-[36px] min-w-0 cursor-pointer items-center justify-between rounded-xl px-3 pr-8 text-[13.5px] font-medium text-[var(--ink)] outline-none select-none data-[highlighted]:bg-[var(--slot)]"
               >
-                <SelectPrimitive.ItemText>{opt.label}</SelectPrimitive.ItemText>
+                <SelectPrimitive.ItemText className="min-w-0 truncate">{opt.label}</SelectPrimitive.ItemText>
                 <SelectPrimitive.ItemIndicator className="absolute right-2.5 text-[var(--accent)]">
                   <Check size={14} />
                 </SelectPrimitive.ItemIndicator>
