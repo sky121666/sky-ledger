@@ -59,4 +59,24 @@ func lending(q db.Query, id int64) (Lending, error) {
 	return rows[0], nil
 }
 
+func lendingForUpdate(q db.Query, id int64) (Lending, error) {
+	if db.IsPostgres(q) {
+		var locked int64
+		if e := q.QueryRow("select id from lendings where id=? for update", id).Scan(&locked); e != nil {
+			return Lending{}, e
+		}
+	}
+	return lending(q, id)
+}
+
 func plan(q db.Query, id int64) (Plan, error) { return db.One[Plan](q, plans+"where p.id=?", id) }
+
+func planForUpdate(q db.Query, id int64) (Plan, error) {
+	if db.IsPostgres(q) {
+		var locked int64
+		if e := q.QueryRow("select id from plans where id=? for update", id).Scan(&locked); e != nil {
+			return Plan{}, e
+		}
+	}
+	return plan(q, id)
+}

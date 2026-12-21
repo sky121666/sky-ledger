@@ -28,7 +28,7 @@ func Register(a httpx.API) {
 		if sendErr != nil {
 			ok = false
 			status = "failed"
-			errMsg = sendErr.Error()
+			errMsg = sanitizeError(sendErr.Error(), cfg)
 			msg = errMsg
 		}
 		if err = a.DB.WithTx(c.Request.Context(), func(tx *db.Tx) error {

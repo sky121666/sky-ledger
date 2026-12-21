@@ -82,6 +82,40 @@ ALTER TABLE providers_legacy RENAME TO providers;`); err != nil {
 	}
 }
 
+func TestMigrateLegacyBudgetKeyIndex(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "legacy-budget.db")
+	raw, err := sql.Open("sqlite", p+"?_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = raw.Exec(schema); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	if _, err = raw.Exec(`DROP INDEX budget_key; CREATE UNIQUE INDEX budget_key ON budgets(month,ifnull(category_id,0)); PRAGMA user_version=1;`); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	if err = raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	d, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for _, limit := range []int64{10000, 20000} {
+		var got int64
+		if err = d.RW.QueryRow("insert into budgets(month,category_id,limit_cents) values(?,null,?) on conflict (month,(coalesce(category_id,0))) do update set limit_cents=excluded.limit_cents returning limit_cents", "2026-12", limit).Scan(&got); err != nil {
+			t.Fatalf("upsert failed after legacy budget_key migration: %v", err)
+		}
+		if got != limit {
+			t.Fatalf("got %d want %d", got, limit)
+		}
+	}
+}
+
 func TestWALPools(t *testing.T) {
 	d, e := Open(":memory:")
 	if e != nil {

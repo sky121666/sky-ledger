@@ -58,7 +58,7 @@ func setup(t *testing.T) *fixture {
 	if dsn := os.Getenv("LEDGER_TEST_POSTGRES_DSN"); dsn != "" {
 		d, e = db.OpenWithOptions(db.Options{Driver: db.DriverPostgres, DSN: dsn})
 		if e == nil {
-			_, e = d.RW.Exec(`TRUNCATE users,preferences,accounts,categories,tags,transactions,requests,account_logs,templates,recurring,budgets,plans,lendings,records,inventory_items,inventory_images,batches,providers,notification_channels,notification_logs,notification_jobs,webhook_tokens RESTART IDENTITY CASCADE`)
+			_, e = d.RW.Exec(db.TruncateAllPostgresSQL())
 		}
 	} else {
 		d, e = db.Open(t.TempDir() + "/test.db")
@@ -435,4 +435,102 @@ func TestSeedDemoAndClearData(t *testing.T) {
 	eq(t, f.get("/net-worth")["net_assets_cents"], 0)
 	eq(t, len(rows(f.get("/transactions"))), 0)
 	eq(t, f.get("/auth/profile")["username"], "Sky")
+}
+
+func TestRestoreResetsSequencesAndAllowsNewWrites(t *testing.T) {
+	f := setup(t)
+	f.account("cash", 500)
+	b := tx("expense", 100, "2026-06-01")
+	f.request("POST", "/transactions", b, 201, "req-key-1")
+	f.create("/ai/providers", object{"name": "p1", "model": "m1", "base_url": "https://example.invalid/v1"})
+	f.create("/notifications/channels", object{"type": "webhook", "name": "n1", "events": []string{"budget_alert"}, "schedule_hour": -1, "config": object{"webhook_url": "https://example.invalid/hook"}})
+	snap := f.get("/backup/export")
+	f.request("POST", "/backup/restore", snap, 200, "")
+	f.create("/accounts", object{"name": "bank2", "type": "bank", "initial_balance_cents": 200})
+	f.request("POST", "/transactions", tx("income", 50, "2026-06-02"), 201, "req-key-2")
+	f.create("/ai/providers", object{"name": "p2", "model": "m2", "base_url": "https://example.invalid/v1"})
+	f.create("/notifications/channels", object{"type": "webhook", "name": "n2", "events": []string{"daily_summary"}, "schedule_hour": -1, "config": object{"webhook_url": "https://example.invalid/hook2"}})
+	eq(t, len(rows(f.get("/accounts"))), 2)
+	eq(t, len(rows(f.get("/transactions"))), 2)
+	eq(t, len(rows(f.get("/ai/providers"))), 2)
+	eq(t, len(rows(f.get("/notifications/channels"))), 2)
+}
+
+func TestConcurrentAdjustEraseAndRepay(t *testing.T) {
+	f := setup(t)
+	f.account("bank", 1000)
+	f.account("cash", 1000)
+	t1 := f.request("POST", "/transactions", object{"type": "transfer", "amount_cents": 100, "account_id": 1, "to_account_id": 2, "occurred_on": "2026-06-01"}, 201, "")
+	var wg sync.WaitGroup
+	delOK := make(chan int, 2)
+	for range 2 {
+		wg.Go(func() {
+			req := httptest.NewRequest("DELETE", "/api/v1/transactions/"+JSON(t1["id"]), nil)
+			req.Header.Set("Authorization", "Bearer "+f.token)
+			w := httptest.NewRecorder()
+			f.r.ServeHTTP(w, req)
+			delOK <- w.Code
+		})
+	}
+	wg.Wait()
+	close(delOK)
+	okCount := 0
+	for code := range delOK {
+		if code == 200 {
+			okCount++
+		}
+	}
+	if okCount != 1 {
+		t.Fatalf("expected exactly one concurrent delete to succeed, got %d", okCount)
+	}
+	eq(t, rows(f.get("/accounts"))[0].(object)["balance_cents"], 1000)
+	eq(t, rows(f.get("/accounts"))[1].(object)["balance_cents"], 1000)
+
+	f.create("/liabilities/plans", object{"name": "plan", "account_id": 1, "total_cents": 100, "installment_cents": 100, "next_due_date": "2026-06-01"})
+	payRes := make(chan int, 2)
+	for range 2 {
+		wg.Go(func() {
+			req := httptest.NewRequest("POST", "/api/v1/liabilities/plans/1/pay", strings.NewReader(JSON(object{"amount_cents": 100, "from_account_id": 2, "occurred_on": "2026-06-01"})))
+			req.Header.Set("Authorization", "Bearer "+f.token)
+			w := httptest.NewRecorder()
+			f.r.ServeHTTP(w, req)
+			payRes <- w.Code
+		})
+	}
+	wg.Wait()
+	close(payRes)
+	payOK := 0
+	for code := range payRes {
+		if code == 200 {
+			payOK++
+		}
+	}
+	if payOK != 1 {
+		t.Fatalf("expected exactly one concurrent plan payment to succeed, got %d", payOK)
+	}
+	eq(t, rows(f.get("/accounts"))[1].(object)["balance_cents"], 900)
+
+	f.create("/liabilities/lendings", object{"direction": "lent", "counterparty": "X", "principal_cents": 100})
+	repayRes := make(chan int, 2)
+	for range 2 {
+		wg.Go(func() {
+			req := httptest.NewRequest("POST", "/api/v1/liabilities/lendings/1/repay", strings.NewReader(JSON(object{"amount_cents": 100, "account_id": 1, "occurred_on": "2026-06-01"})))
+			req.Header.Set("Authorization", "Bearer "+f.token)
+			w := httptest.NewRecorder()
+			f.r.ServeHTTP(w, req)
+			repayRes <- w.Code
+		})
+	}
+	wg.Wait()
+	close(repayRes)
+	repayOK := 0
+	for code := range repayRes {
+		if code == 200 {
+			repayOK++
+		}
+	}
+	if repayOK != 1 {
+		t.Fatalf("expected exactly one concurrent lending repayment to succeed, got %d", repayOK)
+	}
+	eq(t, rows(f.get("/accounts"))[0].(object)["balance_cents"], 1100)
 }

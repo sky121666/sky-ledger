@@ -99,7 +99,7 @@ func discoverModels(c *httpx.C) (any, error) {
 	}
 	res, err := aiHTTPClient(allowPrivate).Do(req)
 	if err != nil {
-		return nil, errs.BadRequest("无法连接服务商")
+		return nil, errs.BadRequest(safeCallError(err))
 	}
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {

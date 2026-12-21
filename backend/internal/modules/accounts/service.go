@@ -103,7 +103,7 @@ func adjust(c *httpx.C) (any, error) {
 	if b.TargetBalanceCents == nil {
 		return nil, errs.Invalid()
 	}
-	a, e := Get(c.Q, c.ID)
+	a, e := getForUpdate(c.Q, c.ID)
 	if e != nil {
 		return nil, e
 	}

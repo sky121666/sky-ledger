@@ -7,11 +7,22 @@ import (
 	"net/http"
 	"net/netip"
 	"time"
-
-	"github.com/gin-gonic/gin"
 )
 
 var aiCGNATPrefix = netip.MustParsePrefix("100.64.0.0/10")
+
+var lookupIPAddr = func(ctx context.Context, host string) ([]net.IPAddr, error) {
+	return net.DefaultResolver.LookupIPAddr(ctx, host)
+}
+
+// SetLookupIPAddrForTest swaps the DNS resolver used by the SSRF guard during tests.
+func SetLookupIPAddrForTest(fn func(context.Context, string) ([]net.IPAddr, error)) func() {
+	prev := lookupIPAddr
+	if fn != nil {
+		lookupIPAddr = fn
+	}
+	return func() { lookupIPAddr = prev }
+}
 
 func aiBlockedIP(ip net.IP) bool {
 	if ip == nil || ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
@@ -30,7 +41,7 @@ func aiResolveDialAddr(ctx context.Context, host, port string) (string, error) {
 		}
 		return net.JoinHostPort(ip.String(), port), nil
 	}
-	ips, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+	ips, err := lookupIPAddr(ctx, host)
 	if err != nil {
 		return "", err
 	}
@@ -54,15 +65,12 @@ func (g aiPrivateIPGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 	if ip := net.ParseIP(host); ip != nil && aiBlockedIP(ip) {
 		return nil, errors.New("AI 服务商地址被拦截")
 	}
-	// Unit tests install an in-memory RoundTripper with synthetic hostnames.
-	// Keep literal private-IP blocking active while avoiding an external DNS
-	// dependency for that injected transport.
-	if gin.Mode() == gin.TestMode {
-		return g.base.RoundTrip(req)
-	}
-	ips, err := net.DefaultResolver.LookupIPAddr(req.Context(), host)
+	ips, err := lookupIPAddr(req.Context(), host)
 	if err != nil {
 		return nil, err
+	}
+	if len(ips) == 0 {
+		return nil, errors.New("AI 服务商域名解析失败")
 	}
 	for _, ip := range ips {
 		if aiBlockedIP(ip.IP) {

@@ -2,7 +2,9 @@ package main
 
 import (
 	"compress/gzip"
+	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"sky-ledger/internal/modules/ai"
 	"sky-ledger/internal/platform/config"
 	"sky-ledger/internal/platform/db"
 )
@@ -17,7 +20,20 @@ import (
 type transport func(*http.Request) (*http.Response, error)
 
 func (t transport) RoundTrip(r *http.Request) (*http.Response, error) { return t(r) }
+
+func stubPublicDNS(t *testing.T) {
+	t.Helper()
+	restore := ai.SetLookupIPAddrForTest(func(ctx context.Context, host string) ([]net.IPAddr, error) {
+		if host == "example.invalid" {
+			return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+		}
+		return net.DefaultResolver.LookupIPAddr(ctx, host)
+	})
+	t.Cleanup(restore)
+}
+
 func TestAITransport(t *testing.T) {
+	stubPublicDNS(t)
 	f := setup(t)
 	key := "sk-provider-1234"
 	r := f.create("/ai/providers", object{"name": "demo", "api_key": key, "model": "demo", "base_url": "https://example.invalid/v1", "is_default": true, "allow_data_upload": true})
@@ -45,6 +61,7 @@ func TestAITransport(t *testing.T) {
 }
 
 func TestAIProviderModelDiscovery(t *testing.T) {
+	stubPublicDNS(t)
 	f := setup(t)
 	key := "sk-discovery-1234"
 	old := http.DefaultTransport
@@ -67,6 +84,7 @@ func TestAIProviderModelDiscovery(t *testing.T) {
 }
 
 func TestAIProviderModelDiscoveryAcceptsModelsEnvelope(t *testing.T) {
+	stubPublicDNS(t)
 	f := setup(t)
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()
@@ -78,6 +96,7 @@ func TestAIProviderModelDiscoveryAcceptsModelsEnvelope(t *testing.T) {
 }
 
 func TestAIProviderModelDiscoveryCanRequestAllKinds(t *testing.T) {
+	stubPublicDNS(t)
 	f := setup(t)
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()
@@ -90,6 +109,7 @@ func TestAIProviderModelDiscoveryCanRequestAllKinds(t *testing.T) {
 }
 
 func TestAIProviderModelDiscoveryReusesStoredKey(t *testing.T) {
+	stubPublicDNS(t)
 	f := setup(t)
 	key := "sk-stored-discovery-1234"
 	f.create("/ai/providers", object{"name": "stored", "api_key": key, "model": "old", "base_url": "https://example.invalid/v1", "allow_private_ip": false})
@@ -112,7 +132,14 @@ func TestAIProviderModelDiscoveryBlocksPrivateURL(t *testing.T) {
 		called = true
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{"data":[]}`))}, nil
 	})
-	f.request("POST", "/ai/providers/discover", object{"base_url": "http://127.0.0.1:3425/v1", "allow_private_ip": false}, 400, "")
+	res := f.request("POST", "/ai/providers/discover", object{"base_url": "http://127.0.0.1:3425/v1", "allow_private_ip": false}, 400, "")
+	if !strings.Contains(Str(res["error"].(object)["message"]), "被拦截") {
+		t.Fatalf("expected private IP block diagnostic, got %v", res)
+	}
+	resHost := f.request("POST", "/ai/providers/discover", object{"base_url": "http://localhost:3425/v1", "allow_private_ip": false}, 400, "")
+	if !strings.Contains(Str(resHost["error"].(object)["message"]), "被拦截") {
+		t.Fatalf("expected localhost DNS block diagnostic, got %v", resHost)
+	}
 	if called {
 		t.Fatal("model discovery reached a private URL without opt-in")
 	}
@@ -173,6 +200,7 @@ func TestAIQuickEntryRequiresExplicitDataUpload(t *testing.T) {
 }
 
 func TestAICategoryClassificationWhitelist(t *testing.T) {
+	stubPublicDNS(t)
 	f := setup(t)
 	items := []object{{"row_key": "wx-1", "text": "瑞幸咖啡 美式"}, {"row_key": "wx-2", "text": "未知商户"}}
 	withoutProvider := f.request("POST", "/ai/classify-categories", object{"type": "expense", "items": items}, 200, "")
@@ -227,6 +255,7 @@ func TestAICategoryClassificationWhitelist(t *testing.T) {
 }
 
 func TestAIQuickEntryThinkingAndCategoryWhitelist(t *testing.T) {
+	stubPublicDNS(t)
 	f := setup(t)
 	cats := rows(f.get("/categories?type=expense"))
 	if len(cats) < 2 {

@@ -63,13 +63,20 @@ func save(c *httpx.C, t string) (any, error) {
 }
 
 func pay(c *httpx.C, b Payment) (any, error) {
-	p, e := plan(c.Q, c.ID)
+	p, e := planForUpdate(c.Q, c.ID)
 	if e != nil {
 		return nil, e
 	}
 	n := b.AmountCents
 	if n <= 0 || n > p.RemainingCents {
 		return nil, errs.Invalid()
+	}
+	lockIDs := []int64{b.FromAccountID}
+	if p.AccountID != nil {
+		lockIDs = append(lockIDs, *p.AccountID)
+	}
+	if e = accounts.LockMany(c.Q, lockIDs...); e != nil {
+		return nil, e
 	}
 	log := accounts.Log{Type: "payment", OccurredOn: b.OccurredOn, Remark: b.Remark}
 	if e = accounts.Post(c, b.FromAccountID, -n, log); e != nil {
@@ -106,13 +113,16 @@ func pay(c *httpx.C, b Payment) (any, error) {
 }
 
 func repay(c *httpx.C, b Payment) (any, error) {
-	l, e := lending(c.Q, c.ID)
+	l, e := lendingForUpdate(c.Q, c.ID)
 	if e != nil {
 		return nil, e
 	}
 	n := b.AmountCents
 	if n <= 0 || n > l.RemainingCents {
 		return nil, errs.Invalid()
+	}
+	if e = accounts.Lock(c.Q, b.AccountID); e != nil {
+		return nil, e
 	}
 	l.RemainingCents -= n
 	if l.RemainingCents == 0 {

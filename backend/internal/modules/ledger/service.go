@@ -74,7 +74,7 @@ func write(c *httpx.C, id int64, b Input) (Transaction, error) {
 	}
 	var old *Transaction
 	if id != 0 {
-		previous, e := get(c.Q, id)
+		previous, e := getForUpdate(c.Q, id)
 		if e != nil {
 			return zero, e
 		}
@@ -90,14 +90,8 @@ func write(c *httpx.C, id int64, b Input) (Transaction, error) {
 			lockIDs = append(lockIDs, *old.ToAccountID)
 		}
 	}
-	sort.Slice(lockIDs, func(i, j int) bool { return lockIDs[i] < lockIDs[j] })
-	for i, accountID := range lockIDs {
-		if i > 0 && accountID == lockIDs[i-1] {
-			continue
-		}
-		if e := accounts.Lock(c.Q, accountID); e != nil {
-			return zero, e
-		}
+	if e := accounts.LockMany(c.Q, lockIDs...); e != nil {
+		return zero, e
 	}
 	if old != nil {
 		if e := effect(c, *old, true); e != nil {
@@ -174,19 +168,54 @@ func save(c *httpx.C) (any, error) {
 }
 
 func erase(c *httpx.C, ids []int64) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	uniqueIDs := make([]int64, 0, len(ids))
 	for _, id := range ids {
 		if id <= 0 {
 			return errs.Invalid()
 		}
-		t, e := get(c.Q, id)
+		uniqueIDs = append(uniqueIDs, id)
+	}
+	sort.Slice(uniqueIDs, func(i, j int) bool { return uniqueIDs[i] < uniqueIDs[j] })
+	deduped := uniqueIDs[:0]
+	for i, id := range uniqueIDs {
+		if i > 0 && id == uniqueIDs[i-1] {
+			continue
+		}
+		deduped = append(deduped, id)
+	}
+	txs := make([]Transaction, 0, len(deduped))
+	accountIDs := make([]int64, 0, len(deduped)*2)
+	for _, id := range deduped {
+		t, e := getForUpdate(c.Q, id)
 		if e != nil {
 			return e
 		}
-		if e = effect(c, t, true); e != nil {
+		txs = append(txs, t)
+		accountIDs = append(accountIDs, t.AccountID)
+		if t.ToAccountID != nil {
+			accountIDs = append(accountIDs, *t.ToAccountID)
+		}
+	}
+	if e := accounts.LockMany(c.Q, accountIDs...); e != nil {
+		return e
+	}
+	for _, t := range txs {
+		if e := effect(c, t, true); e != nil {
 			return e
 		}
-		if _, e = c.Q.Exec("delete from transactions where id=?", id); e != nil {
+		res, e := c.Q.Exec("delete from transactions where id=?", t.ID)
+		if e != nil {
 			return e
+		}
+		n, e := res.RowsAffected()
+		if e != nil {
+			return e
+		}
+		if n == 0 {
+			return errs.NotFound("记录不存在")
 		}
 	}
 	return validateDebt(c.Q)

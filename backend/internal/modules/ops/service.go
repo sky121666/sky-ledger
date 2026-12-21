@@ -66,5 +66,8 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 			return nil, e
 		}
 	}
+	if e = db.ResetPostgresSequences(q); e != nil {
+		return nil, e
+	}
 	return counts, checkBalances(q)
 }

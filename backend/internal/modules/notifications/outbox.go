@@ -12,6 +12,8 @@ import (
 	"sky-ledger/internal/platform/db"
 )
 
+const maxJobAttempts = 8
+
 type notificationJob struct {
 	ID          int64
 	EventKey    string
@@ -65,23 +67,32 @@ func processDueJobs(ctx context.Context, d *db.DB) error {
 		return nil
 	}
 	rows, err := d.RO.QueryContext(ctx, `select id,event_key,event,title,body,attempts,next_attempt_at,last_error,created_at,updated_at
-		from notification_jobs where next_attempt_at<=? order by id limit 20`, time.Now().UTC().Format(time.RFC3339))
+		from notification_jobs where attempts<? and next_attempt_at<=? order by id limit 20`, maxJobAttempts, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	jobs := []notificationJob{}
 	for rows.Next() {
 		var job notificationJob
 		if err = rows.Scan(&job.ID, &job.EventKey, &job.Event, &job.Title, &job.Body, &job.Attempts, &job.NextAttempt, &job.LastError, &job.CreatedAt, &job.UpdatedAt); err != nil {
+			_ = rows.Close()
 			return err
 		}
+		jobs = append(jobs, job)
+	}
+	err = rows.Err()
+	_ = rows.Close()
+	if err != nil {
+		return err
+	}
+	for _, job := range jobs {
 		if err = processJob(ctx, d, job); err != nil {
 			updateJobFailure(ctx, d, job, err)
 		} else {
 			_, _ = d.RW.ExecContext(ctx, "delete from notification_jobs where id=?", job.ID)
 		}
 	}
-	return rows.Err()
+	return nil
 }
 
 func processJob(ctx context.Context, d *db.DB, job notificationJob) error {
@@ -121,7 +132,7 @@ func processJob(ctx context.Context, d *db.DB, job notificationJob) error {
 			failed = append(failed, errMsg)
 		}
 		if err = d.WithTx(ctx, func(tx *db.Tx) error {
-			return recordDelivery(tx, ch, job.Event, job.Title, status, errMsg, ms, time.Now().UTC().Format(time.RFC3339))
+			return recordDelivery(tx, ch, job.EventKey, job.Title, status, errMsg, ms, time.Now().UTC().Format(time.RFC3339))
 		}); err != nil {
 			failed = append(failed, err.Error())
 		}
@@ -134,8 +145,10 @@ func processJob(ctx context.Context, d *db.DB, job notificationJob) error {
 
 func updateJobFailure(ctx context.Context, d *db.DB, job notificationJob, cause error) {
 	attempts := job.Attempts + 1
-	delay := retryDelay(attempts)
-	next := time.Now().UTC().Add(delay).Format(time.RFC3339)
+	next := "9999-12-31T23:59:59Z"
+	if attempts < maxJobAttempts {
+		next = time.Now().UTC().Add(retryDelay(attempts)).Format(time.RFC3339)
+	}
 	msg := cause.Error()
 	if len(msg) > 240 {
 		msg = msg[:240]

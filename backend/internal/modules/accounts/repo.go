@@ -1,6 +1,8 @@
 package accounts
 
 import (
+	"sort"
+
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/httpx"
 	"sky-ledger/internal/platform/money"
@@ -21,11 +23,30 @@ func getForUpdate(q db.Query, id int64) (Account, error) {
 // Lock acquires a row lock for a write transaction on PostgreSQL. SQLite's
 // single-writer transaction already provides the equivalent serialization.
 func Lock(q db.Query, id int64) error {
+	return LockMany(q, id)
+}
+
+// LockMany acquires row locks in ascending ID order to avoid PostgreSQL deadlocks.
+func LockMany(q db.Query, ids ...int64) error {
 	if !db.IsPostgres(q) {
 		return nil
 	}
-	_, err := getForUpdate(q, id)
-	return err
+	sorted := make([]int64, 0, len(ids))
+	for _, id := range ids {
+		if id > 0 {
+			sorted = append(sorted, id)
+		}
+	}
+	sort.Slice(sorted, func(i, j int) bool { return sorted[i] < sorted[j] })
+	for i, id := range sorted {
+		if i > 0 && id == sorted[i-1] {
+			continue
+		}
+		if _, err := getForUpdate(q, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func hasLogs(q db.Query, id int64) (bool, error) {

@@ -5,21 +5,10 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"strings"
 
 	"sky-ledger/internal/platform/db"
 )
-
-var tables = []string{
-	"users", "preferences", "accounts", "categories", "tags", "transactions", "requests", "account_logs",
-	"templates", "recurring", "budgets", "plans", "lendings", "records", "inventory_items", "inventory_images",
-	"batches", "providers", "notification_channels", "notification_logs", "notification_jobs", "webhook_tokens",
-}
-
-var serialTables = []string{
-	"accounts", "categories", "tags", "transactions", "account_logs", "templates", "recurring", "budgets",
-	"plans", "lendings", "records", "inventory_items", "batches", "providers", "notification_channels",
-	"notification_logs", "notification_jobs", "webhook_tokens",
-}
 
 func main() {
 	source := flag.String("source", "ledger.db", "SQLite database path")
@@ -45,26 +34,20 @@ func main() {
 	if count > 0 {
 		log.Fatal("target PostgreSQL already contains users, refusing to merge")
 	}
-	counts := make(map[string]int, len(tables))
+	counts := make(map[string]int, len(db.AllTables))
 	if err = dst.WithTx(context.Background(), func(tx *db.Tx) error {
-		for _, table := range tables {
+		for _, table := range db.AllTables {
 			n, e := copyTable(tx, src, table)
 			if e != nil {
 				return fmt.Errorf("copy %s: %w", table, e)
 			}
 			counts[table] = n
 		}
-		for _, table := range serialTables {
-			stmt := fmt.Sprintf("select setval(pg_get_serial_sequence('%s','id'), coalesce(max(id),1), max(id) is not null) from %s", table, table)
-			if _, e := tx.Exec(stmt); e != nil {
-				return fmt.Errorf("reset sequence %s: %w", table, e)
-			}
-		}
-		return nil
+		return db.ResetPostgresSequences(tx)
 	}); err != nil {
 		log.Fatal(err)
 	}
-	for _, table := range tables {
+	for _, table := range db.AllTables {
 		fmt.Printf("%-24s %d rows\n", table, counts[table])
 	}
 	fmt.Println("SQLite to PostgreSQL migration completed")
@@ -84,7 +67,7 @@ func copyTable(tx *db.Tx, src *db.DB, table string) (int, error) {
 	for i := range placeholders {
 		placeholders[i] = "?"
 	}
-	stmt := fmt.Sprintf("insert into %s(%s) values(%s) on conflict do nothing", table, join(cols), join(placeholders))
+	stmt := fmt.Sprintf("insert into %s(%s) values(%s) on conflict do nothing", table, strings.Join(cols, ","), strings.Join(placeholders, ","))
 	count := 0
 	for rows.Next() {
 		values := make([]any, len(cols))
@@ -106,15 +89,4 @@ func copyTable(tx *db.Tx, src *db.DB, table string) (int, error) {
 		count += int(affected)
 	}
 	return count, rows.Err()
-}
-
-func join(values []string) string {
-	result := ""
-	for i, value := range values {
-		if i > 0 {
-			result += ","
-		}
-		result += value
-	}
-	return result
 }

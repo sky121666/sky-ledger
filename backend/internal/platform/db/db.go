@@ -149,6 +149,15 @@ func migrateSQLite(tx *Tx) error {
 	if _, e = tx.Exec("pragma user_version=1"); e != nil {
 		return e
 	}
+	var budgetIdxSQL string
+	if e = tx.QueryRow("SELECT COALESCE((SELECT sql FROM sqlite_master WHERE type='index' AND name='budget_key'), '')").Scan(&budgetIdxSQL); e != nil {
+		return e
+	}
+	if budgetIdxSQL == "" || strings.Contains(strings.ToLower(budgetIdxSQL), "ifnull") {
+		if _, e = tx.Exec("DROP INDEX IF EXISTS budget_key; CREATE UNIQUE INDEX budget_key ON budgets(month,coalesce(category_id,0));"); e != nil {
+			return e
+		}
+	}
 	var createSQL string
 	if e = tx.QueryRow("SELECT sql FROM sqlite_master WHERE type='table' AND name='notification_channels'").Scan(&createSQL); e != nil {
 		return e
