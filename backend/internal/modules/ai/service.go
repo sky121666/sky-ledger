@@ -2,8 +2,11 @@ package ai
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -13,6 +16,19 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+const (
+	probeTimeout      = 20 * time.Second
+	quickTextTimeout  = 20 * time.Second
+	quickImageTimeout = 30 * time.Second
+	classifyTimeout   = 45 * time.Second
+)
+
+type catOption struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
 
 // ParseQuickInput runs local regex parsing and optionally enhances with the default AI provider.
 func ParseQuickInput(c *httpx.C, b quick) (string, Draft, error) {
@@ -26,8 +42,18 @@ func ParseQuickInput(c *httpx.C, b quick) (string, Draft, error) {
 		return source, d, e
 	}
 	if len(rows) > 0 && rows[0].AllowDataUpload {
-		v, ok := call(c, rows[0], b, "今天是"+c.Today()+"，提取账单，只返回 JSON，字段 type(expense/income/transfer), amount_cents(整数分), occurred_on(YYYY-MM-DD), remark。输入："+b.Text)
-		if ok && parse(v, &d) {
+		cats, _ := db.Select[catOption](c.Q, "select id,name,type from categories order by sort_order,id")
+		if cats == nil {
+			cats = []catOption{}
+		}
+		catJSON, _ := json.Marshal(cats)
+		prompt := "今天是" + c.Today() + "，提取账单，只返回 JSON，字段 type(expense/income/transfer), amount_cents(整数分), occurred_on(YYYY-MM-DD), remark, category_id(可选，从同类型类别白名单选匹配的 id，转账填 null)。类别白名单：" + string(catJSON) + "。输入：" + b.Text
+		timeout := quickTextTimeout
+		if b.ImageBase64 != "" {
+			timeout = quickImageTimeout
+		}
+		v, _, ok := callWithTimeout(c, rows[0], b, prompt, timeout)
+		if ok && parse(v, &d, cats) {
 			source = "ai"
 		}
 	}
@@ -39,7 +65,18 @@ func ParseQuickText(c *httpx.C, text string) (string, Draft, error) {
 	return ParseQuickInput(c, quick{Text: text})
 }
 
-func call(c *httpx.C, r Provider, b quick, text string) (string, bool) {
+func safeCallError(err error) string {
+	if strings.Contains(err.Error(), "被拦截") {
+		return "服务商地址被拦截，请开启允许访问本机或内网地址"
+	}
+	var netErr net.Error
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()) {
+		return "请求 AI 服务商超时"
+	}
+	return "无法连接 AI 服务商"
+}
+
+func callWithTimeout(c *httpx.C, r Provider, b quick, text string, timeout time.Duration) (string, string, bool) {
 	base := strings.TrimRight(r.BaseURL, "/")
 	var input any = text
 	if img := b.ImageBase64; img != "" {
@@ -52,49 +89,96 @@ func call(c *httpx.C, r Provider, b quick, text string) (string, bool) {
 	body := gin.H{"model": r.Model, "messages": []gin.H{{"role": "user", "content": input}}}
 	raw, e := json.Marshal(body)
 	if e != nil {
-		return "", false
+		return "", "AI 服务商请求构造失败", false
 	}
 	req, e := http.NewRequestWithContext(c.Request.Context(), "POST", base+"/chat/completions", bytes.NewReader(raw))
 	if e != nil {
-		return "", false
+		return "", "AI 服务商地址无效", false
 	}
 	req.Header.Set("Content-Type", "application/json")
 	key := r.APIKey
 	if key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	res, e := aiHTTPClient(r.AllowPrivateIP).Do(req)
+	res, e := aiHTTPClientWithTimeout(r.AllowPrivateIP, timeout).Do(req)
 	if e != nil {
-		return "", false
+		return "", safeCallError(e), false
 	}
 	defer res.Body.Close()
+	switch res.StatusCode {
+	case http.StatusUnauthorized, http.StatusForbidden:
+		return "", "服务商密钥无效", false
+	case http.StatusNotFound:
+		return "", "模型或服务地址不存在", false
+	case http.StatusTooManyRequests:
+		return "", "服务商请求限流，请稍后重试", false
+	}
+	if res.StatusCode/100 != 2 {
+		return "", "AI 服务商返回异常", false
+	}
 	var data struct {
-		Choices []struct{ Message struct{ Content string } }
+		Choices []struct {
+			Message struct {
+				Content any `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
 	}
-	if res.StatusCode/100 != 2 || json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&data) != nil || len(data.Choices) == 0 {
-		return "", false
+	if json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&data) != nil || len(data.Choices) == 0 {
+		return "", "AI 服务商未返回有效内容", false
 	}
-	s := data.Choices[0].Message.Content
-	return s, s != "" && (key == "" || !strings.Contains(s, key))
+	s := extractMessageContent(data.Choices[0].Message.Content)
+	if strings.TrimSpace(s) == "" || (key != "" && strings.Contains(s, key)) {
+		return "", "AI 服务商未返回有效内容", false
+	}
+	return s, "", true
 }
 
-func parse(s string, d *Draft) bool {
+func parse(s string, d *Draft, cats []catOption) bool {
 	var v struct {
-		Type   string
-		Amount int64  `json:"amount_cents"`
-		Date   string `json:"occurred_on"`
-		Remark string
+		Type         string `json:"type"`
+		Amount       int64  `json:"amount_cents"`
+		Date         string `json:"occurred_on"`
+		Remark       string `json:"remark"`
+		CategoryID   *int64 `json:"category_id"`
+		CategoryName string `json:"category_name"`
 	}
-	s = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(s), "```json"), "```"))
-	if json.Unmarshal([]byte(s), &v) != nil || v.Amount <= 0 || !httpx.In(v.Type, "income expense transfer") {
+	cleaned := cleanJSONResponse(s)
+	if json.Unmarshal([]byte(cleaned), &v) != nil || v.Amount <= 0 || !httpx.In(v.Type, "income expense transfer") {
 		return false
 	}
 	if _, e := httpx.Date(v.Date, time.DateOnly); e != nil {
 		return false
 	}
-	if v.Type != d.Type {
+	if v.Type == "transfer" {
 		d.SuggestedCategoryID = nil
 		d.SuggestedCategoryName = ""
+	} else {
+		var matched *catOption
+		if v.CategoryID != nil {
+			for i := range cats {
+				if cats[i].Type == v.Type && cats[i].ID == *v.CategoryID {
+					matched = &cats[i]
+					break
+				}
+			}
+		}
+		if matched == nil && strings.TrimSpace(v.CategoryName) != "" {
+			name := strings.TrimSpace(v.CategoryName)
+			for i := range cats {
+				if cats[i].Type == v.Type && cats[i].Name == name {
+					matched = &cats[i]
+					break
+				}
+			}
+		}
+		if matched != nil {
+			id := matched.ID
+			d.SuggestedCategoryID = &id
+			d.SuggestedCategoryName = matched.Name
+		} else if v.Type != d.Type {
+			d.SuggestedCategoryID = nil
+			d.SuggestedCategoryName = ""
+		}
 	}
 	d.Type = v.Type
 	d.AmountCents = v.Amount

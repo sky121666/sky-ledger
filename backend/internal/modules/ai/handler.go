@@ -31,10 +31,14 @@ func Register(a httpx.API) {
 			return nil, e
 		}
 		start := time.Now()
-		_, ok := call(c, r, quick{}, "Reply OK")
-		msg := "连接失败"
-		if ok {
-			msg = "连接成功"
+		_, errMsg, ok := callWithTimeout(c, r, quick{}, "Reply OK", probeTimeout)
+		msg := "连接成功"
+		if !ok {
+			if errMsg != "" {
+				msg = errMsg
+			} else {
+				msg = "连接失败"
+			}
 		}
 		return gin.H{"ok": ok, "message": msg, "latency_ms": time.Since(start).Milliseconds()}, nil
 	})

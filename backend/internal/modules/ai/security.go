@@ -65,6 +65,13 @@ func (g aiPrivateIPGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 }
 
 func aiHTTPClient(allowPrivate bool) *http.Client {
+	return aiHTTPClientWithTimeout(allowPrivate, 12*time.Second)
+}
+
+func aiHTTPClientWithTimeout(allowPrivate bool, timeout time.Duration) *http.Client {
+	if timeout <= 0 {
+		timeout = 12 * time.Second
+	}
 	base := http.DefaultTransport
 	transport := base
 	if baseTransport, ok := base.(*http.Transport); ok {
@@ -89,7 +96,7 @@ func aiHTTPClient(allowPrivate bool) *http.Client {
 		transport = aiPrivateIPGuard{base: base}
 	}
 	return &http.Client{
-		Timeout:   12 * time.Second,
+		Timeout:   timeout,
 		Transport: transport,
 		CheckRedirect: func(*http.Request, []*http.Request) error {
 			return http.ErrUseLastResponse

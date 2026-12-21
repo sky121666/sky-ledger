@@ -212,7 +212,98 @@ func TestAICategoryClassificationWhitelist(t *testing.T) {
 	failed := f.request("POST", "/ai/classify-categories", object{"type": "expense", "items": items}, 200, "")
 	eq(t, failed["available"], false)
 	eq(t, len(failed["suggestions"].([]any)), 0)
+	if msg, _ := failed["message"].(string); msg == "" {
+		t.Fatal("expected non-empty error message on upstream failure")
+	}
+	http.DefaultTransport = transport(func(*http.Request) (*http.Response, error) {
+		content := "<think>[{\"row_key\":\"wx-1\",\"category_id\":999}]</think>\n分类结果：\n```json\n[{\"row_key\":\"wx-1\",\"category_id\":1,\"confidence\":0.95}]\n```\n完成"
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(JSON(object{"choices": []object{{"message": object{"content": content}}}})))}, nil
+	})
+	wrapped := f.request("POST", "/ai/classify-categories", object{"type": "expense", "items": items}, 200, "")
+	eq(t, wrapped["available"], true)
+	eq(t, len(wrapped["suggestions"].([]any)), 1)
+	eq(t, wrapped["suggestions"].([]any)[0].(object)["category_id"], 1)
 	f.request("POST", "/ai/classify-categories", object{"type": "transfer", "items": items}, 400, "")
+}
+
+func TestAIQuickEntryThinkingAndCategoryWhitelist(t *testing.T) {
+	f := setup(t)
+	cats := rows(f.get("/categories?type=expense"))
+	if len(cats) < 2 {
+		t.Fatalf("expected seeded expense categories, got %d", len(cats))
+	}
+	picked := cats[1].(object)
+	pickedID := picked["id"]
+	pickedName := picked["name"].(string)
+
+	f.create("/ai/providers", object{"name": "magpie", "api_key": "sk-quick-secret-9999", "model": "group/group", "base_url": "https://example.invalid/v1", "is_default": true, "allow_data_upload": true})
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+
+	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
+		body, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(body), pickedName) {
+			t.Fatalf("quick entry prompt missing category whitelist: %s", body)
+		}
+		content := "<think>{\"type\":\"income\",\"amount_cents\":1}</think>\n结果如下：\n```json\n" + JSON(object{
+			"type":        "expense",
+			"amount_cents": 1690,
+			"occurred_on": "2026-12-21",
+			"remark":      "瑞幸生椰拿铁",
+			"category_id": pickedID,
+		}) + "\n```\n请核对"
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(JSON(object{"choices": []object{{"message": object{"content": content}}}})))}, nil
+	})
+	res := f.request("POST", "/ai/quick-entry", object{"text": "今天下单16.9元"}, 200, "")
+	eq(t, res["source"], "ai")
+	draft := res["draft"].(object)
+	eq(t, draft["amount_cents"], 1690)
+	eq(t, draft["suggested_category_id"], pickedID)
+	eq(t, draft["suggested_category_name"], pickedName)
+
+	http.DefaultTransport = transport(func(*http.Request) (*http.Response, error) {
+		content := JSON(object{
+			"type":        "expense",
+			"amount_cents": 1800,
+			"occurred_on": "2026-12-21",
+			"remark":      "测试商户",
+			"category_id": 999999,
+		})
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(JSON(object{"choices": []object{{"message": object{"content": content}}}})))}, nil
+	})
+	badCat := f.request("POST", "/ai/quick-entry", object{"text": "测试商户18元"}, 200, "")
+	eq(t, badCat["source"], "ai")
+	badDraft := badCat["draft"].(object)
+	eq(t, badDraft["amount_cents"], 1800)
+	eq(t, badDraft["suggested_category_id"], nil)
+}
+
+func TestAIProviderTestDiagnostics(t *testing.T) {
+	f := setup(t)
+	key := "sk-probe-secret-4321"
+	f.create("/ai/providers", object{"name": "priv", "api_key": key, "model": "group/group", "base_url": "http://127.0.0.1:3425/v1", "allow_private_ip": false})
+	old := http.DefaultTransport
+	defer func() { http.DefaultTransport = old }()
+
+	http.DefaultTransport = transport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(`{}`))}, nil
+	})
+	blocked := f.request("POST", "/ai/providers/1/test", nil, 200, "")
+	eq(t, blocked["ok"], false)
+	if !strings.Contains(blocked["message"].(string), "被拦截") {
+		t.Fatalf("expected private IP block message, got %v", blocked["message"])
+	}
+
+	f.request("PUT", "/ai/providers/1", object{"allow_private_ip": true}, 200, "")
+	http.DefaultTransport = transport(func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 401, Body: io.NopCloser(strings.NewReader(`{"error":"bad ` + key + `"}`))}, nil
+	})
+	unauth := f.request("POST", "/ai/providers/1/test", nil, 200, "")
+	eq(t, unauth["ok"], false)
+	eq(t, unauth["message"], "服务商密钥无效")
+	if strings.Contains(JSON(unauth), key) {
+		t.Fatal("probe diagnostic leaked API key")
+	}
 }
 
 func TestCors(t *testing.T) {

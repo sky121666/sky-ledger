@@ -37,14 +37,6 @@ type modelCategorySuggestion struct {
 	Confidence   float64 `json:"confidence"`
 }
 
-func cleanJSONResponse(raw string) string {
-	s := strings.TrimSpace(raw)
-	s = strings.TrimPrefix(s, "```json")
-	s = strings.TrimPrefix(s, "```JSON")
-	s = strings.TrimSuffix(strings.TrimSpace(s), "```")
-	return strings.TrimSpace(s)
-}
-
 func categoryPrompt(typ string, items []categoryItem, cats []choice) string {
 	var b strings.Builder
 	b.WriteString("只根据给定的类别白名单为账单文本分类。只返回 JSON 数组，不要解释或 Markdown。")
@@ -131,15 +123,18 @@ func classifyCategories(c *httpx.C) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) == 0 || len(cats) == 0 {
+	if len(cats) == 0 {
 		return gin.H{"available": false, "suggestions": []categorySuggestion{}}, nil
+	}
+	if len(rows) == 0 {
+		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": "尚未配置默认 AI 服务商"}, nil
 	}
 	if !rows[0].AllowDataUpload {
 		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": "请先允许将账单文本发送给默认 AI 服务商"}, nil
 	}
-	raw, ok := call(c, rows[0], quick{}, categoryPrompt(b.Type, b.Items, cats))
+	raw, errMsg, ok := callWithTimeout(c, rows[0], quick{}, categoryPrompt(b.Type, b.Items, cats), classifyTimeout)
 	if !ok {
-		return gin.H{"available": false, "suggestions": []categorySuggestion{}}, nil
+		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": errMsg}, nil
 	}
 	return gin.H{"available": true, "suggestions": parseCategorySuggestions(raw, b.Items, cats)}, nil
 }
