@@ -88,7 +88,7 @@ curl -fsS -X POST "http://10.255.255.245:8088/api/v1/webhooks/quick-record" \
 | `wecom` | `mode: "webhook"`（`webhook_url`、`mention_all?`）或 `mode: "app"`（`corp_id`、`agent_id`、`corp_secret`、`to_user`） |
 | `dingtalk` | `webhook_url`、`secret?`（HMAC-SHA256 加签） |
 | `feishu` | `webhook_url`、`secret?`（时间戳 + HMAC-SHA256 飞书签名） |
-| `email` | `smtp_host`、`smtp_port`、`use_tls`、`username?`、`password?`、`from_addr?`、`to_addrs`（逗号分隔） |
+| `email` | `smtp_host`、`smtp_port`、`use_tls`、`username?`、`password?`、`from_addr?`、`to_addrs`（逗号分隔）、`allow_private_ip?`（默认拦截本机/私网地址） |
 | `wechat_mp` | `mode: "official"`（`app_id`、`app_secret`、`template_id`、`open_id`、`jump_url?`）或 `mode: "bridge"`（`wxpusher` / `pushplus` / `serverchan`、`push_token`、`uid?`） |
 | `bark` | `server_url`（默认 `https://api.day.app`）、`device_key`、`group?`、`sound?`、`level?` |
-| `webhook` | `webhook_url`、`method`（`POST` / `GET`）、`bearer_token?`、`custom_headers?`、`body_template?`（变量：`{{title}}` / `{{content}}` / `{{event}}` / `{{timestamp}}`）、`block_private_ip?` |
+| `webhook` | `webhook_url`、`method`（`POST` / `GET`）、`bearer_token?`、`custom_headers?`、`body_template?`（变量：`{{title}}` / `{{content}}` / `{{event}}` / `{{timestamp}}`）、`allow_private_ip?`（默认拦截本机/私网地址） |

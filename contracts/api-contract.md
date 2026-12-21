@@ -203,10 +203,10 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
   - `wecom`：`mode: "webhook"`（`webhook_url`, `mention_all?`）或 `mode: "app"`（`corp_id`, `agent_id`, `corp_secret`, `to_user`）。
   - `dingtalk`：`webhook_url`, `secret?`（HMAC-SHA256 加签）。
   - `feishu`：`webhook_url`, `secret?`（秒级时间戳 + HMAC-SHA256 飞书签名校验）。
-  - `email`：`smtp_host`, `smtp_port`, `use_tls`, `username?`, `password?`, `from_addr?`, `to_addrs`（逗号分隔）。
+  - `email`：`smtp_host`, `smtp_port`, `use_tls`, `username?`, `password?`, `from_addr?`, `to_addrs`（逗号分隔）, `allow_private_ip?`（默认禁止访问本机/私网/链路本地/CGNAT 地址，显式设为 `true` 才放行）。
   - `wechat_mp`：`mode: "official"`（`app_id`, `app_secret`, `template_id`, `open_id`, `jump_url?`）或 `mode: "bridge"`（`bridge_provider`: `wxpusher|pushplus|serverchan`, `push_token`, `uid?`）。
   - `bark`：`server_url`（默认 `https://api.day.app`）, `device_key`, `group?`, `sound?`, `level?`。
-  - `webhook`：`webhook_url`, `method`（`POST|GET`）, `bearer_token?`, `custom_headers?`, `body_template?`（支持 `{{title}}`/`{{content}}`/`{{event}}`/`{{timestamp}}`）, `block_private_ip?`（可选禁止访问本机/私网/链路本地/CGNAT 地址）。
+  - `webhook`：`webhook_url`, `method`（`POST|GET`）, `bearer_token?`, `custom_headers?`, `body_template?`（支持 `{{title}}`/`{{content}}`/`{{event}}`/`{{timestamp}}`）, `allow_private_ip?`（默认禁止访问本机/私网/链路本地/CGNAT 地址，显式设为 `true` 才放行）。
 - 摘要巡检与实时预警：
   - `budget_alert` 同时检查月度总预算与分类预算（`>=85%` 接近上限、`>100%` 已超支）；记账突破 `100%` 实时异步推送（按「通道 + 事件键 + 当日」去重）。
   - 库存批次更新或删除导致总库存归零时自动置 `needs_restock = true`，并按日去重实时推送。
