@@ -51,17 +51,15 @@ export function AiModelField({
   }))
   return (
     <Field label="模型">
-      <div className="flex gap-2">
-        <Input required name="model" value={value} onChange={(e) => onChange(e.target.value)} placeholder="输入或获取模型" />
-        <select
-          aria-label="模型范围"
+      <div className="flex min-w-0 gap-2">
+        <Input className="flex-1" required name="model" value={value} onChange={(e) => onChange(e.target.value)} placeholder="输入或获取模型" />
+        <Select
+          ariaLabel="模型范围"
           value={kind}
-          onChange={(e) => onKindChange(e.target.value as ModelDiscoveryKind)}
-          className="h-10 shrink-0 rounded-xl border border-[var(--edge)] bg-[var(--slot)] px-2 text-[12px] text-[var(--ink)] outline-none focus:border-[var(--accent)] max-md:h-11"
-        >
-          <option value="chat">文本</option>
-          <option value="all">全部</option>
-        </select>
+          onValueChange={(next) => onKindChange(next as ModelDiscoveryKind)}
+          options={[{ value: "chat", label: "文本" }, { value: "all", label: "全部" }]}
+          className="w-[78px] shrink-0 px-2 text-[12px]"
+        />
         <Button type="button" variant="soft" loading={loading} disabled={!baseUrl.trim()} onClick={() => void loadModels()}>
           <RefreshCw size={14} />
           获取
