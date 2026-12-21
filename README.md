@@ -1,37 +1,72 @@
 # sky账本 V2
 
-一套 React 前端跑 Web、macOS、Windows、iOS 和 Android。Go 按业务模块组织，编译成一个服务程序，同时提供 API 和网页，数据存在 SQLite。金额统一用整数分，字段以 [API 契约](contracts/api-contract.md) 为准。
+`v2.0.0` · 单二进制 Go `1.27.5`（纯 Go SQLite `modernc.org/sqlite`，零 CGO）同时托管 `/api/v1` 与 React `19` 前端（Tailwind CSS v4 + Radix UI + `Stone` / `Zinc` Bento 设计基线）。一套前端覆盖 Web、macOS / Windows（Tauri 2）以及 iOS / Android（Capacitor 9 + WidgetKit / AppWidget 原生桌面小组件）。全链路金额一律使用整数分 `*_cents`。
 
-首页拉取 `GET /api/v1/widgets/bundle` 后，把最新快照交给桌面托盘或手机上的 Bento 小组件。iOS 用 App Group 和 WidgetKit，Android 用 SharedPreferences 和 AppWidget。组件展示上次同步结果，刷新受系统调度影响。应用关闭时不会独立联网。
+## 核心能力
 
-## Docker 启动
+| 模块 | 说明 |
+| :--- | :--- |
+| **Bento 工作台与小组件快照** | 统一 `GET /api/v1/widgets/bundle`，聚合当月收支、7 日趋势、储蓄率万分比、净值、预算与临期/待还提醒，并同步至桌面托盘与手机桌面小组件 |
+| **记账与账单导入** | 支持 `Idempotency-Key` 幂等防重、常用模板、15 分钟后台自动周期记账；微信/支付宝/标准 CSV `dry_run` 预检、账户自动分流、哈希分桶一对一防重与可选 AI 分类建议 |
+| **账户与净值核算** | 覆盖现金、银行、钱包、投资、信用、贷款、其他；流水严格按业务发生序 `occurred_on ASC, id ASC` 实时重算 `balance_after_cents`，支持差额调整 |
+| **月度与分类预算** | 月度总预算与分类预算并行追踪，`>=85%` 标记临近、`>100%` 标记超支，记账突破 `100%` 时触发实时去重预警 |
+| **负债与借贷二合一** | 分期计划与还款提醒、借出/借入往来，还款事务内联动扣减付款账户并生成关联流水 |
+| **收支统计分析** | 按月/按年查看趋势曲线、分类占比与上期环比 |
+| **家庭库存与药箱** | 7 天临期边界、批次数量步进、归零自动转待买并实时推送、`<=256KB` 魔数校验图片与 `ETag` 缓存、条码与 24h 稍后提醒 |
+| **AI 快记与模型发现** | 内置离线中文正则解析兜底；支持 OpenAI 兼容接口（含 Magpie / Ollama），在线拉取 `/models`（`文本模型` / `全部类型`），提供「允许发送账单内容」与「允许访问本机或内网地址」双开关；自动剥离 `<think>` 推理块并按账本分类白名单匹配 |
+| **7 通道通知中心** | 企业微信、钉钉、飞书、SMTP 邮件、微信公众号/WxPusher/PushPlus/Server酱、Bark、自定义 Webhook；持久化可靠队列与本地自然日去重 |
+| **入站快捷记账 Webhook** | `POST /api/v1/webhooks/quick-record`，数据库仅存 SHA-256 哈希，仅接受 Header 鉴权（Bearer / `X-Webhook-Token`），支持自然语言与结构化直写 |
+| **备份与运维** | 全量脱敏 JSON 导出、单事务原子恢复（本机自动回填通知密钥）、12 个月平账演示数据填充、业务数据清空 |
 
-在仓库根目录执行。可先在本地 .env 中配置随机的 LEDGER_JWT_SECRET，避免重启后会话失效。不要提交密钥。
+## Docker 快速启动
+
+在仓库根目录执行：
 
 ```sh
+cp .env.example .env
+# 将 openssl rand -hex 32 的结果填入 .env 中的 LEDGER_JWT_SECRET，防止重启后会话失效
+openssl rand -hex 32
 docker compose up -d --build
-curl -fsS http://localhost:8088/api/v1/health
+curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 ```
 
-打开 http://localhost:8088 初始化账户。数据卷为 sky-ledger-data，数据库路径为 /data/ledger.db。入口脚本准备卷权限后，以 UID 10001 运行服务。升级前备份数据库，保留数据时不要使用 `docker compose down -v`。跨设备使用时填写手机或电脑可访问的服务地址，优先使用 HTTPS。
+打开 `http://localhost:8088` 初始化账户。数据卷为 `sky-ledger-data`（数据库路径 `/data/ledger.db`），入口脚本准备权限后以 UID `10001` 运行。升级前请先备份数据，不要执行 `docker compose down -v`。TLS 与运维细节见 [部署与运维指南](docs/deployment.md)。
 
-## macOS 和 Windows
+## 环境变量
 
-安装 Node 26.15.0、pnpm 12.29.0、Rust 稳定版。macOS 需要 Xcode 命令行工具，Windows 需要 MSVC C++ 构建工具和 WebView2。在目标系统分别构建。
+| 变量 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `LEDGER_PORT` | `8080` | 监听端口（Docker Compose 映射宿主机 `8088:8080`） |
+| `LEDGER_MODE` | `release` | 运行模式 |
+| `LEDGER_DB_PATH` | `ledger.db` | SQLite 数据库路径（Docker 镜像内默认为 `/data/ledger.db`） |
+| `LEDGER_WEB_DIST` | `web` | 前端静态产物目录（Docker 镜像内默认为 `/app/web`） |
+| `LEDGER_JWT_SECRET` | 随机生成 | JWT 签名密钥，生产/常驻部署请固定配置随机值 |
+| `LEDGER_CORS_ORIGINS` | Tauri/Capacitor/localhost | 逗号分隔的允许跨域来源列表 |
+| `LEDGER_TLS_CERT_FILE` | 空 | 可选原生 TLS 证书路径（与 key 同时配置生效） |
+| `LEDGER_TLS_KEY_FILE` | 空 | 可选原生 TLS 私钥路径 |
+| `TZ` | `Asia/Shanghai` | 容器时区，决定自然日业务边界与通知去重日期 |
+
+## 多端构建
+
+前端 `client/src/platform/bridge.ts` 已内置 Tauri `ledger:quick-add` 事件与移动端 `skyledger://quick-add`、`skyledger://ai-quick-entry` 深链监听，以及离线暂存补传与小组件快照同步逻辑。跨设备访问时填写手机或电脑可达的服务端地址（公网环境请使用 HTTPS）。
+
+### macOS / Windows（Tauri 2）
+
+依赖 Node `26.15.0`、pnpm `12.29.0`、Rust 稳定版（macOS 需 Xcode 命令行工具，Windows 需 MSVC C++ 与 WebView2）：
 
 ```sh
 cd client
 pnpm install --frozen-lockfile
 pnpm dlx @tauri-apps/cli@2 dev
-# 退出开发模式后打包
+# 打包安装包（产物位于 client/src-tauri/target/release/bundle）
 pnpm dlx @tauri-apps/cli@2 build
 ```
 
-产物位于 src-tauri/target/release/bundle。关闭窗口后仍可从托盘打开或退出。Cmd/Ctrl + Shift + L 和托盘快记会唤起窗口，前端需通过 Tauri event.listen 监听 `ledger:quick-add`。macOS 菜单栏显示今日金额，Windows 通过托盘提示和菜单显示。
+关闭主窗口后自动驻留托盘/菜单栏；macOS 菜单栏实时显示今日支出，`Cmd/Ctrl + Shift + L` 全局唤起极速记账。
 
-## iOS 和 Android
+### iOS / Android（Capacitor 9）
 
-在 client 目录首次初始化。已有 Capacitor 工程可跳过 init 和对应的 add。iOS 需要 Xcode，Android 需要 Android Studio。
+在 `client` 目录首次初始化（已有宿主工程可跳过 `init` 与 `add`）：
 
 ```sh
 pnpm add @capacitor/core @capacitor/app @capacitor/ios @capacitor/android
@@ -45,12 +80,23 @@ pnpm exec cap open ios
 pnpm exec cap open android
 ```
 
-按 [iOS 三步接入](native/ios/README.md) 或 [Android 三步接入](native/android/README.md) 注册插件、组件和深链。前端更新后重新执行 `pnpm build && pnpm exec cap sync`。快记深链只应打开待确认表单。通知监听需用户单独授权。
+原生插件与桌面小组件接入见 [iOS 接入指南](native/ios/README.md) 与 [Android 接入指南](native/android/README.md)。前端更新后重新执行 `pnpm build && pnpm exec cap sync`。
 
-## 本地检查
+## 文档索引
+
+- [部署、TLS 与数据运维指南](docs/deployment.md)
+- [AI、快捷记账 Webhook 与多通道通知指南](docs/integrations.md)
+- [API 契约（唯一字段事实源）](contracts/api-contract.md)
+- [iOS 原生桥接与小组件接入](native/ios/README.md)
+- [Android 原生桥接、小组件与支付通知接入](native/android/README.md)
+
+## 本地开发与质量门禁
 
 ```sh
 node scripts/verify-architecture.mjs
 (cd backend && go vet ./... && go test -race ./...)
 (cd client && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build)
 ```
+
+- 前端开发服务器：`pnpm --dir client dev`（默认端口 `5173`，`/api` 代理至 `http://127.0.0.1:8080`）。
+- 后端开发服务：`cd backend && go run ./cmd/server`。

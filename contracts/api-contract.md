@@ -182,11 +182,12 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 - `PUT /api/v1/ai/providers/:id`（`api_key` 为空字符串表示保留原密钥）
 - `POST /api/v1/ai/providers/discover` -> `{ base_url, api_key?, provider_id?, kind?: "chat"|"all", allow_private_ip? }`，从兼容服务商的 `GET {base_url}/models` 获取 `{ "models": [{ "id": string, "name"?: string }] }`。`kind` 默认是 `chat`，兼容 Magpie 的服务商可用 `all` 查看全部类型。编辑已有服务商时，`api_key` 留空会复用已保存密钥，地址改变时不会复用旧密钥。
 - `DELETE /api/v1/ai/providers/:id`
-- `POST /api/v1/ai/providers/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`
+- `POST /api/v1/ai/providers/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`（失败时 `message` 返回不含密钥的安全诊断信息，如私网拦截、密钥无效、模型或地址不存在、请求限流、超时）
 - `POST /api/v1/ai/quick-entry` -> `{ "text": string, "image_base64"?: string, "mime_type"?: string }`
   - Response `200`: `{ "source": "ai"|"local", "draft": { "type": "expense"|"income"|"transfer", "amount_cents": int64, "occurred_on": "YYYY-MM-DD", "remark": string, "suggested_category_id": int64|null, "suggested_category_name": string, "suggested_account_id": int64|null, "confidence": float64 } }`
+  - 调用默认且已开启 `allow_data_upload` 的服务商时，自动传入当前账本分类白名单、剥离 `<think>` 推理块与 Markdown 代码围栏，仅采纳白名单内同类型分类填充 `suggested_category_id` / `suggested_category_name`（非法分类忽略，转账置空）。
   - 无外部 Provider 或外部请求失败时，自动降级至本地中文正则解析引擎（识别金额、收/支动词、昨天/前天/日期、餐饮/交通/购物等常见关键词），确保开箱即用且不报错丢输入！
-- `POST /api/v1/ai/classify-categories` -> `{ "type": "expense"|"income", "items": [{ "row_key": string, "text": string }] }` -> `{ "available": bool, "suggestions": [{ "row_key": string, "category_id": int64, "category_name": string, "confidence": float64 }], "message"?: string }`（只返回当前账本白名单内的分类建议，不参与账单重复判断，不直接写入交易；无默认 Provider 时返回 `available: false`）
+- `POST /api/v1/ai/classify-categories` -> `{ "type": "expense"|"income", "items": [{ "row_key": string, "text": string }] }` -> `{ "available": bool, "suggestions": [{ "row_key": string, "category_id": int64, "category_name": string, "confidence": float64 }], "message"?: string }`（只返回当前账本白名单内的分类建议，不参与账单重复判断，不直接写入交易；未配置默认服务商、未开启 `allow_data_upload` 或上游失败时，均返回 `available: false` 并在 `message` 给出安全诊断文案）
 
 ## 11. Backup & Restore
 - `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "sky-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... }, "images"?: [{ "item_id", "mime_type", "data", "updated_at" }], "notification_channels"?: [...] }`；`notification_channels` 脱敏所有密钥字段）
