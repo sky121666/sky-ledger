@@ -146,6 +146,9 @@ func migrateSQLite(tx *Tx) error {
 	if e = ensureProviderColumn(tx, "allow_private_ip", "INTEGER NOT NULL DEFAULT 0"); e != nil {
 		return e
 	}
+	if _, e = tx.Exec("pragma user_version=1"); e != nil {
+		return e
+	}
 	var createSQL string
 	if e = tx.QueryRow("SELECT sql FROM sqlite_master WHERE type='table' AND name='notification_channels'").Scan(&createSQL); e != nil {
 		return e

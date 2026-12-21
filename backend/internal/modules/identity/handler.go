@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"sky-ledger/internal/platform/auth"
+	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
 
@@ -15,7 +16,16 @@ import (
 func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 	a.Route("GET", "/health", func(c *httpx.C) (any, error) {
 		ok, e := initialized(c.Q)
-		return gin.H{"status": "ok", "version": "2.0.0", "schema_version": 1, "initialized": ok}, e
+		if e != nil {
+			return nil, e
+		}
+		version := 0
+		if db.IsPostgres(c.Q) {
+			e = c.Q.QueryRow("select coalesce(max(version),0) from ledger_schema_meta").Scan(&version)
+		} else {
+			e = c.Q.QueryRow("pragma user_version").Scan(&version)
+		}
+		return gin.H{"status": "ok", "version": "2.0.0", "schema_version": version, "initialized": ok}, e
 	})
 
 	a.Route("GET", "/auth/status", func(c *httpx.C) (any, error) {
