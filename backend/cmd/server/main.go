@@ -73,6 +73,26 @@ func cors(origins []string) gin.HandlerFunc {
 	}
 }
 
+func securityHeaders(requireHTTPS bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Referrer-Policy", "strict-origin-when-cross-origin")
+		https := auth.IsHTTPS(c)
+		if https {
+			c.Header("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		if requireHTTPS && !https {
+			if c.Request.URL.Path == "/api/v1/health" && auth.IsLoopbackRemote(c.Request.RemoteAddr) {
+				c.Next()
+				return
+			}
+			httpx.WriteError(c, errs.Forbidden("当前服务要求使用 HTTPS 访问"))
+			return
+		}
+		c.Next()
+	}
+}
+
 func setupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 	gin.SetMode(cfg.Mode)
 	auth.SetTrustedProxies(cfg.TrustedProxies)
@@ -80,7 +100,7 @@ func setupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		log.Printf("WARNING: invalid LEDGER_TRUSTED_PROXIES: %v", err)
 	}
-	r.Use(cors(cfg.Origins), httpx.Compress())
+	r.Use(securityHeaders(cfg.RequireHTTPS), cors(cfg.Origins), httpx.Compress())
 	engine := notifications.NewEngine(d, cfg.Mode != "test")
 	loginLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookLim := auth.NewLimiter(5, 5*time.Minute)
@@ -141,6 +161,9 @@ func router(d *db.DB, cfg config.Config) *gin.Engine {
 
 func main() {
 	cfg := config.Load()
+	if err := cfg.Validate(); err != nil {
+		log.Fatal("invalid configuration: ", err)
+	}
 	vault, err := crypto.NewVault(cfg.EncryptionKey)
 	if err != nil {
 		log.Fatal(err)
@@ -171,12 +194,12 @@ func main() {
 			log.Printf("WARNING: LEDGER_ENCRYPTION_KEY is not set; AI and notification secrets are stored in plaintext")
 		}
 	}
+	if cfg.RequireProductionSecurity && !cfg.RequireHTTPS && cfg.TLSCertFile == "" {
+		log.Printf("WARNING: LEDGER_REQUIRE_PRODUCTION_SECURITY=true without HTTPS enforcement; set LEDGER_REQUIRE_HTTPS=true or configure TLS for public deployments")
+	}
 	r, stopNotify := setupRouter(d, cfg)
 	defer stopNotify()
 	srv := http.Server{Addr: ":" + cfg.Port, Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}
-	if (cfg.TLSCertFile == "") != (cfg.TLSKeyFile == "") {
-		log.Fatal("LEDGER_TLS_CERT_FILE and LEDGER_TLS_KEY_FILE must be configured together")
-	}
 	if cfg.TLSCertFile != "" {
 		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 	}

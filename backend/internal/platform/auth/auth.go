@@ -70,6 +70,19 @@ func isTrustedRemote(remoteAddr string) bool {
 	return false
 }
 
+// IsLoopbackRemote reports whether the peer address is loopback (used to allow local container health checks).
+func IsLoopbackRemote(remoteAddr string) bool {
+	host := remoteAddr
+	if h, _, err := net.SplitHostPort(remoteAddr); err == nil {
+		host = h
+	}
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return false
+	}
+	return addr.Unmap().IsLoopback()
+}
+
 // IsHTTPS reports whether the request arrived over TLS or via a trusted HTTPS reverse proxy.
 func IsHTTPS(c *gin.Context) bool {
 	if c.Request.TLS != nil {

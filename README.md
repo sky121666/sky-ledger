@@ -48,6 +48,9 @@ curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 | `LEDGER_CORS_ORIGINS` | Tauri/Capacitor/localhost | 逗号分隔的允许跨域来源列表 |
 | `LEDGER_TLS_CERT_FILE` | 空 | 可选原生 TLS 证书路径（与 key 同时配置生效） |
 | `LEDGER_TLS_KEY_FILE` | 空 | 可选原生 TLS 私钥路径 |
+| `LEDGER_REQUIRE_PRODUCTION_SECURITY` | `false`（`setup.sh` 默认 `true`） | 开启后强制校验固定强 JWT 密钥、静态加密密钥与 PostgreSQL 非占位密码 |
+| `LEDGER_REQUIRE_HTTPS` | `false` | 开启后拒绝非 HTTPS 请求（仅豁免本机 `/api/v1/health`）并发送 HSTS 响应头 |
+| `LEDGER_BACKUP_ENABLED` / `AT` / `KEEP` | `true` / `03:15` / `14` | Compose `postgres-backup` 定时备份开关、每日执行时间与保留份数 |
 | `TZ` | `Asia/Shanghai` | 容器时区，决定自然日业务边界与通知去重日期 |
 
 ## 多端构建

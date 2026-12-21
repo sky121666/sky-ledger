@@ -83,3 +83,36 @@ jobs:
       - run: pnpm --dir client install --frozen-lockfile && pnpm --dir client build
       - run: pnpm --dir e2e install --frozen-lockfile && pnpm --dir e2e exec playwright install --with-deps chromium
       - run: pnpm --dir e2e test
+
+  e2e-postgres:
+    runs-on: ubuntu-latest
+    needs: [backend-postgres, client]
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: ledger_test
+          POSTGRES_USER: ledger_test
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ledger_test -d ledger_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      LEDGER_E2E_POSTGRES_DSN: postgres://ledger_test:ci_test_password@127.0.0.1:5432/ledger_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - run: npm install -g pnpm@12.29.0
+      - run: pnpm --dir client install --frozen-lockfile && pnpm --dir client build
+      - run: pnpm --dir e2e install --frozen-lockfile && pnpm --dir e2e exec playwright install --with-deps chromium
+      - run: pnpm --dir e2e test

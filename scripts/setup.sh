@@ -7,6 +7,7 @@ port="8088"
 tz="Asia/Shanghai"
 pg_db="ledger"
 pg_user="ledger"
+require_https="false"
 force=0
 interactive=1
 
@@ -19,6 +20,7 @@ usage() {
   --tz TZ                   时区（默认 Asia/Shanghai）
   --pg-db NAME              PostgreSQL 数据库名（默认 ledger）
   --pg-user NAME            PostgreSQL 用户名（默认 ledger）
+  --require-https           强制启用 HTTPS（仅放行本机 /api/v1/health）
   --force                   允许覆盖已存在的目标文件
   -y, --non-interactive     非交互模式，直接按参数生成
 EOF
@@ -32,6 +34,7 @@ while [ "$#" -gt 0 ]; do
     --tz) [ "$#" -ge 2 ] || { echo "参数 --tz 缺少值" >&2; exit 2; }; tz=$2; shift 2 ;;
     --pg-db) [ "$#" -ge 2 ] || { echo "参数 --pg-db 缺少值" >&2; exit 2; }; pg_db=$2; shift 2 ;;
     --pg-user) [ "$#" -ge 2 ] || { echo "参数 --pg-user 缺少值" >&2; exit 2; }; pg_user=$2; shift 2 ;;
+    --require-https) require_https="true"; shift ;;
     --force) force=1; shift ;;
     -y|--non-interactive) interactive=0; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -115,6 +118,13 @@ LEDGER_POSTGRES_SSLMODE=disable
 LEDGER_CORS_ORIGINS=tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*
 LEDGER_TLS_CERT_FILE=
 LEDGER_TLS_KEY_FILE=
+LEDGER_REQUIRE_PRODUCTION_SECURITY=true
+LEDGER_REQUIRE_HTTPS=${require_https}
+LEDGER_BACKUP_ENABLED=true
+LEDGER_BACKUP_DIR=./backups
+LEDGER_BACKUP_AT=03:15
+LEDGER_BACKUP_KEEP=14
+LEDGER_BACKUP_ON_START=false
 EOF
 chmod 600 "$tmp_file"
 mv "$tmp_file" "$env_file"

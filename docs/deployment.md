@@ -15,7 +15,7 @@ docker compose up -d --build
 - **健康检查**：内置 `HEALTHCHECK` 通过 `wget -Y off` 显式绕过容器代理环境变量探测 `127.0.0.1:${LEDGER_PORT}/api/v1/health`，防止代理配置导致误报不健康。
 - **跨设备连接**：Web 直接打开 `http://<服务器内网IP>:8088`；桌面端或手机端填写同一地址即可连接。
 
-首次启动会自动通过事务级咨询锁执行版本化 PostgreSQL schema 迁移（`schema_migrations`），当前数据库 `schema_version` 为 `2`。Compose 使用 PostgreSQL 18 镜像。
+首次启动会自动通过事务级咨询锁执行版本化 PostgreSQL schema 迁移（`schema_migrations`），当前数据库 `schema_version` 为 `4`。Compose 使用 PostgreSQL 18 镜像。
 
 ## 2. SQLite 单机模式
 
@@ -62,6 +62,8 @@ docker compose run --rm \
 
 - **会话密钥**：务必在 `.env` 配置随机 `LEDGER_JWT_SECRET`（`openssl rand -hex 32`）。若留空，每次容器重启会重新生成随机密钥并在启动日志输出 `WARNING`。
 - **静态密钥加密**：建议配置 `LEDGER_ENCRYPTION_KEY`（64 位十六进制 / 32 字节），启用后 AI 服务商 `api_key` 与通知通道敏感字段均以 AES-256-GCM（`enc:v1:...`）密文落库，存量明文在启动时自动原地升级；未配置时仅在日志告警并在设置页显示「未加密」。
+- **生产启动强校验**：设置 `LEDGER_REQUIRE_PRODUCTION_SECURITY=true`（`scripts/setup.sh` 默认开启）后，启动时强制要求固定且 `>=32` 位强 `LEDGER_JWT_SECRET`、非空 `LEDGER_ENCRYPTION_KEY`，并在 PostgreSQL 模式下拒绝空密码或弱占位密码（`change-me` / `postgres` / `password`）。
+- **强制 HTTPS 传输**：设置 `LEDGER_REQUIRE_HTTPS=true`（或 `scripts/setup.sh --require-https`）后，服务端会拒绝所有非 HTTPS 请求（仅豁免环回地址访问 `/api/v1/health` 供容器健康检查），并对 HTTPS 响应自动附加 `Strict-Transport-Security`、`X-Content-Type-Options: nosniff`、`Referrer-Policy`。
 - **反向代理信任边界**：仅当直连来源命中 `LEDGER_TRUSTED_PROXIES`（默认 `127.0.0.1/32,::1/128`）时才采信 `X-Forwarded-Proto: https`。若反代运行在独立 Docker 网桥，请显式加入其网段。
 - **认证双模**：同源 Web 使用 `HttpOnly; SameSite=Lax` Cookie `ledger_session`；Tauri/Capacitor/API 客户端使用 `Authorization: Bearer <token>`。修改密码后 `epoch` 递增，旧令牌立即失效。
 - **失败限流**：`POST /api/v1/auth/login` 与 `POST /api/v1/webhooks/quick-record` 对同一 IP 在 5 分钟内连续失败 5 次返回 `429 Too Many Requests`（带 `Retry-After` 秒数），成功即重置计数。
@@ -87,7 +89,16 @@ Compose 部署不要只依赖 Docker 数据卷。使用仓库脚本生成经 `pg
 
 备份文件包含账务数据，必须按敏感凭据保存（建议配合 `LEDGER_ENCRYPTION_KEY` 与异地同步）。
 
-### 定时与异地备份（cron 示例）
+### 内置定时备份服务（默认随 Compose 启用）
+
+`docker-compose.yml` 已默认包含 `postgres-backup` 边车服务（复用 `postgres:18-alpine` 镜像，运行 [backup-postgres-daemon.sh](../scripts/backup-postgres-daemon.sh)）：
+
+- 默认每天 `03:15`（按 `TZ` 时区）自动执行 `pg_dump --format=custom`、`pg_restore --list` 校验、生成 `.sha256` 校验文件，并以 `0600` 权限原子落盘至 `${LEDGER_BACKUP_DIR:-./backups}`。
+- 自动更新 `${LEDGER_BACKUP_DIR:-./backups}/.last_backup_ok` 并按 `LEDGER_BACKUP_KEEP`（默认 `14`）轮转清理过期 `.dump` 与 `.sha256`。
+- 可通过 `LEDGER_BACKUP_ENABLED=false` 停用，或通过 `LEDGER_BACKUP_ON_START=true` 在容器启动时立即执行一次备份。
+- 手动立即执行一次：`docker compose exec postgres-backup /bin/sh /usr/local/bin/backup-postgres-daemon.sh --once`。
+
+### 定时与异地备份（可选宿主机 cron 示例）
 
 ```cron
 # 每日凌晨 03:15 备份并保留近 14 份

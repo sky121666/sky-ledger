@@ -50,6 +50,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
   let tmpDir = ""
   let baseUrl = ""
   let mockAIUrl = ""
+  let dbDriver = "sqlite"
   let serverProc: ChildProcess | undefined
   let mockAIServer: http.Server | undefined
   let context: BrowserContext | undefined
@@ -87,6 +88,8 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     const aiPort = typeof aiAddr === "object" && aiAddr ? aiAddr.port : 0
     mockAIUrl = `http://127.0.0.1:${aiPort}/v1`
 
+    const pgDsn = process.env.LEDGER_E2E_POSTGRES_DSN?.trim() || ""
+    dbDriver = pgDsn ? "postgres" : "sqlite"
     const port = await getFreePort()
     baseUrl = `http://127.0.0.1:${port}`
     serverProc = spawn(serverBin, [], {
@@ -94,11 +97,14 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
         ...process.env,
         LEDGER_PORT: String(port),
         LEDGER_MODE: "release",
-        LEDGER_DB_DRIVER: "sqlite",
-        LEDGER_DB_PATH: path.join(tmpDir, "e2e.db"),
+        LEDGER_DB_DRIVER: dbDriver,
+        ...(pgDsn
+          ? { LEDGER_DB_DSN: pgDsn }
+          : { LEDGER_DB_PATH: path.join(tmpDir, "e2e.db") }),
         LEDGER_WEB_DIST: webDist,
         LEDGER_JWT_SECRET: "e2e-fixed-secret-0123456789abcdef0123456789abcdef",
         LEDGER_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        LEDGER_REQUIRE_PRODUCTION_SECURITY: "true",
       },
       stdio: "pipe",
     })
@@ -121,8 +127,14 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
   })
 
   test("1. 首次安装 3 步引导向导", async () => {
+    const healthRes = await page.request.get(`${baseUrl}/api/v1/health`)
+    const health = (await healthRes.json()) as { db_driver: string; schema_version: number; encryption_enabled: boolean }
+    expect(health.db_driver).toBe(dbDriver)
+    expect(health.schema_version).toBe(4)
+    expect(health.encryption_enabled).toBe(true)
+
     await page.goto(baseUrl)
-    await expect(page.getByText("SQLite").filter({ visible: true }).first()).toBeVisible()
+    await expect(page.getByText(dbDriver === "postgres" ? "PostgreSQL" : "SQLite").filter({ visible: true }).first()).toBeVisible()
     await page.getByLabel("用户名").fill("Sky")
     await page.getByLabel("密码", { exact: true }).fill("Secret12345")
     await page.getByLabel("确认密码").fill("Secret12345")
@@ -358,8 +370,70 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     expect(afterAcc.balance_cents).toBe(beforeBalance - 4200)
   })
 
+  test("8a. sync op_id 持久化幂等与 external_source 隔离", async () => {
+    const today = new Date()
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+    const accRes = await page.request.get(`${baseUrl}/api/v1/accounts`)
+    const accData = (await accRes.json()) as { items: Array<{ id: number; balance_cents: number }> }
+    const accId = accData.items[0].id
+    const startBalance = accData.items[0].balance_cents
+
+    const opPayload = {
+      operations: [{
+        op_id: "e2e-op-idempotent-1",
+        action: "create",
+        client_key: "e2e-sync-ck-1",
+        payload: {
+          type: "expense",
+          amount_cents: 1500,
+          account_id: accId,
+          tags: [],
+          occurred_on: iso,
+          remark: "同步幂等咖啡",
+          client_key: "e2e-sync-ck-1",
+        },
+      }],
+    }
+    const push1 = await page.request.post(`${baseUrl}/api/v1/transactions/sync`, { data: opPayload })
+    expect(push1.status()).toBe(200)
+    const push2 = await page.request.post(`${baseUrl}/api/v1/transactions/sync`, { data: opPayload })
+    expect(push2.status()).toBe(200)
+    const push2Body = (await push2.json()) as { results: Array<{ status: string }> }
+    expect(["applied", "duplicate_ignored"]).toContain(push2Body.results[0].status)
+
+    const conflictOp = await page.request.post(`${baseUrl}/api/v1/transactions/sync`, {
+      data: {
+        operations: [{
+          ...opPayload.operations[0],
+          payload: { ...opPayload.operations[0].payload, amount_cents: 2900 },
+        }],
+      },
+    })
+    expect(conflictOp.status()).toBe(200)
+    const conflictBody = (await conflictOp.json()) as { results: Array<{ status: string }> }
+    expect(conflictBody.results[0].status).toBe("conflict")
+
+    const wx = await page.request.post(`${baseUrl}/api/v1/transactions`, {
+      data: { type: "expense", amount_cents: 1100, account_id: accId, tags: [], occurred_on: iso, remark: "微信同单号", external_source: "wechat", external_ref: "SAME-ORDER-001" },
+    })
+    expect(wx.status()).toBe(201)
+    const ali = await page.request.post(`${baseUrl}/api/v1/transactions`, {
+      data: { type: "expense", amount_cents: 1200, account_id: accId, tags: [], occurred_on: iso, remark: "支付宝同单号", external_source: "alipay", external_ref: "SAME-ORDER-001" },
+    })
+    expect(ali.status()).toBe(201)
+    const wxConflict = await page.request.post(`${baseUrl}/api/v1/transactions`, {
+      data: { type: "expense", amount_cents: 9900, account_id: accId, tags: [], occurred_on: iso, remark: "微信冲突单号", external_source: "wechat", external_ref: "SAME-ORDER-001" },
+    })
+    expect(wxConflict.status()).toBe(409)
+
+    const endRes = await page.request.get(`${baseUrl}/api/v1/accounts`)
+    const endData = (await endRes.json()) as { items: Array<{ id: number; balance_cents: number }> }
+    const endAcc = endData.items.find((a) => a.id === accId)!
+    expect(endAcc.balance_cents).toBe(startBalance - 1500 - 1100 - 1200)
+  })
+
   test("9. 品牌图标替换与可折叠侧栏导航", async () => {
-    const shotDir = "/Users/sky/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/0dab7842-6e82-4390-838a-edd096d871eb/scratch"
+    const shotDir = process.env.LEDGER_E2E_SHOT_DIR || path.join(tmpDir, "shots")
     fs.mkdirSync(shotDir, { recursive: true })
 
     await page.goto(`${baseUrl}/#/settings`)

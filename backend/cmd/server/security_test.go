@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/hex"
 	"io"
 	"net/http"
@@ -165,4 +166,96 @@ func TestUntrustedForwardedProtoIgnored(t *testing.T) {
 	if !w2.Result().Cookies()[0].Secure {
 		t.Fatal("trusted proxy X-Forwarded-Proto: https did not set Secure cookie")
 	}
+}
+
+func TestProductionSecurityConfigValidation(t *testing.T) {
+	validKey := strings.Repeat("a", 64)
+	validSecret := strings.Repeat("s", 32)
+	base := config.Config{
+		DBDriver:                  "postgres",
+		DBDSN:                     "postgres://ledger:strong-pw-12345@postgres:5432/ledger?sslmode=disable",
+		Secret:                    validSecret,
+		EncryptionKey:             validKey,
+		RequireProductionSecurity: true,
+	}
+	if err := base.Validate(); err != nil {
+		t.Fatalf("expected valid config, got %v", err)
+	}
+
+	cases := []struct {
+		name   string
+		mutate func(*config.Config)
+	}{
+		{"generated jwt", func(c *config.Config) { c.JWTSecretGenerated = true }},
+		{"short jwt", func(c *config.Config) { c.Secret = "too-short" }},
+		{"weak jwt", func(c *config.Config) { c.Secret = "change-me" }},
+		{"missing encryption key", func(c *config.Config) { c.EncryptionKey = "" }},
+		{"empty pg password", func(c *config.Config) { c.DBDSN = "postgres://ledger@postgres:5432/ledger?sslmode=disable" }},
+		{"weak pg password", func(c *config.Config) { c.DBDSN = "postgres://ledger:change-me@postgres:5432/ledger?sslmode=disable" }},
+		{"invalid dsn", func(c *config.Config) { c.DBDSN = "://bad-dsn" }},
+		{"partial tls", func(c *config.Config) { c.TLSCertFile = "/tmp/cert.pem" }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := base
+			tc.mutate(&cfg)
+			if err := cfg.Validate(); err == nil {
+				t.Fatalf("expected validation error for %s", tc.name)
+			}
+		})
+	}
+}
+
+func TestRequireHTTPSMiddleware(t *testing.T) {
+	d, err := db.Open(t.TempDir() + "/https.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	cfg := config.Config{
+		Port:           "0",
+		Mode:           "test",
+		Secret:         strings.Repeat("k", 32),
+		TrustedProxies: []string{"10.0.0.1/32"},
+		RequireHTTPS:   true,
+	}
+	r := router(d, cfg)
+
+	for _, path := range []string{"/api/v1/auth/status", "/"} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.RemoteAddr = "203.0.113.9:1234"
+		w := httptest.NewRecorder()
+		r.ServeHTTP(w, req)
+		eq(t, w.Code, http.StatusForbidden)
+	}
+
+	spoof := httptest.NewRequest(http.MethodGet, "/api/v1/auth/status", nil)
+	spoof.RemoteAddr = "203.0.113.9:1234"
+	spoof.Header.Set("X-Forwarded-Proto", "https")
+	wSpoof := httptest.NewRecorder()
+	r.ServeHTTP(wSpoof, spoof)
+	eq(t, wSpoof.Code, http.StatusForbidden)
+
+	health := httptest.NewRequest(http.MethodGet, "/api/v1/health", nil)
+	health.RemoteAddr = "127.0.0.1:4567"
+	wHealth := httptest.NewRecorder()
+	r.ServeHTTP(wHealth, health)
+	eq(t, wHealth.Code, http.StatusOK)
+
+	proxied := httptest.NewRequest(http.MethodGet, "/api/v1/auth/status", nil)
+	proxied.RemoteAddr = "10.0.0.1:44321"
+	proxied.Header.Set("X-Forwarded-Proto", "https")
+	wProxied := httptest.NewRecorder()
+	r.ServeHTTP(wProxied, proxied)
+	eq(t, wProxied.Code, http.StatusOK)
+	eq(t, wProxied.Header().Get("X-Content-Type-Options"), "nosniff")
+	eq(t, wProxied.Header().Get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains")
+
+	directTLS := httptest.NewRequest(http.MethodGet, "/api/v1/auth/status", nil)
+	directTLS.RemoteAddr = "203.0.113.9:443"
+	directTLS.TLS = &tls.ConnectionState{}
+	wTLS := httptest.NewRecorder()
+	r.ServeHTTP(wTLS, directTLS)
+	eq(t, wTLS.Code, http.StatusOK)
+	eq(t, wTLS.Header().Get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains")
 }

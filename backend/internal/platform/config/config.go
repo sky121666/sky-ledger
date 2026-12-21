@@ -2,6 +2,7 @@ package config
 
 import (
 	"crypto/rand"
+	"errors"
 	"net"
 	"net/url"
 	"os"
@@ -18,6 +19,8 @@ type Config struct {
 	EncryptionKey                 string
 	TrustedProxies                []string
 	TLSCertFile, TLSKeyFile       string
+	RequireProductionSecurity     bool
+	RequireHTTPS                  bool
 	Origins                       []string
 }
 
@@ -26,6 +29,18 @@ func env(k, d string) string {
 		return v
 	}
 	return d
+}
+
+func envBool(k string, d bool) bool {
+	v := strings.ToLower(strings.TrimSpace(os.Getenv("LEDGER_" + k)))
+	switch v {
+	case "1", "true", "yes", "on":
+		return true
+	case "0", "false", "no", "off":
+		return false
+	default:
+		return d
+	}
 }
 
 // BuildPostgresDSN builds a URL-encoded PostgreSQL DSN from discrete parameters when DBDSN is empty.
@@ -84,24 +99,67 @@ func Load() Config {
 		dsn = BuildPostgresDSN(pgHost, pgPort, pgUser, pgPassword, pgDB, pgSSL)
 	}
 	return Config{
-		Port:               env("PORT", "8080"),
-		Path:               env("DB_PATH", "ledger.db"),
-		DBDriver:           driver,
-		DBDSN:              dsn,
-		PGHost:             pgHost,
-		PGPort:             pgPort,
-		PGUser:             pgUser,
-		PGPassword:         pgPassword,
-		PGDatabase:         pgDB,
-		PGSSLMode:          pgSSL,
-		EncryptionKey:      strings.TrimSpace(os.Getenv("LEDGER_ENCRYPTION_KEY")),
-		TrustedProxies:     splitCSV(env("TRUSTED_PROXIES", "127.0.0.1/32,::1/128")),
-		Web:                env("WEB_DIST", "web"),
-		Mode:               env("MODE", "release"),
-		Secret:             secret,
-		JWTSecretGenerated: generated,
-		TLSCertFile:        env("TLS_CERT_FILE", ""),
-		TLSKeyFile:         env("TLS_KEY_FILE", ""),
-		Origins:            splitCSV(env("CORS_ORIGINS", "tauri://localhost,http://tauri.localhost,capacitor://localhost,http://localhost:*,http://127.0.0.1:*")),
+		Port:                      env("PORT", "8080"),
+		Path:                      env("DB_PATH", "ledger.db"),
+		DBDriver:                  driver,
+		DBDSN:                     dsn,
+		PGHost:                    pgHost,
+		PGPort:                    pgPort,
+		PGUser:                    pgUser,
+		PGPassword:                pgPassword,
+		PGDatabase:                pgDB,
+		PGSSLMode:                 pgSSL,
+		EncryptionKey:             strings.TrimSpace(os.Getenv("LEDGER_ENCRYPTION_KEY")),
+		TrustedProxies:            splitCSV(env("TRUSTED_PROXIES", "127.0.0.1/32,::1/128")),
+		Web:                       env("WEB_DIST", "web"),
+		Mode:                      env("MODE", "release"),
+		Secret:                    secret,
+		JWTSecretGenerated:        generated,
+		TLSCertFile:               env("TLS_CERT_FILE", ""),
+		TLSKeyFile:                env("TLS_KEY_FILE", ""),
+		RequireProductionSecurity: envBool("REQUIRE_PRODUCTION_SECURITY", false),
+		RequireHTTPS:              envBool("REQUIRE_HTTPS", false),
+		Origins:                   splitCSV(env("CORS_ORIGINS", "tauri://localhost,http://tauri.localhost,capacitor://localhost,http://localhost:*,http://127.0.0.1:*")),
 	}
+}
+
+func isWeakPlaceholder(s string, weak ...string) bool {
+	low := strings.ToLower(strings.TrimSpace(s))
+	for _, w := range weak {
+		if low == w {
+			return true
+		}
+	}
+	return false
+}
+
+// Validate enforces TLS pairing and optional fail-closed production security invariants.
+func (c Config) Validate() error {
+	if (c.TLSCertFile == "") != (c.TLSKeyFile == "") {
+		return errors.New("LEDGER_TLS_CERT_FILE and LEDGER_TLS_KEY_FILE must be configured together")
+	}
+	if !c.RequireProductionSecurity {
+		return nil
+	}
+	jwtSecret := strings.TrimSpace(c.Secret)
+	if c.JWTSecretGenerated || len(jwtSecret) < 32 || isWeakPlaceholder(jwtSecret, "change-me", "changeme", "secret") {
+		return errors.New("LEDGER_JWT_SECRET must be explicitly set to a strong value (>= 32 chars) when LEDGER_REQUIRE_PRODUCTION_SECURITY=true")
+	}
+	if strings.TrimSpace(c.EncryptionKey) == "" {
+		return errors.New("LEDGER_ENCRYPTION_KEY is required when LEDGER_REQUIRE_PRODUCTION_SECURITY=true")
+	}
+	if c.DBDriver == "postgres" {
+		pw := c.PGPassword
+		if strings.TrimSpace(c.DBDSN) != "" {
+			u, err := url.Parse(c.DBDSN)
+			if err != nil {
+				return errors.New("LEDGER_DB_DSN is invalid")
+			}
+			pw, _ = u.User.Password()
+		}
+		if strings.TrimSpace(pw) == "" || isWeakPlaceholder(pw, "change-me", "changeme", "postgres", "password") {
+			return errors.New("PostgreSQL password must be set to a non-placeholder value when LEDGER_REQUIRE_PRODUCTION_SECURITY=true")
+		}
+	}
+	return nil
 }
