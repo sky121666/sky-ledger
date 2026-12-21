@@ -26,6 +26,8 @@ func openPostgres(dsn string) (*DB, error) {
 	d.RW = &Conn{DB: rw, driver: DriverPostgres}
 	d.RW.SetMaxOpenConns(16)
 	d.RW.SetMaxIdleConns(8)
+	d.RW.SetConnMaxLifetime(30 * time.Minute)
+	d.RW.SetConnMaxIdleTime(5 * time.Minute)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err = d.RW.PingContext(ctx); err != nil {
@@ -41,6 +43,8 @@ func openPostgres(dsn string) (*DB, error) {
 	d.RO = &Conn{DB: ro, driver: DriverPostgres}
 	d.RO.SetMaxOpenConns(16)
 	d.RO.SetMaxIdleConns(8)
+	d.RO.SetConnMaxLifetime(30 * time.Minute)
+	d.RO.SetConnMaxIdleTime(5 * time.Minute)
 	if err = d.RO.PingContext(ctx); err != nil {
 		return nil, err
 	}

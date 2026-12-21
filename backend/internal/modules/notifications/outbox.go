@@ -67,7 +67,7 @@ func processDueJobs(ctx context.Context, d *db.DB) error {
 		return nil
 	}
 	rows, err := d.RO.QueryContext(ctx, `select id,event_key,event,title,body,attempts,next_attempt_at,last_error,created_at,updated_at
-		from notification_jobs where attempts<? and next_attempt_at<=? order by id limit 20`, maxJobAttempts, time.Now().UTC().Format(time.RFC3339))
+		from notification_jobs where status='pending' and attempts<? and next_attempt_at<=? order by id limit 20`, maxJobAttempts, time.Now().UTC().Format(time.RFC3339))
 	if err != nil {
 		return err
 	}
@@ -145,16 +145,19 @@ func processJob(ctx context.Context, d *db.DB, job notificationJob) error {
 
 func updateJobFailure(ctx context.Context, d *db.DB, job notificationJob, cause error) {
 	attempts := job.Attempts + 1
+	status := "pending"
 	next := "9999-12-31T23:59:59Z"
 	if attempts < maxJobAttempts {
 		next = time.Now().UTC().Add(retryDelay(attempts)).Format(time.RFC3339)
+	} else {
+		status = "dead"
 	}
 	msg := cause.Error()
 	if len(msg) > 240 {
 		msg = msg[:240]
 	}
-	_, _ = d.RW.ExecContext(ctx, `update notification_jobs set attempts=?,next_attempt_at=?,last_error=?,updated_at=? where id=?`,
-		attempts, next, msg, time.Now().UTC().Format(time.RFC3339), job.ID)
+	_, _ = d.RW.ExecContext(ctx, `update notification_jobs set status=?,attempts=?,next_attempt_at=?,last_error=?,updated_at=? where id=?`,
+		status, attempts, next, msg, time.Now().UTC().Format(time.RFC3339), job.ID)
 }
 
 func retryDelay(attempt int) time.Duration {

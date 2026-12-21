@@ -125,7 +125,7 @@ func TestWALPools(t *testing.T) {
 	if d.RW.Stats().MaxOpenConnections != 1 || d.RO.Stats().MaxOpenConnections != 4 {
 		t.Fatal("pool limits")
 	}
-	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": "1"} {
+	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": "2"} {
 		var got string
 		if e = d.RO.QueryRow("pragma " + k).Scan(&got); e != nil || got != want {
 			t.Fatalf("%s: %s %v", k, got, e)
@@ -180,5 +180,29 @@ func TestPostgresOpenWhenConfigured(t *testing.T) {
 	}
 	if _, err = d.RW.Exec("insert into tags(name) values(?) on conflict (name) do nothing", "postgres-test"); err != nil {
 		t.Fatal(err)
+	}
+	ver, err := SchemaVersion(d.RO)
+	if err != nil || ver != CurrentSchemaVersion {
+		t.Fatalf("schema version=%d err=%v want=%d", ver, err, CurrentSchemaVersion)
+	}
+	// Invalid JSON must be rejected by the PostgreSQL v2 IS JSON constraint.
+	if _, err = d.RW.Exec("insert into templates(body) values(?)", "{not-json"); err == nil {
+		t.Fatal("expected PostgreSQL IS JSON check constraint to reject invalid JSON")
+	}
+}
+
+func TestRejectsFutureSQLiteSchemaVersion(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "future.db")
+	raw, err := sql.Open("sqlite", p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = raw.Exec("PRAGMA user_version=99"); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	_ = raw.Close()
+	if _, err = Open(p); err == nil {
+		t.Fatal("expected future schema version to fail startup")
 	}
 }

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { run, save } from "@/core"
 import type { AuthStatus } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
-import { Button, Field, Input, Switch } from "@/components/ui"
+import { Badge, Button, Field, Input, Switch } from "@/components/ui"
 import { Connection } from "@/features/identity"
 import { api, mobile, native, unlock } from "@/platform/bridge"
 import { logout } from "./api"
@@ -64,6 +64,21 @@ export function AccountSecurityCard() {
               <Switch checked={bio} aria-label="生物识别" onCheckedChange={toggleBio} />
             </CleanRow>
           )}
+          <CleanRow
+            title="运行环境与静态加密"
+            sub={
+              status?.encryption_enabled
+                ? "AI 与通知通道密钥已使用 AES-256-GCM 加密存储"
+                : "未配置 LEDGER_ENCRYPTION_KEY，密钥在库内以明文保存"
+            }
+          >
+            <div className="flex flex-wrap items-center justify-end gap-1.5">
+              <Badge tone="neutral">{status?.db_driver === "postgres" ? "PostgreSQL" : "SQLite"}</Badge>
+              <Badge tone={status?.encryption_enabled ? "accent" : "warn"}>
+                {status?.encryption_enabled ? "已加密" : "未加密"}
+              </Badge>
+            </div>
+          </CleanRow>
         </div>
       </BentoCard>
 

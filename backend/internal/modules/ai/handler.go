@@ -18,6 +18,9 @@ func Register(a httpx.API) {
 			return nil, e
 		}
 		for i := range r {
+			if err := decryptProvider(c.Q, &r[i]); err != nil {
+				return nil, err
+			}
 			r[i].redact()
 		}
 		return httpx.Items(r, nil)

@@ -29,6 +29,7 @@ import (
 	"sky-ledger/internal/modules/widgets"
 	"sky-ledger/internal/platform/auth"
 	"sky-ledger/internal/platform/config"
+	"sky-ledger/internal/platform/crypto"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -46,7 +47,7 @@ func cors(origins []string) gin.HandlerFunc {
 		allowed := false
 		if e == nil {
 			scheme := "http"
-			if c.Request.TLS != nil || strings.EqualFold(c.GetHeader("X-Forwarded-Proto"), "https") {
+			if auth.IsHTTPS(c) {
 				scheme = "https"
 			}
 			allowed = o == scheme+"://"+c.Request.Host
@@ -74,7 +75,11 @@ func cors(origins []string) gin.HandlerFunc {
 
 func setupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 	gin.SetMode(cfg.Mode)
+	auth.SetTrustedProxies(cfg.TrustedProxies)
 	r := gin.New()
+	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
+		log.Printf("WARNING: invalid LEDGER_TRUSTED_PROXIES: %v", err)
+	}
 	r.Use(cors(cfg.Origins), httpx.Compress())
 	engine := notifications.NewEngine(d, cfg.Mode != "test")
 	loginLim := auth.NewLimiter(5, 5*time.Minute)
@@ -136,11 +141,36 @@ func router(d *db.DB, cfg config.Config) *gin.Engine {
 
 func main() {
 	cfg := config.Load()
+	vault, err := crypto.NewVault(cfg.EncryptionKey)
+	if err != nil {
+		log.Fatal(err)
+	}
 	d, e := db.OpenWithOptions(db.Options{Driver: cfg.DBDriver, DSN: cfg.DBDSN, Path: cfg.Path})
 	if e != nil {
 		log.Fatal(e)
 	}
 	defer d.Close()
+	d.SetVault(vault)
+	if vault.Enabled() {
+		encCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		if err = ai.EncryptPlaintextSecrets(encCtx, d); err != nil {
+			cancel()
+			log.Fatal("encrypt AI provider secrets: ", err)
+		}
+		if err = notifications.EncryptPlaintextSecrets(encCtx, d); err != nil {
+			cancel()
+			log.Fatal("encrypt notification channel secrets: ", err)
+		}
+		cancel()
+	}
+	if cfg.Mode == "release" {
+		if cfg.JWTSecretGenerated {
+			log.Printf("WARNING: LEDGER_JWT_SECRET is not set; sessions will reset on restart")
+		}
+		if !vault.Enabled() {
+			log.Printf("WARNING: LEDGER_ENCRYPTION_KEY is not set; AI and notification secrets are stored in plaintext")
+		}
+	}
 	r, stopNotify := setupRouter(d, cfg)
 	defer stopNotify()
 	srv := http.Server{Addr: ":" + cfg.Port, Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}

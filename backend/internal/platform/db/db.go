@@ -7,7 +7,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
+
+	"sky-ledger/internal/platform/crypto"
 
 	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
@@ -17,9 +18,22 @@ type DB struct {
 	RW, RO *Conn
 	driver string
 	temp   string
+	vault  *crypto.Vault
 }
 
 func (d *DB) Driver() string { return d.driver }
+
+func (d *DB) SetVault(v *crypto.Vault) {
+	d.vault = v
+	if d.RW != nil {
+		d.RW.vault = v
+	}
+	if d.RO != nil {
+		d.RO.vault = v
+	}
+}
+
+func (d *DB) Vault() *crypto.Vault { return d.vault }
 
 type Options struct {
 	Driver string
@@ -107,89 +121,28 @@ func openSQLite(path string) (*DB, error) {
 	return d, nil
 }
 
-func migrateSQLite(tx *Tx) error {
-	var version int
-	if e := tx.QueryRow("pragma user_version").Scan(&version); e != nil {
-		return e
+// OpenSQLiteReadOnly opens an existing SQLite file strictly read-only without running migrations.
+func OpenSQLiteReadOnly(path string) (*DB, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
 	}
-	if version > 1 {
-		return os.ErrInvalid
+	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String() + "?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
+	ro, err := sql.Open("sqlite", uri)
+	if err != nil {
+		return nil, err
 	}
-	if version == 0 {
-		if _, e := tx.Exec(schema); e != nil {
-			return e
-		}
+	ro.SetMaxOpenConns(4)
+	ro.SetMaxIdleConns(4)
+	if err = ro.Ping(); err != nil {
+		_ = ro.Close()
+		return nil, err
 	}
-	_, e := tx.Exec(`CREATE TABLE IF NOT EXISTS inventory_images(item_id INTEGER PRIMARY KEY REFERENCES inventory_items(id) ON DELETE CASCADE,mime_type TEXT NOT NULL,sha256 TEXT NOT NULL,data BLOB NOT NULL,updated_at TEXT NOT NULL) STRICT;
- CREATE TABLE IF NOT EXISTS notification_channels(id INTEGER PRIMARY KEY AUTOINCREMENT,type TEXT NOT NULL CHECK(length(type)>0),name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,events TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(events)),schedule_hour INTEGER NOT NULL DEFAULT 9,config TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config)),last_status TEXT DEFAULT '',last_error TEXT DEFAULT '',last_sent_at TEXT DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL) STRICT;
- CREATE TABLE IF NOT EXISTS notification_logs(id INTEGER PRIMARY KEY AUTOINCREMENT,channel_id INTEGER REFERENCES notification_channels(id) ON DELETE CASCADE,channel_name TEXT NOT NULL,channel_type TEXT NOT NULL,event TEXT NOT NULL,title TEXT NOT NULL,status TEXT NOT NULL,error TEXT DEFAULT '',latency_ms INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL) STRICT;
- CREATE TABLE IF NOT EXISTS notification_jobs(id INTEGER PRIMARY KEY AUTOINCREMENT,event_key TEXT NOT NULL UNIQUE,event TEXT NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,attempts INTEGER NOT NULL DEFAULT 0,next_attempt_at TEXT NOT NULL,last_error TEXT NOT NULL DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL) STRICT;
- CREATE TABLE IF NOT EXISTS webhook_tokens(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,token_hash TEXT NOT NULL UNIQUE,token_preview TEXT NOT NULL,default_account_id INTEGER NOT NULL DEFAULT 0,enabled INTEGER NOT NULL DEFAULT 1,last_used_at TEXT DEFAULT '',use_count INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL) STRICT;
- CREATE INDEX IF NOT EXISTS notify_log_time ON notification_logs(created_at DESC,id DESC);
- CREATE INDEX IF NOT EXISTS notify_job_due ON notification_jobs(next_attempt_at,id);
- CREATE INDEX IF NOT EXISTS plan_due ON plans(status,next_due_date);
- CREATE INDEX IF NOT EXISTS active_batch ON batches(item_id,expires_on) WHERE quantity>0 AND expires_on<>'';
- CREATE INDEX IF NOT EXISTS restock ON inventory_items(snoozed_until) WHERE needs_restock=1;
- CREATE INDEX IF NOT EXISTS account_preview ON accounts(is_archived,sort_order,id);
- CREATE INDEX IF NOT EXISTS account_totals ON accounts(is_archived,type,balance_cents);
- CREATE INDEX IF NOT EXISTS tx_account ON transactions(account_id,occurred_on);
- CREATE INDEX IF NOT EXISTS tx_category ON transactions(category_id,occurred_on);
- CREATE INDEX IF NOT EXISTS tx_type_date ON transactions(type,occurred_on);
- CREATE INDEX IF NOT EXISTS batch_item ON batches(item_id,id);
- CREATE INDEX IF NOT EXISTS record_lending ON records(lending_id,id);`)
-	if e != nil {
-		return e
-	}
-	if e = ensureProviderColumn(tx, "allow_data_upload", "INTEGER NOT NULL DEFAULT 0"); e != nil {
-		return e
-	}
-	if e = ensureProviderColumn(tx, "allow_private_ip", "INTEGER NOT NULL DEFAULT 0"); e != nil {
-		return e
-	}
-	if _, e = tx.Exec("pragma user_version=1"); e != nil {
-		return e
-	}
-	var budgetIdxSQL string
-	if e = tx.QueryRow("SELECT COALESCE((SELECT sql FROM sqlite_master WHERE type='index' AND name='budget_key'), '')").Scan(&budgetIdxSQL); e != nil {
-		return e
-	}
-	if budgetIdxSQL == "" || strings.Contains(strings.ToLower(budgetIdxSQL), "ifnull") {
-		if _, e = tx.Exec("DROP INDEX IF EXISTS budget_key; CREATE UNIQUE INDEX budget_key ON budgets(month,coalesce(category_id,0));"); e != nil {
-			return e
-		}
-	}
-	var createSQL string
-	if e = tx.QueryRow("SELECT sql FROM sqlite_master WHERE type='table' AND name='notification_channels'").Scan(&createSQL); e != nil {
-		return e
-	}
-	if strings.Contains(createSQL, "'wechat_mp'") {
-		_, e = tx.Exec(`CREATE TEMP TABLE _tmp_nlogs AS SELECT id,channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at FROM notification_logs;
-DROP TABLE notification_logs;
-CREATE TABLE notification_channels_new(id INTEGER PRIMARY KEY AUTOINCREMENT,type TEXT NOT NULL CHECK(length(type)>0),name TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,events TEXT NOT NULL DEFAULT '[]' CHECK(json_valid(events)),schedule_hour INTEGER NOT NULL DEFAULT 9,config TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config)),last_status TEXT DEFAULT '',last_error TEXT DEFAULT '',last_sent_at TEXT DEFAULT '',created_at TEXT NOT NULL,updated_at TEXT NOT NULL) STRICT;
-INSERT INTO notification_channels_new(id,type,name,enabled,events,schedule_hour,config,last_status,last_error,last_sent_at,created_at,updated_at) SELECT id,type,name,enabled,events,schedule_hour,config,last_status,last_error,last_sent_at,created_at,updated_at FROM notification_channels;
-DROP TABLE notification_channels;
-ALTER TABLE notification_channels_new RENAME TO notification_channels;
-CREATE TABLE notification_logs(id INTEGER PRIMARY KEY AUTOINCREMENT,channel_id INTEGER REFERENCES notification_channels(id) ON DELETE CASCADE,channel_name TEXT NOT NULL,channel_type TEXT NOT NULL,event TEXT NOT NULL,title TEXT NOT NULL,status TEXT NOT NULL,error TEXT DEFAULT '',latency_ms INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL) STRICT;
-CREATE INDEX IF NOT EXISTS notify_log_time ON notification_logs(created_at DESC,id DESC);
-INSERT INTO notification_logs(id,channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at) SELECT id,channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at FROM _tmp_nlogs;
-DROP TABLE _tmp_nlogs;`)
-	}
-	return e
+	return &DB{RO: &Conn{DB: ro, driver: DriverSQLite}, driver: DriverSQLite}, nil
 }
 
 func ensureProviderColumn(tx *Tx, name, definition string) error {
-	rows, err := tx.Query("select name from pragma_table_info('providers') where name=?", name)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	if rows.Next() {
-		return rows.Err()
-	}
-	if _, err = tx.Exec("alter table providers add column " + name + " " + definition); err != nil {
-		return err
-	}
-	return nil
+	return ensureSQLiteColumn(tx, "providers", name, definition)
 }
 
 // The driver's _txlock=immediate issues BEGIN IMMEDIATE on every RW connection.

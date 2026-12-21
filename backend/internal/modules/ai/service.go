@@ -42,6 +42,9 @@ func ParseQuickInput(c *httpx.C, b quick) (string, Draft, error) {
 		return source, d, e
 	}
 	if len(rows) > 0 && rows[0].AllowDataUpload {
+		if err := decryptProvider(c.Q, &rows[0]); err != nil {
+			return source, d, nil
+		}
 		cats, _ := db.Select[catOption](c.Q, "select id,name,type from categories order by sort_order,id")
 		if cats == nil {
 			cats = []catOption{}

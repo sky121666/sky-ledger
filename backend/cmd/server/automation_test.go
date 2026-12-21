@@ -235,10 +235,10 @@ func TestSecurityAndProtocolFixes(t *testing.T) {
 		t.Fatal("gzip;q=0 should not return Content-Encoding: gzip")
 	}
 
-	// 2. X-Forwarded-Proto: https marks session cookie Secure
+	// 2. X-Forwarded-Proto: https from a trusted proxy marks session cookie Secure
 	reqLogin := httptest.NewRequest("POST", "/api/v1/auth/login", strings.NewReader(`{"username":"Sky","password":"abcdef"}`))
 	reqLogin.Header.Set("X-Forwarded-Proto", "https")
-	reqLogin.RemoteAddr = "10.0.0.2:9000"
+	reqLogin.RemoteAddr = "127.0.0.1:9000"
 	wLogin := httptest.NewRecorder()
 	f.r.ServeHTTP(wLogin, reqLogin)
 	if wLogin.Code != 200 {

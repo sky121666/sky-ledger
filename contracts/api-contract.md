@@ -12,16 +12,17 @@
 ## 1. Health & Auth
 ### `GET /api/v1/health` (public)
 ```json
-{ "status": "ok", "version": "2.0.0", "schema_version": 1, "initialized": false }
+{ "status": "ok", "version": "2.0.0", "schema_version": 2, "initialized": false, "db_driver": "postgres", "encryption_enabled": true }
 ```
+注：`health.schema_version` 为数据库结构版本（当前 `2`）；JSON 备份文件的 `backup.schema_version` 仍保持 `1` 以兼容历史备份。
 
 ### `GET /api/v1/auth/status` (public)
 ```json
-{ "initialized": true, "authenticated": false, "user": null }
+{ "initialized": true, "authenticated": false, "user": null, "db_driver": "postgres", "encryption_enabled": true }
 ```
 
 ### `POST /api/v1/auth/init` (public, only when `!initialized`)
-Request: `{ "username": "Sky", "password": "string (>=6 chars)" }`
+Request: `{ "username": "Sky", "password": "string (>=6 chars)", "brand_title"?: "string (1..24 chars)" }`
 Response `201`: `{ "token": "...", "user": { "id": 1, "username": "Sky", "display_name": "Sky", "created_at": "..." } }`
 初始化时事务内预置纯 Lucide 图标名的常用收支分类（如 `utensils`、`car`、`shopping-bag`、`home`、`stethoscope`、`gamepad-2`、`graduation-cap`、`coffee`、`briefcase`、`gift`、`trending-up`）与默认偏好。
 

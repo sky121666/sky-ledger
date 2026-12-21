@@ -38,6 +38,8 @@ export interface AuthStatus {
   initialized: boolean
   authenticated: boolean
   user: UserProfile | null
+  db_driver?: "sqlite" | "postgres"
+  encryption_enabled?: boolean
 }
 
 export interface AuthSession {

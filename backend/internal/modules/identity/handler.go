@@ -19,13 +19,15 @@ func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 		if e != nil {
 			return nil, e
 		}
-		version := 0
-		if db.IsPostgres(c.Q) {
-			e = c.Q.QueryRow("select coalesce(max(version),0) from ledger_schema_meta").Scan(&version)
-		} else {
-			e = c.Q.QueryRow("pragma user_version").Scan(&version)
-		}
-		return gin.H{"status": "ok", "version": "2.0.0", "schema_version": version, "initialized": ok}, e
+		version, e := db.SchemaVersion(c.Q)
+		return gin.H{
+			"status":             "ok",
+			"version":            "2.0.0",
+			"schema_version":     version,
+			"initialized":        ok,
+			"db_driver":          c.DB.Driver(),
+			"encryption_enabled": c.DB.Vault().Enabled(),
+		}, e
 	})
 
 	a.Route("GET", "/auth/status", func(c *httpx.C) (any, error) {
@@ -37,7 +39,13 @@ func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 		if k.Valid(c.Context, c.Q) == nil {
 			u, e = profile(c)
 		}
-		return gin.H{"initialized": ok, "authenticated": u != nil, "user": u}, e
+		return gin.H{
+			"initialized":        ok,
+			"authenticated":      u != nil,
+			"user":               u,
+			"db_driver":          c.DB.Driver(),
+			"encryption_enabled": c.DB.Vault().Enabled(),
+		}, e
 	})
 	for _, op := range []string{"init", "login"} {
 		routes := a

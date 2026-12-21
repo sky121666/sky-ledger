@@ -11,7 +11,7 @@ import (
 	"sky-ledger/internal/platform/httpx"
 )
 
-func scanChannel(row interface{ Scan(...any) error }) (Channel, map[string]any, error) {
+func scanChannel(q db.Query, row interface{ Scan(...any) error }) (Channel, map[string]any, error) {
 	var ch Channel
 	var enabledInt int
 	var eventsRaw, cfgRaw string
@@ -27,6 +27,9 @@ func scanChannel(row interface{ Scan(...any) error }) (Channel, map[string]any, 
 	_ = json.Unmarshal([]byte(eventsRaw), &ch.Events)
 	rawCfg := map[string]any{}
 	_ = json.Unmarshal([]byte(cfgRaw), &rawCfg)
+	if rawCfg, err = decryptConfigSecrets(q, rawCfg); err != nil {
+		return ch, nil, err
+	}
 	ch.Config, ch.HasSecret, ch.SecretPreview = redactConfig(rawCfg)
 	return ch, rawCfg, nil
 }
@@ -41,7 +44,7 @@ func listChannels(q db.Query) ([]Channel, error) {
 	defer rows.Close()
 	out := []Channel{}
 	for rows.Next() {
-		ch, _, err := scanChannel(rows)
+		ch, _, err := scanChannel(q, rows)
 		if err != nil {
 			return nil, err
 		}
@@ -59,7 +62,7 @@ func listRawChannels(q db.Query) ([]Channel, []map[string]any, error) {
 	chs := []Channel{}
 	cfgs := []map[string]any{}
 	for rows.Next() {
-		ch, cfg, err := scanChannel(rows)
+		ch, cfg, err := scanChannel(q, rows)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -70,7 +73,7 @@ func listRawChannels(q db.Query) ([]Channel, []map[string]any, error) {
 }
 
 func getChannel(q db.Query, id int64) (Channel, map[string]any, error) {
-	ch, cfg, err := scanChannel(q.QueryRow(selectChannels+" where id=?", id))
+	ch, cfg, err := scanChannel(q, q.QueryRow(selectChannels+" where id=?", id))
 	if err == sql.ErrNoRows {
 		return ch, nil, errs.NotFound("通知通道不存在")
 	}
@@ -124,6 +127,9 @@ func saveChannel(c *httpx.C) (any, error) {
 	}
 	evJSON, err := json.Marshal(events)
 	if err != nil {
+		return nil, err
+	}
+	if cfg, err = encryptConfigSecrets(c.Q, cfg); err != nil {
 		return nil, err
 	}
 	cfgJSON, err := json.Marshal(cfg)
@@ -217,7 +223,7 @@ func ExportBackupChannels(q db.Query) ([]BackupChannel, error) {
 	defer rows.Close()
 	out := []BackupChannel{}
 	for rows.Next() {
-		ch, _, err := scanChannel(rows)
+		ch, _, err := scanChannel(q, rows)
 		if err != nil {
 			return nil, err
 		}
@@ -243,7 +249,7 @@ func RestoreBackupChannels(q db.Query, items []BackupChannel) error {
 		return err
 	}
 	for rows.Next() {
-		ch, cfg, err := scanChannel(rows)
+		ch, cfg, err := scanChannel(q, rows)
 		if err != nil {
 			_ = rows.Close()
 			return err
@@ -282,6 +288,9 @@ func RestoreBackupChannels(q db.Query, items []BackupChannel) error {
 		}
 		evJSON, err := json.Marshal(events)
 		if err != nil {
+			return err
+		}
+		if cfg, err = encryptConfigSecrets(q, cfg); err != nil {
 			return err
 		}
 		cfgJSON, err := json.Marshal(cfg)

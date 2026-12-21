@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 
+	"sky-ledger/internal/platform/crypto"
 	"sky-ledger/internal/platform/errs"
 )
 
@@ -20,22 +21,26 @@ const (
 type Conn struct {
 	*sql.DB
 	driver string
+	vault  *crypto.Vault
 }
 
 type Tx struct {
 	*sql.Tx
 	driver string
+	vault  *crypto.Vault
 }
 
-func (c *Conn) Driver() string { return c.driver }
-func (t *Tx) Driver() string   { return t.driver }
+func (c *Conn) Driver() string       { return c.driver }
+func (t *Tx) Driver() string         { return t.driver }
+func (c *Conn) Vault() *crypto.Vault { return c.vault }
+func (t *Tx) Vault() *crypto.Vault   { return t.vault }
 
 func (c *Conn) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) {
 	tx, err := c.DB.BeginTx(ctx, opts)
 	if err != nil {
 		return nil, err
 	}
-	return &Tx{Tx: tx, driver: c.driver}, nil
+	return &Tx{Tx: tx, driver: c.driver, vault: c.vault}, nil
 }
 
 func (c *Conn) Exec(query string, args ...any) (sql.Result, error) {
@@ -214,3 +219,11 @@ func driverOf(q Query) string {
 }
 
 func IsPostgres(q Query) bool { return driverOf(q) == DriverPostgres }
+
+// VaultOf returns the optional encryption vault attached to a Conn or Tx.
+func VaultOf(q Query) *crypto.Vault {
+	if v, ok := q.(interface{ Vault() *crypto.Vault }); ok {
+		return v.Vault()
+	}
+	return nil
+}

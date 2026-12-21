@@ -11,7 +11,14 @@ import (
 const providers = "select * from providers order by is_default desc,id"
 
 func get(q db.Query, id int64) (Provider, error) {
-	return db.One[Provider](q, "select * from providers where id=?", id)
+	p, e := db.One[Provider](q, "select * from providers where id=?", id)
+	if e != nil {
+		return p, e
+	}
+	if e = decryptProvider(q, &p); e != nil {
+		return Provider{}, e
+	}
+	return p, nil
 }
 
 func save(c *httpx.C) (any, error) {
@@ -24,8 +31,22 @@ func save(c *httpx.C) (any, error) {
 			return nil, e
 		}
 	}
-	if c.ID > 0 && string(b["api_key"]) == `""` {
-		delete(b, "api_key")
+	if rawKey, ok := b["api_key"]; ok {
+		if c.ID > 0 && string(rawKey) == `""` {
+			delete(b, "api_key")
+		} else {
+			var plain string
+			if b.Decode("api_key", &plain) != nil {
+				return nil, errs.Invalid()
+			}
+			enc, err := encryptProviderKey(c.Q, plain)
+			if err != nil {
+				return nil, err
+			}
+			if err = b.Set("api_key", enc); err != nil {
+				return nil, err
+			}
+		}
 	}
 	id, e := b.Save(c.Q, "providers", c.ID, "name base_url model api_key is_default allow_data_upload allow_private_ip")
 	if e != nil {

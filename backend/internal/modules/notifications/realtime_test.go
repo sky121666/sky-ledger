@@ -117,11 +117,11 @@ func TestNotificationOutboxStopsAtMaxAttempts(t *testing.T) {
 		t.Fatal(err)
 	}
 	var attempts int
-	var next string
-	if err = d.RO.QueryRow("select attempts,next_attempt_at from notification_jobs where event_key='cap-job'").Scan(&attempts, &next); err != nil {
+	var next, status string
+	if err = d.RO.QueryRow("select attempts,next_attempt_at,status from notification_jobs where event_key='cap-job'").Scan(&attempts, &next, &status); err != nil {
 		t.Fatal(err)
 	}
-	if attempts != maxJobAttempts || next != "9999-12-31T23:59:59Z" {
-		t.Fatalf("unexpected capped job state: attempts=%d next=%s", attempts, next)
+	if attempts != maxJobAttempts || next != "9999-12-31T23:59:59Z" || status != "dead" {
+		t.Fatalf("unexpected capped job state: attempts=%d next=%s status=%s", attempts, next, status)
 	}
 }
