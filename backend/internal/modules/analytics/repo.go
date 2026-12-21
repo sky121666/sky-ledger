@@ -15,5 +15,5 @@ func grouped(q db.Query, start, end string, width int) ([]Point, error) {
 }
 
 func categories(q db.Query, v, typ string) ([]Category, error) {
-	return db.Select[Category](q, `select category_id,coalesce(name,'未分类') name,coalesce(icon,'circle') icon,sum(amount_cents) amount_cents,count(*) tx_count from transactions t left join categories k on k.id=t.category_id where t.type=? and occurred_on between ? and ? group by category_id order by amount_cents desc,category_id`, typ, v, v+"-99")
+	return db.Select[Category](q, `select category_id,coalesce(name,'未分类') name,coalesce(icon,'circle') icon,sum(amount_cents) amount_cents,count(*) tx_count from transactions t left join categories k on k.id=t.category_id where t.type=? and occurred_on between ? and ? group by category_id,k.name,k.icon order by amount_cents desc,category_id`, typ, v, v+"-99")
 }

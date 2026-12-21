@@ -3,6 +3,7 @@ package ledger
 import (
 	"database/sql"
 	"encoding/json"
+	"sort"
 	"time"
 
 	"sky-ledger/internal/modules/accounts"
@@ -71,12 +72,35 @@ func write(c *httpx.C, id int64, b Input) (Transaction, error) {
 	if b.Tags == nil {
 		b.Tags = Tags{}
 	}
+	var old *Transaction
 	if id != 0 {
-		old, e := get(c.Q, id)
+		previous, e := get(c.Q, id)
 		if e != nil {
 			return zero, e
 		}
-		if e = effect(c, old, true); e != nil {
+		old = &previous
+	}
+	lockIDs := []int64{b.AccountID}
+	if b.ToAccountID != nil {
+		lockIDs = append(lockIDs, *b.ToAccountID)
+	}
+	if old != nil {
+		lockIDs = append(lockIDs, old.AccountID)
+		if old.ToAccountID != nil {
+			lockIDs = append(lockIDs, *old.ToAccountID)
+		}
+	}
+	sort.Slice(lockIDs, func(i, j int) bool { return lockIDs[i] < lockIDs[j] })
+	for i, accountID := range lockIDs {
+		if i > 0 && accountID == lockIDs[i-1] {
+			continue
+		}
+		if e := accounts.Lock(c.Q, accountID); e != nil {
+			return zero, e
+		}
+	}
+	if old != nil {
+		if e := effect(c, *old, true); e != nil {
 			return zero, e
 		}
 	}

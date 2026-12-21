@@ -1,21 +1,49 @@
 # 部署、TLS 与数据运维指南
 
-## 1. 可信内网 HTTP 部署
+## 1. PostgreSQL 默认部署
 
 适合仅在家庭局域网或 VPN 内访问的场景：
 
 ```sh
 cp .env.example .env
-# 编辑 .env，填入随机生成的 LEDGER_JWT_SECRET
+# 修改 LEDGER_POSTGRES_PASSWORD，并将同一个密码写入 LEDGER_DB_DSN
+# 再填入随机生成的 LEDGER_JWT_SECRET
 docker compose up -d --build
 ```
 
 - **权限模型**：镜像内 `docker-entrypoint.sh` 自动准备 `/data` 权限后，以非 root 用户 `ledger`（UID `10001`）启动 `/app/server`。
-- **数据持久化**：SQLite 数据库固定保存在命名卷 `sky-ledger-data` 的 `/data/ledger.db`（WAL 模式）。
+- **数据持久化**：PostgreSQL 数据库保存在 `sky-ledger-postgres-data`，附件与备份保存在 `sky-ledger-data`。
 - **健康检查**：内置 `HEALTHCHECK` 通过 `wget -Y off` 显式绕过容器代理环境变量探测 `127.0.0.1:${LEDGER_PORT}/api/v1/health`，防止代理配置导致误报不健康。
 - **跨设备连接**：Web 直接打开 `http://<服务器内网IP>:8088`；桌面端或手机端填写同一地址即可连接。
 
-## 2. 公网或内网 CA 的 HTTPS 方案
+首次启动会自动创建 PostgreSQL schema。Compose 使用 PostgreSQL 18 镜像，连接串通过 `LEDGER_DB_DSN` 注入。
+
+## 2. SQLite 单机模式
+
+需要零依赖单文件部署时使用 SQLite：
+
+```sh
+cp .env.example .env
+sed -i '' 's/^LEDGER_DB_DRIVER=.*/LEDGER_DB_DRIVER=sqlite/' .env  # macOS
+docker compose -f docker-compose.sqlite.yml up -d --build
+```
+
+SQLite 文件位于 `sky-ledger-data:/data/ledger.db`，适合单用户或低并发场景。
+
+## 3. SQLite 迁移到 PostgreSQL
+
+不要直接复制 SQLite 文件到 PostgreSQL。先备份，再启动一个空 PostgreSQL 数据库，然后执行：
+
+```sh
+cd backend
+go run ./cmd/migrate-db \
+  -source /path/to/ledger.db \
+  -dsn 'postgres://ledger:密码@127.0.0.1:5432/ledger?sslmode=disable'
+```
+
+迁移命令会拒绝写入已有用户的 PostgreSQL 数据库，并在导入后重置自增序列。迁移完成后，将服务配置为 `LEDGER_DB_DRIVER=postgres` 和同一个 `LEDGER_DB_DSN`，再启动服务。
+
+## 4. 公网或内网 CA 的 HTTPS 方案
 
 若将服务暴露到公网，或需要受信任证书，二选一即可：
 
@@ -26,7 +54,7 @@ docker compose up -d --build
 
 > HTTP 仅适用于可信内网；公网部署请务必通过受信任证书启用 HTTPS，并固定 `LEDGER_JWT_SECRET`。
 
-## 3. 安全基线
+## 5. 安全基线
 
 - **会话密钥**：务必在 `.env` 配置随机 `LEDGER_JWT_SECRET`（`openssl rand -hex 32`）。若留空，每次容器重启会重新生成随机密钥，导致已有登录态全部失效。
 - **认证双模**：同源 Web 使用 `HttpOnly; SameSite=Lax` Cookie `ledger_session`；Tauri/Capacitor/API 客户端使用 `Authorization: Bearer <token>`。修改密码后 `epoch` 递增，旧令牌立即失效。
@@ -34,7 +62,7 @@ docker compose up -d --build
 - **密钥隔离**：`GET /api/v1/ai/providers`、`GET /api/v1/notifications/channels`、`GET /api/v1/webhooks/tokens` 与 `GET /api/v1/backup/export` 均脱敏密钥，不回传明文。
 - **代理环境整洁**：重复使用旧容器环境变量重建时，请仅保留 `LEDGER_*` 与 `TZ`，避免累积重复的 `HTTP_PROXY` / `NO_PROXY`。
 
-## 4. 备份、恢复与升级
+## 6. 备份、恢复与升级
 
 ### 升级步骤
 

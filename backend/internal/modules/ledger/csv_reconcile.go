@@ -205,10 +205,10 @@ func matchManualCandidate(
 
 func recordDuplicateKeys(q db.Query, cand *manualCandidate, idempKey string) {
 	if idempKey != "" {
-		_, _ = q.Exec("insert or ignore into requests(key,response) values(?,?)", idempKey, `{"dedup":"manual"}`)
+		_, _ = q.Exec("insert into requests(key,response) values(?,?) on conflict (key) do nothing", idempKey, `{"dedup":"manual"}`)
 	}
 	if cand.Source == "" {
-		_, _ = q.Exec("insert or ignore into requests(key,response) values(?,?)", "bill:reconciled:"+strconv.FormatInt(cand.ID, 10), `{"dedup":"reconciled"}`)
+		_, _ = q.Exec("insert into requests(key,response) values(?,?) on conflict (key) do nothing", "bill:reconciled:"+strconv.FormatInt(cand.ID, 10), `{"dedup":"reconciled"}`)
 	}
 }
 

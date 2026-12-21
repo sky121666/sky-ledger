@@ -43,7 +43,7 @@ func ensureDemoCategories(q db.Query) (map[string]int64, map[string]string, erro
 		if i >= 8 {
 			typ = "income"
 		}
-		if _, e := q.Exec("insert or ignore into categories(name,type,icon,sort_order,is_default) values(?,?,?,?,1)", name, typ, icon, i); e != nil {
+		if _, e := q.Exec("insert into categories(name,type,icon,sort_order,is_default) values(?,?,?,?,1) on conflict (type,name) do nothing", name, typ, icon, i); e != nil {
 			return nil, nil, e
 		}
 	}
@@ -80,14 +80,13 @@ func addDemoTx(q db.Query, accs []*demoAcc, catIDs map[string]int64, catIcons ma
 		tags = []string{}
 	}
 	tagJSON, _ := json.Marshal(tags)
-	res, e := q.Exec(
+	txID, e := db.Insert(q,
 		"insert into transactions(type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,created_at,updated_at) values(?,?,?,?,?,?,?,?,?,?)",
 		typ, amount, from.id, toID, catID, string(tagJSON), date, remark, stamp, stamp,
 	)
 	if e != nil {
 		return e
 	}
-	txID, _ := res.LastInsertId()
 	delta := amount
 	if typ != "income" {
 		delta = -amount
@@ -143,17 +142,16 @@ func seedDemoData(c *httpx.C) (int, error) {
 	}
 	for i, a := range accs {
 		a.bal = a.initCents
-		r, err := q.Exec(
+		a.id, e = db.Insert(q,
 			"insert into accounts(name,type,icon,initial_balance_cents,balance_cents,credit_limit_cents,note,is_archived,sort_order) values(?,?,?,?,?,?,?,0,?)",
 			a.name, a.typ, a.icon, a.initCents, a.bal, a.limitCents, a.note, i,
 		)
-		if err != nil {
-			return 0, err
+		if e != nil {
+			return 0, e
 		}
-		a.id, _ = r.LastInsertId()
 	}
 	for _, t := range strings.Fields("日常 通勤 聚餐 固定 订阅 健康 换季 旅行") {
-		if _, e = q.Exec("insert or ignore into tags(name) values(?)", t); e != nil {
+		if _, e = q.Exec("insert into tags(name) values(?) on conflict (name) do nothing", t); e != nil {
 			return 0, e
 		}
 	}

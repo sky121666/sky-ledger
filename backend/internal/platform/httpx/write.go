@@ -87,16 +87,29 @@ func (p Patch) Save(q db.Query, table string, id int64, fields string) (int64, e
 				return 0, errs.Invalid()
 			}
 		case strings.HasSuffix(k, "_id") || strings.HasSuffix(k, "_cents") || In(k, "id due_day paid_periods total_periods sort_order"):
-			v = new(int64)
+			var n int64
+			if json.Unmarshal(raw, &n) != nil {
+				return 0, errs.Invalid()
+			}
+			v = n
 		case strings.HasPrefix(k, "is_") || k == "needs_restock" || In(k, "allow_data_upload allow_private_ip"):
-			v = new(bool)
+			var b bool
+			if json.Unmarshal(raw, &b) != nil {
+				return 0, errs.Invalid()
+			}
+			v = b
 		case k == "quantity":
-			v = new(float64)
+			var n float64
+			if json.Unmarshal(raw, &n) != nil {
+				return 0, errs.Invalid()
+			}
+			v = n
 		default:
-			v = new(string)
-		}
-		if v != nil && json.Unmarshal(raw, v) != nil {
-			return 0, errs.Invalid()
+			var s string
+			if json.Unmarshal(raw, &s) != nil {
+				return 0, errs.Invalid()
+			}
+			v = s
 		}
 		cols = append(cols, k)
 		sets = append(sets, k+"=?")

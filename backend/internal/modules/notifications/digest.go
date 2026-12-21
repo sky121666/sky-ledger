@@ -153,7 +153,7 @@ func dispatchDue(ctx context.Context, d *db.DB, now time.Time, manual bool) (Dis
 		} else {
 			res.Sent++
 		}
-		_ = d.WithTx(ctx, func(wtx *sql.Tx) error {
+		_ = d.WithTx(ctx, func(wtx *db.Tx) error {
 			return recordDelivery(wtx, ch, "daily_digest", title, status, errMsg, ms, stamp)
 		})
 	}

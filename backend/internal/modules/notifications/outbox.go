@@ -2,7 +2,6 @@ package notifications
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log"
@@ -46,8 +45,8 @@ func enqueueJob(d *db.DB, now time.Time, matchEvents []string, eventKey, title, 
 	defer cancel()
 	var err error
 	for attempt := 0; attempt < 3; attempt++ {
-		err = d.WithTx(ctx, func(tx *sql.Tx) error {
-			_, e := tx.Exec(`insert or ignore into notification_jobs(event_key,event,title,body,next_attempt_at,created_at,updated_at) values(?,?,?,?,?,?,?)`,
+		err = d.WithTx(ctx, func(tx *db.Tx) error {
+			_, e := tx.Exec(`insert into notification_jobs(event_key,event,title,body,next_attempt_at,created_at,updated_at) values(?,?,?,?,?,?,?) on conflict (event_key) do nothing`,
 				eventKey, events, title, body, stamp, stamp, stamp)
 			return e
 		})
@@ -121,7 +120,7 @@ func processJob(ctx context.Context, d *db.DB, job notificationJob) error {
 			errMsg = sanitizeError(sendErr.Error(), cfgs[i])
 			failed = append(failed, errMsg)
 		}
-		if err = d.WithTx(ctx, func(tx *sql.Tx) error {
+		if err = d.WithTx(ctx, func(tx *db.Tx) error {
 			return recordDelivery(tx, ch, job.Event, job.Title, status, errMsg, ms, time.Now().UTC().Format(time.RFC3339))
 		}); err != nil {
 			failed = append(failed, err.Error())

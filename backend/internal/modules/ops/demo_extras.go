@@ -126,9 +126,9 @@ func seedDemoYear(rng *rand.Rand, today, firstOfCur time.Time, accs []*demoAcc, 
 		}
 		topUpDate := dateAt(min(22, days))
 		for _, w := range []struct {
-			idx          int
-			low, target  int64
-			remark       string
+			idx         int
+			low, target int64
+			remark      string
 		}{
 			{1, 250000, 420000, "支付宝余额转入"},
 			{2, 150000, 280000, "微信零钱充值"},
@@ -193,11 +193,10 @@ func seedDemoExtras(q db.Query, accs []*demoAcc, catIDs map[string]int64, today,
 	); e != nil {
 		return e
 	}
-	r1, e := q.Exec("insert into lendings(direction,counterparty,principal_cents,remaining_cents,due_date,status,note) values('lent','林明',300000,150000,?,'open','垫付机票')", today.AddDate(0, 0, 22).Format(time.DateOnly))
+	lid, e := db.Insert(q, "insert into lendings(direction,counterparty,principal_cents,remaining_cents,due_date,status,note) values('lent','林明',300000,150000,?,'open','垫付机票')", today.AddDate(0, 0, 22).Format(time.DateOnly))
 	if e != nil {
 		return e
 	}
-	lid, _ := r1.LastInsertId()
 	if _, e = q.Exec("insert into records(lending_id,amount_cents,account_id,occurred_on,remark) values(?,150000,?,?,'归还一半')", lid, accs[0].id, today.AddDate(0, -1, 0).Format(time.DateOnly)); e != nil {
 		return e
 	}
@@ -220,11 +219,10 @@ func seedDemoExtras(q db.Query, accs []*demoAcc, catIDs map[string]int64, today,
 		{"蒙脱石散", "常备药", "盒", "690123456008", "玄关药箱", 1, 0, 2, 220},
 	}
 	for _, it := range items {
-		res, err := q.Exec("insert into inventory_items(name,category,is_medicine,barcode,unit,needs_restock,snoozed_until,note) values(?,?,?,?,?,?,'','')", it.name, it.cat, it.med, it.code, it.unit, it.restock)
+		iid, err := db.Insert(q, "insert into inventory_items(name,category,is_medicine,barcode,unit,needs_restock,snoozed_until,note) values(?,?,?,?,?,?,'','')", it.name, it.cat, it.med, it.code, it.unit, it.restock)
 		if err != nil {
 			return err
 		}
-		iid, _ := res.LastInsertId()
 		if _, err = q.Exec("insert into batches(item_id,quantity,unit,opened_on,expires_on,location,note) values(?,?,?,'',?,?,'')", iid, it.qty, it.unit, today.AddDate(0, 0, it.expDays).Format(time.DateOnly), it.loc); err != nil {
 			return err
 		}

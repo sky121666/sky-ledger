@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -52,7 +53,16 @@ func (f *fixture) create(path string, b object) object {
 }
 
 func setup(t *testing.T) *fixture {
-	d, e := db.Open(t.TempDir() + "/test.db")
+	var d *db.DB
+	var e error
+	if dsn := os.Getenv("LEDGER_TEST_POSTGRES_DSN"); dsn != "" {
+		d, e = db.OpenWithOptions(db.Options{Driver: db.DriverPostgres, DSN: dsn})
+		if e == nil {
+			_, e = d.RW.Exec(`TRUNCATE users,preferences,accounts,categories,tags,transactions,requests,account_logs,templates,recurring,budgets,plans,lendings,records,inventory_items,inventory_images,batches,providers,notification_channels,notification_logs,notification_jobs,webhook_tokens RESTART IDENTITY CASCADE`)
+		}
+	} else {
+		d, e = db.Open(t.TempDir() + "/test.db")
+	}
 	if e != nil {
 		t.Fatal(e)
 	}

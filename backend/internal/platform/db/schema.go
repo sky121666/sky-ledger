@@ -14,7 +14,7 @@ CREATE INDEX log_date ON account_logs(account_id,occurred_on,id);
 CREATE TABLE templates(id INTEGER PRIMARY KEY AUTOINCREMENT,body TEXT NOT NULL CHECK(json_valid(body))) STRICT;
 CREATE TABLE recurring(id INTEGER PRIMARY KEY AUTOINCREMENT,body TEXT NOT NULL CHECK(json_valid(body))) STRICT;
 CREATE TABLE budgets(id INTEGER PRIMARY KEY AUTOINCREMENT,month TEXT NOT NULL,category_id INTEGER REFERENCES categories ON DELETE CASCADE,limit_cents INTEGER NOT NULL CHECK(limit_cents>=0)) STRICT;
-CREATE UNIQUE INDEX budget_key ON budgets(month,ifnull(category_id,0));
+CREATE UNIQUE INDEX budget_key ON budgets(month,coalesce(category_id,0));
 CREATE TABLE plans(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,account_id INTEGER REFERENCES accounts,total_cents INTEGER NOT NULL,remaining_cents INTEGER NOT NULL CHECK(remaining_cents BETWEEN 0 AND total_cents),installment_cents INTEGER NOT NULL,total_periods INTEGER DEFAULT 1,paid_periods INTEGER DEFAULT 0,due_day INTEGER DEFAULT 1,next_due_date TEXT DEFAULT '',status TEXT DEFAULT 'active',note TEXT DEFAULT '') STRICT;
 CREATE TABLE lendings(id INTEGER PRIMARY KEY AUTOINCREMENT,direction TEXT NOT NULL CHECK(direction IN ('lent','borrowed')),counterparty TEXT NOT NULL,principal_cents INTEGER NOT NULL,remaining_cents INTEGER NOT NULL CHECK(remaining_cents BETWEEN 0 AND principal_cents),due_date TEXT DEFAULT '',status TEXT DEFAULT 'open',note TEXT DEFAULT '') STRICT;
 CREATE TABLE records(id INTEGER PRIMARY KEY AUTOINCREMENT,lending_id INTEGER REFERENCES lendings ON DELETE CASCADE,amount_cents INTEGER NOT NULL,account_id INTEGER REFERENCES accounts,occurred_on TEXT NOT NULL,remark TEXT DEFAULT '') STRICT;

@@ -11,7 +11,7 @@ import (
 )
 
 func Post(c *httpx.C, id, delta int64, l Log) error {
-	a, e := Get(c.Q, id)
+	a, e := getForUpdate(c.Q, id)
 	if e != nil {
 		return e
 	}

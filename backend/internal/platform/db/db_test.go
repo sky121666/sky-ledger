@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"os"
 	"path/filepath"
 	"testing"
 )
@@ -100,7 +101,7 @@ func TestWALPools(t *testing.T) {
 		t.Fatal("RO accepted a write")
 	}
 	stop := errors.New("rollback")
-	e = d.WithTx(context.Background(), func(tx *sql.Tx) error {
+	e = d.WithTx(context.Background(), func(tx *Tx) error {
 		if _, e := tx.Exec("insert into tags(name) values('test')"); e != nil {
 			return e
 		}
@@ -119,5 +120,31 @@ func TestWALPools(t *testing.T) {
 	var n int
 	if e = d.RO.QueryRow("select count(*) from tags").Scan(&n); e != nil || n != 0 {
 		t.Fatal(n, e)
+	}
+}
+
+func TestRebindPostgresPlaceholders(t *testing.T) {
+	got := rebind(DriverPostgres, "select '?' literal, \"?\" quoted, a=? and b=?")
+	want := "select '?' literal, \"?\" quoted, a=$1 and b=$2"
+	if got != want {
+		t.Fatalf("rebind mismatch: %q", got)
+	}
+}
+
+func TestPostgresOpenWhenConfigured(t *testing.T) {
+	dsn := os.Getenv("LEDGER_TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("LEDGER_TEST_POSTGRES_DSN is not configured")
+	}
+	d, err := OpenWithOptions(Options{Driver: DriverPostgres, DSN: dsn})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	if d.driver != DriverPostgres {
+		t.Fatalf("driver=%q", d.driver)
+	}
+	if _, err = d.RW.Exec("insert into tags(name) values(?) on conflict (name) do nothing", "postgres-test"); err != nil {
+		t.Fatal(err)
 	}
 }

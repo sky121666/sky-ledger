@@ -136,7 +136,7 @@ func router(d *db.DB, cfg config.Config) *gin.Engine {
 
 func main() {
 	cfg := config.Load()
-	d, e := db.Open(cfg.Path)
+	d, e := db.OpenWithOptions(db.Options{Driver: cfg.DBDriver, DSN: cfg.DBDSN, Path: cfg.Path})
 	if e != nil {
 		log.Fatal(e)
 	}

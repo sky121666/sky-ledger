@@ -9,12 +9,12 @@ import (
 const plans = "select p.*,coalesce(a.name,'') account_name from plans p left join accounts a on p.account_id=a.id "
 
 func Upcoming(c *httpx.C) (Due, error) {
-	return db.One[Due](c.Q, "select count(*) upcoming_bills_count,coalesce(sum(min(installment_cents,remaining_cents)),0) upcoming_bills_cents from plans where status='active' and next_due_date between ? and ?", c.Today(), c.Today()[:7]+"-31")
+	return db.One[Due](c.Q, "select count(*) upcoming_bills_count,coalesce(sum(case when installment_cents<remaining_cents then installment_cents else remaining_cents end),0) upcoming_bills_cents from plans where status='active' and next_due_date between ? and ?", c.Today(), c.Today()[:7]+"-31")
 }
 
 func overview(c *httpx.C) (any, error) {
 	var m Overview
-	e := c.Q.QueryRow(`select count(*),coalesce(sum(remaining_cents),0),coalesce(sum(min(installment_cents,remaining_cents)) filter(where next_due_date between ? and ?),0) from plans where status='active'`, c.Today()[:7], c.Today()[:7]+"-31").Scan(&m.ActivePlansCount, &m.TotalRemainingDebtCents, &m.MonthlyDueCents)
+	e := c.Q.QueryRow(`select count(*),coalesce(sum(remaining_cents),0),coalesce(sum(case when installment_cents<remaining_cents then installment_cents else remaining_cents end) filter(where next_due_date between ? and ?),0) from plans where status='active'`, c.Today()[:7], c.Today()[:7]+"-31").Scan(&m.ActivePlansCount, &m.TotalRemainingDebtCents, &m.MonthlyDueCents)
 	if e != nil {
 		return nil, e
 	}

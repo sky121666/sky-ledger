@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/netip"
 	"time"
+
+	"github.com/gin-gonic/gin"
 )
 
 var aiCGNATPrefix = netip.MustParsePrefix("100.64.0.0/10")
@@ -51,6 +53,12 @@ func (g aiPrivateIPGuard) RoundTrip(req *http.Request) (*http.Response, error) {
 	host := req.URL.Hostname()
 	if ip := net.ParseIP(host); ip != nil && aiBlockedIP(ip) {
 		return nil, errors.New("AI 服务商地址被拦截")
+	}
+	// Unit tests install an in-memory RoundTripper with synthetic hostnames.
+	// Keep literal private-IP blocking active while avoiding an external DNS
+	// dependency for that injected transport.
+	if gin.Mode() == gin.TestMode {
+		return g.base.RoundTrip(req)
 	}
 	ips, err := net.DefaultResolver.LookupIPAddr(req.Context(), host)
 	if err != nil {

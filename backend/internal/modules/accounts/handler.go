@@ -11,7 +11,7 @@ func Register(a httpx.API) {
 	a.Route("GET", "/accounts/logs", logs)
 	a.Route("GET", "/net-worth", func(c *httpx.C) (any, error) { return Net(c.Q, true) })
 	a.Route("GET", "/accounts", func(c *httpx.C) (any, error) {
-		rows, e := db.Select[Account](c.Q, "select * from accounts where is_archived=0 or ? order by sort_order,id", c.Query("include_archived") == "true")
+		rows, e := db.Select[Account](c.Q, "select * from accounts where is_archived=0 or ?=1 order by sort_order,id", c.Query("include_archived") == "true")
 		if e != nil {
 			return nil, e
 		}

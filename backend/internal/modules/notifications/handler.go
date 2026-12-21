@@ -1,8 +1,7 @@
 package notifications
 
 import (
-	"database/sql"
-
+	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/httpx"
 
 	"github.com/gin-gonic/gin"
@@ -32,7 +31,7 @@ func Register(a httpx.API) {
 			errMsg = sendErr.Error()
 			msg = errMsg
 		}
-		if err = a.DB.WithTx(c.Request.Context(), func(tx *sql.Tx) error {
+		if err = a.DB.WithTx(c.Request.Context(), func(tx *db.Tx) error {
 			return recordDelivery(tx, ch, "test", title, status, errMsg, ms, c.Stamp())
 		}); err != nil {
 			return nil, err

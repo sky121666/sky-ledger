@@ -1,6 +1,6 @@
 # sky账本 V2
 
-`v2.0.0` · 单二进制 Go `1.27.5`（纯 Go SQLite `modernc.org/sqlite`，零 CGO）同时托管 `/api/v1` 与 React `19` 前端（Tailwind CSS v4 + Radix UI + `Stone` / `Zinc` Bento 设计基线）。一套前端覆盖 Web、macOS / Windows（Tauri 2）以及 iOS / Android（Capacitor 9 + WidgetKit / AppWidget 原生桌面小组件）。全链路金额一律使用整数分 `*_cents`。
+`v2.0.0` · 单二进制 Go `1.27.5` 同时托管 `/api/v1` 与 React `19` 前端（Tailwind CSS v4 + Radix UI + `Stone` / `Zinc` Bento 设计基线）。数据库支持 PostgreSQL 18（Docker 默认）与 SQLite（零配置单机模式）。一套前端覆盖 Web、macOS / Windows（Tauri 2）以及 iOS / Android（Capacitor 9 + WidgetKit / AppWidget 原生桌面小组件）。全链路金额一律使用整数分 `*_cents`。
 
 ## 核心能力
 
@@ -20,17 +20,17 @@
 
 ## Docker 快速启动
 
-在仓库根目录执行：
+在仓库根目录执行，默认启动 PostgreSQL 18：
 
 ```sh
 cp .env.example .env
-# 将 openssl rand -hex 32 的结果填入 .env 中的 LEDGER_JWT_SECRET，防止重启后会话失效
+# 生成两个随机值，并将结果填入 LEDGER_JWT_SECRET、LEDGER_POSTGRES_PASSWORD
 openssl rand -hex 32
 docker compose up -d --build
 curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 ```
 
-打开 `http://localhost:8088` 初始化账户。数据卷为 `sky-ledger-data`（数据库路径 `/data/ledger.db`），入口脚本准备权限后以 UID `10001` 运行。升级前请先备份数据，不要执行 `docker compose down -v`。TLS 与运维细节见 [部署与运维指南](docs/deployment.md)。
+打开 `http://localhost:8088` 初始化账户。PostgreSQL 数据卷为 `sky-ledger-postgres-data`，附件与备份数据卷为 `sky-ledger-data`。入口脚本以 UID `10001` 运行。升级前请先备份数据，不要执行 `docker compose down -v`。TLS 与运维细节见 [部署与运维指南](docs/deployment.md)。
 
 ## 环境变量
 
@@ -38,7 +38,9 @@ curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 | :--- | :--- | :--- |
 | `LEDGER_PORT` | `8080` | 监听端口（Docker Compose 映射宿主机 `8088:8080`） |
 | `LEDGER_MODE` | `release` | 运行模式 |
-| `LEDGER_DB_PATH` | `ledger.db` | SQLite 数据库路径（Docker 镜像内默认为 `/data/ledger.db`） |
+| `LEDGER_DB_DRIVER` | `postgres` | `postgres` 或 `sqlite` |
+| `LEDGER_DB_DSN` | Compose 内部 PostgreSQL DSN | PostgreSQL 连接串，`sqlite` 模式可留空 |
+| `LEDGER_DB_PATH` | `ledger.db` | SQLite 数据库路径（SQLite 模式使用，Docker 默认 `/data/ledger.db`） |
 | `LEDGER_WEB_DIST` | `web` | 前端静态产物目录（Docker 镜像内默认为 `/app/web`） |
 | `LEDGER_JWT_SECRET` | 随机生成 | JWT 签名密钥，生产/常驻部署请固定配置随机值 |
 | `LEDGER_CORS_ORIGINS` | Tauri/Capacitor/localhost | 逗号分隔的允许跨域来源列表 |
@@ -85,6 +87,7 @@ pnpm exec cap open android
 ## 文档索引
 
 - [部署、TLS 与数据运维指南](docs/deployment.md)
+- [SQLite → PostgreSQL 迁移说明](docs/deployment.md#sqlite-迁移到-postgresql)
 - [AI、快捷记账 Webhook 与多通道通知指南](docs/integrations.md)
 - [API 契约（唯一字段事实源）](contracts/api-contract.md)
 - [iOS 原生桥接与小组件接入](native/ios/README.md)

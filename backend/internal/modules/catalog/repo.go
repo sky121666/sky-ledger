@@ -22,6 +22,10 @@ func Seed(q db.Query) error {
 
 func linked(q db.Query, id int64) (bool, error) {
 	var used bool
-	e := q.QueryRow("select exists(select 1 from tags k join transactions t join json_each(t.tags) j on j.value=k.name where k.id=?)", id).Scan(&used)
+	stmt := "select exists(select 1 from tags k join transactions t join json_each(t.tags) j on j.value=k.name where k.id=?)"
+	if db.IsPostgres(q) {
+		stmt = "select exists(select 1 from tags k join transactions t cross join lateral jsonb_array_elements_text(t.tags::jsonb) j(value) on j.value=k.name where k.id=?)"
+	}
+	e := q.QueryRow(stmt, id).Scan(&used)
 	return used, e
 }

@@ -9,12 +9,22 @@ import (
 	"path/filepath"
 	"strings"
 
+	_ "github.com/jackc/pgx/v5/stdlib"
 	_ "modernc.org/sqlite"
 )
 
 type DB struct {
-	RW, RO *sql.DB
+	RW, RO *Conn
+	driver string
 	temp   string
+}
+
+func (d *DB) Driver() string { return d.driver }
+
+type Options struct {
+	Driver string
+	DSN    string
+	Path   string
 }
 
 func (d *DB) Close() error {
@@ -32,7 +42,26 @@ func (d *DB) Close() error {
 }
 
 func Open(path string) (*DB, error) {
+	return OpenWithOptions(Options{Driver: DriverSQLite, Path: path})
+}
+
+func OpenWithOptions(options Options) (*DB, error) {
+	if options.Driver == "" {
+		options.Driver = DriverSQLite
+	}
+	switch options.Driver {
+	case DriverSQLite:
+		return openSQLite(options.Path)
+	case DriverPostgres:
+		return openPostgres(options.DSN)
+	default:
+		return nil, errors.New("unsupported database driver: " + options.Driver)
+	}
+}
+
+func openSQLite(path string) (*DB, error) {
 	d := new(DB)
+	d.driver = DriverSQLite
 	var err error
 	if path == ":memory:" || path == "" {
 		d.temp, err = os.MkdirTemp("", "ledger-")
@@ -55,18 +84,20 @@ func Open(path string) (*DB, error) {
 		return nil, err
 	}
 	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String() + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)"
-	d.RW, err = sql.Open("sqlite", uri+"&_pragma=journal_mode(WAL)&_txlock=immediate")
+	rw, err := sql.Open("sqlite", uri+"&_pragma=journal_mode(WAL)&_txlock=immediate")
 	if err != nil {
 		return nil, err
 	}
+	d.RW = &Conn{DB: rw, driver: DriverSQLite}
 	d.RW.SetMaxOpenConns(1)
-	if err = d.WithTx(context.Background(), migrate); err != nil {
+	if err = d.WithTx(context.Background(), migrateSQLite); err != nil {
 		return nil, err
 	}
-	d.RO, err = sql.Open("sqlite", uri+"&mode=ro&_pragma=query_only(1)")
+	ro, err := sql.Open("sqlite", uri+"&mode=ro&_pragma=query_only(1)")
 	if err != nil {
 		return nil, err
 	}
+	d.RO = &Conn{DB: ro, driver: DriverSQLite}
 	d.RO.SetMaxOpenConns(4)
 	d.RO.SetMaxIdleConns(4)
 	if err = d.RO.Ping(); err != nil {
@@ -76,7 +107,7 @@ func Open(path string) (*DB, error) {
 	return d, nil
 }
 
-func migrate(tx *sql.Tx) error {
+func migrateSQLite(tx *Tx) error {
 	var version int
 	if e := tx.QueryRow("pragma user_version").Scan(&version); e != nil {
 		return e
@@ -134,7 +165,7 @@ DROP TABLE _tmp_nlogs;`)
 	return e
 }
 
-func ensureProviderColumn(tx *sql.Tx, name, definition string) error {
+func ensureProviderColumn(tx *Tx, name, definition string) error {
 	rows, err := tx.Query("select name from pragma_table_info('providers') where name=?", name)
 	if err != nil {
 		return err
@@ -150,7 +181,7 @@ func ensureProviderColumn(tx *sql.Tx, name, definition string) error {
 }
 
 // The driver's _txlock=immediate issues BEGIN IMMEDIATE on every RW connection.
-func (d *DB) WithTx(ctx context.Context, fn func(*sql.Tx) error) error {
+func (d *DB) WithTx(ctx context.Context, fn func(*Tx) error) error {
 	tx, e := d.RW.BeginTx(ctx, nil)
 	if e != nil {
 		return e

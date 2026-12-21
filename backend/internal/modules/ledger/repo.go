@@ -20,7 +20,19 @@ func get(q db.Query, id int64) (Transaction, error) {
 func filter(c *httpx.C) (string, []any, error) {
 	q := " where 1=1"
 	var args []any
-	for k, cond := range map[string]string{"month": "t.occurred_on between ? and ?||'-99'", "start": "t.occurred_on>=?", "end": "t.occurred_on<=?", "type": "t.type=?", "account_id": "(t.account_id=? or t.to_account_id=?)", "category_id": "t.category_id=?", "tag": "exists(select 1 from json_each(t.tags) where value=?)", "q": "(instr(lower(t.remark),lower(?))>0 or exists(select 1 from categories c where c.id=t.category_id and instr(lower(c.name),lower(?))>0) or exists(select 1 from accounts a where (a.id=t.account_id or a.id=t.to_account_id) and instr(lower(a.name),lower(?))>0))"} {
+	contains := func(column, placeholder string) string {
+		return "instr(lower(" + column + "),lower(" + placeholder + "))>0"
+	}
+	tagExpr := "exists(select 1 from json_each(t.tags) where value=?)"
+	searchExpr := "(" + contains("t.remark", "?") + " or exists(select 1 from categories c where c.id=t.category_id and " + contains("c.name", "?") + ") or exists(select 1 from accounts a where (a.id=t.account_id or a.id=t.to_account_id) and " + contains("a.name", "?") + "))"
+	if db.IsPostgres(c.Q) {
+		contains = func(column, placeholder string) string {
+			return "position(lower(" + placeholder + ") in lower(" + column + "))>0"
+		}
+		tagExpr = "exists(select 1 from jsonb_array_elements_text(t.tags::jsonb) tag(value) where value=?)"
+		searchExpr = "(" + contains("t.remark", "?") + " or exists(select 1 from categories c where c.id=t.category_id and " + contains("c.name", "?") + ") or exists(select 1 from accounts a where (a.id=t.account_id or a.id=t.to_account_id) and " + contains("a.name", "?") + "))"
+	}
+	for k, cond := range map[string]string{"month": "t.occurred_on between ? and ?||'-99'", "start": "t.occurred_on>=?", "end": "t.occurred_on<=?", "type": "t.type=?", "account_id": "(t.account_id=? or t.to_account_id=?)", "category_id": "t.category_id=?", "tag": tagExpr, "q": searchExpr} {
 		if v := c.Query(k); v != "" {
 			var e error
 			switch k {

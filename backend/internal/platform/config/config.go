@@ -8,6 +8,7 @@ import (
 
 type Config struct {
 	Port, Path, Web, Mode, Secret string
+	DBDriver, DBDSN               string
 	TLSCertFile, TLSKeyFile       string
 	Origins                       []string
 }
@@ -22,6 +23,8 @@ func Load() Config {
 	return Config{
 		Port:        env("PORT", "8080"),
 		Path:        env("DB_PATH", "ledger.db"),
+		DBDriver:    env("DB_DRIVER", "sqlite"),
+		DBDSN:       env("DB_DSN", ""),
 		Web:         env("WEB_DIST", "web"),
 		Mode:        env("MODE", "release"),
 		Secret:      env("JWT_SECRET", rand.Text()+rand.Text()),

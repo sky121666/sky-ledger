@@ -77,14 +77,13 @@ func createToken(c *httpx.C) (string, Token, error) {
 	if err != nil {
 		return "", Token{}, err
 	}
-	res, err := c.Q.Exec(
+	id, err := db.Insert(c.Q,
 		"insert into webhook_tokens(name,token_hash,token_preview,default_account_id,enabled,last_used_at,use_count,created_at) values(?,?,?,?,1,'',0,?)",
 		name, hash, preview, in.DefaultAccountID, c.Stamp(),
 	)
 	if err != nil {
 		return "", Token{}, err
 	}
-	id, _ := res.LastInsertId()
 	tok, err := getToken(c.Q, id)
 	return plain, tok, err
 }

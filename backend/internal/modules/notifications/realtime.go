@@ -157,7 +157,7 @@ func sendRealtime(ctx context.Context, d *db.DB, now time.Time, matchEvents []st
 			status, errMsg = "failed", sendErr.Error()
 			errMsg = sanitizeError(errMsg, cfgs[i])
 		}
-		_ = d.WithTx(ctx, func(wtx *sql.Tx) error {
+		_ = d.WithTx(ctx, func(wtx *db.Tx) error {
 			return recordDelivery(wtx, ch, eventKey, title, status, errMsg, ms, stamp)
 		})
 	}

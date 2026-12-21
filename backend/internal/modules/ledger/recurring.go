@@ -2,7 +2,6 @@ package ledger
 
 import (
 	"context"
-	"database/sql"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -205,7 +204,7 @@ func RunDueRecurring(ctx context.Context, d *db.DB, now time.Time) (int, error) 
 				break
 			}
 			var created Transaction
-			txErr := d.WithTx(ctx, func(tx *sql.Tx) error {
+			txErr := d.WithTx(ctx, func(tx *db.Tx) error {
 				c := &httpx.C{Q: tx, DB: d, Now: now}
 				var e error
 				created, e = write(c, 0, v)

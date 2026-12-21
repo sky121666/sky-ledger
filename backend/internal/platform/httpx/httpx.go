@@ -13,6 +13,7 @@ import (
 	"sky-ledger/internal/platform/errs"
 
 	"github.com/gin-gonic/gin"
+	"github.com/jackc/pgx/v5/pgconn"
 	"modernc.org/sqlite"
 )
 
@@ -70,11 +71,14 @@ func WriteJSON(c *gin.Context, status int, v any) { c.JSON(status, v) }
 func WriteError(c *gin.Context, e error) {
 	var a *errs.AppError
 	var s *sqlite.Error
+	var p *pgconn.PgError
 	switch {
 	case errors.As(e, &a):
 	case errors.Is(e, sql.ErrNoRows):
 		a = &errs.AppError{Status: 404, Code: "404", Message: "记录不存在"}
 	case errors.As(e, &s) && s.Code()&255 == 19:
+		a = &errs.AppError{Status: 409, Code: "409", Message: "数据冲突，请检查关联记录或归档"}
+	case errors.As(e, &p) && (p.Code == "23505" || p.Code == "23503" || p.Code == "23514"):
 		a = &errs.AppError{Status: 409, Code: "409", Message: "数据冲突，请检查关联记录或归档"}
 	default:
 		a = &errs.AppError{Status: 500, Code: "500", Message: "服务器错误"}
@@ -126,12 +130,16 @@ func (a API) Route(method, path string, h Handler) {
 		}
 		var out any
 		var e error
-		run := func(tx *sql.Tx) error { c.Q = tx; var err error; out, err = h(c); return err }
+		run := func(tx *db.Tx) error { c.Q = tx; var err error; out, err = h(c); return err }
 		ctx := g.Request.Context()
 		switch {
 		case method == "GET":
-			var tx *sql.Tx
-			tx, e = a.DB.RO.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+			var tx *db.Tx
+			opts := &sql.TxOptions{ReadOnly: true}
+			if a.DB.Driver() == db.DriverPostgres {
+				opts.Isolation = sql.LevelRepeatableRead
+			}
+			tx, e = a.DB.RO.BeginTx(ctx, opts)
 			if e == nil {
 				defer tx.Rollback()
 				e = run(tx)

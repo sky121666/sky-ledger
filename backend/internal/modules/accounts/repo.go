@@ -10,6 +10,24 @@ func Get(q db.Query, id int64) (Account, error) {
 	return db.One[Account](q, "select * from accounts where id=?", id)
 }
 
+func getForUpdate(q db.Query, id int64) (Account, error) {
+	stmt := "select * from accounts where id=?"
+	if db.IsPostgres(q) {
+		stmt += " for update"
+	}
+	return db.One[Account](q, stmt, id)
+}
+
+// Lock acquires a row lock for a write transaction on PostgreSQL. SQLite's
+// single-writer transaction already provides the equivalent serialization.
+func Lock(q db.Query, id int64) error {
+	if !db.IsPostgres(q) {
+		return nil
+	}
+	_, err := getForUpdate(q, id)
+	return err
+}
+
 func hasLogs(q db.Query, id int64) (bool, error) {
 	var ok bool
 	e := q.QueryRow("select exists(select 1 from account_logs where account_id=?)", id).Scan(&ok)

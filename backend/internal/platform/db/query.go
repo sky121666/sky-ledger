@@ -3,11 +3,134 @@ package db
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"reflect"
 	"strings"
 
 	"sky-ledger/internal/platform/errs"
 )
+
+const (
+	DriverSQLite   = "sqlite"
+	DriverPostgres = "postgres"
+)
+
+// Conn and Tx keep SQL dialect handling at the database boundary. Business
+// modules can continue using database/sql-style '?' placeholders.
+type Conn struct {
+	*sql.DB
+	driver string
+}
+
+type Tx struct {
+	*sql.Tx
+	driver string
+}
+
+func (c *Conn) Driver() string { return c.driver }
+func (t *Tx) Driver() string   { return t.driver }
+
+func (c *Conn) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) {
+	tx, err := c.DB.BeginTx(ctx, opts)
+	if err != nil {
+		return nil, err
+	}
+	return &Tx{Tx: tx, driver: c.driver}, nil
+}
+
+func (c *Conn) Exec(query string, args ...any) (sql.Result, error) {
+	return c.DB.Exec(rebind(c.driver, query), bindArgs(c.driver, args)...)
+}
+func (c *Conn) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return c.DB.ExecContext(ctx, rebind(c.driver, query), bindArgs(c.driver, args)...)
+}
+func (c *Conn) Query(query string, args ...any) (*sql.Rows, error) {
+	return c.DB.Query(rebind(c.driver, query), bindArgs(c.driver, args)...)
+}
+func (c *Conn) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return c.DB.QueryContext(ctx, rebind(c.driver, query), bindArgs(c.driver, args)...)
+}
+func (c *Conn) QueryRow(query string, args ...any) *sql.Row {
+	return c.DB.QueryRow(rebind(c.driver, query), bindArgs(c.driver, args)...)
+}
+func (c *Conn) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	return c.DB.QueryRowContext(ctx, rebind(c.driver, query), bindArgs(c.driver, args)...)
+}
+
+func (t *Tx) Exec(query string, args ...any) (sql.Result, error) {
+	return t.Tx.Exec(rebind(t.driver, query), bindArgs(t.driver, args)...)
+}
+func (t *Tx) ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error) {
+	return t.Tx.ExecContext(ctx, rebind(t.driver, query), bindArgs(t.driver, args)...)
+}
+func (t *Tx) Query(query string, args ...any) (*sql.Rows, error) {
+	return t.Tx.Query(rebind(t.driver, query), bindArgs(t.driver, args)...)
+}
+func (t *Tx) QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error) {
+	return t.Tx.QueryContext(ctx, rebind(t.driver, query), bindArgs(t.driver, args)...)
+}
+func (t *Tx) QueryRow(query string, args ...any) *sql.Row {
+	return t.Tx.QueryRow(rebind(t.driver, query), bindArgs(t.driver, args)...)
+}
+func (t *Tx) QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row {
+	return t.Tx.QueryRowContext(ctx, rebind(t.driver, query), bindArgs(t.driver, args)...)
+}
+
+func bindArgs(driver string, args []any) []any {
+	if driver != DriverPostgres {
+		return args
+	}
+	out := make([]any, len(args))
+	for i, arg := range args {
+		switch v := arg.(type) {
+		case bool:
+			if v {
+				out[i] = int64(1)
+			} else {
+				out[i] = int64(0)
+			}
+		default:
+			out[i] = arg
+		}
+	}
+	return out
+}
+
+func rebind(driver, query string) string {
+	if driver != DriverPostgres || !strings.Contains(query, "?") {
+		return query
+	}
+	var out strings.Builder
+	out.Grow(len(query) + 8)
+	placeholder := 1
+	var single, double bool
+	for i := 0; i < len(query); i++ {
+		ch := query[i]
+		switch ch {
+		case '\'':
+			if !double {
+				if single && i+1 < len(query) && query[i+1] == '\'' {
+					out.WriteString("''")
+					i++
+					continue
+				}
+				single = !single
+			}
+		case '"':
+			if !single {
+				double = !double
+			}
+		case '?':
+			if !single && !double {
+				out.WriteString(fmt.Sprintf("$%d", placeholder))
+				placeholder++
+				continue
+			}
+		}
+		out.WriteByte(ch)
+	}
+	return out.String()
+}
 
 type Query interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
@@ -69,9 +192,25 @@ func One[T any](q Query, stmt string, args ...any) (T, error) {
 }
 
 func Insert(q Query, stmt string, args ...any) (int64, error) {
+	if driverOf(q) == DriverPostgres {
+		var id int64
+		if e := q.QueryRow(stmt+" returning id", bindArgs(DriverPostgres, args)...).Scan(&id); e != nil {
+			return 0, e
+		}
+		return id, nil
+	}
 	r, e := q.Exec(stmt, args...)
 	if e != nil {
 		return 0, e
 	}
 	return r.LastInsertId()
 }
+
+func driverOf(q Query) string {
+	if d, ok := q.(interface{ Driver() string }); ok {
+		return d.Driver()
+	}
+	return DriverSQLite
+}
+
+func IsPostgres(q Query) bool { return driverOf(q) == DriverPostgres }

@@ -14,5 +14,5 @@ func categories(q db.Query, v string) ([]Category, error) {
 }
 
 func upsert(q db.Query, b input) (row, error) {
-	return db.One[row](q, "insert into budgets(month,category_id,limit_cents) values(?,?,?) on conflict do update set limit_cents=excluded.limit_cents returning *", b.Month, b.CategoryID, b.LimitCents)
+	return db.One[row](q, "insert into budgets(month,category_id,limit_cents) values(?,?,?) on conflict (month,(coalesce(category_id,0))) do update set limit_cents=excluded.limit_cents returning *", b.Month, b.CategoryID, b.LimitCents)
 }

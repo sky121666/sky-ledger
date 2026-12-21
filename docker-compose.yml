@@ -1,11 +1,32 @@
 services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${LEDGER_POSTGRES_DB:-ledger}
+      POSTGRES_USER: ${LEDGER_POSTGRES_USER:-ledger}
+      POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:-change-me}
+    volumes:
+      # PostgreSQL 18 stores its cluster below /var/lib/postgresql.
+      - sky-ledger-postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
   ledger:
     build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
     ports:
       - "8088:8080"
     volumes:
       - sky-ledger-data:/data
     environment:
+      LEDGER_DB_DRIVER: ${LEDGER_DB_DRIVER:-postgres}
+      LEDGER_DB_DSN: ${LEDGER_DB_DSN:-postgres://ledger:change-me@postgres:5432/ledger?sslmode=disable}
+      LEDGER_DB_PATH: ${LEDGER_DB_PATH:-/data/ledger.db}
       LEDGER_JWT_SECRET: ${LEDGER_JWT_SECRET:-}
       LEDGER_CORS_ORIGINS: tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*
       LEDGER_TLS_CERT_FILE: ${LEDGER_TLS_CERT_FILE:-}
@@ -15,3 +36,5 @@ services:
 volumes:
   sky-ledger-data:
     name: sky-ledger-data
+  sky-ledger-postgres-data:
+    name: sky-ledger-postgres-data

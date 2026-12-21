@@ -9,7 +9,11 @@ import (
 )
 
 func columns(q db.Query, t string) ([]string, error) {
-	rows, e := q.Query("select name from pragma_table_info(?) where name<>'api_key' order by cid", t)
+	stmt := "select name from pragma_table_info(?) where name<>'api_key' order by cid"
+	if db.IsPostgres(q) {
+		stmt = "select column_name from information_schema.columns where table_schema=current_schema() and table_name=? and column_name<>'api_key' order by ordinal_position"
+	}
+	rows, e := q.Query(stmt, t)
 	if e != nil {
 		return nil, e
 	}

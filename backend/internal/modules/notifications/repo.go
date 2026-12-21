@@ -137,14 +137,13 @@ func saveChannel(c *httpx.C) (any, error) {
 	stamp := c.Stamp()
 	id := c.ID
 	if id == 0 {
-		res, err := c.Q.Exec(
+		id, err = db.Insert(c.Q,
 			"insert into notification_channels(type,name,enabled,events,schedule_hour,config,created_at,updated_at) values(?,?,?,?,?,?,?,?)",
 			typ, name, enabledInt, string(evJSON), hour, string(cfgJSON), stamp, stamp,
 		)
 		if err != nil {
 			return nil, err
 		}
-		id, _ = res.LastInsertId()
 	} else {
 		if _, err = c.Q.Exec(
 			"update notification_channels set type=?,name=?,enabled=?,events=?,schedule_hour=?,config=?,updated_at=? where id=?",
