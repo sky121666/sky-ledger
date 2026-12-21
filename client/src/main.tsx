@@ -166,8 +166,8 @@ function App() {
   }, [data, isPlaceholderData])
   useEffect(() => {
     const expired = () => {
-      sessionStorage.removeItem("token"); clearBootSession(); void client.cancelQueries({ queryKey: ["status"] }); void syncWidgetBundle(null)
-      client.setQueryData(["status"], { initialized: true, authenticated: false, user: null }); client.removeQueries({ type: "inactive" })
+      sessionStorage.removeItem("token"); writeSetupStep(null); clearBootSession(); void client.cancelQueries({ queryKey: ["status"] }); void syncWidgetBundle(null)
+      client.setQueryData<AuthStatus>(["status"], (prev) => ({ initialized: true, authenticated: false, user: null, db_driver: prev?.db_driver, encryption_enabled: prev?.encryption_enabled })); client.removeQueries({ type: "inactive" })
     }
     window.addEventListener("expired", expired)
     return () => window.removeEventListener("expired", expired)

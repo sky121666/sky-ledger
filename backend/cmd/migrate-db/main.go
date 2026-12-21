@@ -47,7 +47,11 @@ func main() {
 
 	var dst *db.DB
 	if targetDSN != "" {
-		dst, err = db.OpenWithOptions(db.Options{Driver: db.DriverPostgres, DSN: targetDSN})
+		if *dryRun {
+			dst, err = db.OpenPostgresReadOnly(targetDSN)
+		} else {
+			dst, err = db.OpenWithOptions(db.Options{Driver: db.DriverPostgres, DSN: targetDSN})
+		}
 		if err != nil {
 			log.Fatal("open target PostgreSQL: ", err)
 		}
@@ -164,6 +168,13 @@ func existingSQLiteTables(q db.Query) (map[string]bool, error) {
 
 func ensureTargetEmpty(q db.Query) error {
 	for _, table := range db.AllTables {
+		var exists bool
+		if err := q.QueryRow("select to_regclass(?) is not null", table).Scan(&exists); err != nil {
+			return fmt.Errorf("inspect target %s: %w", table, err)
+		}
+		if !exists {
+			continue
+		}
 		n, err := tableCount(q, table)
 		if err != nil {
 			return fmt.Errorf("inspect target %s: %w", table, err)

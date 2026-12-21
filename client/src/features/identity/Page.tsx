@@ -60,7 +60,8 @@ export function Identity({
         {initialized === false && (
           <div className="mt-2 flex flex-wrap justify-center gap-1.5">
             <Badge tone="accent">步骤 1/3 · 创建管理员</Badge>
-            <Badge tone="neutral">{dbLabel}</Badge>
+            {dbDriver && <Badge tone="neutral">{dbLabel}</Badge>}
+            {encryptionEnabled === false && <Badge tone="warn">未加密</Badge>}
           </div>
         )}
         {initialized === undefined && (

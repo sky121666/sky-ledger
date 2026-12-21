@@ -51,3 +51,26 @@ func openPostgres(dsn string) (*DB, error) {
 	ready = true
 	return d, nil
 }
+
+// OpenPostgresReadOnly connects and pings PostgreSQL without running any schema migrations or DDL.
+func OpenPostgresReadOnly(dsn string) (*DB, error) {
+	if dsn == "" {
+		return nil, errors.New("LEDGER_DB_DSN is required for postgres")
+	}
+	ro, err := sql.Open("pgx", dsn)
+	if err != nil {
+		return nil, err
+	}
+	d := &DB{RO: &Conn{DB: ro, driver: DriverPostgres}, driver: DriverPostgres}
+	d.RO.SetMaxOpenConns(4)
+	d.RO.SetMaxIdleConns(2)
+	d.RO.SetConnMaxLifetime(30 * time.Minute)
+	d.RO.SetConnMaxIdleTime(5 * time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err = d.RO.PingContext(ctx); err != nil {
+		_ = d.Close()
+		return nil, err
+	}
+	return d, nil
+}

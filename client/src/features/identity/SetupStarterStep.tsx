@@ -66,14 +66,13 @@ export function SetupStarterStep({
         if ((accType === "credit" || accType === "loan") && initialCents < 0) {
           throw Error("负债账户初始欠款不能为负数")
         }
+        const limitCents = budgetRaw.trim() ? evalMoneyCents(budgetRaw.trim()) : 0
+        if (limitCents < 0) throw Error("月度预算不能为负数")
         await api("accounts", "POST", { name, type: accType, icon: accType === "cash" ? "banknote" : "landmark", initial_balance_cents: initialCents })
         summary.push(`已创建账户「${name}」`)
-        if (budgetRaw.trim()) {
-          const limitCents = evalMoneyCents(budgetRaw.trim())
-          if (limitCents > 0) {
-            await api("budgets/monthly", "PUT", { month: monthISO(), limit_cents: limitCents })
-            summary.push(`已设置本月预算 ¥${(limitCents / 100).toFixed(2)}`)
-          }
+        if (limitCents > 0) {
+          await api("budgets/monthly", "PUT", { month: monthISO(), limit_cents: limitCents })
+          summary.push(`已设置本月预算 ¥${(limitCents / 100).toFixed(2)}`)
         }
         if (await saveBrandIfChanged()) summary.push(`账本名称：${brandTitle.trim()}`)
       }

@@ -153,8 +153,8 @@ func updateJobFailure(ctx context.Context, d *db.DB, job notificationJob, cause 
 		status = "dead"
 	}
 	msg := cause.Error()
-	if len(msg) > 240 {
-		msg = msg[:240]
+	if r := []rune(msg); len(r) > 240 {
+		msg = string(r[:240])
 	}
 	_, _ = d.RW.ExecContext(ctx, `update notification_jobs set status=?,attempts=?,next_attempt_at=?,last_error=?,updated_at=? where id=?`,
 		status, attempts, next, msg, time.Now().UTC().Format(time.RFC3339), job.ID)

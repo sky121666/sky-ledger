@@ -254,7 +254,7 @@ func applyPostgresV2(tx *Tx) error {
 	}
 	for _, c := range checks {
 		stmt := fmt.Sprintf(`DO $$ BEGIN
-			IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='%s') THEN
+			IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='%s' AND connamespace=current_schema()::regnamespace) THEN
 				ALTER TABLE %s ADD CONSTRAINT %s CHECK (%s);
 			END IF;
 		END $$;`, c.name, c.table, c.name, c.expr)

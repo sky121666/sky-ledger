@@ -2,6 +2,7 @@ package config
 
 import (
 	"crypto/rand"
+	"net"
 	"net/url"
 	"os"
 	"strings"
@@ -43,7 +44,7 @@ func BuildPostgresDSN(host, port, user, password, database, sslmode string) stri
 	}
 	u := &url.URL{
 		Scheme:   "postgres",
-		Host:     host + ":" + port,
+		Host:     net.JoinHostPort(host, port),
 		Path:     "/" + database,
 		RawQuery: "sslmode=" + url.QueryEscape(sslmode),
 	}

@@ -34,13 +34,17 @@ curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 
 | 变量 | 默认值 | 说明 |
 | :--- | :--- | :--- |
-| `LEDGER_PORT` | `8080` | 监听端口（Docker Compose 映射宿主机 `8088:8080`） |
+| `LEDGER_PORT` | `8080` | 容器内监听端口 |
+| `LEDGER_HOST_PORT` | `8088` | Docker Compose 宿主机映射端口 |
 | `LEDGER_MODE` | `release` | 运行模式 |
 | `LEDGER_DB_DRIVER` | 直接运行默认为 `sqlite`，Compose 默认为 `postgres` | `postgres` 或 `sqlite` |
-| `LEDGER_DB_DSN` | Compose 内部 PostgreSQL DSN | PostgreSQL 连接串，`sqlite` 模式可留空 |
+| `LEDGER_DB_DSN` | 空 | 可选显式 PostgreSQL 连接串（覆盖 `LEDGER_POSTGRES_*`） |
+| `LEDGER_POSTGRES_*` | `postgres:5432 / ledger` | Compose 传递给 Go 端安全编码拼接 DSN（`HOST`/`PORT`/`DB`/`USER`/`PASSWORD`/`SSLMODE`） |
 | `LEDGER_DB_PATH` | `ledger.db` | SQLite 数据库路径（SQLite 模式使用，Docker 默认 `/data/ledger.db`） |
 | `LEDGER_WEB_DIST` | `web` | 前端静态产物目录（Docker 镜像内默认为 `/app/web`） |
 | `LEDGER_JWT_SECRET` | 随机生成 | JWT 签名密钥，生产/常驻部署请固定配置随机值 |
+| `LEDGER_ENCRYPTION_KEY` | 空 | 可选 64 位十六进制 AES-256-GCM 密钥，静态加密 AI 与通知通道敏感字段 |
+| `LEDGER_TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | 允许传递 `X-Forwarded-Proto` 的可信代理 CIDR / IP 列表 |
 | `LEDGER_CORS_ORIGINS` | Tauri/Capacitor/localhost | 逗号分隔的允许跨域来源列表 |
 | `LEDGER_TLS_CERT_FILE` | 空 | 可选原生 TLS 证书路径（与 key 同时配置生效） |
 | `LEDGER_TLS_KEY_FILE` | 空 | 可选原生 TLS 私钥路径 |

@@ -80,10 +80,13 @@ export async function submitAuth(
   writeLastUsername(result?.user?.username || payload.username)
   if (!initialized) writeSetupStep("starter")
   onVerified?.()
+  const prevStatus = client.getQueryData<AuthStatus>(["status"])
   const nextStatus: AuthStatus = {
     initialized: true,
     authenticated: true,
     user: result.user,
+    ...(prevStatus?.db_driver ? { db_driver: prevStatus.db_driver } : {}),
+    ...(typeof prevStatus?.encryption_enabled === "boolean" ? { encryption_enabled: prevStatus.encryption_enabled } : {}),
   }
   const ym = monthISO()
   const reduced =

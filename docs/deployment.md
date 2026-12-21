@@ -33,15 +33,16 @@ SQLite 文件位于 `sky-ledger-data:/data/ledger.db`，适合单用户或低并
 不要直接复制 SQLite 文件到 PostgreSQL。镜像内已自带 `/app/migrate-db`，推荐直接通过 Compose 内网执行（无需暴露宿主机 `5432` 端口）。先只读预检，再执行正式迁移：
 
 ```sh
-# 1. 只读预检（不修改源 SQLite，也不向 PostgreSQL 写入任何数据）
+# 建议挂载源 SQLite 所在目录（含潜在的 -wal / -shm 文件），避免 WAL 模式读取失败或漏帧
+# 1. 只读预检（不修改源 SQLite，也不向 PostgreSQL 执行 DDL 或写入任何数据）
 docker compose run --rm \
-  -v /path/to/ledger.db:/tmp/ledger.db:ro \
-  ledger /app/migrate-db -source /tmp/ledger.db -dry-run
+  -v /path/to/sqlite-dir:/source:ro \
+  ledger /app/migrate-db -source /source/ledger.db -dry-run
 
 # 2. 正式事务迁移（要求目标全部业务表为空，自动核对行数/资金总额/平衡恒等式并重置全部 BIGSERIAL 序列）
 docker compose run --rm \
-  -v /path/to/ledger.db:/tmp/ledger.db:ro \
-  ledger /app/migrate-db -source /tmp/ledger.db
+  -v /path/to/sqlite-dir:/source:ro \
+  ledger /app/migrate-db -source /source/ledger.db
 ```
 
 也可在宿主机直连目标库运行 `go run ./cmd/migrate-db -source /path/to/ledger.db -dry-run`（通过 `LEDGER_DB_DSN` 或 `LEDGER_POSTGRES_*` 环境变量传入凭据，避免密码暴露在进程参数）。任何约束冲突或校验不匹配都会整事务回滚。

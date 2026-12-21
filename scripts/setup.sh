@@ -26,12 +26,12 @@ EOF
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
-    --driver) driver=$2; shift 2 ;;
-    --env-file) env_file=$2; shift 2 ;;
-    --port) port=$2; shift 2 ;;
-    --tz) tz=$2; shift 2 ;;
-    --pg-db) pg_db=$2; shift 2 ;;
-    --pg-user) pg_user=$2; shift 2 ;;
+    --driver) [ "$#" -ge 2 ] || { echo "参数 --driver 缺少值" >&2; exit 2; }; driver=$2; shift 2 ;;
+    --env-file) [ "$#" -ge 2 ] || { echo "参数 --env-file 缺少值" >&2; exit 2; }; env_file=$2; shift 2 ;;
+    --port) [ "$#" -ge 2 ] || { echo "参数 --port 缺少值" >&2; exit 2; }; port=$2; shift 2 ;;
+    --tz) [ "$#" -ge 2 ] || { echo "参数 --tz 缺少值" >&2; exit 2; }; tz=$2; shift 2 ;;
+    --pg-db) [ "$#" -ge 2 ] || { echo "参数 --pg-db 缺少值" >&2; exit 2; }; pg_db=$2; shift 2 ;;
+    --pg-user) [ "$#" -ge 2 ] || { echo "参数 --pg-user 缺少值" >&2; exit 2; }; pg_user=$2; shift 2 ;;
     --force) force=1; shift ;;
     -y|--non-interactive) interactive=0; shift ;;
     -h|--help) usage; exit 0 ;;

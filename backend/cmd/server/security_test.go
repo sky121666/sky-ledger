@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -31,6 +32,11 @@ func TestBuildPostgresDSNEscapesSpecialCharacters(t *testing.T) {
 	if u.Host != "postgres:5432" || u.Path != "/ledger_db" {
 		t.Fatalf("unexpected host/path: %s %s", u.Host, u.Path)
 	}
+	v6 := config.BuildPostgresDSN("::1", "5432", "ledger_u", "pw", "ledger_db", "disable")
+	u6, err := url.Parse(v6)
+	if err != nil || u6.Host != "[::1]:5432" {
+		t.Fatalf("invalid IPv6 DSN %q: host=%q err=%v", v6, u6.Host, err)
+	}
 }
 
 func TestSecretsEncryptedAtRestAndLegacyMigrated(t *testing.T) {
@@ -56,7 +62,7 @@ func TestSecretsEncryptedAtRestAndLegacyMigrated(t *testing.T) {
 	}
 
 	// Save legacy plaintext records first.
-	code, _ := do("POST", "/ai/providers", `{"name":"p","model":"m","base_url":"https://example.invalid/v1","api_key":"sk-legacy-plain-1234"}`)
+	code, _ := do("POST", "/ai/providers", `{"name":"p","model":"m","base_url":"https://example.invalid/v1","api_key":"sk-legacy-plain-1234","is_default":true,"allow_data_upload":true}`)
 	eq(t, code, 201)
 	code, _ = do("POST", "/notifications/channels", `{"type":"webhook","name":"w","events":["budget_alert"],"schedule_hour":-1,"config":{"webhook_url":"https://example.invalid/secret-hook"}}`)
 	eq(t, code, 201)
@@ -98,6 +104,30 @@ func TestSecretsEncryptedAtRestAndLegacyMigrated(t *testing.T) {
 	eq(t, rows(provs)[0].(object)["api_key_preview"], "sk-***1234")
 	_, chs := do("GET", "/notifications/channels", "")
 	eq(t, rows(chs)[0].(object)["has_secret"], true)
+
+	// Outbound AI calls (quick-entry & classify-categories) must send decrypted Bearer token, never enc:v1:.
+	stubPublicDNS(t)
+	oldTransport := http.DefaultTransport
+	defer func() { http.DefaultTransport = oldTransport }()
+	authHeaders := []string{}
+	http.DefaultTransport = transport(func(req *http.Request) (*http.Response, error) {
+		authHeaders = append(authHeaders, req.Header.Get("Authorization"))
+		body := `{"choices":[{"message":{"content":"{\"type\":\"expense\",\"amount_cents\":1200,\"occurred_on\":\"2026-12-21\",\"remark\":\"咖啡\"}"}}]}`
+		if strings.Contains(authHeaders[len(authHeaders)-1], "enc:v1:") {
+			t.Errorf("outbound request leaked encrypted ciphertext in Authorization header")
+		}
+		if len(authHeaders) == 2 {
+			body = `{"choices":[{"message":{"content":"[{\"row_key\":\"k1\",\"category_id\":1,\"confidence\":0.9}]"}}]}`
+		}
+		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})
+	code, quickRes := do("POST", "/ai/quick-entry", `{"text":"咖啡12元"}`)
+	eq(t, code, 200)
+	eq(t, quickRes["source"], "ai")
+	code, clsRes := do("POST", "/ai/classify-categories", `{"type":"expense","items":[{"row_key":"k1","text":"瑞幸咖啡"}]}`)
+	eq(t, code, 200)
+	eq(t, clsRes["available"], true)
+	eq(t, authHeaders, []string{"Bearer sk-legacy-plain-1234", "Bearer sk-legacy-plain-1234"})
 
 	// Backup/restore preserves encrypted ciphertext cleanly.
 	_, snap := do("GET", "/backup/export", "")

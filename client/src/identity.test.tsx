@@ -170,7 +170,7 @@ it("初始化页根据后端数据库引擎显示准确文案并展示加密状�
   )
   expect(screen.getByText("设置管理员账号，数据持久化保存在 PostgreSQL 服务")).not.toBeNull()
   expect(screen.getAllByText("PostgreSQL").length).toBeGreaterThan(0)
-  expect(screen.getByText("未加密")).not.toBeNull()
+  expect(screen.getAllByText("未加密").length).toBeGreaterThan(0)
 })
 
 it("SetupWizard 支持跳过进入完成步骤并回调进入工作台", async () => {

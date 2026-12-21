@@ -132,6 +132,9 @@ func classifyCategories(c *httpx.C) (any, error) {
 	if !rows[0].AllowDataUpload {
 		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": "请先允许将账单文本发送给默认 AI 服务商"}, nil
 	}
+	if err = decryptProvider(c.Q, &rows[0]); err != nil {
+		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": "AI 服务商密钥无法解密，请检查 LEDGER_ENCRYPTION_KEY"}, nil
+	}
 	raw, errMsg, ok := callWithTimeout(c, rows[0], quick{}, categoryPrompt(b.Type, b.Items, cats), classifyTimeout)
 	if !ok {
 		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": errMsg}, nil
