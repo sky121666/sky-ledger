@@ -56,7 +56,7 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
     <ResponsiveModal title={isEdit ? "编辑账户" : "新增账户"} onClose={onClose}>
       <form className="grid gap-3.5" onSubmit={handleSubmit}>
         <Field label="名称">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="如：招行储蓄卡" autoFocus />
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="如：招行储蓄卡" />
         </Field>
         <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
           <Field label="类型">
@@ -120,7 +120,7 @@ export function AccountAdjustModal({ account, onClose }: { account: Account; onC
     <ResponsiveModal title={`校准 · ${account.name}`} onClose={onClose}>
       <form className="grid gap-3.5" onSubmit={handleSubmit}>
         <Field label={liability ? "实际欠款" : "实际余额"}>
-          <Input value={targetRaw} onChange={(e) => setTargetRaw(e.target.value)} inputMode="decimal" placeholder="0.00" autoFocus />
+          <Input value={targetRaw} onChange={(e) => setTargetRaw(e.target.value)} inputMode="decimal" placeholder="0.00" />
           {preview && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{preview}</span>}
         </Field>
         <Field label="业务日期">

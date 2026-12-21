@@ -85,6 +85,9 @@ for (const file of walk(path.join(repoRoot, 'client/src'))) {
   if (/preserveAspectRatio\s*=\s*['"]none['"]/.test(content)) {
     errors.push(`[DISTORTED SVG] ${rel} uses preserveAspectRatio="none"; use Recharts ResponsiveContainer`)
   }
+  if (rel !== 'client/src/features/identity/AuthCard.tsx' && /\bautoFocus\b/.test(content)) {
+    errors.push(`[NO AUTOFOCUS] ${rel} uses autoFocus; wait for user tap so mobile keyboards do not pop up on open`)
+  }
 }
 
 // Enforce backend module isolation, minimum module depth, zero dot-imports & zero panic control flow

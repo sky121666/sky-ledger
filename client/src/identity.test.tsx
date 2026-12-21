@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { TipProvider, useDebouncedValue } from "./components/ui"
+import { ResponsiveModal, TipProvider, useDebouncedValue } from "./components/ui"
 import { client, invalidateDomainQueries } from "./core"
 import { Identity, SetupWizard } from "./features/identity"
 import {
@@ -192,4 +192,39 @@ it("SetupWizard 支持跳过进入完成步骤并回调进入工作台", async (
   )
   fireEvent.click(screen.getByRole("button", { name: "进入工作台" }))
   expect(onFinish).toHaveBeenCalledWith("#/")
+})
+
+it("移动端视口登录页不自动聚焦输入框", () => {
+  const original = window.matchMedia
+  window.matchMedia = vi.fn((query: string) => ({
+    matches: query.includes("767px") || query.includes("coarse"),
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  })) as typeof window.matchMedia
+  try {
+    render(
+      <TipProvider>
+        <Identity initialized={true} />
+      </TipProvider>,
+    )
+    expect(document.activeElement).not.toBe(screen.getByLabelText("用户名"))
+    expect(document.activeElement).not.toBe(screen.getByLabelText("密码"))
+  } finally {
+    window.matchMedia = original
+  }
+})
+
+it("ResponsiveModal 打开时将焦点留在容器而非内部输入框", () => {
+  render(
+    <ResponsiveModal open title="新增测试" onClose={() => {}}>
+      <input aria-label="测试输入" />
+    </ResponsiveModal>,
+  )
+  const input = screen.getByLabelText("测试输入")
+  expect(document.activeElement).not.toBe(input)
 })

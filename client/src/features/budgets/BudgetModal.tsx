@@ -122,7 +122,6 @@ export function BudgetModal({
             onChange={(e) => setLimitRaw(e.target.value)}
             inputMode="decimal"
             placeholder="0.00"
-            autoFocus={!isNewCategory}
           />
           {preview && (
             <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">

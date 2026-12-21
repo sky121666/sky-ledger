@@ -27,6 +27,9 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
   const [shaking, setShaking] = useState(false)
   const [error, setError] = useState("")
 
+  const [allowAutoFocus] = useState(
+    () => !(typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px), (pointer: coarse)").matches),
+  )
   const focusPwdFirst = initialized && Boolean(initialUser)
   const strength = getPasswordStrength(password)
   const matches = confirmPassword.length > 0 && password === confirmPassword
@@ -84,7 +87,7 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
             id={usernameId}
             name="username"
             autoComplete="username"
-            autoFocus={!focusPwdFirst}
+            autoFocus={allowAutoFocus && !focusPwdFirst}
             className={cn("h-11 rounded-[13px] pl-9 text-[14px]", username.length > 0 && "pr-10")}
             value={username}
             onChange={(e) => { setUsername(e.target.value); clearError() }}
@@ -136,7 +139,7 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
             name="password"
             type={showPwd ? "text" : "password"}
             autoComplete={initialized ? "current-password" : "new-password"}
-            autoFocus={focusPwdFirst}
+            autoFocus={allowAutoFocus && focusPwdFirst}
             className="h-11 rounded-[13px] pl-9 pr-10 text-[14px]"
             value={password}
             {...pwdEvents}

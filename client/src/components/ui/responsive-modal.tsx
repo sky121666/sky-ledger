@@ -98,6 +98,11 @@ export function ResponsiveModal({
             ref={contentRef}
             data-slot="dialog-content"
             aria-describedby={undefined}
+            tabIndex={-1}
+            onOpenAutoFocus={(e) => {
+              e.preventDefault()
+              contentRef.current?.focus({ preventScroll: true })
+            }}
             style={drawerStyle}
             className={cn(
               "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[26px] border-t border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none",
@@ -130,6 +135,11 @@ export function ResponsiveModal({
         <Dialog.Content
           data-slot="dialog-content"
           aria-describedby={undefined}
+          tabIndex={-1}
+          onOpenAutoFocus={(e) => {
+            e.preventDefault()
+            if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus({ preventScroll: true })
+          }}
           className={cn(
             "sky-dialog-anim fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[min(94vw,496px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] border border-[var(--edge)] bg-[var(--card)] p-6 shadow-[var(--shadow-pop)] outline-none",
             className,

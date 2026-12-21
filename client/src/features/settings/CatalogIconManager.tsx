@@ -80,7 +80,7 @@ export function CatalogIconManager() {
         <ResponsiveModal title={(editor.id ? "编辑" : "新增") + (tags ? "标签" : "分类")} onClose={close}>
           <form className="grid gap-3.5" onSubmit={submit}>
             <Field label="名称">
-              <Input required name="name" autoFocus defaultValue={editor.name} />
+              <Input required name="name" defaultValue={editor.name} />
             </Field>
             {!tags && (
               <Field label="图标">

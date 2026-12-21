@@ -211,6 +211,12 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await page.getByRole("button", { name: "更多设置" }).click()
     await expect(page.getByLabel("备注")).toBeVisible()
     await page.getByRole("button", { name: "关闭" }).click()
+
+    await page.goto(`${baseUrl}/#/accounts`)
+    await page.getByRole("button", { name: "新增账户" }).locator(":visible").click()
+    await expect(page.getByRole("heading", { name: "新增账户" })).toBeVisible()
+    await expect(page.getByLabel("名称")).not.toBeFocused()
+    await page.getByRole("button", { name: "关闭" }).click()
     await page.setViewportSize({ width: 1440, height: 900 })
   })
 
