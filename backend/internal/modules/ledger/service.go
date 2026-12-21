@@ -1,8 +1,6 @@
 package ledger
 
 import (
-	"database/sql"
-	"encoding/json"
 	"sort"
 	"time"
 
@@ -45,11 +43,22 @@ func validateDebt(q db.Query) error {
 }
 
 func write(c *httpx.C, id int64, b Input) (Transaction, error) {
+	return writeWithBase(c, id, b, b.BaseUpdatedAt)
+}
+
+func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transaction, error) {
 	var zero Transaction
 	if b.AmountCents <= 0 || b.AccountID <= 0 || !httpx.In(b.Type, "expense income transfer") {
 		return zero, errs.Invalid()
 	}
 	if _, e := httpx.Date(b.OccurredOn, time.DateOnly); e != nil {
+		return zero, e
+	}
+	var e error
+	if b.ClientKey, e = validateSyncKey(b.ClientKey); e != nil {
+		return zero, e
+	}
+	if b.ExternalRef, e = validateSyncKey(b.ExternalRef); e != nil {
 		return zero, e
 	}
 	if b.Type == "transfer" {
@@ -73,12 +82,25 @@ func write(c *httpx.C, id int64, b Input) (Transaction, error) {
 		b.Tags = Tags{}
 	}
 	var old *Transaction
+	var suspectOfID *int64
 	if id != 0 {
 		previous, e := getForUpdate(c.Q, id)
 		if e != nil {
 			return zero, e
 		}
+		if e := checkBaseVersion(baseUpdatedAt, previous.UpdatedAt); e != nil {
+			return zero, e
+		}
 		old = &previous
+		b.ClientKey = previous.ClientKey
+		if b.ExternalRef == "" {
+			b.ExternalRef = previous.ExternalRef
+		}
+		suspectOfID = previous.SuspectOfID
+	} else if !b.ForceDuplicate {
+		if suspectOfID, e = detectSuspectDuplicate(c.Q, b); e != nil {
+			return zero, e
+		}
 	}
 	lockIDs := []int64{b.AccountID}
 	if b.ToAccountID != nil {
@@ -93,12 +115,14 @@ func write(c *httpx.C, id int64, b Input) (Transaction, error) {
 	if e := accounts.LockMany(c.Q, lockIDs...); e != nil {
 		return zero, e
 	}
+	oldUpdatedAt := ""
 	if old != nil {
+		oldUpdatedAt = old.UpdatedAt
 		if e := effect(c, *old, true); e != nil {
 			return zero, e
 		}
 	}
-	t, e := persist(c, id, b)
+	t, e := persist(c, id, b, suspectOfID, oldUpdatedAt)
 	if e != nil {
 		return zero, e
 	}
@@ -115,46 +139,27 @@ func write(c *httpx.C, id int64, b Input) (Transaction, error) {
 	return t, nil
 }
 
-// CreateWithKey inserts a transaction with optional idempotency-key deduplication.
+// CreateWithKey inserts a transaction with optional idempotency-key or external_ref deduplication.
 func CreateWithKey(c *httpx.C, b Input, key string) (Transaction, error) {
-	if key != "" {
-		var saved string
-		e := c.Q.QueryRow("select response from requests where key=?", key).Scan(&saved)
-		if e == nil {
-			var tx Transaction
-			if json.Unmarshal([]byte(saved), &tx) == nil {
-				return tx, nil
-			}
-		} else if e != sql.ErrNoRows {
-			return Transaction{}, e
-		}
-	}
-	t, e := write(c, 0, b)
-	if e != nil {
-		return Transaction{}, e
-	}
-	if key != "" {
-		raw, e := json.Marshal(t)
-		if e != nil {
-			return Transaction{}, e
-		}
-		if _, e = c.Q.Exec("insert into requests(key,response) values(?,?)", key, string(raw)); e != nil {
-			return Transaction{}, e
-		}
-	}
-	return t, nil
+	tx, _, err := CreateWithDedup(c, b, key)
+	return tx, err
 }
 
 func save(c *httpx.C) (any, error) {
-	key := c.GetHeader("Idempotency-Key")
+	key, err := validateSyncKey(c.GetHeader("Idempotency-Key"))
+	if err != nil {
+		return nil, err
+	}
 	if key != "" && c.ID == 0 {
-		var saved string
-		e := c.Q.QueryRow("select response from requests where key=?", key).Scan(&saved)
-		if e == nil {
-			return json.RawMessage(saved), nil
+		if existing, found, err := FindByDedupKey(c.Q, key, ""); err != nil {
+			return nil, err
+		} else if found {
+			return existing, nil
 		}
-		if e != sql.ErrNoRows {
-			return nil, e
+		if saved, found, err := findLegacyTxRequest(c.Q, key); err != nil {
+			return nil, err
+		} else if found {
+			return saved, nil
 		}
 	}
 	b, e := httpx.Bind[Input](c)
@@ -164,7 +169,7 @@ func save(c *httpx.C) (any, error) {
 	if c.ID == 0 {
 		return CreateWithKey(c, b, key)
 	}
-	return write(c, c.ID, b)
+	return writeWithBase(c, c.ID, b, expectedUpdatedAt(c, b.BaseUpdatedAt))
 }
 
 func erase(c *httpx.C, ids []int64) error {
@@ -216,6 +221,11 @@ func erase(c *httpx.C, ids []int64) error {
 		}
 		if n == 0 {
 			return errs.NotFound("记录不存在")
+		}
+		if t.ClientKey != "" {
+			if _, e = c.Q.Exec("delete from requests where key=?", t.ClientKey); e != nil {
+				return e
+			}
 		}
 	}
 	return validateDebt(c.Q)

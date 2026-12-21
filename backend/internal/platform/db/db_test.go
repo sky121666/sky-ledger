@@ -125,7 +125,7 @@ func TestWALPools(t *testing.T) {
 	if d.RW.Stats().MaxOpenConnections != 1 || d.RO.Stats().MaxOpenConnections != 4 {
 		t.Fatal("pool limits")
 	}
-	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": "2"} {
+	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": "3"} {
 		var got string
 		if e = d.RO.QueryRow("pragma " + k).Scan(&got); e != nil || got != want {
 			t.Fatalf("%s: %s %v", k, got, e)
@@ -189,6 +189,25 @@ func TestPostgresOpenWhenConfigured(t *testing.T) {
 	if _, err = d.RW.Exec("insert into templates(body) values(?)", "{not-json"); err == nil {
 		t.Fatal("expected PostgreSQL IS JSON check constraint to reject invalid JSON")
 	}
+	// Verify v3 partial unique indexes allow multiple empty keys and reject duplicate non-empty keys.
+	accID, err := Insert(d.RW, "insert into accounts(name,type,initial_balance_cents,balance_cents) values('idx-test','cash',10000,10000)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err = d.RW.Exec("insert into transactions(type,amount_cents,account_id,tags,occurred_on,remark,client_key,external_ref,created_at,updated_at) values('expense',100,?,'[]','2026-12-01','ok','','','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')", accID); err != nil {
+			t.Fatalf("empty dedup keys should be allowed: %v", err)
+		}
+	}
+	if _, err = d.RW.Exec("insert into transactions(type,amount_cents,account_id,tags,occurred_on,remark,client_key,external_ref,created_at,updated_at) values('expense',100,?,'[]','2026-12-01','k1','ck-dup','ext-1','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')", accID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = d.RW.Exec("insert into transactions(type,amount_cents,account_id,tags,occurred_on,remark,client_key,external_ref,created_at,updated_at) values('expense',100,?,'[]','2026-12-01','k2','ck-dup','','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')", accID); err == nil {
+		t.Fatal("expected PostgreSQL tx_client_key unique index violation")
+	}
+	if _, err = d.RW.Exec("insert into transactions(type,amount_cents,account_id,tags,occurred_on,remark,client_key,external_ref,created_at,updated_at) values('expense',100,?,'[]','2026-12-01','e2','','ext-1','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')", accID); err == nil {
+		t.Fatal("expected PostgreSQL tx_external_ref unique index violation")
+	}
 }
 
 func TestRejectsFutureSQLiteSchemaVersion(t *testing.T) {
@@ -204,5 +223,68 @@ func TestRejectsFutureSQLiteSchemaVersion(t *testing.T) {
 	_ = raw.Close()
 	if _, err = Open(p); err == nil {
 		t.Fatal("expected future schema version to fail startup")
+	}
+}
+
+func TestMigrateSQLiteV2ToV3Idempotent(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "v2.db")
+	raw, err := sql.Open("sqlite", p+"?_pragma=foreign_keys(1)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = raw.Exec(schema); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	if _, err = raw.Exec(`INSERT INTO accounts(name,type,initial_balance_cents,balance_cents) VALUES('现金','cash',1000,1000);
+INSERT INTO transactions(type,amount_cents,account_id,tags,occurred_on,remark,created_at,updated_at) VALUES('expense',100,1,'[]','2026-12-01','coffee','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z');
+PRAGMA user_version=2;`); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	if err = raw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for i := range 2 {
+		d, err := Open(p)
+		if err != nil {
+			t.Fatalf("open #%d: %v", i+1, err)
+		}
+		ver, err := SchemaVersion(d.RO)
+		if err != nil || ver != 3 {
+			d.Close()
+			t.Fatalf("open #%d schema_version=%d err=%v", i+1, ver, err)
+		}
+		var ck, ext string
+		var suspect sql.NullInt64
+		if err = d.RO.QueryRow("select client_key,external_ref,suspect_of_id from transactions where id=1").Scan(&ck, &ext, &suspect); err != nil {
+			d.Close()
+			t.Fatalf("open #%d scan failed: %v", i+1, err)
+		}
+		if ck != "" || ext != "" || suspect.Valid {
+			d.Close()
+			t.Fatalf("unexpected defaults: %q %q %v", ck, ext, suspect)
+		}
+		d.Close()
+	}
+	// Verify SQLite v3 partial unique indexes allow multiple empty keys and reject duplicate non-empty keys.
+	d, err := Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	for range 2 {
+		if _, err = d.RW.Exec("insert into transactions(type,amount_cents,account_id,tags,occurred_on,remark,client_key,external_ref,created_at,updated_at) values('expense',10,1,'[]','2026-12-01','ok','','','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')"); err != nil {
+			t.Fatalf("empty dedup keys should be allowed: %v", err)
+		}
+	}
+	if _, err = d.RW.Exec("insert into transactions(type,amount_cents,account_id,tags,occurred_on,remark,client_key,external_ref,created_at,updated_at) values('expense',10,1,'[]','2026-12-01','k1','ck-1','ext-1','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = d.RW.Exec("insert into transactions(type,amount_cents,account_id,tags,occurred_on,remark,client_key,external_ref,created_at,updated_at) values('expense',10,1,'[]','2026-12-01','k2','ck-1','','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')"); err == nil {
+		t.Fatal("expected SQLite tx_client_key unique index violation")
+	}
+	if _, err = d.RW.Exec("insert into transactions(type,amount_cents,account_id,tags,occurred_on,remark,client_key,external_ref,created_at,updated_at) values('expense',10,1,'[]','2026-12-01','e2','','ext-1','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')"); err == nil {
+		t.Fatal("expected SQLite tx_external_ref unique index violation")
 	}
 }

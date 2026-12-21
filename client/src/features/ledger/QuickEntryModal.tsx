@@ -113,10 +113,9 @@ export function Quick({
     setSubmitting(true)
     try {
       await submitQuickEntry({
-        mode,
-        editId: initial.id,
-        user,
-        idempotencyKey,
+        mode, editId: initial.id, baseUpdatedAt: initial.updated_at, existing: initial.id ? (initial as Transaction) : undefined,
+        meta: { account_name: accounts.find((a) => a.id === accountId)?.name, to_account_name: accounts.find((a) => a.id === toAccountId)?.name, category_name: categories.find((c) => c.id === categoryId)?.name, category_icon: categories.find((c) => c.id === categoryId)?.icon },
+        user, idempotencyKey,
         done: keepOpen
           ? () => {
               setJustSaved(true)
@@ -148,7 +147,7 @@ export function Quick({
   const handleDelete = async () => {
     if (!initial.id) return
     const ok = await askConfirm({ title: "删除这笔交易？", description: "删除后账户余额将自动回滚。", confirmLabel: "删除", destructive: true })
-    if (ok) await deleteTransactionById(initial.id, close)
+    if (ok) await deleteTransactionById(user, initial.id, initial.updated_at, initial as Transaction, close)
   }
 
   const title = initial.id ? "编辑交易" : mode === "transactions" ? "记一笔" : mode === "templates" ? "新建模板" : "周期记账"

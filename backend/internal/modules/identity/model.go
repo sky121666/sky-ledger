@@ -1,6 +1,8 @@
 package identity
 
 import (
+	"encoding/base64"
+	"net/http"
 	"strings"
 	"unicode/utf8"
 
@@ -21,7 +23,9 @@ type Preferences struct {
 	Accent             string   `json:"accent"`
 	BrandMode          string   `json:"brand_mode"`
 	BrandTitle         string   `json:"brand_title"`
+	BrandIcon          string   `json:"brand_icon"`
 	NavMode            string   `json:"nav_mode"`
+	RailCollapsed      bool     `json:"rail_collapsed"`
 	HideAmounts        *bool    `json:"hide_amounts"`
 	BentoWidgets       []string `json:"bento_widgets"`
 	InventoryCardStyle string   `json:"inventory_card_style"`
@@ -39,9 +43,12 @@ type passwordChange struct {
 	NewPassword     string `json:"new_password"`
 }
 
-const defaults = `{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","nav_mode":"top","hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20}`
+const defaults = `{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20}`
 
 func Normalize(p *Preferences) {
+	if strings.TrimSpace(p.BrandIcon) == "" {
+		p.BrandIcon = "bento"
+	}
 	if p.InventoryCardStyle == "" {
 		p.InventoryCardStyle = "ambient"
 	}
@@ -50,9 +57,44 @@ func Normalize(p *Preferences) {
 	}
 }
 
+func validateBrandIcon(s string) error {
+	if s == "" {
+		return nil
+	}
+	if strings.HasPrefix(s, "data:") {
+		if len(s) > 32768 {
+			return errs.Invalid()
+		}
+		for _, mime := range []string{"image/png", "image/webp", "image/jpeg"} {
+			prefix := "data:" + mime + ";base64,"
+			if strings.HasPrefix(s, prefix) {
+				raw, err := base64.StdEncoding.DecodeString(s[len(prefix):])
+				if err != nil || len(raw) == 0 || len(raw) > 24576 || http.DetectContentType(raw) != mime {
+					return errs.Invalid()
+				}
+				return nil
+			}
+		}
+		return errs.Invalid()
+	}
+	if len(s) > 32 {
+		return errs.Invalid()
+	}
+	for i := 0; i < len(s); i++ {
+		ch := s[i]
+		if !((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-') {
+			return errs.Invalid()
+		}
+	}
+	return nil
+}
+
 func Validate(p Preferences) error {
 	if !httpx.In(p.Theme, "zinc stone") || !httpx.In(p.ColorMode, "dark light system") || !httpx.In(p.Accent, "emerald indigo mono") || !httpx.In(p.BrandMode, "both icon text") || !httpx.In(p.NavMode, "top rail") || strings.TrimSpace(p.BrandTitle) == "" || utf8.RuneCountInString(p.BrandTitle) > 24 || p.HideAmounts == nil || p.BentoWidgets == nil {
 		return errs.Invalid()
+	}
+	if err := validateBrandIcon(p.BrandIcon); err != nil {
+		return err
 	}
 	if p.InventoryCardStyle != "" && !httpx.In(p.InventoryCardStyle, "ambient thumb cover") {
 		return errs.Invalid()

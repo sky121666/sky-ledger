@@ -47,6 +47,8 @@ type QuickRecordInput struct {
 	OccurredOn   string   `json:"occurred_on"`
 	Remark       string   `json:"remark"`
 	Tags         []string `json:"tags"`
+	ClientKey    string   `json:"client_key"`
+	ExternalRef  string   `json:"external_ref"`
 }
 
 func generateToken() (plain, hash, preview string, err error) {

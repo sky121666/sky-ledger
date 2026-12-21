@@ -76,6 +76,16 @@ func handleQuickRecord(c *httpx.C, tok Token) (string, ledger.Transaction, error
 	if err != nil {
 		return "", ledger.Transaction{}, err
 	}
+	headerKey := strings.TrimSpace(c.GetHeader("Idempotency-Key"))
+	ck := strings.TrimSpace(in.ClientKey)
+	if ck == "" {
+		ck = headerKey
+	}
+	if existing, found, err := ledger.FindByDedupKey(c.Q, ck, in.ExternalRef); err != nil {
+		return "", ledger.Transaction{}, err
+	} else if found {
+		return "direct", existing, nil
+	}
 	tags := ledger.Tags{}
 	if in.Tags != nil {
 		tags = in.Tags
@@ -119,6 +129,8 @@ func handleQuickRecord(c *httpx.C, tok Token) (string, ledger.Transaction, error
 			Tags:        tags,
 			OccurredOn:  occ,
 			Remark:      strings.TrimSpace(in.Remark),
+			ClientKey:   strings.TrimSpace(in.ClientKey),
+			ExternalRef: strings.TrimSpace(in.ExternalRef),
 		}
 	} else if strings.TrimSpace(in.Text) != "" {
 		var draft ai.Draft
@@ -161,17 +173,21 @@ func handleQuickRecord(c *httpx.C, tok Token) (string, ledger.Transaction, error
 			Tags:        tags,
 			OccurredOn:  occ,
 			Remark:      remark,
+			ClientKey:   strings.TrimSpace(in.ClientKey),
+			ExternalRef: strings.TrimSpace(in.ExternalRef),
 		}
 	} else {
 		return "", ledger.Transaction{}, errs.BadRequest("请提供 text 或 amount_cents")
 	}
 
-	tx, err := ledger.CreateWithKey(c, txIn, c.GetHeader("Idempotency-Key"))
+	tx, dup, err := ledger.CreateWithDedup(c, txIn, headerKey)
 	if err != nil {
 		return "", ledger.Transaction{}, err
 	}
-	if _, err = c.Q.Exec("update webhook_tokens set use_count=use_count+1,last_used_at=? where id=?", c.Stamp(), tok.ID); err != nil {
-		return "", ledger.Transaction{}, err
+	if !dup {
+		if _, err = c.Q.Exec("update webhook_tokens set use_count=use_count+1,last_used_at=? where id=?", c.Stamp(), tok.ID); err != nil {
+			return "", ledger.Transaction{}, err
+		}
 	}
 	return source, tx, nil
 }

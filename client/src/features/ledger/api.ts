@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
-import { invalidateDomainQueries, makeIdempotencyKey, run, useApiList } from "@/core"
-import { api, download, record } from "@/platform/bridge"
+import { invalidateDomainQueries, notify, run, useApiList } from "@/core"
+import { api, download, isOffline } from "@/platform/bridge"
+import { deleteTransactionOfflineAware } from "@/platform/syncQueue"
+export { deleteLedgerEntryOfflineAware as deleteTransactionById, submitLedgerEntryOfflineAware as submitQuickEntry } from "./syncApi"
+export type { QuickMode, SaveTransactionPayload } from "./syncTypes"
 import {
   quickEntryDraftSchema,
   type Account,
@@ -12,11 +15,9 @@ import {
   type Tag,
   type TemplateItem,
   type TransactionsResponse,
-  type TxType,
 } from "@/types/api"
 
 export type LedgerModalMode = "" | "templates" | "recurring" | "csv"
-export type QuickMode = "transactions" | "templates" | "recurring"
 
 export interface LedgerFilters {
   month: string
@@ -114,47 +115,31 @@ export async function recognizeQuickEntry(text: string, file?: File | null): Pro
   return quickEntryDraftSchema.parse(result.draft)
 }
 
-export interface SaveTransactionPayload {
-  type: TxType
-  amount_cents: number
-  account_id: number
-  to_account_id?: number | null
-  category_id?: number | null
-  tags: string[]
-  occurred_on: string
-  remark: string
-  name?: string
-  frequency?: RecurringItem["frequency"]
-}
-
-export function submitQuickEntry(args: {
-  mode: QuickMode
-  editId?: number
-  user: number
-  idempotencyKey?: string
-  body: SaveTransactionPayload
-  done: () => void
-}) {
-  const { mode, editId, user, idempotencyKey, body, done } = args
-  return run(() => {
-    if (editId) return api(`transactions/${editId}`, "PUT", body)
-    if (mode === "transactions") return record(body, user, idempotencyKey || makeIdempotencyKey())
-    return api(mode, "POST", body)
-  }, done, mode)
-}
-
-export function deleteTransactionById(id: number, done?: () => void) {
-  return run(async () => {
-    await api(`transactions/${id}`, "DELETE")
-    return "已删除"
-  }, done, "transactions")
-}
-
-export function batchDeleteTransactions(ids: number[], done?: () => void) {
-  return run(async () => {
-    await api("transactions/batch-delete", "POST", { ids })
-    return `已删除 ${ids.length} 笔`
-  }, done, "transactions")
+export async function batchDeleteTransactions(ids: number[], done?: () => void, user = 0) {
+  try {
+    const tempIds = ids.filter((id) => id < 0)
+    const serverIds = ids.filter((id) => id > 0)
+    for (const id of tempIds) await deleteTransactionOfflineAware(user, id)
+    if (serverIds.length) {
+      if (isOffline()) {
+        for (const id of serverIds) await deleteTransactionOfflineAware(user, id)
+      } else {
+        try {
+          await api("transactions/batch-delete", "POST", { ids: serverIds })
+        } catch (err) {
+          if (!(err instanceof TypeError)) throw err
+          for (const id of serverIds) await deleteTransactionOfflineAware(user, id)
+        }
+      }
+    }
+    done?.()
+    notify(isOffline() || (tempIds.length > 0 && serverIds.length === 0) ? `已处理 ${ids.length} 笔待同步删除` : `已删除 ${ids.length} 笔`)
+    if (!isOffline() && serverIds.length > 0) await invalidateDomainQueries("transactions")
+    return true
+  } catch (e) {
+    notify(e instanceof Error ? e.message : String(e))
+    return false
+  }
 }
 
 export function useLibraryItems(mode: "templates" | "recurring") {

@@ -36,6 +36,10 @@
           root.dataset.dark = String(dark)
           root.style.colorScheme = dark ? "dark" : "light"
           if (typeof prefs.brand_title === "string" && prefs.brand_title.trim()) document.title = prefs.brand_title
+          if (typeof prefs.brand_icon === "string" && /^data:image\/(png|webp|jpeg);base64,/.test(prefs.brand_icon)) {
+            const link = document.querySelector('link[rel="icon"]')
+            if (link) { link.type = prefs.brand_icon.slice(5, prefs.brand_icon.indexOf(";")); link.href = prefs.brand_icon }
+          }
         } catch {}
       })()
     </script>

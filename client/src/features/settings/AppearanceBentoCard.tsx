@@ -1,6 +1,7 @@
 import { useApp } from "@/core"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Input, SegmentedControl, Switch } from "@/components/ui"
+import { BrandIconPicker } from "./BrandIconPicker"
 import { InventoryStyleCard } from "./InventoryStyleCard"
 
 const THEME_GROUPS = [
@@ -37,6 +38,9 @@ export function AppearanceBentoCard() {
 
       <BentoCard title="品牌与导航">
         <div className="flex flex-col">
+          <CleanRow title="品牌图标" sub="支持内置线性图标或上传自定义方形图标">
+            <BrandIconPicker value={prefs.brand_icon} onChange={(brand_icon) => update({ brand_icon })} />
+          </CleanRow>
           <CleanRow title="品牌名称">
             <Input
               key={prefs.brand_title}

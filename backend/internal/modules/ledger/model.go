@@ -18,19 +18,24 @@ func (t *Tags) Scan(v any) error {
 }
 
 type Input struct {
-	Type        string `json:"type"`
-	AmountCents int64  `json:"amount_cents"`
-	AccountID   int64  `json:"account_id"`
-	ToAccountID *int64 `json:"to_account_id"`
-	CategoryID  *int64 `json:"category_id"`
-	Tags        Tags   `json:"tags"`
-	OccurredOn  string `json:"occurred_on"`
-	Remark      string `json:"remark"`
+	Type           string `json:"type"`
+	AmountCents    int64  `json:"amount_cents"`
+	AccountID      int64  `json:"account_id"`
+	ToAccountID    *int64 `json:"to_account_id"`
+	CategoryID     *int64 `json:"category_id"`
+	Tags           Tags   `json:"tags"`
+	OccurredOn     string `json:"occurred_on"`
+	Remark         string `json:"remark"`
+	ClientKey      string `json:"client_key"`
+	ExternalRef    string `json:"external_ref"`
+	BaseUpdatedAt  string `json:"base_updated_at,omitempty"`
+	ForceDuplicate bool   `json:"force_duplicate,omitempty"`
 }
 
 type Transaction struct {
 	Input
 	ID            int64  `json:"id"`
+	SuspectOfID   *int64 `json:"suspect_of_id"`
 	AccountName   string `json:"account_name"`
 	ToAccountName string `json:"to_account_name"`
 	CategoryName  string `json:"category_name"`

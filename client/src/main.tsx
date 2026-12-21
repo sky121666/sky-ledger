@@ -3,8 +3,9 @@ import { createRoot } from "react-dom/client"
 import { HashRouter, Navigate, Route, Routes } from "react-router-dom"
 import { QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { Toaster } from "sonner"
-import { AppContext, client, defaultPreferences, monthISO, notify, run, useApiData } from "@/core"
-import { api, flush, mobile, native, onQuick, server, syncWidgetBundle, unlock } from "@/platform/bridge"
+import { AppContext, client, defaultPreferences, invalidateDomainQueries, monthISO, notify, run, useApiData } from "@/core"
+import { api, clearAuthSnapshot, clearAuthToken, mobile, native, onQuick, server, setActiveSyncUser, syncWidgetBundle, unlock } from "@/platform/bridge"
+import { clearSyncMemory, ensureSnapshotOverlay, startSyncLoop } from "@/platform/syncQueue"
 import { Button, ConfirmProvider, TipProvider, useDelayedFlag } from "@/components/ui"
 import { CommandPalette } from "@/components/bento"
 import { Identity, LockScreen, readSetupStep, SetupWizard, writeSetupStep } from "@/features/identity"
@@ -24,6 +25,7 @@ import "./style.css"
 const media = matchMedia("(prefers-color-scheme: dark)")
 
 function Shell({ user, verified }: { user: number; verified: boolean }) {
+  useState(() => { setActiveSyncUser(user); ensureSnapshotOverlay(); return 0 })
   const { data, isPlaceholderData } = useQuery<Preferences>({
     queryKey: ["preferences"],
     placeholderData: () => readBootPrefs() ?? defaultPreferences,
@@ -72,8 +74,8 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
   )
 
   useLayoutEffect(() => {
-    applyThemeDom({ theme: prefs.theme, accent: prefs.accent, dark, title: prefs.brand_title })
-  }, [prefs.theme, prefs.accent, prefs.brand_title, dark])
+    applyThemeDom({ theme: prefs.theme, accent: prefs.accent, dark, title: prefs.brand_title, icon: prefs.brand_icon })
+  }, [prefs.theme, prefs.accent, prefs.brand_title, prefs.brand_icon, dark])
   useEffect(() => (verified ? prefetchPrimaryRoutes(client, monthISO()) : undefined), [verified])
 
   useEffect(() => {
@@ -89,18 +91,13 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
         openQuick()
       }
     }
-    const sync = () => verified &&
-      flush(user)
-        .then(() => client.invalidateQueries())
-        .catch(() => notify("离线记录尚未同步，联网后重试"))
-    if (navigator.onLine) void sync()
+    const stopSync = verified ? startSyncLoop(user, client, () => invalidateDomainQueries("transactions")) : undefined
     const stop = onQuick(() => openQuick())
-    window.addEventListener("online", sync)
     media.addEventListener("change", onTheme)
     window.addEventListener("keydown", onKey)
     return () => {
       stop?.()
-      window.removeEventListener("online", sync)
+      stopSync?.()
       media.removeEventListener("change", onTheme)
       window.removeEventListener("keydown", onKey)
     }
@@ -116,7 +113,7 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
 
   return (
     <AppContext.Provider value={{ user, prefs, update, quick: openQuick }}>
-      <div className={`${prefs.nav_mode === "rail" ? "rail-shell " : ""}app-shell`}>
+      <div className={`app-shell${prefs.nav_mode === "rail" ? " rail-shell" : ""}${prefs.nav_mode === "rail" && prefs.rail_collapsed ? " rail-collapsed" : ""}`}>
         <Navigation dark={dark} onOpenCommand={() => setCmdOpen(true)} />
         <main className="sky-main">
           <Routes>
@@ -166,7 +163,7 @@ function App() {
   }, [data, isPlaceholderData])
   useEffect(() => {
     const expired = () => {
-      sessionStorage.removeItem("token"); writeSetupStep(null); clearBootSession(); void client.cancelQueries({ queryKey: ["status"] }); void syncWidgetBundle(null)
+      setActiveSyncUser(0); clearSyncMemory(); clearAuthSnapshot(); clearAuthToken(); writeSetupStep(null); clearBootSession(); void client.cancelQueries({ queryKey: ["status"] }); void syncWidgetBundle(null)
       client.setQueryData<AuthStatus>(["status"], (prev) => ({ initialized: true, authenticated: false, user: null, db_driver: prev?.db_driver, encryption_enabled: prev?.encryption_enabled })); client.removeQueries({ type: "inactive" })
     }
     window.addEventListener("expired", expired)
@@ -176,7 +173,7 @@ function App() {
     return (
       <LockScreen
         onUnlock={() => run(async () => { if (!(await unlock())) throw Error("验证失败"); setLocked(false) })}
-        onFallback={() => { sessionStorage.removeItem("token"); clearBootSession(); setLocked(false) }}
+        onFallback={() => { setActiveSyncUser(0); clearSyncMemory(); clearAuthSnapshot(); clearAuthToken(); clearBootSession(); setLocked(false) }}
       />
     )
   }

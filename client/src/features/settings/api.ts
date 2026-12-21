@@ -1,12 +1,16 @@
 import { clearBootSession } from "@/lib/bootCache"
 import { client, save, run } from "@/core"
-import { api, syncWidgetBundle } from "@/platform/bridge"
+import { api, clearAuthSnapshot, clearAuthToken, setActiveSyncUser, syncWidgetBundle } from "@/platform/bridge"
+import { clearSyncMemory } from "@/platform/syncQueue"
 import { useConfirm } from "@/components/ui"
 
 export function logout() {
   return run(async () => {
     await api("auth/logout", "POST")
-    sessionStorage.removeItem("token")
+    setActiveSyncUser(0)
+    clearSyncMemory()
+    clearAuthSnapshot()
+    clearAuthToken()
     clearBootSession()
     void client.cancelQueries({ queryKey: ["status"] })
     client.setQueryData(["status"], { initialized: true, authenticated: false, user: null })

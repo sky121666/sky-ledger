@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"sky-ledger/internal/modules/identity"
 	"sky-ledger/internal/modules/notifications"
@@ -45,6 +46,17 @@ func validate(table string, r httpx.Patch, fields []string) error {
 		}
 		if r["allow_private_ip"] == nil {
 			_ = r.Set("allow_private_ip", false)
+		}
+	}
+	if table == "transactions" {
+		if r["client_key"] == nil || string(r["client_key"]) == "null" {
+			_ = r.Set("client_key", "")
+		}
+		if r["external_ref"] == nil || string(r["external_ref"]) == "null" {
+			_ = r.Set("external_ref", "")
+		}
+		if r["suspect_of_id"] == nil {
+			r["suspect_of_id"] = json.RawMessage("null")
 		}
 	}
 	if len(r) != len(fields) {
@@ -101,6 +113,12 @@ func validate(table string, r httpx.Patch, fields []string) error {
 		var tags []string
 		if r.Decode("tags", &body) != nil || json.Unmarshal([]byte(body), &tags) != nil || tags == nil {
 			return errs.Invalid()
+		}
+		for _, k := range []string{"client_key", "external_ref"} {
+			var s string
+			if r.Decode(k, &s) != nil || utf8.RuneCountInString(s) > 128 || len(s) > 256 {
+				return errs.Invalid()
+			}
 		}
 	case "plans":
 		var day int

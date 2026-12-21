@@ -590,46 +590,35 @@
   background: var(--slot);
 }
 
-/* Rail Layout (Desktop >= 1000px) */
-@media (min-width: 1000px) {
+/* Rail Layout (Desktop >= 960px, unified with useIsRailViewport) */
+@media (min-width: 960px) {
   .rail-shell {
-    padding-left: 236px;
+    --rail-w: 232px;
+    padding-left: var(--rail-w);
+    transition: padding-left 200ms var(--ease-out-strong);
   }
-  .rail-shell .sky-header-wrap {
+  .rail-shell.rail-collapsed {
+    --rail-w: 68px;
+  }
+  .sky-rail {
     position: fixed;
     inset: 0 auto 0 0;
-    width: 236px;
-  }
-  .rail-shell .sky-header-wrap::before {
-    border-bottom: 0;
-    border-right: 1px solid var(--edge);
-  }
-  .rail-shell .sky-header {
-    width: 100%;
+    z-index: 30;
+    width: var(--rail-w);
     height: 100dvh;
+    display: flex;
     flex-direction: column;
-    align-items: stretch;
-    padding: 24px 16px;
+    padding: 18px 14px;
+    background: color-mix(in srgb, var(--card) 78%, var(--bg));
+    border-right: 1px solid var(--edge);
+    transition: width 200ms var(--ease-out-strong), padding 200ms var(--ease-out-strong);
   }
-  .rail-shell .sky-nav-group {
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-    margin: 26px 0 auto;
-    background: transparent;
-    border: 0;
-    padding: 0;
+  .rail-collapsed .sky-rail {
+    padding: 16px 10px;
   }
-  .rail-shell .sliding-pill {
-    border-radius: 12px;
-    background: var(--slot);
-    box-shadow: none;
-  }
-  .rail-shell .sky-nav-item {
-    justify-content: flex-start;
-    border-radius: 12px;
-    padding: 0 12px;
-    min-height: 40px;
+  .rail-shell .sky-main {
+    width: min(1180px, calc(100% - 56px));
+    padding-top: 28px;
   }
 }
 

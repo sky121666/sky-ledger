@@ -10,7 +10,7 @@ import {
   Sun,
   Target,
 } from "lucide-react"
-import { BrandMark } from "@/components/bento"
+import { BrandMark, SyncStatusPill } from "@/components/bento"
 import {
   Button,
   DropdownMenu,
@@ -23,8 +23,9 @@ import {
   useSlidingPill,
 } from "@/components/ui"
 import { useApp } from "@/core"
-import { useIsMobile, useScrollFold } from "@/lib/useScrollFold"
+import { useIsMobile, useIsRailViewport, useScrollFold } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
+import { RailSidebar } from "./RailSidebar"
 
 const primaryLinks = [
   { path: "/", label: "首页" },
@@ -60,11 +61,14 @@ export function Navigation({
   const { pathname } = useLocation()
   const navRef = useRef<HTMLElement>(null)
   const isMobile = useIsMobile()
+  const isRail = useIsRailViewport() && prefs.nav_mode === "rail"
   const { folded, unfold } = useScrollFold(isMobile)
   const compact = isMobile && folded
   const active = [...primaryLinks, ...moreLinks].find(({ path }) => path === pathname)
   const isMoreActive = (isMobile ? mobileMorePaths : desktopMorePaths).has(pathname)
-  const pill = useSlidingPill(navRef, `${pathname}:${prefs.nav_mode}:${isMobile}:${compact}`)
+  const pill = useSlidingPill(navRef, `${pathname}:${isRail}:${isMobile}:${compact}`)
+
+  if (isRail) return <RailSidebar dark={dark} onOpenCommand={onOpenCommand} />
 
   function primaryLink(item: (typeof primaryLinks)[number]) {
     if (compact) return null
@@ -108,12 +112,7 @@ export function Navigation({
 
       {primaryLinks.slice(2).map(primaryLink)}
 
-      {!compact && prefs.nav_mode === "rail" && !isMobile ? (
-        <>
-          <NavLink to="/liabilities" className="sky-nav-item no-underline">负债</NavLink>
-          <NavLink to="/inventory" className="sky-nav-item no-underline">物品</NavLink>
-        </>
-      ) : !compact && (
+      {!compact && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             data-active={isMoreActive ? "true" : undefined}
@@ -160,6 +159,7 @@ export function Navigation({
         {isMobile && typeof document !== "undefined" ? createPortal(navEl, document.body) : navEl}
 
         <div className="flex items-center gap-2">
+          <SyncStatusPill />
           <div className="flex items-center gap-0.5 rounded-full border border-[var(--edge)] bg-[var(--slot)]/65 p-0.5">
             <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}>
               <Button variant="icon" size="icon-sm" className="h-8 w-8 max-md:h-9 max-md:w-9" aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} onClick={() => update({ hide_amounts: !prefs.hide_amounts })}>

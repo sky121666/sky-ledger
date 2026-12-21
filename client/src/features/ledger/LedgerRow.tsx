@@ -67,6 +67,16 @@ export function LedgerRow({
               ? [t.category_name, accountText].filter(Boolean).join(" · ")
               : `· ${accountText}`}
           </span>
+          {t._pending && (
+            <Badge tone="warn" className="px-1.5 py-0 text-[11px]">
+              待同步
+            </Badge>
+          )}
+          {t.suspect_of_id != null && (
+            <Badge tone="warn" className="px-1.5 py-0 text-[11px]">
+              疑似重复
+            </Badge>
+          )}
           {t.tags?.slice(0, 3).map((tag) => (
             <Badge key={tag} tone="neutral" className="px-1.5 py-0 text-[11px]">
               #{tag}

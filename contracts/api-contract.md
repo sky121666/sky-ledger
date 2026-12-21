@@ -7,14 +7,15 @@
 - **日期/时间**：业务日期 `YYYY-MM-DD`，月份 `YYYY-MM`，年份 `YYYY`，创建/更新时间戳 RFC3339 (`2026-12-19T06:00:00Z`)。
 - **错误响应**：HTTP 4xx/5xx，JSON `{ "error": { "code": string, "message": string } }`。
 - **认证**：双模支持——同源 Web 使用 `HttpOnly; SameSite=Lax` Cookie `ledger_session`；Tauri/Capacitor/API 客户端使用 `Authorization: Bearer <token>`。`POST /auth/init` 与 `POST /auth/login` 同时写入 Cookie 并在 JSON 返回 `{ "token": string, "user": UserProfile }`。
-- **幂等**：`POST /api/v1/transactions` 支持可选请求头 `Idempotency-Key`（同 key 重复提交返回原已创建交易且不重复扣款）。
+- **幂等**：`POST /api/v1/transactions` 支持可选请求头 `Idempotency-Key` 或字段 `client_key` / `external_ref`（任一命中已存在交易即返回原记录且不重复扣款）。
+- **乐观并发控制**：`PUT /api/v1/transactions/:id` 与 `DELETE /api/v1/transactions/:id` 支持 `base_updated_at`（请求体/查询参数）或请求头 `If-Unmodified-Since`；与服务端 `updated_at` 不一致时返回 `409 Conflict`。
 
 ## 1. Health & Auth
 ### `GET /api/v1/health` (public)
 ```json
-{ "status": "ok", "version": "2.0.0", "schema_version": 2, "initialized": false, "db_driver": "postgres", "encryption_enabled": true }
+{ "status": "ok", "version": "2.0.0", "schema_version": 3, "initialized": false, "db_driver": "postgres", "encryption_enabled": true }
 ```
-注：`health.schema_version` 为数据库结构版本（当前 `2`）；JSON 备份文件的 `backup.schema_version` 仍保持 `1` 以兼容历史备份。
+注：`health.schema_version` 为数据库结构版本（当前 `3`）；JSON 备份文件的 `backup.schema_version` 仍保持 `1` 以兼容历史备份（恢复旧备份时自动补齐 `client_key=""`、`external_ref=""`、`suspect_of_id=null`）。
 
 ### `GET /api/v1/auth/status` (public)
 ```json
@@ -50,14 +51,16 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
   "accent": "emerald",
   "brand_mode": "both",
   "brand_title": "sky账本",
+  "brand_icon": "bento",
   "nav_mode": "top",
+  "rail_collapsed": false,
   "hide_amounts": false,
   "bento_widgets": ["monthly_flow", "budget", "spending", "recent", "net_worth", "accounts"],
   "inventory_card_style": "ambient",
   "inventory_bg_opacity": 20
 }
 ```
-枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`nav_mode` ∈ `top|rail`；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`。
+枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`brand_icon` 为预设图标 slug（默认 `bento`，小写字母/数字/`-`，最长 32）或安全位图 Data URL（`image/png`、`image/webp`、`image/jpeg`，解码后 `<= 24 KB`，拒绝 SVG）；`nav_mode` ∈ `top|rail`；`rail_collapsed` 为布尔值（默认 `false`）；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`。
 
 ## 2. Widgets Bundle (5 端首页 + 双端桌面小组件唯一快照)
 ### `GET /api/v1/widgets/bundle?month=YYYY-MM`
@@ -132,10 +135,13 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 ## 5. Ledger (Transactions, Templates, Recurring, CSV)
 - `Transaction.type` ∈ `expense | income | transfer`
 - `GET /api/v1/transactions?month=&start=&end=&type=&account_id=&category_id=&tag=&q=&page=1&page_size=30` -> `{ "items": Transaction[], "total": int64, "income_cents": int64, "expense_cents": int64, "page": int, "page_size": int }`
-- `Transaction`: `{ id, type, amount_cents, account_id, account_name, to_account_id, to_account_name, category_id, category_name, category_icon, tags: string[], occurred_on, remark, created_at, updated_at }`
-- `POST /api/v1/transactions` -> `{ type, amount_cents, account_id, to_account_id?, category_id?, tags?, occurred_on, remark? }`（支持 `Idempotency-Key`）-> `201 Transaction`
-- `PUT /api/v1/transactions/:id` -> 事务内回滚原账目影响并重算新账目影响 -> `200 Transaction`
-- `DELETE /api/v1/transactions/:id` -> 事务内回滚账户余额并写 `account_logs` -> `200 { "ok": true }`
+- `Transaction`: `{ id, type, amount_cents, account_id, account_name, to_account_id, to_account_name, category_id, category_name, category_icon, tags: string[], occurred_on, remark, client_key, external_ref, suspect_of_id: int64|null, created_at, updated_at }`
+- `POST /api/v1/transactions` -> `{ type, amount_cents, account_id, to_account_id?, category_id?, tags?, occurred_on, remark?, client_key?, external_ref?, force_duplicate? }`（支持 `Idempotency-Key`、`client_key`、`external_ref` 硬去重，以及 ±1 天同额/同账户/备注相似软查重标记 `suspect_of_id`）-> `201 Transaction`
+- `PUT /api/v1/transactions/:id` -> 支持 `base_updated_at`（请求体或查询参数）/ `If-Unmodified-Since` 乐观锁（过期返回 `409 Conflict`；同秒连续修改自动递增 `updated_at` 1 秒以保证 RFC3339 兼容且不丢冲突检测）；事务内回滚原账目影响并重算新账目影响，保留原有 `client_key` / `suspect_of_id`，`external_ref` 为空时保留原值、非空时更新 -> `200 Transaction`
+- `DELETE /api/v1/transactions/:id` -> 支持 `If-Unmodified-Since` / `?base_updated_at=` 乐观锁（过期返回 `409 Conflict`）；事务内回滚账户余额、写 `account_logs` 并清理关联 `requests` 幂等记录 -> `200 { "ok": true }`
+- `GET /api/v1/transactions/duplicates` -> `{ "items": [{ "transaction": Transaction, "original": Transaction, "reason": string }] }`
+- `POST /api/v1/transactions/:id/resolve-duplicate` -> `{ "action": "merge"|"keep" }` -> `200 { "ok": true, "transaction": Transaction }`（`merge` 按升序锁住原记录与重复记录避免 PG 死锁，拼接不同非空备注（`原 / 新`，最多 200 字符）、合并标签并在原记录为空时回填 `external_ref`，再删除重复记录回滚余额；`keep` 仅清除 `suspect_of_id`）
+- `POST /api/v1/transactions/sync` -> `{ "operations": [{ "op_id": string, "action": "create"|"update"|"delete", "transaction_id"?: int64, "client_key"?: string, "base_updated_at"?: string, "force"?: bool, "payload"?: Input }] }`（单次最多 100 条、拒绝重复 `op_id`，逐条 `SAVEPOINT` 隔离；`force: true` 仅绕过 `update`/`delete` 乐观锁，`create` 去重覆写使用 `payload.force_duplicate`；`update` 目标已删返回 `status: "conflict"` 且不含 `server_transaction`；`delete` 目标已删幂等返回 `status: "applied"`）-> `200 { "results": [{ "op_id": string, "status": "applied"|"duplicate_ignored"|"conflict"|"error", "message"?: string, "transaction"?: Transaction, "server_transaction"?: Transaction }] }`
 - `POST /api/v1/transactions/batch-delete` -> `{ "ids": int64[] }` -> `200 { "deleted": int }`
 - `POST /api/v1/transactions/import/csv` -> `{ "csv_content": string, "default_account_id": int64, "auto_match_account"?: bool, "skip_manual_duplicates"?: bool, "dry_run"?: bool, "force_row_keys"?: string[], "category_overrides"?: { [row_key: string]: int64 } }` -> `200 { "dry_run"?: bool, "ready_count"?: int, "imported": int, "skipped": int, "duplicated"?: int, "matched_accounts"?: int, "source"?: "sky"|"wechat"|"alipay", "account_breakdown"?: [{ "account_id": int64, "account_name": string, "count": int, "amount_cents": int64 }], "preview_rows"?: [{ "row_key": string, "occurred_on": string, "type": string, "amount_cents": int64, "remark": string, "pay_method": string, "account_name": string, "category_id"?: int64, "category_name": string }], "conflicts"?: [{ "row_key": string, "occurred_on": string, "type": string, "amount_cents": int64, "remark": string, "pay_method": string, "account_name": string, "existing_id": int64, "existing_remark": string, "existing_account_name": string, "score": int, "reason": string }], "errors": string[] }`（自动识别标准 `sky-ledger.csv`、微信支付账单明细及支付宝交易明细；`dry_run` 只读预检返回分流统计、可选分类状态与撞车清单，`force_row_keys` 放行用户确认保留的疑似撞车项；哈希分桶一对一槽位守恒并锁定 `bill:reconciled:<id>` 防跨账单重复抵消，分类覆盖只在去重判定后应用）
 - `GET /api/v1/transactions/export/csv?start=&end=` -> `text/csv` attachment
@@ -226,5 +232,5 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 - `PATCH /api/v1/webhooks/tokens/:id` -> `{ "name"?, "default_account_id"?, "enabled"? }` -> `200 WebhookToken`
 - `DELETE /api/v1/webhooks/tokens/:id` -> `200 { "ok": true }`
 - `POST /api/v1/webhooks/quick-record` (public, Token 鉴权：`Authorization: Bearer <token>` 或 `X-Webhook-Token: <token>`；不接受 URL 查询参数 Token；失败限流同登录接口 `429`)
-  - Request：自然语言 `{ "text": "午饭麻辣烫28元", "account_id"?, "occurred_on"?, "tags"? }` 或结构化直写 `{ "type"?: "expense"|"income"|"transfer", "amount_cents"?: int64, "amount"?: "28.50", "account_id"?, "account_name"?, "to_account_id"?, "category_id"?, "category_name"?, "occurred_on"?, "remark"?, "tags"? }`（支持 `Idempotency-Key` 幂等）。
+  - Request：自然语言 `{ "text": "午饭麻辣烫28元", "account_id"?, "occurred_on"?, "tags"?, "client_key"?, "external_ref"? }` 或结构化直写 `{ "type"?: "expense"|"income"|"transfer", "amount_cents"?: int64, "amount"?: "28.50", "account_id"?, "account_name"?, "to_account_id"?, "category_id"?, "category_name"?, "occurred_on"?, "remark"?, "tags"?, "client_key"?, "external_ref"? }`（支持 `Idempotency-Key`、`client_key`、`external_ref` 幂等去重）。
   - Response `201`: `{ "ok": true, "source": "direct"|"ai"|"local", "transaction": Transaction }`

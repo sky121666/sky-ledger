@@ -272,4 +272,99 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await page.getByRole("button", { name: "保存" }).click()
     await expect(page.getByText("恢复后记账")).toBeVisible()
   })
+
+  test("7. 后端断联冷启动缓存、离线暂存待同步与恢复自动同步", async () => {
+    await page.goto(`${baseUrl}/#/`)
+    await expect(page.getByText("招行储蓄卡").first()).toBeVisible()
+    await page.goto(`${baseUrl}/#/ledger`)
+    await expect(page.getByText("恢复后记账")).toBeVisible()
+
+    // 模拟桌面/移动原生壳：本地资源可加载，但后端 API 不可达
+    const blockApi = (route: import("@playwright/test").Route) => route.abort("failed")
+    await page.route("**/api/v1/**", blockApi)
+    await page.reload()
+    await expect(page.getByText("恢复后记账")).toBeVisible()
+
+    await page.keyboard.press("n")
+    await expect(page.getByRole("heading", { name: "记一笔" })).toBeVisible()
+    await page.getByLabel("金额（元）").fill("33")
+    await page.getByLabel("备注").fill("离线咖啡")
+    await page.getByRole("button", { name: "保存" }).click()
+
+    await expect(page.getByText("离线咖啡")).toBeVisible()
+    await expect(page.getByText("待同步")).toBeVisible()
+    await expect(page.getByRole("button", { name: /同步状态/ })).toBeVisible()
+
+    await page.unroute("**/api/v1/**", blockApi)
+    await page.evaluate(() => window.dispatchEvent(new Event("online")))
+    await expect(page.getByText("待同步")).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByText("离线咖啡")).toBeVisible()
+  })
+
+  test("8. 跨端疑似重复检测与合并去重", async () => {
+    const today = new Date()
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+    const accRes = await page.request.get(`${baseUrl}/api/v1/accounts`)
+    const accData = (await accRes.json()) as { items: Array<{ id: number; balance_cents: number }> }
+    const accId = accData.items[0].id
+    const beforeBalance = accData.items[0].balance_cents
+
+    const r1 = await page.request.post(`${baseUrl}/api/v1/transactions`, {
+      data: { type: "expense", amount_cents: 4200, account_id: accId, tags: [], occurred_on: iso, remark: "跨端重复晚餐", client_key: "e2e-dup-1" },
+    })
+    expect(r1.status()).toBe(201)
+    const r2 = await page.request.post(`${baseUrl}/api/v1/transactions`, {
+      data: { type: "expense", amount_cents: 4200, account_id: accId, tags: ["手机补记"], occurred_on: iso, remark: "跨端重复晚餐", client_key: "e2e-dup-2" },
+    })
+    expect(r2.status()).toBe(201)
+    const dupTx = (await r2.json()) as { suspect_of_id: number | null }
+    expect(dupTx.suspect_of_id).toBeTruthy()
+
+    await page.goto(`${baseUrl}/#/ledger`)
+    await page.reload()
+    await expect(page.getByText(/发现 \d+ 笔疑似重复记账/)).toBeVisible()
+    await page.getByRole("button", { name: "合并去重" }).first().click()
+    await expect(page.getByText(/发现 \d+ 笔疑似重复记账/)).toHaveCount(0)
+
+    const afterRes = await page.request.get(`${baseUrl}/api/v1/accounts`)
+    const afterData = (await afterRes.json()) as { items: Array<{ id: number; balance_cents: number }> }
+    const afterAcc = afterData.items.find((a) => a.id === accId)!
+    expect(afterAcc.balance_cents).toBe(beforeBalance - 4200)
+  })
+
+  test("9. 品牌图标替换与可折叠侧栏导航", async () => {
+    const shotDir = "/Users/sky/.t3/userdata/providers/antigravity/ac0a3dfd6dddb20962cecff6ee5fe65e19d3923be20e52c5ab52ff877f7e4c32/antigravity-acp/brain/0dab7842-6e82-4390-838a-edd096d871eb/scratch"
+    fs.mkdirSync(shotDir, { recursive: true })
+
+    await page.goto(`${baseUrl}/#/settings`)
+    await page.getByRole("button", { name: "外观与显示" }).click()
+    await page.getByRole("button", { name: "选择品牌图标" }).click()
+    await page.getByRole("button", { name: "钱包" }).click()
+    await expect(page.getByRole("button", { name: "选择品牌图标" })).toContainText("钱包")
+    await page.getByRole("button", { name: "选择品牌图标" }).click()
+    await page.waitForTimeout(200)
+    await page.screenshot({ path: path.join(shotDir, "brand-settings.png") })
+    await page.keyboard.press("Escape")
+
+    await page.getByRole("button", { name: "侧栏", exact: true }).click()
+    const rail = page.locator("aside.sky-rail")
+    await expect(rail).toBeVisible()
+    await expect(rail.getByRole("link", { name: "负债借贷" })).toBeVisible()
+    await expect(rail.getByRole("link", { name: "设置外观" })).toHaveAttribute("aria-current", "page")
+    await page.waitForTimeout(260)
+    await page.screenshot({ path: path.join(shotDir, "rail-expanded.png") })
+
+    await rail.getByRole("button", { name: "收起侧栏" }).click()
+    await expect(page.locator(".rail-collapsed")).toBeVisible()
+    await page.waitForTimeout(260)
+    const box = await rail.boundingBox()
+    expect(box?.width).toBeLessThanOrEqual(74)
+    await page.screenshot({ path: path.join(shotDir, "rail-collapsed.png") })
+
+    await rail.getByRole("button", { name: "展开侧栏" }).click()
+    await page.reload()
+    await expect(page.locator("aside.sky-rail")).toBeVisible()
+    await expect(page.getByRole("button", { name: "选择品牌图标" })).toContainText("钱包")
+  })
 })

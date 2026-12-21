@@ -16,12 +16,16 @@ function preferences(value: Preferences): Preferences | undefined {
     color_mode,
     brand_mode,
     brand_title,
+    brand_icon,
     nav_mode,
+    rail_collapsed,
     hide_amounts,
     bento_widgets,
     inventory_card_style,
     inventory_bg_opacity,
   } = value
+  const safeIcon = typeof brand_icon === "string" && brand_icon.trim() ? brand_icon : "bento"
+  const safeCollapsed = Boolean(rail_collapsed)
   const invStyle = inventory_card_style ?? "ambient"
   const invOpacity = inventory_bg_opacity ?? 20
   if (
@@ -42,7 +46,9 @@ function preferences(value: Preferences): Preferences | undefined {
     color_mode,
     brand_mode,
     brand_title,
+    brand_icon: safeIcon,
     nav_mode,
+    rail_collapsed: safeCollapsed,
     hide_amounts,
     bento_widgets,
     inventory_card_style: invStyle,
@@ -120,9 +126,14 @@ export function clearBootSession(): void {
   writeBootAuth({ initialized: true, authenticated: false, user: null })
 }
 
-let switchRaf = 0
+export function readBrandIcon(): string {
+  return readBootPrefs()?.brand_icon || "bento"
+}
 
-export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boolean; title?: string }): void {
+let switchRaf = 0
+let defaultFaviconHref = ""
+
+export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boolean; title?: string; icon?: string }): void {
   if (typeof document === "undefined") return
   const root = document.documentElement
   const nextTheme = opts.theme ?? root.dataset.theme ?? "stone"
@@ -150,6 +161,22 @@ export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boo
     root.style.colorScheme = scheme
   }
   if (opts.title) document.title = opts.title
+  if (opts.icon !== undefined) {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+    if (link) {
+      if (!defaultFaviconHref) defaultFaviconHref = link.href
+      if (opts.icon.startsWith("data:image/")) {
+        const mime = opts.icon.slice(5, opts.icon.indexOf(";"))
+        if (link.href !== opts.icon) {
+          link.type = mime
+          link.href = opts.icon
+        }
+      } else if (defaultFaviconHref && link.href !== defaultFaviconHref) {
+        link.type = "image/svg+xml"
+        link.href = defaultFaviconHref
+      }
+    }
+  }
 }
 
 export function prefetchPrimaryRoutes(queryClient: QueryClient, ym: string): () => void {

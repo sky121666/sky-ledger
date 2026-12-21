@@ -9,7 +9,7 @@ export * from "@/lib/utils"
 export { defaultPreferences as defaults, txTypeLabels as types, optionsFrom as options, todayISO as today, monthISO as month } from "@/lib/utils"
 
 export function notify(message: string) {
-  if (/失败|错误|无效|拒绝|无法|超出|不可/.test(message)) {
+  if (/失败|错误|无效|拒绝|无法|超出|不可|冲突|已被.*修改|不存在/.test(message)) {
     toast.error(message)
   } else {
     toast.success(message)

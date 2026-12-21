@@ -8,7 +8,7 @@ import {
   writeBootPrefs,
   writeLastUsername,
 } from "@/lib/bootCache"
-import { api, connect, native, server } from "@/platform/bridge"
+import { api, connect, native, server, setActiveSyncUser, setAuthToken } from "@/platform/bridge"
 import type { AuthSession, AuthStatus, Preferences } from "@/types/api"
 
 export { readLastUsername, writeLastUsername }
@@ -75,8 +75,9 @@ export async function submitAuth(
   const path = initialized ? "auth/login" : "auth/init"
   const result = (await api(path, "POST", payload)) as AuthSession
   if (native && result?.token) {
-    sessionStorage.setItem("token", result.token)
+    setAuthToken(result.token)
   }
+  if (result?.user?.id) setActiveSyncUser(result.user.id)
   writeLastUsername(result?.user?.username || payload.username)
   if (!initialized) writeSetupStep("starter")
   onVerified?.()

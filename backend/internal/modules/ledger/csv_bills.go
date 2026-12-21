@@ -281,7 +281,7 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 			addRouteStat(routeStats, accountID, accNames[accountID], amtCents)
 			continue
 		}
-		in := Input{Type: txType, AmountCents: amtCents, AccountID: accountID, CategoryID: catID, Tags: Tags{sourceTag}, OccurredOn: dateStr, Remark: remark}
+		in := Input{Type: txType, AmountCents: amtCents, AccountID: accountID, CategoryID: catID, Tags: Tags{sourceTag}, OccurredOn: dateStr, Remark: remark, ForceDuplicate: !skipManualDup || forced[rowKey]}
 		if _, err = c.Q.Exec("savepoint bill_line"); err != nil {
 			return nil, err
 		}

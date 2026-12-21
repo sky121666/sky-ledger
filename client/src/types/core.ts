@@ -20,7 +20,9 @@ export interface Preferences {
   accent: AccentName
   brand_mode: BrandMode
   brand_title: string
+  brand_icon: string
   nav_mode: NavMode
+  rail_collapsed: boolean
   hide_amounts: boolean
   bento_widgets: WidgetId[]
   inventory_card_style: InventoryCardStyle
@@ -129,8 +131,74 @@ export interface Transaction {
   tags: string[]
   occurred_on: string
   remark: string
+  client_key?: string
+  external_ref?: string
+  suspect_of_id?: number | null
+  _pending?: boolean
   created_at: string
   updated_at: string
+}
+
+export interface DuplicateSuspectItem {
+  transaction: Transaction
+  original: Transaction
+  reason: string
+}
+
+export interface OutboxPayload {
+  type: TxType
+  amount_cents: number
+  account_id: number
+  to_account_id?: number | null
+  category_id?: number | null
+  tags?: string[]
+  occurred_on: string
+  remark?: string
+  client_key?: string
+  external_ref?: string
+  base_updated_at?: string
+  force_duplicate?: boolean
+}
+
+export interface OutboxItem {
+  op_id: string
+  rev?: number
+  action: "create" | "update" | "delete"
+  temp_id?: number
+  transaction_id?: number
+  client_key?: string
+  base_updated_at?: string
+  force?: boolean
+  payload?: OutboxPayload
+  meta?: {
+    account_name?: string
+    to_account_name?: string
+    category_name?: string
+    category_icon?: string
+    prev_tx?: Transaction
+  }
+  status: "pending" | "conflict" | "error"
+  message?: string
+  server_transaction?: Transaction
+  created_at: string
+}
+
+export interface SyncOp {
+  op_id: string
+  action: "create" | "update" | "delete"
+  transaction_id?: number
+  client_key?: string
+  base_updated_at?: string
+  force?: boolean
+  payload?: OutboxPayload
+}
+
+export interface SyncOpResult {
+  op_id: string
+  status: "applied" | "duplicate_ignored" | "conflict" | "error"
+  message?: string
+  transaction?: Transaction
+  server_transaction?: Transaction
 }
 
 export interface TransactionsResponse {

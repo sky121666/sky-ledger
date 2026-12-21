@@ -13,9 +13,12 @@ import (
 
 func Register(a httpx.API) {
 	a.Route("GET", "/transactions", list)
+	a.Route("GET", "/transactions/duplicates", listDuplicates)
+	a.Route("POST", "/transactions/sync", syncTransactions)
+	a.Route("POST", "/transactions/:id/resolve-duplicate", resolveDuplicate)
 	a.Writes("/transactions", save)
 	a.Route("DELETE", "/transactions/:id", func(c *httpx.C) (any, error) {
-		if e := erase(c, []int64{c.ID}); e != nil {
+		if e := eraseWithBase(c, c.ID, expectedUpdatedAt(c, "")); e != nil {
 			return nil, e
 		}
 		return httpx.OK()

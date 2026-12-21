@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
 import { batchDeleteTransactions, filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
 import { CsvModal } from "./CsvModal"
+import { DuplicateSuspectBanner } from "./DuplicateSuspectBanner"
 import { LedgerFilterBar } from "./LedgerFilterBar"
 import { LedgerRow } from "./LedgerRow"
 import { groupTransactionsByDate, LedgerSummaryStrip } from "./LedgerSummaryStrip"
@@ -23,7 +24,7 @@ const TOOL_ITEMS = [
 ] as const
 
 export function Ledger() {
-  const { quick } = useApp()
+  const { user, quick } = useApp()
   const confirm = useConfirm()
   const [searchParams, setSearchParams] = useSearchParams()
   const paramsKey = searchParams.toString()
@@ -65,7 +66,7 @@ export function Ledger() {
   const handleBatchDelete = async () => {
     if (!selectedIds.length) return
     const ok = await confirm({ title: `删除选中的 ${selectedIds.length} 笔交易？`, description: "删除后对应账户余额将自动回滚。", confirmLabel: "删除", destructive: true })
-    if (ok) await batchDeleteTransactions(selectedIds, () => setSelectedIds([]))
+    if (ok) await batchDeleteTransactions(selectedIds, () => setSelectedIds([]), user)
   }
 
   return (
@@ -90,7 +91,7 @@ export function Ledger() {
       </PageTopBar>
 
       <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchDelete={() => void handleBatchDelete()} />
-
+      <DuplicateSuspectBanner />
       <BentoCard>
         <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters} />
         {showSkeleton ? (

@@ -92,7 +92,7 @@ func TestInit(t *testing.T) {
 	eq(t, f.get("/auth/profile")["username"], "Sky")
 	eq(t, len(rows(f.get("/categories"))), 11)
 	eq(t, rows(f.get("/categories"))[0].(object)["icon"], "utensils")
-	eq(t, f.get("/auth/preferences"), Decode(`{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","nav_mode":"top","hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20}`))
+	eq(t, f.get("/auth/preferences"), Decode(`{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20}`))
 	f.request("POST", "/auth/init", object{}, 409, "")
 	f.cookie = nil
 	f.request("GET", "/accounts", nil, 401, "")

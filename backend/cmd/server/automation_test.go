@@ -65,9 +65,9 @@ func TestInboundWebhookQuickRecord(t *testing.T) {
 	eq(t, resDirect["transaction"].(object)["amount_cents"], 1234)
 	eq(t, resDirect["transaction"].(object)["category_name"], "餐饮")
 
-	// Usage count tracks all 3 authenticated webhook calls (including the idempotent replay)
+	// Usage count excludes idempotent duplicate replays.
 	toks := rows(f.get("/webhooks/tokens"))
-	eq(t, toks[0].(object)["use_count"], 3)
+	eq(t, toks[0].(object)["use_count"], 2)
 
 	// Disable token -> 401
 	tokID := JSON(toks[0].(object)["id"])

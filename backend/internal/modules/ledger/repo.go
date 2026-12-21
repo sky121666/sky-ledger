@@ -86,16 +86,29 @@ func list(c *httpx.C) (any, error) {
 	return r, e
 }
 
-func persist(c *httpx.C, id int64, b Input) (Transaction, error) {
+func nextUpdatedAt(prev, nowStamp string) string {
+	pt, e1 := time.Parse(time.RFC3339, prev)
+	nt, e2 := time.Parse(time.RFC3339, nowStamp)
+	if e1 == nil && e2 == nil && !nt.After(pt) {
+		return pt.Add(time.Second).UTC().Format(time.RFC3339)
+	}
+	return nowStamp
+}
+
+func persist(c *httpx.C, id int64, b Input, suspectOfID *int64, oldUpdatedAt string) (Transaction, error) {
 	tags, e := json.Marshal(b.Tags)
 	if e != nil {
 		return Transaction{}, e
 	}
-	args := []any{b.Type, b.AmountCents, b.AccountID, b.ToAccountID, b.CategoryID, string(tags), b.OccurredOn, b.Remark, c.Stamp()}
+	stamp := c.Stamp()
+	if id != 0 {
+		stamp = nextUpdatedAt(oldUpdatedAt, stamp)
+	}
+	args := []any{b.Type, b.AmountCents, b.AccountID, b.ToAccountID, b.CategoryID, string(tags), b.OccurredOn, b.Remark, b.ClientKey, b.ExternalRef, suspectOfID, stamp}
 	if id == 0 {
-		id, e = db.Insert(c.Q, "insert into transactions(type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,updated_at,created_at) values(?,?,?,?,?,?,?,?,?,?)", append(args, c.Stamp())...)
+		id, e = db.Insert(c.Q, "insert into transactions(type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,client_key,external_ref,suspect_of_id,updated_at,created_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?)", append(args, stamp)...)
 	} else {
-		_, e = c.Q.Exec("update transactions set type=?,amount_cents=?,account_id=?,to_account_id=?,category_id=?,tags=?,occurred_on=?,remark=?,updated_at=? where id=?", append(args, id)...)
+		_, e = c.Q.Exec("update transactions set type=?,amount_cents=?,account_id=?,to_account_id=?,category_id=?,tags=?,occurred_on=?,remark=?,client_key=?,external_ref=?,suspect_of_id=?,updated_at=? where id=?", append(args, id)...)
 	}
 	if e != nil {
 		return Transaction{}, e

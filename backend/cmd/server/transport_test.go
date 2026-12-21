@@ -515,6 +515,22 @@ func TestPreferencesInventoryStyleAndWidgetsTransfer(t *testing.T) {
 	bad["inventory_bg_opacity"] = 99
 	f.request("PUT", "/auth/preferences", bad, 400, "")
 
+	good := f.get("/auth/preferences")
+	good["brand_icon"] = "wallet"
+	good["rail_collapsed"] = true
+	saved := f.request("PUT", "/auth/preferences", good, 200, "")
+	eq(t, saved["brand_icon"], "wallet")
+	eq(t, saved["rail_collapsed"], true)
+
+	pngURL := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	good["brand_icon"] = pngURL
+	eq(t, f.request("PUT", "/auth/preferences", good, 200, "")["brand_icon"], pngURL)
+
+	good["brand_icon"] = "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="
+	f.request("PUT", "/auth/preferences", good, 400, "")
+	good["brand_icon"] = "INVALID_UPPER"
+	f.request("PUT", "/auth/preferences", good, 400, "")
+
 	a1 := f.create("/accounts", object{"name": "储蓄卡", "type": "bank", "initial_balance_cents": 50000})
 	a2 := f.create("/accounts", object{"name": "现金", "type": "cash", "initial_balance_cents": 0})
 	f.create("/transactions", object{"type": "transfer", "amount_cents": 1000, "account_id": a1["id"], "to_account_id": a2["id"], "occurred_on": "2026-12-20"})
