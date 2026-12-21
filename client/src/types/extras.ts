@@ -141,6 +141,8 @@ export const quickEntryDraftSchema = z.object({
   suggested_category_id: z.number().nullable(),
   suggested_category_name: z.string().optional(),
   suggested_account_id: z.number().nullable(),
+  suggested_account_name: z.string().optional(),
+  suggested_tags: z.array(z.string()).optional(),
   confidence: z.number().optional(),
 })
 
@@ -247,4 +249,14 @@ export interface WebhookToken {
 export interface WebhookTokenCreated {
   token: string
   item: WebhookToken
+}
+
+export interface DuplicateIgnoreRule {
+  id: number
+  type: "expense" | "income" | "transfer"
+  account_id: number
+  account_name: string
+  amount_cents: number
+  remark: string
+  created_at: string
 }

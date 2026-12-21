@@ -1,5 +1,5 @@
 import { Bell, BellRing, Mail, MessageSquare, Send, Smartphone, Webhook } from "lucide-react"
-import { useApiList } from "@/core"
+import { useApiList, useApiQuery } from "@/core"
 import { api } from "@/platform/bridge"
 import type {
   NotificationChannel,
@@ -7,6 +7,7 @@ import type {
   NotificationDispatchResult,
   NotificationEvent,
   NotificationLog,
+  ListResponse,
 } from "@/types/api"
 
 export const CHANNEL_META: Record<
@@ -114,8 +115,9 @@ export function useNotificationChannels() {
   return useApiList<NotificationChannel>(NOTIFY_CHANNELS_PATH)
 }
 
-export function useNotificationLogs() {
-  return useApiList<NotificationLog>(NOTIFY_LOGS_PATH)
+export function useNotificationLogs(status: "" | NotificationLog["status"] = "", limit = 100) {
+  const path = `${NOTIFY_LOGS_PATH}?limit=${limit}${status ? "&status=" + status : ""}`
+  return useApiQuery<ListResponse<NotificationLog>>(path)
 }
 
 export function testNotificationChannel(id: number) {

@@ -17,6 +17,8 @@ e2e/test-results/
 e2e/playwright-report/
 client/dist/
 client/coverage/
+client/ios/
+client/android/
 client/src-tauri/target/
 client/src-tauri/gen/
 backend/server

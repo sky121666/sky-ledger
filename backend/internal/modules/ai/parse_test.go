@@ -62,3 +62,39 @@ func TestCleanJSONResponse(t *testing.T) {
 		})
 	}
 }
+
+func TestParseYuanToCents(t *testing.T) {
+	for raw, want := range map[string]int64{
+		`"¥32.50"`:             3250,
+		`"¥ 32.50"`:            3250,
+		"0.29":                 29,
+		`" ￥1,000.1 "`:         100010,
+		`"1,000.10"`:           100010,
+		`"1,2,3"`:              0,
+		`"12,34.56"`:           0,
+		`"1 2.30"`:             0,
+		"92233720368547758.07": 9223372036854775807,
+		"92233720368547758.08": 0,
+		"1e2":                  0,
+		"-5":                   0,
+		"0":                    0,
+		"1.123":                0,
+	} {
+		got, ok := parseYuanToCents([]byte(raw))
+		if got != want || ok != (want > 0) {
+			t.Errorf("%s: %d %v", raw, got, ok)
+		}
+	}
+}
+
+func TestParseReceiptWhitelist(t *testing.T) {
+	cats := []catOption{{ID: 1, Type: "income", Name: "工资"}}
+	accs := []accOption{{ID: 2, Name: "现金"}, {ID: 3, Name: "微信"}}
+	d := Draft{Type: "income", SuggestedCategoryID: &cats[0].ID, SuggestedCategoryName: "工资"}
+	for _, typ := range []string{"expense", "transfer"} {
+		raw := `{"type":"` + typ + `","amount_yuan":0.29,"occurred_on":"2026-02-30","category_id":1,"account_id":2,"account_name":"微信","tags":["1234567890123456789012345","1","2","3","4","5","6"]}`
+		if !applyAIDraft(raw, &d, cats, accs, "2026-12-21", true) || d.AmountCents != 29 || d.OccurredOn != "2026-12-21" || d.SuggestedCategoryID != nil || d.SuggestedAccountName != "现金" || len(d.SuggestedTags) != 3 || d.SuggestedTags[0] != "1" || d.SuggestedTags[1] != "2" || d.SuggestedTags[2] != "3" {
+			t.Fatal(d)
+		}
+	}
+}

@@ -15,7 +15,7 @@ docker compose up -d --build
 - **健康检查**：内置 `HEALTHCHECK` 通过 `wget -Y off` 显式绕过容器代理环境变量探测 `127.0.0.1:${LEDGER_PORT}/api/v1/health`，防止代理配置导致误报不健康。
 - **跨设备连接**：Web 直接打开 `http://<服务器内网IP>:8088`；桌面端或手机端填写同一地址即可连接。
 
-首次启动会自动通过事务级咨询锁执行版本化 PostgreSQL schema 迁移（`schema_migrations`），当前数据库 `schema_version` 为 `5`。Compose 使用 PostgreSQL 18 镜像。
+启动时会在事务级咨询锁内执行待应用的 PostgreSQL 迁移（`schema_migrations`）。从 v5 升级到 v6 时会新增 `duplicate_ignore_rules` 表。先备份数据库，升级后确认 `/api/v1/health` 返回 `schema_version: 6`。JSON 备份格式版本仍为 `1`。Compose 使用 PostgreSQL 18 镜像。
 
 ## 2. SQLite 单机模式
 

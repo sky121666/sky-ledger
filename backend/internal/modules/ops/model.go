@@ -24,7 +24,17 @@ type backupImage struct {
 }
 
 type dataSet map[string][]httpx.Patch
+type BackupDuplicateIgnoreRule struct {
+	ID          int64  `json:"id"`
+	Type        string `json:"type"`
+	AccountID   int64  `json:"account_id"`
+	AmountCents int64  `json:"amount_cents"`
+	Remark      string `json:"remark"`
+	CreatedAt   string `json:"created_at"`
+}
+
 type backup struct {
+	DuplicateIgnoreRules []BackupDuplicateIgnoreRule   `json:"duplicate_ignore_rules,omitempty"`
 	Format               string                        `json:"format"`
 	SchemaVersion        int64                         `json:"schema_version"`
 	ExportedAt           string                        `json:"exported_at"`

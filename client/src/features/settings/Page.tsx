@@ -7,6 +7,7 @@ import { AccountSecurityCard } from "./AccountSecurityCard"
 import { AiProviderCard } from "./AiProviderCard"
 import { AppearanceBentoCard } from "./AppearanceBentoCard"
 import { CatalogIconManager } from "./CatalogIconManager"
+import { DuplicateIgnoreRulesCard } from "./DuplicateIgnoreRulesCard"
 import { DataBackupCard } from "./DataBackupCard"
 import { NotificationCenterCard } from "./NotificationCenterCard"
 import { WebhookTokenCard } from "./WebhookTokenCard"
@@ -123,7 +124,12 @@ export function Settings() {
           {tab === "ai" && <AiProviderCard />}
           {tab === "notifications" && <NotificationCenterCard />}
           {tab === "webhooks" && <WebhookTokenCard />}
-          {tab === "data" && <DataBackupCard />}
+          {tab === "data" && (
+            <>
+              <DataBackupCard />
+              <DuplicateIgnoreRulesCard />
+            </>
+          )}
           {tab === "account" && <AccountSecurityCard />}
         </div>
       </div>

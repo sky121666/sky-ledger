@@ -125,7 +125,7 @@ func TestWALPools(t *testing.T) {
 	if d.RW.Stats().MaxOpenConnections != 1 || d.RO.Stats().MaxOpenConnections != 4 {
 		t.Fatal("pool limits")
 	}
-	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": "5"} {
+	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": "6"} {
 		var got string
 		if e = d.RO.QueryRow("pragma " + k).Scan(&got); e != nil || got != want {
 			t.Fatalf("%s: %s %v", k, got, e)
@@ -254,6 +254,15 @@ PRAGMA user_version=2;`); err != nil {
 		if err != nil || ver != CurrentSchemaVersion {
 			d.Close()
 			t.Fatalf("open #%d schema_version=%d err=%v", i+1, ver, err)
+		}
+		if i == 0 {
+			if _, err = d.RW.Exec("insert into duplicate_ignore_rules(type,amount_cents,remark,created_at) values('expense',100,'coffee','2026-12-01T00:00:00Z')"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var amount int64
+		if err = d.RO.QueryRow("select amount_cents from duplicate_ignore_rules where remark='coffee'").Scan(&amount); err != nil || amount != 100 {
+			t.Fatalf("rule amount=%d err=%v", amount, err)
 		}
 		var ck, source, ext string
 		var suspect, refundOf sql.NullInt64

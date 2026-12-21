@@ -90,6 +90,7 @@ func Local(c *httpx.C, s string) (Draft, error) {
 	for _, r := range acc {
 		if strings.Contains(s, r.Name) {
 			draft.SuggestedAccountID = &r.ID
+			draft.SuggestedAccountName = r.Name
 			break
 		}
 	}

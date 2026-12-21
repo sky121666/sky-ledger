@@ -3,11 +3,13 @@ package ops
 import (
 	"encoding/json"
 	"strings"
+	"time"
 
 	"sky-ledger/internal/modules/inventory"
 	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
+	"sky-ledger/internal/platform/httpx"
 )
 
 type pendingTxLink struct {
@@ -33,6 +35,9 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 	}
 	keys, e := db.Select[secret](q, "select id,base_url,api_key from providers")
 	if e != nil {
+		return nil, e
+	}
+	if _, e = q.Exec("delete from duplicate_ignore_rules"); e != nil {
 		return nil, e
 	}
 	if _, e = q.Exec("delete from inventory_images"); e != nil {
@@ -104,6 +109,43 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 			}
 		}
 		counts[t] = len(rows)
+	}
+	if b.DuplicateIgnoreRules != nil {
+		for _, r := range b.DuplicateIgnoreRules {
+			r.Remark = strings.ToLower(strings.TrimSpace(r.Remark))
+			if r.ID <= 0 || !httpx.In(r.Type, "expense income transfer") || r.AmountCents <= 0 {
+				return nil, errs.Invalid()
+			}
+			if _, err := time.Parse(time.RFC3339, r.CreatedAt); err != nil {
+				return nil, errs.Invalid()
+			}
+			if r.Remark != "" {
+				if r.AccountID != 0 {
+					return nil, errs.Invalid()
+				}
+			} else {
+				if r.AccountID <= 0 {
+					return nil, errs.Invalid()
+				}
+				var exists bool
+				if err := q.QueryRow("select exists(select 1 from accounts where id=?)", r.AccountID).Scan(&exists); err != nil {
+					return nil, err
+				}
+				if !exists {
+					return nil, errs.Invalid()
+				}
+			}
+			result, err := q.Exec("insert into duplicate_ignore_rules(id,type,account_id,amount_cents,remark,created_at) values(?,?,?,?,?,?) on conflict do nothing", r.ID, r.Type, r.AccountID, r.AmountCents, r.Remark, r.CreatedAt)
+			if err != nil {
+				return nil, err
+			}
+			if n, err := result.RowsAffected(); err != nil {
+				return nil, err
+			} else if n != 1 {
+				return nil, errs.Invalid()
+			}
+		}
+		counts["duplicate_ignore_rules"] = len(b.DuplicateIgnoreRules)
 	}
 	for _, img := range b.Images {
 		data, mime, sum, err := inventory.DecodeImage(img.Data)

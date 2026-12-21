@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -123,5 +125,71 @@ func TestNotificationOutboxStopsAtMaxAttempts(t *testing.T) {
 	}
 	if attempts != maxJobAttempts || next != "9999-12-31T23:59:59Z" || status != "dead" {
 		t.Fatalf("unexpected capped job state: attempts=%d next=%s status=%s", attempts, next, status)
+	}
+}
+
+func TestRecordDeliveryCapsAt1000(t *testing.T) {
+	var d *db.DB
+	var err error
+	if dsn := os.Getenv("LEDGER_TEST_POSTGRES_DSN"); dsn != "" {
+		d, err = db.OpenWithOptions(db.Options{Driver: db.DriverPostgres, DSN: dsn})
+		if err == nil {
+			_, err = d.RW.Exec(db.TruncateAllPostgresSQL())
+		}
+	} else {
+		d, err = db.Open(":memory:")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	stamp := time.Now().UTC().Format(time.RFC3339)
+	ch1, err := db.Insert(d.RW, `insert into notification_channels(type,name,enabled,events,schedule_hour,config,created_at,updated_at) values('webhook','c1',1,'[]',-1,'{}',?,?)`, stamp, stamp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch2, err := db.Insert(d.RW, `insert into notification_channels(type,name,enabled,events,schedule_hour,config,created_at,updated_at) values('webhook','c2',1,'[]',-1,'{}',?,?)`, stamp, stamp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Seed 999 logs directly so concurrent cross-channel writes hit the 1000 boundary immediately.
+	if err = d.WithTx(context.Background(), func(tx *db.Tx) error {
+		for range 999 {
+			if _, e := tx.Exec(`insert into notification_logs(channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at) values(?, 'c1', 'webhook', 'test', 'seed', 'sent', '', 1, ?)`, ch1, stamp); e != nil {
+				return e
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	errsCh := make(chan error, 8)
+	for i := range 8 {
+		wg.Add(1)
+		ch := Channel{ID: ch1, Name: "c1", Type: "webhook"}
+		if i%2 == 1 {
+			ch = Channel{ID: ch2, Name: "c2", Type: "webhook"}
+		}
+		go func(c Channel) {
+			defer wg.Done()
+			if e := d.WithTx(context.Background(), func(tx *db.Tx) error {
+				return recordDelivery(tx, c, "test", "concurrent", "sent", "", 2, stamp)
+			}); e != nil {
+				errsCh <- e
+			}
+		}(ch)
+	}
+	wg.Wait()
+	close(errsCh)
+	for e := range errsCh {
+		t.Fatal(e)
+	}
+	var count int
+	if err = d.RO.QueryRow("select count(*) from notification_logs").Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	if count != 1000 {
+		t.Fatalf("notification_logs count=%d, want 1000", count)
 	}
 }

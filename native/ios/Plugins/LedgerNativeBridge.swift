@@ -8,8 +8,8 @@ import WidgetKit
 public final class LedgerNativeBridge: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LedgerNativeBridge"
     public let jsName = "LedgerWidget"
-    public let pluginMethods = ["syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings"]
-        .map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = ["syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings"]
+        .compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     @objc func syncWidgetBundle(_ call: CAPPluginCall) {
         guard let url = LedgerSnapshot.url else {

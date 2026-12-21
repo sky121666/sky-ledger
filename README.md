@@ -7,13 +7,13 @@
 | 模块 | 说明 |
 | :--- | :--- |
 | **Bento 工作台与小组件快照** | 统一 `GET /api/v1/widgets/bundle`，聚合当月收支、7 日趋势、储蓄率万分比、净值、预算与临期/待还提醒，并同步至桌面托盘与手机桌面小组件 |
-| **记账与账单导入** | 支持 `Idempotency-Key` 幂等防重、常用模板、15 分钟后台自动周期记账；微信/支付宝/标准 CSV `dry_run` 预检、账户自动分流、哈希分桶一对一防重与可选 AI 分类建议 |
+| **记账与账单导入** | 支持 `Idempotency-Key` 幂等防重、常用模板和周期记账。微信、支付宝及标准 CSV 支持预检、账户分流与可选 AI 分类建议。疑似重复由本地规则标记，可合并、保留或关闭同类提醒 |
 | **账户与净值核算** | 覆盖现金、银行、钱包、投资、信用、贷款、其他；流水严格按业务发生序 `occurred_on ASC, id ASC` 实时重算 `balance_after_cents`，支持差额调整 |
 | **月度与分类预算** | 月度总预算与分类预算并行追踪，`>=85%` 标记临近、`>100%` 标记超支，记账突破 `100%` 时触发实时去重预警 |
 | **负债与借贷二合一** | 分期计划与还款提醒、借出/借入往来，还款事务内联动扣减付款账户并生成关联流水 |
 | **收支统计分析** | 按月/按年查看趋势曲线、分类占比与上期环比 |
 | **家庭库存与药箱** | 7 天临期边界、批次数量步进、归零自动转待买并实时推送、`<=256KB` 魔数校验图片与 `ETag` 缓存、条码与 24h 稍后提醒 |
-| **AI 快记与模型发现** | 内置离线中文正则解析兜底；支持 OpenAI 兼容接口（含 Magpie / Ollama），在线拉取 `/models`（`文本模型` / `全部类型`），提供「允许发送账单内容」与「允许访问本机或内网地址」双开关；自动剥离 `<think>` 推理块并按账本分类白名单匹配 |
+| **AI 快记与小票识别** | 支持本地中文文本解析和 OpenAI 兼容模型发现。开启「允许发送账单内容」并选用视觉模型后，可上传或粘贴小票与支付截图，核对金额、日期、分类、账户和标签后再保存 |
 | **7 通道通知中心** | 企业微信、钉钉、飞书、SMTP 邮件、微信公众号/WxPusher/PushPlus/Server酱、Bark、自定义 Webhook；持久化可靠队列与本地自然日去重 |
 | **入站快捷记账 Webhook** | `POST /api/v1/webhooks/quick-record`，数据库仅存 SHA-256 哈希，仅接受 Header 鉴权（Bearer / `X-Webhook-Token`），支持自然语言与结构化直写 |
 | **备份与运维** | 全量脱敏 JSON 导出、单事务原子恢复（本机自动回填通知密钥）、12 个月平账演示数据填充、业务数据清空 |
@@ -73,21 +73,18 @@ pnpm dlx @tauri-apps/cli@2 build
 
 ### iOS / Android（Capacitor 9）
 
-在 `client` 目录首次初始化（已有宿主工程可跳过 `init` 与 `add`）：
+在仓库根目录执行。仓库已包含 Capacitor 配置，脚本会创建缺失的宿主工程、同步网页资源并接入原生插件。
 
 ```sh
-pnpm add @capacitor/core @capacitor/app @capacitor/ios @capacitor/android
-pnpm add -D @capacitor/cli
-pnpm exec cap init "sky账本" com.skyapp.skyledger --web-dir dist
-pnpm build
-pnpm exec cap add ios
-pnpm exec cap add android
-pnpm exec cap sync
-pnpm exec cap open ios
-pnpm exec cap open android
+pnpm --dir client install --frozen-lockfile
+pnpm --dir client build
+node scripts/prepare-mobile.mjs
+# 按目标平台选择
+pnpm --dir client exec cap open ios
+pnpm --dir client exec cap open android
 ```
 
-原生插件与桌面小组件接入见 [iOS 接入指南](native/ios/README.md) 与 [Android 接入指南](native/android/README.md)。前端更新后重新执行 `pnpm build && pnpm exec cap sync`。
+前端或原生源码更新后，重新执行构建和接入脚本。脚本会覆盖从 `native/` 复制的文件，`client/ios/` 和 `client/android/` 不入库。iOS 小组件还需在 Xcode 中配置 Widget Extension、App Groups 与签名，详见 [iOS 接入指南](native/ios/README.md) 和 [Android 接入指南](native/android/README.md)。
 
 ## 文档索引
 

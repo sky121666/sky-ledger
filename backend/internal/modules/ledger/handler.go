@@ -16,6 +16,9 @@ func Register(a httpx.API) {
 	a.Route("GET", "/transactions/duplicates", listDuplicates)
 	a.Route("POST", "/transactions/sync", syncTransactions)
 	a.Route("POST", "/transactions/:id/resolve-duplicate", resolveDuplicate)
+	const rules = "/transactions/duplicate-ignore-rules"
+	a.Route("GET", rules, listDuplicateRules)
+	a.DeleteRow(rules, "duplicate_ignore_rules")
 	a.Writes("/transactions", save)
 	a.Route("DELETE", "/transactions/:id", func(c *httpx.C) (any, error) {
 		if e := eraseWithBase(c, c.ID, expectedUpdatedAt(c, "")); e != nil {
@@ -120,6 +123,9 @@ func Register(a httpx.API) {
 			v, e := inputFrom(b)
 			if e != nil {
 				return nil, e
+			}
+			if table == "recurring" {
+				v.ForceDuplicate = true
 			}
 			tx, e := write(c, 0, v)
 			if e != nil {

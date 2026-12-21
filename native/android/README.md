@@ -2,41 +2,9 @@
 
 ## 三步接入
 
-1. 按根目录 [README.md](../../README.md) 生成 Capacitor 工程，启用 Kotlin，包名使用 `com.skyapp.skyledger`。将 `widget`、`bridge`、`notification` 复制到 `app/src/main/java/com/skyapp/skyledger` 下，合并 `res` 至 `app/src/main/res`。在模块 Gradle 添加依赖：
-   ```kotlin
-   implementation("androidx.biometric:biometric:1.1.0")
-   ```
-   在 `MainActivity.onCreate` 中、`super.onCreate` 之前注册插件：
-   ```java
-   registerPlugin(com.skyapp.skyledger.bridge.LedgerNativePlugin.class);
-   ```
-2. 在 `AndroidManifest.xml` 根节点声明 `<uses-permission android:name="android.permission.USE_BIOMETRIC"/>`，在 `<application>` 内加入小组件接收器与支付通知监听服务，并将深链过滤器单独放入已导出的 `MainActivity`（保留原有启动过滤器）：
-   ```xml
-   <receiver android:name=".widget.LedgerBentoWidgetProvider" android:exported="false">
-     <intent-filter>
-       <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
-     </intent-filter>
-     <meta-data android:name="android.appwidget.provider" android:resource="@xml/ledger_bento_widget_info"/>
-   </receiver>
-
-   <service android:name=".notification.PaymentNotificationService"
-       android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
-       android:exported="true">
-     <intent-filter>
-       <action android:name="android.service.notification.NotificationListenerService"/>
-     </intent-filter>
-   </service>
-
-   <!-- 仅放在 MainActivity 内 -->
-   <intent-filter>
-     <action android:name="android.intent.action.VIEW"/>
-     <category android:name="android.intent.category.DEFAULT"/>
-     <category android:name="android.intent.category.BROWSABLE"/>
-     <data android:scheme="skyledger" android:host="quick-add"/>
-     <data android:scheme="skyledger" android:host="ai-quick-entry"/>
-   </intent-filter>
-   ```
-3. 构建运行 App 并连接 sky账本服务地址（公网请用 HTTPS），登录后打开首页即可添加桌面小组件。仅在用户主动开启支付快记时引导授予通知使用权；关闭权限即停止监听。
+1. 在仓库根目录按 [多端构建](../../README.md#多端构建) 运行 `node scripts/prepare-mobile.mjs`。脚本将插件、小组件、通知服务和资源写入生成的 `client/android` 工程，并配置桥接注册、生物识别权限与深链。
+2. 在 Android Studio 打开 `client/android`，或在该目录执行 `./gradlew assembleDebug` 生成调试包。自定义 Kotlin 源码与资源请修改 `native/android/` 下的源文件。
+3. 连接账本服务、登录并打开首页后，可添加桌面小组件。支付快记需要用户在系统设置中授予通知使用权，撤销权限即可停止监听。
 
 ## `LedgerWidget` 插件接口
 

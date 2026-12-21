@@ -207,6 +207,7 @@ func RunDueRecurring(ctx context.Context, d *db.DB, now time.Time) (int, error) 
 			txErr := d.WithTx(ctx, func(tx *db.Tx) error {
 				c := &httpx.C{Q: tx, DB: d, Now: now}
 				var e error
+				v.ForceDuplicate = true
 				created, e = write(c, 0, v)
 				if e != nil {
 					return e

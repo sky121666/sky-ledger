@@ -65,7 +65,7 @@ func cors(origins []string) gin.HandlerFunc {
 		c.Header("Vary", "Origin")
 		c.Header("Access-Control-Allow-Origin", o)
 		c.Header("Access-Control-Allow-Credentials", "true")
-		c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key")
+		c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, If-Unmodified-Since")
 		c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		if c.Request.Method == "OPTIONS" {
 			c.AbortWithStatus(204)

@@ -227,6 +227,9 @@ func ptrIntEqual(a, b *int64) bool {
 }
 
 func detectSuspectDuplicate(q db.Query, b Input) (*int64, error) {
+	if ignored, err := isDuplicateIgnored(q, b); err != nil || ignored {
+		return nil, err
+	}
 	day, err := httpx.Date(b.OccurredOn, time.DateOnly)
 	if err != nil {
 		return nil, err

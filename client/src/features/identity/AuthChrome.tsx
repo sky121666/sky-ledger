@@ -61,8 +61,8 @@ export function AuthTray({
   }
 
   return (
-    <main className="auth-dot-canvas relative flex min-h-dvh flex-col items-center justify-center px-5 py-10">
-      <div className="fixed top-4 right-5 z-10">
+    <main className="auth-dot-canvas relative flex min-h-dvh flex-col items-center justify-center px-5 pt-[calc(env(safe-area-inset-top)+40px)] pb-[calc(env(safe-area-inset-bottom)+40px)]">
+      <div className="fixed top-[calc(env(safe-area-inset-top)+16px)] right-5 z-10">
         <Tip label={dark ? "切换浅色" : "切换深色"}>
           <Button
             variant="icon"

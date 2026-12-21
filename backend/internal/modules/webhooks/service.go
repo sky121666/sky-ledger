@@ -24,13 +24,23 @@ func extractBearer(c *httpx.C) string {
 	return ""
 }
 
-func resolveAccountID(q db.Query, explicitID *int64, name string, fallbackID int64) (int64, error) {
+func resolveAccountID(q db.Query, explicitID *int64, name string, suggestedID *int64, fallbackID int64) (int64, error) {
 	if explicitID != nil && *explicitID > 0 {
 		return *explicitID, nil
 	}
 	if trimmed := strings.TrimSpace(name); trimmed != "" {
 		var id int64
 		err := q.QueryRow("select id from accounts where name=? and is_archived=0 order by id limit 1", trimmed).Scan(&id)
+		if err == nil {
+			return id, nil
+		}
+		if err != sql.ErrNoRows {
+			return 0, err
+		}
+	}
+	if suggestedID != nil && *suggestedID > 0 {
+		var id int64
+		err := q.QueryRow("select id from accounts where id=? and is_archived=0", *suggestedID).Scan(&id)
 		if err == nil {
 			return id, nil
 		}
@@ -107,7 +117,7 @@ func handleQuickRecord(c *httpx.C, tok Token) (string, ledger.Transaction, error
 		if _, err = httpx.Date(occ, time.DateOnly); err != nil {
 			return "", ledger.Transaction{}, err
 		}
-		accID, err := resolveAccountID(c.Q, in.AccountID, in.AccountName, tok.DefaultAccountID)
+		accID, err := resolveAccountID(c.Q, in.AccountID, in.AccountName, nil, tok.DefaultAccountID)
 		if err != nil {
 			return "", ledger.Transaction{}, err
 		}
@@ -140,11 +150,7 @@ func handleQuickRecord(c *httpx.C, tok Token) (string, ledger.Transaction, error
 			}
 			occ = s
 		}
-		accID := draft.SuggestedAccountID
-		if in.AccountID != nil && *in.AccountID > 0 {
-			accID = in.AccountID
-		}
-		resolvedAcc, err := resolveAccountID(c.Q, accID, in.AccountName, tok.DefaultAccountID)
+		resolvedAcc, err := resolveAccountID(c.Q, in.AccountID, in.AccountName, draft.SuggestedAccountID, tok.DefaultAccountID)
 		if err != nil {
 			return "", ledger.Transaction{}, err
 		}

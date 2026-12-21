@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 
 	"sky-ledger/internal/modules/notifications"
+	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/httpx"
 
 	"github.com/gin-gonic/gin"
@@ -40,6 +41,10 @@ func export(c *httpx.C) (any, error) {
 		return nil, e
 	}
 	b.NotificationChannels = chs
+	b.DuplicateIgnoreRules, e = db.Select[BackupDuplicateIgnoreRule](c.Q, "select id,type,account_id,amount_cents,remark,created_at from duplicate_ignore_rules order by id")
+	if e != nil {
+		return nil, e
+	}
 	c.Header("Content-Disposition", "attachment; filename=sky-ledger.json")
 	return b, nil
 }

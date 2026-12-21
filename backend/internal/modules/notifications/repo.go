@@ -80,87 +80,7 @@ func getChannel(q db.Query, id int64) (Channel, map[string]any, error) {
 	return ch, cfg, err
 }
 
-func saveChannel(c *httpx.C) (any, error) {
-	in, err := httpx.Bind[ChannelInput](c)
-	if err != nil {
-		return nil, err
-	}
-	name := strings.TrimSpace(in.Name)
-	typ := strings.TrimSpace(in.Type)
-	events := in.Events
-	if events == nil {
-		events = []string{}
-	}
-	hour := -1
-	if in.ScheduleHour != nil {
-		hour = *in.ScheduleHour
-	}
-	enabled := true
-	if in.Enabled != nil {
-		enabled = *in.Enabled
-	}
-	cfg := in.Config
-	if cfg == nil {
-		cfg = map[string]any{}
-	}
-	if c.ID > 0 {
-		old, oldCfg, err := getChannel(c.Q, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		if typ == "" {
-			typ = old.Type
-		}
-		if in.Enabled == nil {
-			enabled = old.Enabled
-		}
-		if in.ScheduleHour == nil {
-			hour = old.ScheduleHour
-		}
-		if in.Events == nil {
-			events = old.Events
-		}
-		cfg = mergeSecrets(oldCfg, cfg)
-	}
-	if err = validateChannel(typ, name, events, hour, cfg); err != nil {
-		return nil, err
-	}
-	evJSON, err := json.Marshal(events)
-	if err != nil {
-		return nil, err
-	}
-	if cfg, err = encryptConfigSecrets(c.Q, cfg); err != nil {
-		return nil, err
-	}
-	cfgJSON, err := json.Marshal(cfg)
-	if err != nil {
-		return nil, err
-	}
-	enabledInt := 0
-	if enabled {
-		enabledInt = 1
-	}
-	stamp := c.Stamp()
-	id := c.ID
-	if id == 0 {
-		id, err = db.Insert(c.Q,
-			"insert into notification_channels(type,name,enabled,events,schedule_hour,config,created_at,updated_at) values(?,?,?,?,?,?,?,?)",
-			typ, name, enabledInt, string(evJSON), hour, string(cfgJSON), stamp, stamp,
-		)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		if _, err = c.Q.Exec(
-			"update notification_channels set type=?,name=?,enabled=?,events=?,schedule_hour=?,config=?,updated_at=? where id=?",
-			typ, name, enabledInt, string(evJSON), hour, string(cfgJSON), stamp, id,
-		); err != nil {
-			return nil, err
-		}
-	}
-	ch, _, err := getChannel(c.Q, id)
-	return ch, err
-}
+const notifyLogPruneLockID int64 = 7283910452
 
 func recordDelivery(q db.Query, ch Channel, event, title, status, errMsg string, latencyMs int64, stamp string) error {
 	if _, err := q.Exec(
@@ -169,18 +89,29 @@ func recordDelivery(q db.Query, ch Channel, event, title, status, errMsg string,
 	); err != nil {
 		return err
 	}
+	if db.IsPostgres(q) {
+		if _, err := q.Exec("select pg_advisory_xact_lock(?)", notifyLogPruneLockID); err != nil {
+			return err
+		}
+	}
 	if _, err := q.Exec(
 		"insert into notification_logs(channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at) values(?,?,?,?,?,?,?,?,?)",
 		ch.ID, ch.Name, ch.Type, event, title, status, errMsg, latencyMs, stamp,
 	); err != nil {
 		return err
 	}
-	_, err := q.Exec("delete from notification_logs where id not in (select id from notification_logs order by id desc limit 100)")
+	_, err := q.Exec("delete from notification_logs where id not in (select id from notification_logs order by id desc limit 1000)")
 	return err
 }
 
-func listLogs(q db.Query) ([]Log, error) {
-	return db.Select[Log](q, "select id,channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at from notification_logs order by id desc limit 30")
+func listLogs(q db.Query, limit int, status string) ([]Log, error) {
+	if limit == 0 {
+		limit = 50
+	}
+	if limit < 1 || limit > 200 || (status != "" && !httpx.In(status, "sent failed")) {
+		return nil, errs.Invalid()
+	}
+	return db.Select[Log](q, "select id,channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at from notification_logs where (cast(? as text)='' or status=?) order by id desc limit ?", status, status, limit)
 }
 
 func sentToday(q db.Query, channelID int64, today string) (bool, error) {

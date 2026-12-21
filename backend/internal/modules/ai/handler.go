@@ -10,7 +10,6 @@ import (
 )
 
 func Register(a httpx.API) {
-	a = a.WithLimit(16 << 20)
 	const path = "/ai/providers"
 	a.Route("GET", path, func(c *httpx.C) (any, error) {
 		r, e := db.Select[Provider](c.Q, providers)
@@ -45,16 +44,20 @@ func Register(a httpx.API) {
 		}
 		return gin.H{"ok": ok, "message": msg, "latency_ms": time.Since(start).Milliseconds()}, nil
 	})
-	a.ReadOnly().Route("POST", "/ai/quick-entry", func(c *httpx.C) (any, error) {
+	a.WithLimit(8<<20).ReadOnly().Route("POST", "/ai/quick-entry", func(c *httpx.C) (any, error) {
 		b, e := httpx.Bind[quick](c)
 		if e != nil {
 			return nil, e
 		}
-		source, d, e := ParseQuickInput(c, b)
+		source, d, diag, e := parseQuickDetailed(c, b)
 		if e != nil {
 			return nil, e
 		}
-		return gin.H{"source": source, "draft": d}, nil
+		out := gin.H{"source": source, "draft": d}
+		if diag != "" {
+			out["message"] = diag
+		}
+		return out, nil
 	})
 	a.ReadOnly().Route("POST", "/ai/classify-categories", classifyCategories)
 }

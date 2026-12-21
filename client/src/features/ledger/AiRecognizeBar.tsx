@@ -1,50 +1,67 @@
 import { useRef, useState } from "react"
-import { Camera, Check, ChevronDown, Sparkles } from "lucide-react"
-import { MoneyText } from "@/components/bento"
+import { Camera, ChevronDown, Sparkles } from "lucide-react"
+import { AiReceiptPreview } from "./AiReceiptPreview"
+import { compressReceiptImage, extractClipboardImage, type CompressedReceipt } from "./receiptImage"
 import { Button, Input } from "@/components/ui"
 import { notify } from "@/core"
 import { cn } from "@/lib/utils"
 import type { QuickEntryDraft } from "@/types/api"
 import { AiHalo } from "./AiHalo"
-import { recognizeQuickEntry } from "./api"
+import { recognizeQuickEntry, type QuickEntryRecognizeResult } from "./api"
 
 export function AiRecognizeBar({
   initialText = "",
   initialExpanded = false,
   onApply,
+  onSettings,
 }: {
   initialText?: string
   initialExpanded?: boolean
+  onSettings?: () => void
   onApply: (draft: QuickEntryDraft) => void
 }) {
   const [expanded, setExpanded] = useState(initialExpanded || Boolean(initialText))
   const [haloSeq, setHaloSeq] = useState(() => (expanded ? 1 : 0))
   const [text, setText] = useState(initialText)
-  const [file, setFile] = useState<File | null>(null)
+  const [file, setFile] = useState<CompressedReceipt | null>(null)
   const [busy, setBusy] = useState(false)
-  const [draft, setDraft] = useState<QuickEntryDraft | null>(null)
+  const [result, setResult] = useState<QuickEntryRecognizeResult | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [compressing, setCompressing] = useState(false)
+  const locked = busy || compressing
   const fileRef = useRef<HTMLInputElement>(null)
 
+  const selectImage = async (image?: File) => {
+    if (!image || locked) return
+    setExpanded(true)
+    setCompressing(true)
+    try {
+      setFile(await compressReceiptImage(image))
+      setResult(null)
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "图片处理失败，请重新选择")
+    } finally {
+      setCompressing(false)
+    }
+  }
+
   const toggleExpanded = () => {
-    setExpanded((prev) => {
-      const next = !prev
-      if (next) setHaloSeq((seq) => seq + 1)
-      else setDraft(null)
-      return next
-    })
+    if (!expanded) setHaloSeq((seq) => seq + 1)
+    setExpanded(!expanded)
   }
 
   const handleRecognize = async () => {
+    if (locked) return
     if (!text.trim() && !file) {
       notify("请输入一句话或选择小票图片")
       return
     }
     setHaloSeq((seq) => seq + 1)
     setBusy(true)
-    setDraft(null)
+    setResult(null)
     try {
       const parsed = await recognizeQuickEntry(text, file)
-      setDraft(parsed)
+      setResult(parsed.draft || parsed.message ? parsed : { ...parsed, message: "未识别到金额，请补充文字或换一张清晰图片" })
     } catch {
       notify("未能识别，已保留手填内容")
     } finally {
@@ -54,11 +71,32 @@ export function AiRecognizeBar({
 
   return (
     <div
+      onPaste={(e) => {
+        const image = extractClipboardImage(e)
+        if (image) {
+          e.preventDefault()
+          void selectImage(image)
+        }
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return
+        e.preventDefault()
+        setDragging(!locked)
+      }}
+      onDragLeave={(e) => {
+        if (!(e.relatedTarget instanceof Node && e.currentTarget.contains(e.relatedTarget))) setDragging(false)
+      }}
+      onDrop={(e) => {
+        e.preventDefault()
+        setDragging(false)
+        void selectImage(e.dataTransfer.files[0])
+      }}
       className={cn(
         "relative mb-3 overflow-hidden rounded-2xl border transition-colors duration-200",
         expanded
           ? "border-[var(--edge)] bg-[var(--slot)]/75"
           : "border-transparent bg-[var(--slot)] hover:bg-[var(--slot-hover)]",
+        dragging && "border-dashed border-[var(--accent)] bg-[var(--accent-soft)]",
       )}
     >
       <AiHalo trigger={haloSeq} />
@@ -95,9 +133,10 @@ export function AiRecognizeBar({
             <div className="flex items-center gap-1.5 rounded-xl bg-[var(--card)]/70 px-1.5 py-1 ring-1 ring-[var(--edge)]">
               <Input
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                readOnly={busy}
+                onChange={(e) => { setText(e.target.value); setResult(null) }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                     e.preventDefault()
                     void handleRecognize()
                   }
@@ -108,15 +147,19 @@ export function AiRecognizeBar({
               <input
                 ref={fileRef}
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp,image/gif"
                 aria-label="上传小票"
                 className="hidden"
-                onChange={(e) => setFile(e.target.files?.[0] || null)}
+                onChange={(e) => {
+                  void selectImage(e.target.files?.[0])
+                  e.target.value = ""
+                }}
               />
               <Button
                 variant="icon"
                 size="icon-sm"
                 aria-label="上传小票图片"
+                disabled={locked}
                 onClick={() => fileRef.current?.click()}
                 className={file ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]" : undefined}
               >
@@ -126,6 +169,7 @@ export function AiRecognizeBar({
                 variant="primary"
                 size="sm"
                 loading={busy}
+                disabled={locked || (!file && !text.trim())}
                 onClick={() => void handleRecognize()}
                 className="h-8 px-3 text-[12px]"
               >
@@ -133,58 +177,28 @@ export function AiRecognizeBar({
               </Button>
             </div>
 
-            {busy && (
+            {locked && (
               <div
                 role="status"
                 aria-live="polite"
                 className="mt-1.5 flex items-center gap-1.5 px-1.5 text-[11.5px] text-[var(--muted)]"
               >
                 <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
-                <span>正在解析金额与分类…</span>
+                <span>{compressing ? "正在压缩图片…" : file ? "正在识别小票金额、商户与分类…" : "正在解析金额与分类…"}</span>
               </div>
             )}
 
-            {file && (
-              <div className="mt-1.5 flex items-center justify-between gap-2 px-1.5 text-[11.5px] text-[var(--muted)]">
-                <span className="truncate">{file.name}</span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setFile(null)
-                    if (fileRef.current) fileRef.current.value = ""
-                  }}
-                  className="h-6 px-1.5 text-[11px]"
-                >
-                  移除
-                </Button>
-              </div>
+            {!file && !locked && !result && (
+              <p className="mt-2 px-1 text-xs text-[var(--muted)]">粘贴或拖入截图，也可点击相机拍照选图</p>
             )}
-
-            {draft && (
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-[var(--edge)] bg-[var(--card)] px-3 py-2">
-                <div className="min-w-0 flex-1 text-[12.5px]">
-                  <div className="flex items-center gap-1.5 font-medium text-[var(--ink)]">
-                    <span className="truncate">{draft.remark || draft.suggested_category_name || "识别结果"}</span>
-                    <MoneyText value={draft.amount_cents} className="shrink-0 text-[var(--accent-ink)]" />
-                  </div>
-                  <div className="mt-0.5 text-[11px] tabular-nums text-[var(--muted)]">
-                    {[draft.suggested_category_name, draft.occurred_on].filter(Boolean).join(" · ")}
-                  </div>
-                </div>
-                <Button
-                  variant="accent"
-                  size="sm"
-                  onClick={() => {
-                    onApply(draft)
-                    setDraft(null)
-                  }}
-                >
-                  <Check size={13} />
-                  <span>回填</span>
-                </Button>
-              </div>
-            )}
+            <AiReceiptPreview
+              receipt={file}
+              result={result}
+              disabled={locked}
+              onSettings={onSettings}
+              onRemove={() => { setFile(null); setResult(null) }}
+              onApply={(draft) => { onApply(draft); setResult(null) }}
+            />
           </div>
         </div>
       </div>

@@ -1,16 +1,22 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { AlertTriangle, Check, GitMerge } from "lucide-react"
+import { AlertTriangle, BellOff, Check, GitMerge } from "lucide-react"
 import { Badge, Button } from "@/components/ui"
 import { invalidateDomainQueries, notify } from "@/core"
 import { api, isOffline } from "@/platform/bridge"
 import type { DuplicateSuspectItem, ListResponse } from "@/types/api"
 import { BentoCard, MoneyText } from "@/components/bento"
 
+const messages = {
+  merge: "已合并去重并回滚余额",
+  keep: "已保留两笔记录",
+  ignore_rule: "已保留并忽略此类重复提醒",
+}
+
 export function DuplicateSuspectBanner() {
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [pending, setPending] = useState<{ id: number; action: keyof typeof messages }>()
   const [keepingAll, setKeepingAll] = useState(false)
-  const busy = keepingAll || busyId !== null
+  const busy = keepingAll || !!pending
   const { data } = useQuery<ListResponse<DuplicateSuspectItem>>({
     queryKey: ["transactions/duplicates"],
     staleTime: 15_000,
@@ -45,16 +51,16 @@ export function DuplicateSuspectBanner() {
     }
   }
 
-  const resolve = async (id: number, action: "merge" | "keep") => {
-    setBusyId(id)
+  const resolve = async (id: number, action: keyof typeof messages) => {
+    setPending({ id, action })
     try {
       await api(`transactions/${id}/resolve-duplicate`, "POST", { action })
-      notify(action === "merge" ? "已合并去重并回滚余额" : "已保留两笔记录")
+      notify(messages[action])
       await invalidateDomainQueries("transactions")
     } catch (err) {
       notify(err instanceof Error ? err.message : "处理失败")
     } finally {
-      setBusyId(null)
+      setPending(undefined)
     }
   }
 
@@ -80,7 +86,7 @@ export function DuplicateSuspectBanner() {
             key={dup.id}
             className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--edge)] bg-[var(--card)] px-3 py-2.5"
           >
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-[1_1_14rem]">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="truncate text-[13.5px] font-medium text-[var(--ink)]">
                   {dup.remark || dup.category_name || dup.account_name}
@@ -93,12 +99,12 @@ export function DuplicateSuspectBanner() {
                 {orig.remark ? ` · ${orig.remark}` : ""}
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 variant="soft"
                 size="sm"
                 disabled={busy}
-                loading={busyId === dup.id}
+                loading={pending?.id === dup.id && pending.action === "merge"}
                 onClick={() => void resolve(dup.id, "merge")}
               >
                 <GitMerge size={14} />
@@ -108,10 +114,21 @@ export function DuplicateSuspectBanner() {
                 variant="ghost"
                 size="sm"
                 disabled={busy}
+                loading={pending?.id === dup.id && pending.action === "keep"}
                 onClick={() => void resolve(dup.id, "keep")}
               >
                 <Check size={14} />
                 <span>保留两笔</span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                loading={pending?.id === dup.id && pending.action === "ignore_rule"}
+                onClick={() => void resolve(dup.id, "ignore_rule")}
+              >
+                <BellOff size={14} />
+                <span>不再提醒同类</span>
               </Button>
             </div>
           </div>

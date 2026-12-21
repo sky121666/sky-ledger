@@ -32,35 +32,70 @@ type catOption struct {
 
 // ParseQuickInput runs local regex parsing and optionally enhances with the default AI provider.
 func ParseQuickInput(c *httpx.C, b quick) (string, Draft, error) {
-	d, e := Local(c, b.Text)
-	if e != nil {
-		return "local", d, e
+	source, d, _, err := parseQuickDetailed(c, b)
+	return source, d, err
+}
+
+func parseQuickDetailed(c *httpx.C, b quick) (string, Draft, string, error) {
+	if err := validateQuickImage(&b); err != nil {
+		return "local", Draft{}, "", err
 	}
-	source := "local"
-	rows, e := db.Select[Provider](c.Q, "select * from providers where is_default=1 order by id limit 1")
-	if e != nil {
-		return source, d, e
+	d, err := Local(c, b.Text)
+	if err != nil {
+		return "local", d, "", err
 	}
-	if len(rows) > 0 && rows[0].AllowDataUpload {
-		if err := decryptProvider(c.Q, &rows[0]); err != nil {
-			return source, d, nil
+	image := b.ImageBase64 != ""
+	fallback := func(msg string) (string, Draft, string, error) {
+		if !image {
+			msg = ""
 		}
-		cats, _ := db.Select[catOption](c.Q, "select id,name,type from categories order by sort_order,id")
-		if cats == nil {
-			cats = []catOption{}
-		}
-		catJSON, _ := json.Marshal(cats)
-		prompt := "今天是" + c.Today() + "，提取账单，只返回 JSON，字段 type(expense/income/transfer), amount_cents(整数分), occurred_on(YYYY-MM-DD), remark, category_id(可选，从同类型类别白名单选匹配的 id，转账填 null)。类别白名单：" + string(catJSON) + "。输入：" + b.Text
-		timeout := quickTextTimeout
-		if b.ImageBase64 != "" {
-			timeout = quickImageTimeout
-		}
-		v, _, ok := callWithTimeout(c, rows[0], b, prompt, timeout)
-		if ok && parse(v, &d, cats) {
-			source = "ai"
-		}
+		return "local", d, msg, nil
 	}
-	return source, d, nil
+	rows, err := db.Select[Provider](c.Q, "select * from providers where is_default=1 order by id limit 1")
+	if err != nil {
+		return "local", d, "", err
+	}
+	if len(rows) == 0 {
+		return fallback("未配置默认 AI 服务商，请先前往「设置 → AI 快记」配置支持视觉的模型")
+	}
+	r := rows[0]
+	if !r.AllowDataUpload {
+		return fallback("当前 AI 服务商未开启「允许上传数据」，已阻止发送小票图片")
+	}
+	if decryptProvider(c.Q, &r) != nil {
+		return fallback("无法读取 AI 服务商密钥，请重新配置")
+	}
+	cats, err := db.Select[catOption](c.Q, "select id,name,type from categories order by sort_order,id")
+	if err != nil {
+		return fallback("无法读取账本分类")
+	}
+	accs, err := db.Select[accOption](c.Q, "select id,name from accounts where is_archived=0 order by id")
+	if err != nil {
+		return fallback("无法读取账本账户")
+	}
+	items, err := db.Select[struct {
+		Name string `json:"name"`
+	}](c.Q, "select name from tags order by id desc limit 30")
+	if err != nil {
+		return fallback("无法读取账本标签")
+	}
+	tags := make([]string, 0, len(items))
+	for _, item := range items {
+		tags = append(tags, item.Name)
+	}
+	timeout := quickTextTimeout
+	if image {
+		timeout = quickImageTimeout
+	}
+	prompt := buildQuickPrompt(c.Today(), b.Text, image, cats, accs, tags)
+	raw, msg, ok := callWithTimeout(c, r, b, prompt, timeout)
+	if !ok {
+		return fallback(msg)
+	}
+	if !applyAIDraft(raw, &d, cats, accs, c.Today(), image) {
+		return fallback("AI 未能从小票中识别出有效金额，请更换清晰图片或补充文字说明")
+	}
+	return "ai", d, "", nil
 }
 
 // ParseQuickText parses natural language quick-entry text without an image attachment.
@@ -109,6 +144,10 @@ func callWithTimeout(c *httpx.C, r Provider, b quick, text string, timeout time.
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
+	case http.StatusBadRequest:
+		if b.ImageBase64 != "" {
+			return "", "当前 AI 模型可能不支持图片识别或请求参数被拒，请切换支持视觉的模型", false
+		}
 	case http.StatusUnauthorized, http.StatusForbidden:
 		return "", "服务商密钥无效", false
 	case http.StatusNotFound:
@@ -134,61 +173,4 @@ func callWithTimeout(c *httpx.C, r Provider, b quick, text string, timeout time.
 		return "", "AI 服务商未返回有效内容", false
 	}
 	return s, "", true
-}
-
-func parse(s string, d *Draft, cats []catOption) bool {
-	var v struct {
-		Type         string `json:"type"`
-		Amount       int64  `json:"amount_cents"`
-		Date         string `json:"occurred_on"`
-		Remark       string `json:"remark"`
-		CategoryID   *int64 `json:"category_id"`
-		CategoryName string `json:"category_name"`
-	}
-	cleaned := cleanJSONResponse(s)
-	if json.Unmarshal([]byte(cleaned), &v) != nil || v.Amount <= 0 || !httpx.In(v.Type, "income expense transfer") {
-		return false
-	}
-	if _, e := httpx.Date(v.Date, time.DateOnly); e != nil {
-		return false
-	}
-	if v.Type == "transfer" {
-		d.SuggestedCategoryID = nil
-		d.SuggestedCategoryName = ""
-	} else {
-		var matched *catOption
-		if v.CategoryID != nil {
-			for i := range cats {
-				if cats[i].Type == v.Type && cats[i].ID == *v.CategoryID {
-					matched = &cats[i]
-					break
-				}
-			}
-		}
-		if matched == nil && strings.TrimSpace(v.CategoryName) != "" {
-			name := strings.TrimSpace(v.CategoryName)
-			for i := range cats {
-				if cats[i].Type == v.Type && cats[i].Name == name {
-					matched = &cats[i]
-					break
-				}
-			}
-		}
-		if matched != nil {
-			id := matched.ID
-			d.SuggestedCategoryID = &id
-			d.SuggestedCategoryName = matched.Name
-		} else if v.Type != d.Type {
-			d.SuggestedCategoryID = nil
-			d.SuggestedCategoryName = ""
-		}
-	}
-	d.Type = v.Type
-	d.AmountCents = v.Amount
-	d.OccurredOn = v.Date
-	if v.Remark != "" {
-		d.Remark = v.Remark
-	}
-	d.Confidence = 0.9
-	return true
 }

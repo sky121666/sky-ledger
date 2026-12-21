@@ -3,6 +3,8 @@ package main
 import (
 	"compress/gzip"
 	"context"
+	"encoding/base64"
+	"image/png"
 	"io"
 	"net"
 	"net/http"
@@ -275,11 +277,11 @@ func TestAIQuickEntryThinkingAndCategoryWhitelist(t *testing.T) {
 			t.Fatalf("quick entry prompt missing category whitelist: %s", body)
 		}
 		content := "<think>{\"type\":\"income\",\"amount_cents\":1}</think>\n结果如下：\n```json\n" + JSON(object{
-			"type":        "expense",
+			"type":         "expense",
 			"amount_cents": 1690,
-			"occurred_on": "2026-12-21",
-			"remark":      "瑞幸生椰拿铁",
-			"category_id": pickedID,
+			"occurred_on":  "2026-12-21",
+			"remark":       "瑞幸生椰拿铁",
+			"category_id":  pickedID,
 		}) + "\n```\n请核对"
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(JSON(object{"choices": []object{{"message": object{"content": content}}}})))}, nil
 	})
@@ -292,11 +294,11 @@ func TestAIQuickEntryThinkingAndCategoryWhitelist(t *testing.T) {
 
 	http.DefaultTransport = transport(func(*http.Request) (*http.Response, error) {
 		content := JSON(object{
-			"type":        "expense",
+			"type":         "expense",
 			"amount_cents": 1800,
-			"occurred_on": "2026-12-21",
-			"remark":      "测试商户",
-			"category_id": 999999,
+			"occurred_on":  "2026-12-21",
+			"remark":       "测试商户",
+			"category_id":  999999,
 		})
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(JSON(object{"choices": []object{{"message": object{"content": content}}}})))}, nil
 	})
@@ -337,7 +339,17 @@ func TestAIProviderTestDiagnostics(t *testing.T) {
 
 func TestCors(t *testing.T) {
 	f := setup(t)
-	for origin, status := range map[string]int{"http://localhost:6173": 204, "tauri://localhost": 204, "http://localhost:1234.example.com": 403} {
+	for origin, status := range map[string]int{
+		"http://localhost:6173":             204,
+		"http://localhost":                  204,
+		"https://localhost":                 204,
+		"tauri://localhost":                 204,
+		"http://tauri.localhost":            204,
+		"https://tauri.localhost":           204,
+		"capacitor://localhost":             204,
+		"http://localhost:1234.example.com": 403,
+		"https://localhost.evil.com":        403,
+	} {
 		req := httptest.NewRequest("OPTIONS", "/api/v1/transactions", nil)
 		req.Header.Set("Origin", origin)
 		w := httptest.NewRecorder()
@@ -345,6 +357,9 @@ func TestCors(t *testing.T) {
 		eq(t, w.Code, status)
 		if status == 204 {
 			eq(t, w.Header().Get("Access-Control-Allow-Credentials"), "true")
+			if !strings.Contains(w.Header().Get("Access-Control-Allow-Headers"), "If-Unmodified-Since") {
+				t.Fatalf("missing If-Unmodified-Since in Allow-Headers: %q", w.Header().Get("Access-Control-Allow-Headers"))
+			}
 		}
 	}
 }
@@ -377,7 +392,8 @@ func TestInvalidRequestsReturnErrors(t *testing.T) {
 		{"GET", "/transactions?month=2024-13", "", 400},
 		{"DELETE", "/accounts/nan", "", 400},
 		{"POST", "/transactions", strings.Repeat(" ", 1<<20+1), 413},
-		{"POST", "/ai/quick-entry", `{"text":"早餐12元","image_base64":"` + strings.Repeat("x", 1<<20) + `"}`, 200},
+		{"POST", "/ai/quick-entry", `{"text":"早餐12元","image_base64":"` + base64.StdEncoding.EncodeToString(makeValidPNG(t, 450, 450, png.NoCompression)) + `"}`, 200},
+		{"POST", "/ai/quick-entry", strings.Repeat(" ", 8<<20+1), 413},
 	} {
 		req := httptest.NewRequest(tc.method, "/api/v1"+tc.path, strings.NewReader(tc.raw))
 		req.Header.Set("Authorization", "Bearer "+f.token)

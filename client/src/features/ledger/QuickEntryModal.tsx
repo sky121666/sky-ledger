@@ -58,6 +58,7 @@ export function Quick({
   const [submitting, setSubmitting] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
   const formId = useId()
+  const firstKey = useRef(idempotencyKey)
   const savedTimer = useRef(0)
   const categories = type === "income" ? incomeCats : expenseCats
 
@@ -65,7 +66,7 @@ export function Quick({
 
   useEffect(() => {
     if (accountId === null && accounts.length) setAccountId(accounts[0].id)
-    if (type === "transfer" && toAccountId === null && accounts.length > 1) {
+    if (type === "transfer" && (toAccountId === null || toAccountId === accountId) && accounts.length > 1) {
       const alt = accounts.find((a) => a.id !== (accountId ?? accounts[0].id))
       if (alt) setToAccountId(alt.id)
     }
@@ -101,8 +102,9 @@ export function Quick({
     setAmountRaw(decimal(draft.amount_cents))
     setOccurredOn(draft.occurred_on)
     setRemark(draft.remark)
-    if (draft.suggested_account_id !== null) handleAccountChange(draft.suggested_account_id)
-    if (draft.type !== "transfer" && draft.suggested_category_id !== null) setCategoryId(draft.suggested_category_id)
+    if (draft.suggested_tags?.length) setTags(Array.from(new Set([...tags, ...draft.suggested_tags])))
+    if (draft.suggested_account_id !== null) setAccountId(draft.suggested_account_id)
+    if (draft.type !== "transfer") setCategoryId(draft.suggested_category_id ?? (type === draft.type ? categoryId : null))
   }
 
   const submit = async (keepOpen: boolean) => {
@@ -164,11 +166,7 @@ export function Quick({
   const canKeepOpen = mode === "transactions" && !initial.id && !isRefund
   const actions = accounts.length ? (
     <div className="flex items-center gap-2">
-      {initial.id && (
-        <Tip label="删除交易">
-          <Button variant="danger" size="lg" aria-label="删除交易" onClick={() => void handleDelete()}><Trash2 size={16} /></Button>
-        </Tip>
-      )}
+      {initial.id && <Tip label="删除交易"><Button variant="danger" size="lg" aria-label="删除交易" onClick={() => void handleDelete()}><Trash2 size={16} /></Button></Tip>}
       {canKeepOpen && (
         <Button variant="soft" size="lg" disabled={submitting} onClick={() => void submit(true)}>
           {justSaved ? <><Check size={15} className="check-pop text-[var(--accent)]" /><span>已记入</span></> : "再记一笔"}
@@ -188,7 +186,7 @@ export function Quick({
       ) : (
         <>
           <QuickEntryRefundBanner refundSource={refundSource} editingExpense={initial.id ? (initial as Transaction) : undefined} onStartRefund={onStartRefund} />
-          {mode === "transactions" && !isRefund && <AiRecognizeBar initialExpanded={initialAiOpen} initialText={prefillText} onApply={handleApplyDraft} />}
+          {mode === "transactions" && !isRefund && <AiRecognizeBar key={idempotencyKey} initialExpanded={idempotencyKey === firstKey.current ? initialAiOpen : false} initialText={idempotencyKey === firstKey.current ? prefillText : ""} onApply={handleApplyDraft} onSettings={close} />}
           <form id={formId} className="grid gap-3.5" onSubmit={(e) => { e.preventDefault(); void submit(false) }}>
             {!isRefund && (
               <div className="flex items-center justify-between gap-2">

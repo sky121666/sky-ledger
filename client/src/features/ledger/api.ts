@@ -1,3 +1,4 @@
+import { compressReceiptImage } from "./receiptImage"
 import { useQuery } from "@tanstack/react-query"
 import { invalidateDomainQueries, notify, run, useApiList } from "@/core"
 import { api, download, isOffline } from "@/platform/bridge"
@@ -104,23 +105,28 @@ export function parseTags(raw: string): string[] {
   )
 }
 
-export function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result).split(",")[1] || "")
-    reader.onerror = () => reject(reader.error || Error("读取图片失败"))
-    reader.readAsDataURL(file)
-  })
+export type QuickEntryRecognizeResult = {
+  source: "ai" | "local"
+  draft: QuickEntryDraft | null
+  message?: string
 }
 
-export async function recognizeQuickEntry(text: string, file?: File | null): Promise<QuickEntryDraft> {
+export async function recognizeQuickEntry(
+  text: string,
+  image?: File | { image_base64: string; mime_type: string } | null,
+): Promise<QuickEntryRecognizeResult> {
   const body: Record<string, string> = { text: text.trim() }
-  if (file && file.size > 0) {
-    body.image_base64 = await fileToBase64(file)
-    body.mime_type = file.type || "image/jpeg"
+  if (image) {
+    const receipt = image instanceof File ? await compressReceiptImage(image) : image
+    body.image_base64 = receipt.image_base64
+    body.mime_type = receipt.mime_type
   }
-  const result = (await api("ai/quick-entry", "POST", body)) as { draft: unknown }
-  return quickEntryDraftSchema.parse(result.draft)
+  const result = (await api("ai/quick-entry", "POST", body)) as QuickEntryRecognizeResult
+  return {
+    source: result.source === "ai" ? "ai" : "local",
+    draft: result.draft && result.draft.amount_cents > 0 ? quickEntryDraftSchema.parse(result.draft) : null,
+    message: result.message,
+  }
 }
 
 export async function batchUpdateTransactions(payload: BatchUpdateTransactionsPayload, done?: () => void) {

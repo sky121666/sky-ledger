@@ -9,14 +9,14 @@ import (
 var AllTables = []string{
 	"users", "preferences", "accounts", "categories", "tags", "transactions", "requests", "account_logs",
 	"templates", "recurring", "budgets", "plans", "lendings", "records", "inventory_items", "inventory_images",
-	"batches", "providers", "notification_channels", "notification_logs", "notification_jobs", "webhook_tokens",
+	"batches", "providers", "notification_channels", "notification_logs", "notification_jobs", "webhook_tokens", "duplicate_ignore_rules",
 }
 
 // SerialTables lists every table backed by a BIGSERIAL id sequence on PostgreSQL.
 var SerialTables = []string{
 	"accounts", "categories", "tags", "transactions", "requests", "account_logs", "templates", "recurring",
 	"budgets", "plans", "lendings", "records", "inventory_items", "batches", "providers",
-	"notification_channels", "notification_logs", "notification_jobs", "webhook_tokens",
+	"notification_channels", "notification_logs", "notification_jobs", "webhook_tokens", "duplicate_ignore_rules",
 }
 
 // ResetPostgresSequences syncs every BIGSERIAL sequence to max(id) after explicit-ID imports.

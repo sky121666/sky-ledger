@@ -13,9 +13,9 @@
 ## 1. Health & Auth
 ### `GET /api/v1/health` (public)
 ```json
-{ "status": "ok", "version": "2.0.0", "schema_version": 4, "initialized": false, "db_driver": "postgres", "encryption_enabled": true }
+{ "status": "ok", "version": "2.0.0", "schema_version": 6, "initialized": false, "db_driver": "postgres", "encryption_enabled": true }
 ```
-注：`health.schema_version` 为数据库结构版本（当前 `4`）；JSON 备份文件的 `backup.schema_version` 仍保持 `1` 以兼容历史备份（恢复旧备份时自动补齐 `client_key=""`、`external_source=""`、`external_ref=""`、`suspect_of_id=null`）。
+注：`health.schema_version` 为数据库结构版本（当前 `6`）；JSON 备份文件的 `backup.schema_version` 仍保持 `1` 以兼容历史备份（恢复旧备份时自动补齐 `client_key=""`、`external_source=""`、`external_ref=""`、`suspect_of_id=null`、`refund_of_id=null`、`exclude_from_stats=false`）。
 
 ### `GET /api/v1/auth/status` (public)
 ```json
@@ -141,14 +141,16 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 - `PUT /api/v1/transactions/:id` -> 支持 `base_updated_at`（请求体或查询参数）/ `If-Unmodified-Since` 乐观锁（过期返回 `409 Conflict`；同秒连续修改自动递增 `updated_at` 1 秒以保证 RFC3339 兼容且不丢冲突检测）；事务内回滚原账目影响并重算新账目影响，保留原有 `client_key` / `suspect_of_id`，`external_source` / `external_ref` 为空时保留原值、非空时更新 -> `200 Transaction`
 - `DELETE /api/v1/transactions/:id` -> 支持 `If-Unmodified-Since` / `?base_updated_at=` 乐观锁（过期返回 `409 Conflict`）；事务内回滚账户余额、写 `account_logs` 并清理关联 `requests` 幂等记录 -> `200 { "ok": true }`
 - `GET /api/v1/transactions/duplicates` -> `{ "items": [{ "transaction": Transaction, "original": Transaction, "reason": string }] }`
-- `POST /api/v1/transactions/:id/resolve-duplicate` -> `{ "action": "merge"|"keep" }` -> `200 { "ok": true, "transaction": Transaction }`（`merge` 按升序锁住原记录与重复记录避免 PG 死锁，拼接不同非空备注（`原 / 新`，最多 200 字符）、合并标签并在原记录为空时回填 `external_ref`，再删除重复记录回滚余额；`keep` 仅清除 `suspect_of_id`）
+- `POST /api/v1/transactions/:id/resolve-duplicate` -> `{ "action": "merge"|"keep"|"ignore_rule" }` -> `200 { "ok": true, "transaction": Transaction, "rule"?: DuplicateIgnoreRule }`（`merge` 按升序锁住原记录与重复记录避免 PG 死锁，拼接不同非空备注（`原 / 新`，最多 200 字符）、合并标签并在原记录为空时回填 `external_ref`，再删除重复记录回滚余额；`keep` 仅清除 `suspect_of_id`；`ignore_rule` 清除当前及同类待确认项的 `suspect_of_id` 并写入 `duplicate_ignore_rules` 规则：非空备注按 `type + amount_cents + 小写去空白 remark` 匹配，空备注按 `type + account_id + amount_cents` 匹配）
+- `GET /api/v1/transactions/duplicate-ignore-rules` -> `{ "items": [{ "id": int64, "type": "expense"|"income"|"transfer", "account_id": int64, "account_name": string, "amount_cents": int64, "remark": string, "created_at": string }] }`
+- `DELETE /api/v1/transactions/duplicate-ignore-rules/:id` -> `200 { "ok": true }`
 - `POST /api/v1/transactions/sync` -> `{ "operations": [{ "op_id": string, "action": "create"|"update"|"delete", "transaction_id"?: int64, "client_key"?: string, "base_updated_at"?: string, "force"?: bool, "payload"?: Input }] }`（单次最多 100 条、拒绝重复 `op_id`，成功结果持久化并按请求摘要校验重放，逐条 `SAVEPOINT` 隔离；`force: true` 仅绕过 `update`/`delete` 乐观锁，`create` 去重覆写使用 `payload.force_duplicate`；`update` 目标已删返回 `status: "conflict"` 且不含 `server_transaction`；`delete` 目标已删幂等返回 `status: "applied"`）-> `200 { "results": [{ "op_id": string, "status": "applied"|"duplicate_ignored"|"conflict"|"error", "message"?: string, "transaction"?: Transaction, "server_transaction"?: Transaction }] }`
 - `POST /api/v1/transactions/batch-delete` -> `{ "ids": int64[] }` -> `200 { "deleted": int }`
 - `POST /api/v1/transactions/batch-update` -> `{ "ids": int64[], "account_id"?: int64, "category_id"?: int64, "clear_category"?: bool, "add_tags"?: string[], "remove_tags"?: string[], "exclude_from_stats"?: bool }` -> `200 { "updated": int }`（单事务最多 200 笔，若改账户则自动重算涉及账户余额并校负债非负；若改分类则拒绝混合类型/转账/退款）
 - `POST /api/v1/transactions/import/csv` -> `{ "csv_content": string, "default_account_id": int64, "auto_match_account"?: bool, "skip_manual_duplicates"?: bool, "dry_run"?: bool, "force_row_keys"?: string[], "category_overrides"?: { [row_key: string]: int64 } }` -> `200 { "dry_run"?: bool, "ready_count"?: int, "imported": int, "skipped": int, "duplicated"?: int, "matched_accounts"?: int, "source"?: "sky"|"wechat"|"alipay", "account_breakdown"?: [{ "account_id": int64, "account_name": string, "count": int, "amount_cents": int64 }], "preview_rows"?: [{ "row_key": string, "occurred_on": string, "type": string, "amount_cents": int64, "remark": string, "pay_method": string, "account_name": string, "category_id"?: int64, "category_name": string }], "conflicts"?: [{ "row_key": string, "occurred_on": string, "type": string, "amount_cents": int64, "remark": string, "pay_method": string, "account_name": string, "existing_id": int64, "existing_remark": string, "existing_account_name": string, "score": int, "reason": string }], "errors": string[] }`（自动识别标准 `sky-ledger.csv`、微信支付账单明细及支付宝交易明细；标准 `sky-ledger.csv` 含 `exclude_from_stats`、`tx_id`、`refund_of_tx_id` 列，导出后重新导入按文件内 `tx_id` 映射还原退款关联，非法布尔值或无法解析的 `refund_of_tx_id` 返回行级错误；`dry_run` 只读预检返回分流统计、可选分类状态与撞车清单，`force_row_keys` 放行用户确认保留的疑似撞车项；哈希分桶一对一槽位守恒并锁定 `bill:reconciled:<id>` 防跨账单重复抵消，分类覆盖只在去重判定后应用）
 - `GET /api/v1/transactions/export/csv?start=&end=` -> `text/csv` attachment
 - `GET|POST /api/v1/templates`, `POST /api/v1/templates/:id/apply`, `DELETE /api/v1/templates/:id`
-- `GET|POST|PUT /api/v1/recurring`, `POST /api/v1/recurring/:id/execute`, `POST /api/v1/recurring/run-due`, `DELETE /api/v1/recurring/:id`（规则支持可选字段 `auto_enabled: bool`、`next_run_on: "YYYY-MM-DD"`、`last_run_on?: "YYYY-MM-DD"`，后台 15 分钟调度器自动执行到期规则并推进 `next_run_on`）
+- `GET|POST|PUT /api/v1/recurring`, `POST /api/v1/recurring/:id/execute`, `POST /api/v1/recurring/run-due`, `DELETE /api/v1/recurring/:id`（规则支持可选字段 `auto_enabled: bool`、`next_run_on: "YYYY-MM-DD"`、`last_run_on?: "YYYY-MM-DD"`，后台 15 分钟调度器自动执行到期规则并推进 `next_run_on`；自动执行与手动执行均设置 `force_duplicate`，固定周期消费不误报疑似重复）
 
 ## 6. Budgets
 - `GET /api/v1/budgets?month=YYYY-MM` -> `{ "month", "monthly": { "id", "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "month_progress_percent", "days_remaining", "daily_available_cents", "status" }, "categories": [{ "id", "category_id", "category_name", "category_icon", "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "status" }] }`
@@ -194,15 +196,15 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 - `POST /api/v1/ai/providers/discover` -> `{ base_url, api_key?, provider_id?, kind?: "chat"|"all", allow_private_ip? }`，从兼容服务商的 `GET {base_url}/models` 获取 `{ "models": [{ "id": string, "name"?: string }] }`。`kind` 默认是 `chat`，兼容 Magpie 的服务商可用 `all` 查看全部类型。编辑已有服务商时，`api_key` 留空会复用已保存密钥，地址改变时不会复用旧密钥。
 - `DELETE /api/v1/ai/providers/:id`
 - `POST /api/v1/ai/providers/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`（失败时 `message` 返回不含密钥的安全诊断信息，如私网拦截、密钥无效、模型或地址不存在、请求限流、超时）
-- `POST /api/v1/ai/quick-entry` -> `{ "text": string, "image_base64"?: string, "mime_type"?: string }`
-  - Response `200`: `{ "source": "ai"|"local", "draft": { "type": "expense"|"income"|"transfer", "amount_cents": int64, "occurred_on": "YYYY-MM-DD", "remark": string, "suggested_category_id": int64|null, "suggested_category_name": string, "suggested_account_id": int64|null, "confidence": float64 } }`
-  - 调用默认且已开启 `allow_data_upload` 的服务商时，自动传入当前账本分类白名单、剥离 `<think>` 推理块与 Markdown 代码围栏，仅采纳白名单内同类型分类填充 `suggested_category_id` / `suggested_category_name`（非法分类忽略，转账置空）。
-  - 无外部 Provider 或外部请求失败时，自动降级至本地中文正则解析引擎（识别金额、收/支动词、昨天/前天/日期、餐饮/交通/购物等常见关键词），确保开箱即用且不报错丢输入！
+- `POST /api/v1/ai/quick-entry` -> `{ "text"?: string, "image_base64"?: string, "mime_type"?: "image/jpeg"|"image/png"|"image/webp"|"image/gif" }`（单接口 HTTP 请求体上限 `8 MB`，`mime_type` 兼容移动端 `image/jpg` / `image/pjpeg` 别名并归一化为 `image/jpeg`，也允许留空由服务端按魔数与真实解码校验位图格式与尺寸上限；解码后上限 `4 MB`，拒绝 `image/svg+xml`、伪造魔数与非法 base64 并返回 `400`）
+  - Response `200`: `{ "source": "ai"|"local", "message"?: string, "draft": { "type": "expense"|"income"|"transfer", "amount_cents": int64, "occurred_on": "YYYY-MM-DD", "remark": string, "suggested_category_id": int64|null, "suggested_category_name": string, "suggested_account_id": int64|null, "suggested_account_name"?: string, "suggested_tags"?: string[], "confidence": float64 } }`
+  - 调用默认且已开启 `allow_data_upload` 的服务商时，自动传入当前账本分类白名单、未归档账户白名单与常用标签；视觉识别优先提取**实付金额**（兼容 `amount_yuan` 纯十进制精确转整数分，千分位须符合三位分组）、商户与核心商品摘要、支付账户、日期与最多 3 个推荐标签；剥离 `<think>` 推理块与 Markdown 代码围栏，仅采纳白名单内同类型分类与未归档账户（转账置空分类）。
+  - 无外部 Provider、未开启 `allow_data_upload`、上游不支持视觉或解析失败时，不抛 `500`：图片请求在 `message` 返回不含密钥的安全诊断文案并回退本地解析；纯文本请求静默回退本地解析（省略 `message`）。
 - `POST /api/v1/ai/classify-categories` -> `{ "type": "expense"|"income", "items": [{ "row_key": string, "text": string }] }` -> `{ "available": bool, "suggestions": [{ "row_key": string, "category_id": int64, "category_name": string, "confidence": float64 }], "message"?: string }`（只返回当前账本白名单内的分类建议，不参与账单重复判断，不直接写入交易；未配置默认服务商、未开启 `allow_data_upload` 或上游失败时，均返回 `available: false` 并在 `message` 给出安全诊断文案）
 
 ## 11. Backup & Restore
-- `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "sky-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... }, "images"?: [{ "item_id", "mime_type", "data", "updated_at" }], "notification_channels"?: [...] }`；`notification_channels` 脱敏所有密钥字段）
-- `POST /api/v1/backup/restore` -> 接收导出 JSON（兼容无 `images` / 无 `notification_channels` 的旧备份），校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码，按 `(id, type)` 回填本机原有通知密钥），返回各表导入计数。
+- `GET /api/v1/backup/export` -> 导出全量 JSON 快照（`{ "format": "sky-ledger-v2", "schema_version": 1, "exported_at": "...", "data": { ... }, "images"?: [{ "item_id", "mime_type", "data", "updated_at" }], "notification_channels"?: [...], "duplicate_ignore_rules"?: [...] }`；`notification_channels` 脱敏所有密钥字段）
+- `POST /api/v1/backup/restore` -> 接收导出 JSON（兼容无 `images` / 无 `notification_channels` / 无 `duplicate_ignore_rules` 的旧备份），校验格式与版本后在**单个数据库事务内原子替换用户全部账务数据**（保留当前登录密码，按 `(id, type)` 回填本机原有通知密钥），返回各表导入计数。
 - `POST /api/v1/backup/seed-demo` -> 单事务重置业务账务表并填充过去 12 个月（截至今日）严格平账的演示数据（保留 `users`、`preferences` 与 `providers`），返回 `{ "ok": true, "months": 12, "transactions": int }`。
 - `POST /api/v1/backup/clear-data` -> 单事务清空业务账务表（保留 `users`、`preferences`、`providers` 与默认收支分类），返回 `{ "ok": true }`。
 
@@ -227,7 +229,7 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 - `DELETE /api/v1/notifications/channels/:id` -> `200 { "ok": true }`
 - `POST /api/v1/notifications/channels/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`
 - `POST /api/v1/notifications/dispatch` -> `{ "total": int, "sent": int, "failed": int, "skipped": int }`
-- `GET /api/v1/notifications/logs` -> `{ "items": NotificationLog[] }`（最近 30 条：`{ "id", "channel_id", "channel_name", "channel_type", "event", "title", "status", "error", "latency_ms", "created_at" }`）
+- `GET /api/v1/notifications/logs` -> `{ "items": NotificationLog[] }`（默认返回最近 `50` 条，支持 `?limit=1..200&status=sent|failed`，非法参数返回 `400`；库内审计留存最近 `1000` 条：`{ "id", "channel_id", "channel_name", "channel_type", "event", "title", "status", "error", "latency_ms", "created_at" }`）
 
 ## 13. Inbound Webhooks (快捷记账开放接口)
 - `WebhookToken`: `{ "id", "name", "token_preview", "default_account_id", "enabled", "last_used_at", "use_count", "created_at" }`（数据库仅存 SHA-256 `token_hash`，明文 `sky_wh_...` 仅在创建响应返回一次）。

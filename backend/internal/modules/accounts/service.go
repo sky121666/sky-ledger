@@ -89,9 +89,13 @@ func save(c *httpx.C) (any, error) {
 
 func protect(c *httpx.C) error {
 	ok, e := hasLogs(c.Q, c.ID)
+	if e != nil {
+		return e
+	}
 	if ok {
 		return errs.Conflict("已有流水，请归档账户")
 	}
+	_, e = c.Q.Exec("delete from duplicate_ignore_rules where account_id=?", c.ID)
 	return e
 }
 

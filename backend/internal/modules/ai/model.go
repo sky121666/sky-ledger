@@ -1,14 +1,16 @@
 package ai
 
 type Draft struct {
-	Type                  string  `json:"type"`
-	AmountCents           int64   `json:"amount_cents"`
-	OccurredOn            string  `json:"occurred_on"`
-	Remark                string  `json:"remark"`
-	SuggestedCategoryID   *int64  `json:"suggested_category_id"`
-	SuggestedCategoryName string  `json:"suggested_category_name"`
-	SuggestedAccountID    *int64  `json:"suggested_account_id"`
-	Confidence            float64 `json:"confidence"`
+	Type                  string   `json:"type"`
+	AmountCents           int64    `json:"amount_cents"`
+	OccurredOn            string   `json:"occurred_on"`
+	Remark                string   `json:"remark"`
+	SuggestedCategoryID   *int64   `json:"suggested_category_id"`
+	SuggestedCategoryName string   `json:"suggested_category_name"`
+	SuggestedAccountID    *int64   `json:"suggested_account_id"`
+	SuggestedAccountName  string   `json:"suggested_account_name,omitempty"`
+	SuggestedTags         []string `json:"suggested_tags,omitempty"`
+	Confidence            float64  `json:"confidence"`
 }
 
 type choice struct {

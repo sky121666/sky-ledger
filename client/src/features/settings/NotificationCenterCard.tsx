@@ -12,8 +12,8 @@ import {
   NOTIFY_CHANNELS_PATH,
   testNotificationChannel,
   useNotificationChannels,
-  useNotificationLogs,
 } from "./notificationConfig"
+import { NotificationLogsCard } from "./NotificationLogsCard"
 import { NotificationModal } from "./NotificationModal"
 
 function TestButton({ id }: { id: number }) {
@@ -51,7 +51,6 @@ function TestButton({ id }: { id: number }) {
 
 export function NotificationCenterCard() {
   const channels = useNotificationChannels()
-  const logs = useNotificationLogs()
   const [modal, setModal] = useState<{ type: NotificationChannelType; editing?: NotificationChannel }>()
   const [dispatching, setDispatching] = useState(false)
 
@@ -157,26 +156,7 @@ export function NotificationCenterCard() {
         )}
       </BentoCard>
 
-      <BentoCard title="推送记录">
-        {logs.length === 0 ? (
-          <p className="m-0 py-4 text-center text-[13px] text-[var(--muted)]">暂无推送记录</p>
-        ) : (
-          <div className="flex flex-col">
-            {logs.slice(0, 10).map((log) => (
-              <CleanRow
-                key={log.id}
-                title={
-                  <span className="flex items-center gap-2">
-                    <span className="truncate">{log.title}</span>
-                    <Badge tone={log.status === "sent" ? "accent" : "danger"}>{log.status === "sent" ? "已送达" : "失败"}</Badge>
-                  </span>
-                }
-                sub={[log.channel_name, log.created_at.slice(0, 16).replace("T", " "), `${log.latency_ms} ms`, log.error].filter(Boolean).join(" · ")}
-              />
-            ))}
-          </div>
-        )}
-      </BentoCard>
+      <NotificationLogsCard />
 
       {modal && <NotificationModal initialType={modal.type} editing={modal.editing} close={() => setModal(undefined)} />}
     </>

@@ -5,6 +5,7 @@ import net from "node:net"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import zlib from "node:zlib"
 import { expect, test, type BrowserContext, type Page } from "@playwright/test"
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -18,6 +19,59 @@ function resolveGoBin(): string {
     if (fs.existsSync(candidate)) return candidate
   }
   return "go"
+}
+
+function crc32(buf: Buffer): number {
+  let c = 0xffffffff
+  for (const byte of buf) {
+    c ^= byte
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+  }
+  return (c ^ 0xffffffff) >>> 0
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4)
+  len.writeUInt32BE(data.length, 0)
+  const name = Buffer.from(type, "ascii")
+  const crc = Buffer.alloc(4)
+  crc.writeUInt32BE(crc32(Buffer.concat([name, data])), 0)
+  return Buffer.concat([len, name, data, crc])
+}
+
+function makeHighResPNG(width: number, height: number): Buffer {
+  const raw = Buffer.alloc((width * 3 + 1) * height)
+  let seed = 0x12345678
+  for (let y = 0; y < height; y++) {
+    const row = y * (width * 3 + 1)
+    raw[row] = 0
+    for (let x = 0; x < width; x++) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      const p = row + 1 + x * 3
+      raw[p] = (x ^ y ^ (seed >>> 24)) & 0xff
+      raw[p + 1] = ((x * 3 + y * 5) ^ (seed >>> 16)) & 0xff
+      raw[p + 2] = ((x * 7 - y * 2) ^ (seed >>> 8)) & 0xff
+    }
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(width, 0)
+  ihdr.writeUInt32BE(height, 4)
+  ihdr[8] = 8
+  ihdr[9] = 2
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    pngChunk("IHDR", ihdr),
+    pngChunk("IDAT", zlib.deflateSync(raw, { level: 1 })),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ])
+}
+
+function todayLocalISO(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, "0")
+  const d = String(now.getDate()).padStart(2, "0")
+  return `${y}-${m}-${d}`
 }
 
 async function getFreePort(): Promise<number> {
@@ -56,6 +110,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
   let context: BrowserContext | undefined
   let page: Page
   let backupPath = ""
+  let lastVisionImage: { mime: string; bytes: number } | null = null
 
   test.beforeAll(async ({ browser }) => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sky-ledger-e2e-"))
@@ -77,7 +132,26 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
         return
       }
       if (req.url?.startsWith("/v1/chat/completions")) {
-        res.end(JSON.stringify({ choices: [{ message: { content: "OK" } }] }))
+        const chunks: Buffer[] = []
+        req.on("data", (chunk: Buffer) => chunks.push(chunk))
+        req.on("end", () => {
+          const body = Buffer.concat(chunks).toString("utf8")
+          if (body.includes('"image_url"')) {
+            const match = body.match(/data:([^;]+);base64,([A-Za-z0-9+/=]+)/)
+            if (match) lastVisionImage = { mime: match[1], bytes: Buffer.from(match[2], "base64").length }
+            const content = JSON.stringify({
+              type: "expense",
+              amount_yuan: "45.80",
+              occurred_on: todayLocalISO(),
+              remark: "山姆会员店 · 牛肉卷",
+              category_name: "餐饮",
+              tags: ["小票识别"],
+            })
+            res.end(JSON.stringify({ choices: [{ message: { content } }] }))
+            return
+          }
+          res.end(JSON.stringify({ choices: [{ message: { content: "OK" } }] }))
+        })
         return
       }
       res.statusCode = 404
@@ -130,7 +204,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     const healthRes = await page.request.get(`${baseUrl}/api/v1/health`)
     const health = (await healthRes.json()) as { db_driver: string; schema_version: number; encryption_enabled: boolean }
     expect(health.db_driver).toBe(dbDriver)
-    expect(health.schema_version).toBe(5)
+    expect(health.schema_version).toBe(6)
     expect(health.encryption_enabled).toBe(true)
 
     await page.goto(baseUrl)
@@ -276,6 +350,39 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText(/^\d+\s*ms$/)).toBeVisible()
   })
 
+  test("5a. AI 小票图片识别、预览回填与入账", async () => {
+    const highResPng = makeHighResPNG(1800, 1200)
+    expect(highResPng.length).toBeGreaterThan(200 * 1024)
+    lastVisionImage = null
+    await page.goto(`${baseUrl}/#/ledger`)
+    await page.keyboard.press("n")
+    await page.getByRole("button", { name: "AI 一句话 / 小票识别" }).click()
+    await page.getByLabel("上传小票", { exact: true }).setInputFiles({
+      name: "receipt.png",
+      mimeType: "image/png",
+      buffer: highResPng,
+    })
+    await expect(page.locator('img[alt="小票预览"]')).toBeVisible()
+    await expect(page.getByText("receipt.png")).toBeVisible()
+    await page.getByRole("button", { name: "识别", exact: true }).click()
+
+    await expect(page.getByText("AI 视觉")).toBeVisible()
+    expect(lastVisionImage).not.toBeNull()
+    expect(lastVisionImage!.mime).toBe("image/jpeg")
+    expect(lastVisionImage!.bytes).toBeGreaterThan(1000)
+    expect(lastVisionImage!.bytes).toBeLessThanOrEqual(1536 * 1024)
+    expect(lastVisionImage!.bytes).toBeLessThan(highResPng.length)
+    await expect(page.getByText("山姆会员店 · 牛肉卷")).toBeVisible()
+    await expect(page.getByText("¥45.80")).toBeVisible()
+    await expect(page.getByText(`餐饮 · ${todayLocalISO()}`)).toBeVisible()
+    await expect(page.getByText("#小票识别")).toBeVisible()
+
+    await page.getByRole("button", { name: "回填" }).click()
+    await page.getByRole("button", { name: "保存" }).click()
+    await expect(page.getByText("山姆会员店 · 牛肉卷")).toBeVisible()
+    await expect(page.getByText("#小票识别")).toBeVisible()
+  })
+
   test("6. 数据备份导出、清空与恢复后可继续记账", async () => {
     await page.goto(`${baseUrl}/#/settings`)
     await page.getByRole("button", { name: "数据与备份" }).click()
@@ -368,6 +475,39 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     const afterData = (await afterRes.json()) as { items: Array<{ id: number; balance_cents: number }> }
     const afterAcc = afterData.items.find((a) => a.id === accId)!
     expect(afterAcc.balance_cents).toBe(beforeBalance - 4200)
+
+    // Ignore rule loop: suppress repeated reminders, verify suppression, then restore rule.
+    const r3 = await page.request.post(`${baseUrl}/api/v1/transactions`, {
+      data: { type: "expense", amount_cents: 2600, account_id: accId, tags: [], occurred_on: iso, remark: "固定通勤地铁", client_key: "e2e-ign-1" },
+    })
+    expect(r3.status()).toBe(201)
+    const r4 = await page.request.post(`${baseUrl}/api/v1/transactions`, {
+      data: { type: "expense", amount_cents: 2600, account_id: accId, tags: [], occurred_on: iso, remark: "固定通勤地铁", client_key: "e2e-ign-2" },
+    })
+    expect(r4.status()).toBe(201)
+    expect(((await r4.json()) as { suspect_of_id: number | null }).suspect_of_id).toBeTruthy()
+    await page.reload()
+    await expect(page.getByText(/发现 \d+ 笔疑似重复记账/)).toBeVisible()
+    await page.getByRole("button", { name: "不再提醒同类" }).first().click()
+    await expect(page.getByText(/发现 \d+ 笔疑似重复记账/)).toHaveCount(0)
+
+    const r5 = await page.request.post(`${baseUrl}/api/v1/transactions`, {
+      data: { type: "expense", amount_cents: 2600, account_id: accId, tags: [], occurred_on: iso, remark: "固定通勤地铁", client_key: "e2e-ign-3" },
+    })
+    expect(r5.status()).toBe(201)
+    expect(((await r5.json()) as { suspect_of_id: number | null }).suspect_of_id).toBeNull()
+
+    await page.goto(`${baseUrl}/#/settings`)
+    await page.getByRole("button", { name: "数据与备份" }).click()
+    await expect(page.getByText("备注匹配：固定通勤地铁")).toBeVisible()
+    await page.getByRole("button", { name: "恢复提醒" }).first().click()
+    await expect(page.getByText("暂无忽略的重复提醒规则")).toBeVisible()
+
+    const r6 = await page.request.post(`${baseUrl}/api/v1/transactions`, {
+      data: { type: "expense", amount_cents: 2600, account_id: accId, tags: [], occurred_on: iso, remark: "固定通勤地铁", client_key: "e2e-ign-4" },
+    })
+    expect(r6.status()).toBe(201)
+    expect(((await r6.json()) as { suspect_of_id: number | null }).suspect_of_id).toBeTruthy()
   })
 
   test("8a. sync op_id 持久化幂等与 external_source 隔离", async () => {
