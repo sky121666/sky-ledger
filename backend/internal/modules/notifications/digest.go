@@ -31,7 +31,10 @@ func buildDigest(q db.Query, now time.Time, events []string) (string, string, bo
 	if want["budget_alert"] {
 		var limit, spent int64
 		_ = q.QueryRow("select coalesce(sum(limit_cents),0) from budgets where month=? and category_id is null", month).Scan(&limit)
-		_ = q.QueryRow("select coalesce(sum(amount_cents),0) from transactions where type='expense' and substr(occurred_on,1,7)=?", month).Scan(&spent)
+		_ = q.QueryRow("select coalesce(sum(case when type='expense' and exclude_from_stats=0 then amount_cents when type='income' and refund_of_id is not null and exclude_from_stats=0 then -amount_cents else 0 end),0) from transactions where substr(occurred_on,1,7)=?", month).Scan(&spent)
+		if spent < 0 {
+			spent = 0
+		}
 		if limit > 0 {
 			pct := spent * 100 / limit
 			if pct >= 85 {
@@ -42,7 +45,7 @@ func buildDigest(q db.Query, now time.Time, events []string) (string, string, bo
 				lines = append(lines, fmt.Sprintf("• 预算预警：%s（%d%%），已花 %s / 总额 %s", label, pct, moneyStr(spent), moneyStr(limit)))
 			}
 		}
-		rows, err := q.Query(`select c.name, b.limit_cents, coalesce((select sum(t.amount_cents) from transactions t where t.type='expense' and t.category_id=b.category_id and substr(t.occurred_on,1,7)=?),0)
+		rows, err := q.Query(`select c.name, b.limit_cents, coalesce((select sum(case when t.type='expense' then t.amount_cents else -t.amount_cents end) from transactions t left join transactions orig on orig.id=t.refund_of_id where t.exclude_from_stats=0 and substr(t.occurred_on,1,7)=? and ((t.type='expense' and t.category_id=b.category_id) or (t.type='income' and t.refund_of_id is not null and orig.category_id=b.category_id))),0)
 			from budgets b join categories c on c.id=b.category_id
 			where b.month=? and b.category_id is not null and b.limit_cents>0 order by c.sort_order, c.id`, month, month)
 		if err == nil {
@@ -88,8 +91,8 @@ func buildDigest(q db.Query, now time.Time, events []string) (string, string, bo
 
 	if want["daily_summary"] {
 		var todayExp, monthInc, monthExp int64
-		_ = q.QueryRow("select coalesce(sum(amount_cents),0) from transactions where type='expense' and occurred_on=?", today).Scan(&todayExp)
-		_ = q.QueryRow("select coalesce(sum(case when type='income' then amount_cents else 0 end),0), coalesce(sum(case when type='expense' then amount_cents else 0 end),0) from transactions where substr(occurred_on,1,7)=?", month).Scan(&monthInc, &monthExp)
+		_ = q.QueryRow("select coalesce(sum(case when type='expense' and exclude_from_stats=0 then amount_cents when type='income' and refund_of_id is not null and exclude_from_stats=0 then -amount_cents else 0 end),0) from transactions where occurred_on=?", today).Scan(&todayExp)
+		_ = q.QueryRow("select coalesce(sum(case when type='income' and exclude_from_stats=0 and refund_of_id is null then amount_cents else 0 end),0), coalesce(sum(case when type='expense' and exclude_from_stats=0 then amount_cents when type='income' and refund_of_id is not null and exclude_from_stats=0 then -amount_cents else 0 end),0) from transactions where substr(occurred_on,1,7)=?", month).Scan(&monthInc, &monthExp)
 		lines = append(lines, fmt.Sprintf("• 今日支出：%s", moneyStr(todayExp)))
 		lines = append(lines, fmt.Sprintf("• 本月收支：收入 %s · 支出 %s · 结余 %s", moneyStr(monthInc), moneyStr(monthExp), moneyStr(monthInc-monthExp)))
 	}

@@ -92,7 +92,7 @@ func (p Patch) Save(q db.Query, table string, id int64, fields string) (int64, e
 				return 0, errs.Invalid()
 			}
 			v = n
-		case strings.HasPrefix(k, "is_") || k == "needs_restock" || In(k, "allow_data_upload allow_private_ip"):
+		case strings.HasPrefix(k, "is_") || k == "needs_restock" || In(k, "allow_data_upload allow_private_ip exclude_from_stats"):
 			var b bool
 			if json.Unmarshal(raw, &b) != nil {
 				return 0, errs.Invalid()

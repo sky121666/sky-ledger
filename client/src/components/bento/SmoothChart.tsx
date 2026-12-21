@@ -157,12 +157,13 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
   const mono = prefs.accent === "mono"
   const { data, total } = useMemo(() => {
     const sum = rows.reduce((acc, r) => acc + Number(r.amount_cents || 0), 0)
+    const positive = rows.filter((r) => Number(r.amount_cents || 0) > 0)
     return {
       total: sum,
-      data: rows.slice(0, 6).map((r) => ({ name: r.name, value: Number(r.amount_cents), icon: r.icon })),
+      data: positive.slice(0, 6).map((r) => ({ name: r.name, value: Number(r.amount_cents), icon: r.icon })),
     }
   }, [rows])
-  if (!rows.length || total <= 0) return null
+  if (!data.length) return null
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <PieChart width={size} height={size}>

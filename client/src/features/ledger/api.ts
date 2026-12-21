@@ -3,7 +3,8 @@ import { invalidateDomainQueries, notify, run, useApiList } from "@/core"
 import { api, download, isOffline } from "@/platform/bridge"
 import { deleteTransactionOfflineAware } from "@/platform/syncQueue"
 export { deleteLedgerEntryOfflineAware as deleteTransactionById, submitLedgerEntryOfflineAware as submitQuickEntry } from "./syncApi"
-export type { QuickMode, SaveTransactionPayload } from "./syncTypes"
+export type { BatchUpdateTransactionsPayload, QuickMode, SaveTransactionPayload } from "./syncTypes"
+import type { BatchUpdateTransactionsPayload } from "./syncTypes"
 import {
   quickEntryDraftSchema,
   type Account,
@@ -28,13 +29,16 @@ export interface LedgerFilters {
   tag: string
   start: string
   end: string
+  min_amount_cents: string
+  max_amount_cents: string
 }
 
 export function filtersFromParams(sp: URLSearchParams, fallbackMonth: string): LedgerFilters {
   const start = sp.get("start") || ""
   const end = sp.get("end") || ""
+  const all = sp.get("all") === "1"
   return {
-    month: sp.get("month") || (start || end ? "" : fallbackMonth),
+    month: sp.get("month") || (start || end || all ? "" : fallbackMonth),
     q: sp.get("q") || "",
     type: sp.get("type") || "",
     account_id: sp.get("account_id") || "",
@@ -42,6 +46,8 @@ export function filtersFromParams(sp: URLSearchParams, fallbackMonth: string): L
     tag: sp.get("tag") || "",
     start,
     end,
+    min_amount_cents: sp.get("min_amount_cents") || "",
+    max_amount_cents: sp.get("max_amount_cents") || "",
   }
 }
 
@@ -64,6 +70,8 @@ export function hasActiveFilters(filters: LedgerFilters, defaultMonth: string): 
       filters.tag ||
       filters.start ||
       filters.end ||
+      filters.min_amount_cents ||
+      filters.max_amount_cents ||
       filters.month !== defaultMonth,
   )
 }
@@ -113,6 +121,19 @@ export async function recognizeQuickEntry(text: string, file?: File | null): Pro
   }
   const result = (await api("ai/quick-entry", "POST", body)) as { draft: unknown }
   return quickEntryDraftSchema.parse(result.draft)
+}
+
+export async function batchUpdateTransactions(payload: BatchUpdateTransactionsPayload, done?: () => void) {
+  try {
+    const res = (await api("transactions/batch-update", "POST", payload)) as { updated: number }
+    done?.()
+    notify(`已批量更新 ${res.updated} 笔`)
+    await invalidateDomainQueries("transactions")
+    return true
+  } catch (e) {
+    notify(e instanceof Error ? e.message : String(e))
+    return false
+  }
 }
 
 export async function batchDeleteTransactions(ids: number[], done?: () => void, user = 0) {

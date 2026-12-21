@@ -13,7 +13,7 @@ func list(c *httpx.C) (any, error) {
 		return nil, e
 	}
 	var spent int64
-	if e = c.Q.QueryRow("select coalesce(sum(amount_cents),0) from transactions where type='expense' and occurred_on between ? and ?", v, v+"-99").Scan(&spent); e != nil {
+	if e = c.Q.QueryRow("select coalesce(sum(case when type='expense' and exclude_from_stats=0 then amount_cents when type='income' and refund_of_id is not null and exclude_from_stats=0 then -amount_cents else 0 end),0) from transactions where occurred_on between ? and ?", v, v+"-99").Scan(&spent); e != nil {
 		return nil, e
 	}
 	m, e := Monthly(c, v, spent)

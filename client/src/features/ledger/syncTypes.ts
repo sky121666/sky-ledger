@@ -14,10 +14,22 @@ export interface SaveTransactionPayload {
   client_key?: string
   external_source?: string
   external_ref?: string
+  exclude_from_stats?: boolean
+  refund_of_id?: number | null
   force_duplicate?: boolean
   base_updated_at?: string
   name?: string
   frequency?: RecurringItem["frequency"]
+}
+
+export interface BatchUpdateTransactionsPayload {
+  ids: number[]
+  account_id?: number
+  category_id?: number
+  clear_category?: boolean
+  add_tags?: string[]
+  remove_tags?: string[]
+  exclude_from_stats?: boolean
 }
 
 export type { OutboxItem } from "@/types/api"

@@ -134,6 +134,9 @@ export interface Transaction {
   client_key?: string
   external_source?: string
   external_ref?: string
+  exclude_from_stats?: boolean
+  refund_of_id?: number | null
+  refunded_cents?: number
   suspect_of_id?: number | null
   _pending?: boolean
   created_at: string
@@ -158,6 +161,8 @@ export interface OutboxPayload {
   client_key?: string
   external_source?: string
   external_ref?: string
+  exclude_from_stats?: boolean
+  refund_of_id?: number | null
   base_updated_at?: string
   force_duplicate?: boolean
 }
@@ -177,6 +182,7 @@ export interface OutboxItem {
     to_account_name?: string
     category_name?: string
     category_icon?: string
+    inherited_category_id?: number | null
     prev_tx?: Transaction
   }
   status: "pending" | "conflict" | "error"

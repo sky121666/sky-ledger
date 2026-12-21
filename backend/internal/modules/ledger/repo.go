@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 	"time"
 
@@ -10,7 +11,7 @@ import (
 	"sky-ledger/internal/platform/httpx"
 )
 
-const Select = `select t.*,a.name account_name,coalesce(b.name,'') to_account_name,coalesce(k.name,'') category_name,coalesce(k.icon,'') category_icon from transactions t join accounts a on a.id=t.account_id left join accounts b on b.id=t.to_account_id left join categories k on k.id=t.category_id `
+const Select = `select t.*,a.name account_name,coalesce(b.name,'') to_account_name,coalesce(k.name,ok.name,'') category_name,coalesce(k.icon,ok.icon,'') category_icon,coalesce((select sum(r.amount_cents) from transactions r where r.refund_of_id=t.id),0) refunded_cents from transactions t join accounts a on a.id=t.account_id left join accounts b on b.id=t.to_account_id left join categories k on k.id=t.category_id left join transactions orig on orig.id=t.refund_of_id left join categories ok on ok.id=orig.category_id `
 const Order = " order by t.occurred_on desc,t.id desc "
 
 func get(q db.Query, id int64) (Transaction, error) {
@@ -40,8 +41,9 @@ func filter(c *httpx.C) (string, []any, error) {
 		}
 		tagExpr = "exists(select 1 from jsonb_array_elements_text(t.tags::jsonb) tag(value) where value=?)"
 	}
-	searchExpr := "(" + contains("t.remark") + " or exists(select 1 from categories c where c.id=t.category_id and " + contains("c.name") + ") or exists(select 1 from accounts a where (a.id=t.account_id or a.id=t.to_account_id) and " + contains("a.name") + "))"
-	for k, cond := range map[string]string{"month": "t.occurred_on between ? and ?||'-99'", "start": "t.occurred_on>=?", "end": "t.occurred_on<=?", "type": "t.type=?", "account_id": "(t.account_id=? or t.to_account_id=?)", "category_id": "t.category_id=?", "tag": tagExpr, "q": searchExpr} {
+	searchExpr := "(" + contains("t.remark") + " or exists(select 1 from categories c where c.id=t.category_id and " + contains("c.name") + ") or exists(select 1 from transactions orig join categories ok on ok.id=orig.category_id where orig.id=t.refund_of_id and " + contains("ok.name") + ") or exists(select 1 from accounts a where (a.id=t.account_id or a.id=t.to_account_id) and " + contains("a.name") + "))"
+	catExpr := "(t.category_id=? or exists(select 1 from transactions orig where orig.id=t.refund_of_id and orig.category_id=?))"
+	for k, cond := range map[string]string{"month": "t.occurred_on between ? and ?||'-99'", "start": "t.occurred_on>=?", "end": "t.occurred_on<=?", "type": "t.type=?", "account_id": "(t.account_id=? or t.to_account_id=?)", "category_id": catExpr, "tag": tagExpr, "q": searchExpr} {
 		if v := c.Query(k); v != "" {
 			var e error
 			switch k {
@@ -65,6 +67,29 @@ func filter(c *httpx.C) (string, []any, error) {
 			}
 		}
 	}
+	var minVal, maxVal int64
+	hasMin, hasMax := false, false
+	if raw := strings.TrimSpace(c.Query("min_amount_cents")); raw != "" {
+		n, e := strconv.ParseInt(raw, 10, 64)
+		if e != nil || n < 0 {
+			return "", nil, errs.Invalid()
+		}
+		minVal, hasMin = n, true
+		q += " and t.amount_cents>=?"
+		args = append(args, n)
+	}
+	if raw := strings.TrimSpace(c.Query("max_amount_cents")); raw != "" {
+		n, e := strconv.ParseInt(raw, 10, 64)
+		if e != nil || n < 0 {
+			return "", nil, errs.Invalid()
+		}
+		maxVal, hasMax = n, true
+		q += " and t.amount_cents<=?"
+		args = append(args, n)
+	}
+	if hasMin && hasMax && minVal > maxVal {
+		return "", nil, errs.BadRequest("最小金额不能大于最大金额")
+	}
 	return q, args, nil
 }
 
@@ -78,7 +103,7 @@ func list(c *httpx.C) (any, error) {
 		return nil, e
 	}
 	r := result{Page: p}
-	e = c.Q.QueryRow("select count(*),coalesce(sum(amount_cents) filter(where type='income'),0),coalesce(sum(amount_cents) filter(where type='expense'),0) from transactions t"+q, args...).Scan(&r.Total, &r.IncomeCents, &r.ExpenseCents)
+	e = c.Q.QueryRow("select count(*),coalesce(sum(t.amount_cents) filter(where t.type='income' and t.exclude_from_stats=0 and t.refund_of_id is null),0),coalesce(sum(case when t.type='expense' and t.exclude_from_stats=0 then t.amount_cents when t.type='income' and t.refund_of_id is not null and t.exclude_from_stats=0 then -t.amount_cents else 0 end),0) from transactions t"+q, args...).Scan(&r.Total, &r.IncomeCents, &r.ExpenseCents)
 	if e != nil {
 		return nil, e
 	}
@@ -104,11 +129,15 @@ func persist(c *httpx.C, id int64, b Input, suspectOfID *int64, oldUpdatedAt str
 	if id != 0 {
 		stamp = nextUpdatedAt(oldUpdatedAt, stamp)
 	}
-	args := []any{b.Type, b.AmountCents, b.AccountID, b.ToAccountID, b.CategoryID, string(tags), b.OccurredOn, b.Remark, b.ClientKey, b.ExternalSource, b.ExternalRef, suspectOfID, stamp}
+	excl := int64(0)
+	if b.ExcludeFromStats {
+		excl = 1
+	}
+	args := []any{b.Type, b.AmountCents, b.AccountID, b.ToAccountID, b.CategoryID, string(tags), b.OccurredOn, b.Remark, b.ClientKey, b.ExternalSource, b.ExternalRef, excl, b.RefundOfID, suspectOfID, stamp}
 	if id == 0 {
-		id, e = db.Insert(c.Q, "insert into transactions(type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,client_key,external_source,external_ref,suspect_of_id,updated_at,created_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", append(args, stamp)...)
+		id, e = db.Insert(c.Q, "insert into transactions(type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,client_key,external_source,external_ref,exclude_from_stats,refund_of_id,suspect_of_id,updated_at,created_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", append(args, stamp)...)
 	} else {
-		_, e = c.Q.Exec("update transactions set type=?,amount_cents=?,account_id=?,to_account_id=?,category_id=?,tags=?,occurred_on=?,remark=?,client_key=?,external_source=?,external_ref=?,suspect_of_id=?,updated_at=? where id=?", append(args, id)...)
+		_, e = c.Q.Exec("update transactions set type=?,amount_cents=?,account_id=?,to_account_id=?,category_id=?,tags=?,occurred_on=?,remark=?,client_key=?,external_source=?,external_ref=?,exclude_from_stats=?,refund_of_id=?,suspect_of_id=?,updated_at=? where id=?", append(args, id)...)
 	}
 	if e != nil {
 		return Transaction{}, e

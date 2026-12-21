@@ -130,7 +130,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     const healthRes = await page.request.get(`${baseUrl}/api/v1/health`)
     const health = (await healthRes.json()) as { db_driver: string; schema_version: number; encryption_enabled: boolean }
     expect(health.db_driver).toBe(dbDriver)
-    expect(health.schema_version).toBe(4)
+    expect(health.schema_version).toBe(5)
     expect(health.encryption_enabled).toBe(true)
 
     await page.goto(baseUrl)
@@ -430,6 +430,64 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     const endData = (await endRes.json()) as { items: Array<{ id: number; balance_cents: number }> }
     const endAcc = endData.items.find((a) => a.id === accId)!
     expect(endAcc.balance_cents).toBe(startBalance - 1500 - 1100 - 1200)
+  })
+
+  test("8b. 退款冲减、不计统计、批量编辑与全历史金额筛选", async () => {
+    await page.goto(`${baseUrl}/#/ledger`)
+    await page.reload()
+    const beforeOv = (await (await page.request.get(`${baseUrl}/api/v1/analytics/overview?period=month&value=${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`)).json()) as { expense_cents: number; income_cents: number }
+
+    // 记一笔 300 元原支出
+    await page.getByRole("button", { name: "记一笔" }).and(page.locator(":visible")).click()
+    await page.getByLabel("金额（元）").fill("300")
+    await page.getByLabel("备注").fill("退款原单")
+    await page.getByRole("button", { name: "保存" }).click()
+    await expect(page.getByText("退款原单")).toBeVisible()
+
+    // 从编辑弹窗发起 100 元退款
+    await page.getByText("退款原单").click()
+    await page.getByRole("button", { name: "发起退款 / 报销" }).click()
+    await expect(page.getByRole("heading", { name: "退款 / 报销" })).toBeVisible()
+    await page.getByLabel("金额（元）").fill("100")
+    await page.getByRole("button", { name: "保存" }).click()
+    await expect(page.getByText("退款/报销").first()).toBeVisible()
+    await expect(page.getByText("已退 ¥100.00")).toBeVisible()
+
+    // 记一笔 200 元不计入收支统计
+    await page.getByRole("button", { name: "记一笔" }).and(page.locator(":visible")).click()
+    await page.getByLabel("金额（元）").fill("200")
+    await page.getByLabel("备注").fill("垫付不计统计")
+    await page.getByRole("switch", { name: "不计入收支统计" }).click()
+    await page.getByRole("button", { name: "保存" }).click()
+    await expect(page.getByText("不计统计").first()).toBeVisible()
+
+    const curMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
+    const afterOv = (await (await page.request.get(`${baseUrl}/api/v1/analytics/overview?period=month&value=${curMonth}`)).json()) as { expense_cents: number; income_cents: number }
+    expect(afterOv.expense_cents).toBe(beforeOv.expense_cents + 20000)
+    expect(afterOv.income_cents).toBe(beforeOv.income_cents)
+
+    // 批量编辑追加标签
+    const origRow = page.getByText("退款原单", { exact: true }).locator("xpath=ancestor::button[contains(@class,'group')][1]")
+    await origRow.hover()
+    await origRow.getByRole("checkbox", { name: "选择交易" }).click()
+    const exclRow = page.getByText("垫付不计统计", { exact: true }).locator("xpath=ancestor::button[contains(@class,'group')][1]")
+    await exclRow.hover()
+    await exclRow.getByRole("checkbox", { name: "选择交易" }).click()
+    await page.getByRole("button", { name: "批量编辑" }).click()
+    await expect(page.getByRole("heading", { name: "批量编辑（2 笔）" })).toBeVisible()
+    await page.getByLabel("追加标签").fill("批量整理")
+    await page.getByRole("button", { name: "应用修改" }).click()
+    await expect(page.getByText("#批量整理")).toHaveCount(2)
+
+    // 全部时间 + 金额区间筛选
+    await page.getByRole("button", { name: "全部时间" }).click()
+    await page.getByRole("button", { name: /筛选/ }).click()
+    await page.getByRole("button", { name: "金额", exact: true }).click()
+    await page.getByLabel("最低金额").fill("250")
+    await page.getByRole("button", { name: "应用金额" }).click()
+    await expect(page.getByText("退款原单", { exact: true })).toBeVisible()
+    await expect(page.getByText("退款原单 退款", { exact: true })).toHaveCount(0)
+    await expect(page.getByText("垫付不计统计", { exact: true })).toHaveCount(0)
   })
 
   test("9. 品牌图标替换与可折叠侧栏导航", async () => {

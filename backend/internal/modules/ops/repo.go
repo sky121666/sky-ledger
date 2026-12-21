@@ -52,7 +52,7 @@ func dump(q db.Query, t string) ([]httpx.Patch, error) {
 		r := httpx.Patch{}
 		for i, k := range fields {
 			v := values[i]
-			if strings.HasPrefix(k, "is_") || k == "needs_restock" || k == "allow_data_upload" || k == "allow_private_ip" {
+			if strings.HasPrefix(k, "is_") || k == "needs_restock" || k == "allow_data_upload" || k == "allow_private_ip" || k == "exclude_from_stats" {
 				v = v == int64(1)
 			}
 			if e = r.Set(k, v); e != nil {
@@ -67,7 +67,9 @@ func dump(q db.Query, t string) ([]httpx.Patch, error) {
 func checkBalances(q db.Query) error {
 	var bad bool
 	e := q.QueryRow(`select exists(select 1 from accounts a where (type in ('credit','loan') and balance_cents<0) or balance_cents!=initial_balance_cents+coalesce((select sum(delta_cents) from account_logs where account_id=a.id),0))
- or exists(select 1 from transactions t join categories k on k.id=t.category_id where t.type<>k.type)`).Scan(&bad)
+ or exists(select 1 from transactions t join categories k on k.id=t.category_id where t.type<>k.type)
+ or exists(select 1 from transactions t left join transactions orig on orig.id=t.refund_of_id where t.refund_of_id is not null and (t.type<>'income' or t.category_id is not null or t.refund_of_id=t.id or orig.id is null or orig.type<>'expense' or orig.refund_of_id is not null or t.amount_cents>orig.amount_cents))
+ or exists(select 1 from transactions orig join (select refund_of_id,sum(amount_cents) total_refund from transactions where refund_of_id is not null group by refund_of_id) r on r.refund_of_id=orig.id where r.total_refund>orig.amount_cents)`).Scan(&bad)
 	if e != nil {
 		return e
 	}

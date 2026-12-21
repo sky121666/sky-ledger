@@ -28,14 +28,25 @@ func Categories(q db.Query, v, typ string) (Breakdown, error) {
 	if e != nil {
 		return b, e
 	}
+	var posTotal int64
 	for _, r := range rows {
 		b.TotalCents, e = money.Add(b.TotalCents, r.AmountCents)
 		if e != nil {
 			return b, e
 		}
+		if r.AmountCents > 0 {
+			posTotal, e = money.Add(posTotal, r.AmountCents)
+			if e != nil {
+				return b, e
+			}
+		}
 	}
 	for i, r := range rows {
-		n, e := money.Ratio(r.AmountCents, b.TotalCents, 1000)
+		if r.AmountCents <= 0 || posTotal <= 0 {
+			rows[i].Percent = 0
+			continue
+		}
+		n, e := money.Ratio(r.AmountCents, posTotal, 1000)
 		if e != nil {
 			return b, e
 		}

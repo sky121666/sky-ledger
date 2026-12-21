@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"encoding/json"
 	"strings"
 
 	"sky-ledger/internal/modules/inventory"
@@ -8,6 +9,23 @@ import (
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 )
+
+type pendingTxLink struct {
+	id          int64
+	refundOfID  *int64
+	suspectOfID *int64
+}
+
+func parseOptionalID(raw json.RawMessage) (*int64, error) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil, nil
+	}
+	var id int64
+	if err := json.Unmarshal(raw, &id); err != nil || id <= 0 {
+		return nil, errs.Invalid()
+	}
+	return &id, nil
+}
 
 func replace(q db.Query, b backup) (map[string]int, error) {
 	if b.Format != format || b.SchemaVersion != 1 || len(b.Data) != len(tables) || len(b.Data["preferences"]) != 1 {
@@ -39,11 +57,49 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 			return nil, e
 		}
 		names := strings.Join(fields, " ")
+		var links []pendingTxLink
+		txIDs := map[int64]bool{}
 		for _, r := range rows {
 			if e = validate(t, r, fields); e != nil {
 				return nil, e
 			}
+			var origRefund, origSuspect json.RawMessage
+			if t == "transactions" {
+				idPtr, err := parseOptionalID(r["id"])
+				if err != nil || idPtr == nil {
+					return nil, errs.Invalid()
+				}
+				refID, err := parseOptionalID(r["refund_of_id"])
+				if err != nil {
+					return nil, err
+				}
+				susID, err := parseOptionalID(r["suspect_of_id"])
+				if err != nil {
+					return nil, err
+				}
+				txIDs[*idPtr] = true
+				if refID != nil || susID != nil {
+					links = append(links, pendingTxLink{id: *idPtr, refundOfID: refID, suspectOfID: susID})
+					origRefund, origSuspect = r["refund_of_id"], r["suspect_of_id"]
+					r["refund_of_id"] = json.RawMessage("null")
+					r["suspect_of_id"] = json.RawMessage("null")
+				}
+			}
 			if _, e = r.Save(q, t, 0, names); e != nil {
+				return nil, e
+			}
+			if origRefund != nil {
+				r["refund_of_id"] = origRefund
+			}
+			if origSuspect != nil {
+				r["suspect_of_id"] = origSuspect
+			}
+		}
+		for _, link := range links {
+			if (link.refundOfID != nil && !txIDs[*link.refundOfID]) || (link.suspectOfID != nil && !txIDs[*link.suspectOfID]) {
+				return nil, errs.Invalid()
+			}
+			if _, e = q.Exec("update transactions set refund_of_id=?,suspect_of_id=? where id=?", link.refundOfID, link.suspectOfID, link.id); e != nil {
 				return nil, e
 			}
 		}

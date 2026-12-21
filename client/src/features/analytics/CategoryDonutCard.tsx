@@ -54,7 +54,7 @@ export function CategoryDonutCard({
         />
       }
     >
-      {rows.length > 0 && totalCents > 0 && (
+      {rows.some((r) => r.amount_cents > 0) && (
         <div className="mb-4 flex justify-center">
           <RoundedDonutChart
             rows={rows}

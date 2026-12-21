@@ -35,7 +35,7 @@ func Monthly(c *httpx.C, v string, spent int64) (Month, error) {
 	if e != nil {
 		return m, e
 	}
-	m.SpentCents = spent
+	m.SpentCents = max(0, spent)
 	if e = m.calculate(); e != nil {
 		return m, e
 	}

@@ -13,6 +13,24 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+type parsedCSVRow struct {
+	lineNo       int
+	input        Input
+	txID         string
+	refundOfTxID string
+}
+
+func parseCSVBool(raw string) (bool, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "", "0", "false", "no":
+		return false, nil
+	case "1", "true", "yes":
+		return true, nil
+	default:
+		return false, errs.Invalid()
+	}
+}
+
 func exportCSV(c *httpx.C) (any, error) {
 	q, args, e := filter(c)
 	if e != nil {
@@ -24,7 +42,7 @@ func exportCSV(c *httpx.C) (any, error) {
 	}
 	var s strings.Builder
 	w := csv.NewWriter(&s)
-	if e = w.Write(strings.Fields("occurred_on type amount_cents account_id to_account_id category_id remark tags external_source external_ref")); e != nil {
+	if e = w.Write(strings.Fields("occurred_on type amount_cents account_id to_account_id category_id remark tags external_source external_ref exclude_from_stats tx_id refund_of_tx_id")); e != nil {
 		return nil, e
 	}
 	optional := func(v *int64) string {
@@ -38,7 +56,7 @@ func exportCSV(c *httpx.C) (any, error) {
 		if e != nil {
 			return nil, e
 		}
-		if e = w.Write([]string{r.OccurredOn, r.Type, optional(&r.AmountCents), optional(&r.AccountID), optional(r.ToAccountID), optional(r.CategoryID), r.Remark, string(tags), r.ExternalSource, r.ExternalRef}); e != nil {
+		if e = w.Write([]string{r.OccurredOn, r.Type, optional(&r.AmountCents), optional(&r.AccountID), optional(r.ToAccountID), optional(r.CategoryID), r.Remark, string(tags), r.ExternalSource, r.ExternalRef, strconv.FormatBool(r.ExcludeFromStats), strconv.FormatInt(r.ID, 10), optional(r.RefundOfID)}); e != nil {
 			return nil, e
 		}
 	}
@@ -51,11 +69,11 @@ func exportCSV(c *httpx.C) (any, error) {
 	return nil, nil
 }
 
-func importLine(c *httpx.C, keys, line []string, account int64) error {
+func parseCSVRow(lineNo int, keys, line []string, account int64) (parsedCSVRow, error) {
 	if len(keys) != len(line) {
-		return errs.Invalid()
+		return parsedCSVRow{}, errs.Invalid()
 	}
-	b := Input{AccountID: account}
+	row := parsedCSVRow{lineNo: lineNo, input: Input{AccountID: account}}
 	for i, k := range keys {
 		v := line[i]
 		if v == "" {
@@ -63,38 +81,47 @@ func importLine(c *httpx.C, keys, line []string, account int64) error {
 		}
 		switch k {
 		case "type":
-			b.Type = v
+			row.input.Type = v
 		case "remark":
-			b.Remark = v
+			row.input.Remark = v
 		case "occurred_on":
-			b.OccurredOn = v
+			row.input.OccurredOn = v
 		case "tags":
-			if json.Unmarshal([]byte(v), &b.Tags) != nil {
-				return errs.Invalid()
+			if json.Unmarshal([]byte(v), &row.input.Tags) != nil {
+				return parsedCSVRow{}, errs.Invalid()
 			}
 		case "external_source":
-			b.ExternalSource = v
+			row.input.ExternalSource = v
 		case "external_ref":
-			b.ExternalRef = v
+			row.input.ExternalRef = v
+		case "exclude_from_stats":
+			flag, err := parseCSVBool(v)
+			if err != nil {
+				return parsedCSVRow{}, err
+			}
+			row.input.ExcludeFromStats = flag
+		case "tx_id":
+			row.txID = strings.TrimSpace(v)
+		case "refund_of_tx_id":
+			row.refundOfTxID = strings.TrimSpace(v)
 		case "amount_cents", "account_id", "category_id", "to_account_id":
 			n, e := httpx.Positive(v)
 			if e != nil {
-				return e
+				return parsedCSVRow{}, e
 			}
 			switch k {
 			case "amount_cents":
-				b.AmountCents = n
+				row.input.AmountCents = n
 			case "account_id":
-				b.AccountID = n
+				row.input.AccountID = n
 			case "category_id":
-				b.CategoryID = &n
+				row.input.CategoryID = &n
 			default:
-				b.ToAccountID = &n
+				row.input.ToAccountID = &n
 			}
 		}
 	}
-	_, _, e := CreateWithDedup(c, b, "")
-	return e
+	return row, nil
 }
 
 func importCSV(c *httpx.C) (any, error) {
@@ -112,37 +139,90 @@ func importCSV(c *httpx.C) (any, error) {
 		return importThirdPartyBill(c, source, rows, headerIdx, b)
 	}
 	keys := rows[0]
+	var phase1, phase2 []parsedCSVRow
 	failures := []string{}
-	count := 0
+	seenTxID := map[string]int{}
 	for idx := 1; idx < len(rows); idx++ {
-		line := rows[idx]
-		if _, e = c.Q.Exec("savepoint line"); e != nil {
+		parsed, err := parseCSVRow(idx+1, keys, rows[idx], b.DefaultAccountID)
+		if err != nil {
+			failures = append(failures, "无效行 "+strconv.Itoa(idx+1))
+			continue
+		}
+		if parsed.txID != "" {
+			if _, dup := seenTxID[parsed.txID]; dup {
+				failures = append(failures, "无效行 "+strconv.Itoa(idx+1))
+				continue
+			}
+			seenTxID[parsed.txID] = parsed.lineNo
+		}
+		if parsed.refundOfTxID != "" {
+			phase2 = append(phase2, parsed)
+		} else {
+			phase1 = append(phase1, parsed)
+		}
+	}
+	if b.DryRun {
+		if _, e = c.Q.Exec("savepoint csv_dry_run"); e != nil {
 			return nil, e
 		}
-		rowC := c
-		if b.DryRun {
-			tmp := *c
-			tmp.DB = nil
-			rowC = &tmp
+	}
+	rowC := c
+	if b.DryRun {
+		tmp := *c
+		tmp.DB = nil
+		rowC = &tmp
+	}
+	idMap := map[string]int64{}
+	count := 0
+	execRow := func(row parsedCSVRow, isRefundPhase bool) error {
+		if _, e = c.Q.Exec("savepoint line"); e != nil {
+			return e
 		}
-		if e = importLine(rowC, keys, line, b.DefaultAccountID); e != nil {
+		in := row.input
+		var err error
+		if isRefundPhase {
+			origID, ok := idMap[row.refundOfTxID]
+			if !ok {
+				err = errs.Invalid()
+			} else {
+				in.RefundOfID = &origID
+			}
+		}
+		var created Transaction
+		if err == nil {
+			created, _, err = CreateWithDedup(rowC, in, "")
+		}
+		if err != nil {
 			if _, e = c.Q.Exec("rollback to line"); e != nil {
-				return nil, e
+				return e
 			}
-			failures = append(failures, "无效行 "+strconv.Itoa(idx+1))
+			failures = append(failures, "无效行 "+strconv.Itoa(row.lineNo))
 		} else {
-			count++
-			if b.DryRun {
-				if _, e = c.Q.Exec("rollback to line"); e != nil {
-					return nil, e
-				}
+			if !isRefundPhase && row.txID != "" {
+				idMap[row.txID] = created.ID
 			}
+			count++
 		}
-		if _, e = c.Q.Exec("release line"); e != nil {
+		_, e = c.Q.Exec("release line")
+		return e
+	}
+	for _, row := range phase1 {
+		if e = execRow(row, false); e != nil {
+			return nil, e
+		}
+	}
+	for _, row := range phase2 {
+		if e = execRow(row, true); e != nil {
 			return nil, e
 		}
 	}
 	if b.DryRun {
+		if _, e = c.Q.Exec("rollback to csv_dry_run"); e != nil {
+			return nil, e
+		}
+		if _, e = c.Q.Exec("release csv_dry_run"); e != nil {
+			return nil, e
+		}
 		return gin.H{
 			"dry_run":           true,
 			"ready_count":       count,

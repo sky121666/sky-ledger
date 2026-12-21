@@ -61,6 +61,12 @@ func validate(table string, r httpx.Patch, fields []string) error {
 		if r["suspect_of_id"] == nil {
 			r["suspect_of_id"] = json.RawMessage("null")
 		}
+		if r["exclude_from_stats"] == nil || string(r["exclude_from_stats"]) == "null" {
+			_ = r.Set("exclude_from_stats", false)
+		}
+		if r["refund_of_id"] == nil {
+			r["refund_of_id"] = json.RawMessage("null")
+		}
 	}
 	if len(r) != len(fields) {
 		return errs.Invalid()

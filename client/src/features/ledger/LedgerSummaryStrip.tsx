@@ -1,4 +1,4 @@
-import { Trash2 } from "lucide-react"
+import { Pencil, Trash2 } from "lucide-react"
 import { MoneyText } from "@/components/bento"
 import { Button } from "@/components/ui"
 import type { Transaction } from "@/types/api"
@@ -29,8 +29,14 @@ export function groupTransactionsByDate(items: Transaction[]): TransactionDayGro
   const groups: TransactionDayGroup[] = []
   for (const tx of items) {
     const last = groups[groups.length - 1]
-    const inc = tx.type === "income" ? tx.amount_cents : 0
-    const exp = tx.type === "expense" ? tx.amount_cents : 0
+    const inc = tx.type === "income" && !tx.exclude_from_stats && tx.refund_of_id == null ? tx.amount_cents : 0
+    const exp = tx.exclude_from_stats
+      ? 0
+      : tx.type === "expense"
+        ? tx.amount_cents
+        : tx.type === "income" && tx.refund_of_id != null
+          ? -tx.amount_cents
+          : 0
     if (last && last.date === tx.occurred_on) {
       last.items.push(tx)
       last.incomeCents += inc
@@ -53,13 +59,17 @@ export function LedgerSummaryStrip({
   expenseCents,
   totalCount,
   selectedCount,
+  onBatchEdit,
   onBatchDelete,
+  onClearSelection,
 }: {
   incomeCents?: number
   expenseCents?: number
   totalCount?: number
   selectedCount: number
+  onBatchEdit: () => void
   onBatchDelete: () => void
+  onClearSelection: () => void
 }) {
   const income = incomeCents ?? 0
   const expense = expenseCents ?? 0
@@ -82,12 +92,19 @@ export function LedgerSummaryStrip({
         </div>
       </div>
       {selectedCount > 0 && (
-        <div className="flex items-center justify-between border-t border-[var(--edge)] bg-[var(--slot)]/55 px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--edge)] bg-[var(--slot)]/55 px-4 py-2">
           <span className="text-[12.5px] font-medium tabular-nums text-[var(--muted)]">已选 {selectedCount} 笔</span>
-          <Button variant="danger" size="sm" onClick={onBatchDelete}>
-            <Trash2 size={13} />
-            <span>删除所选</span>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button variant="ghost" size="sm" onClick={onClearSelection}>取消</Button>
+            <Button variant="soft" size="sm" onClick={onBatchEdit}>
+              <Pencil size={13} />
+              <span>批量编辑</span>
+            </Button>
+            <Button variant="danger" size="sm" onClick={onBatchDelete}>
+              <Trash2 size={13} />
+              <span>删除所选</span>
+            </Button>
+          </div>
         </div>
       )}
     </div>

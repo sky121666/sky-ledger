@@ -18,24 +18,27 @@ func (t *Tags) Scan(v any) error {
 }
 
 type Input struct {
-	Type           string `json:"type"`
-	AmountCents    int64  `json:"amount_cents"`
-	AccountID      int64  `json:"account_id"`
-	ToAccountID    *int64 `json:"to_account_id"`
-	CategoryID     *int64 `json:"category_id"`
-	Tags           Tags   `json:"tags"`
-	OccurredOn     string `json:"occurred_on"`
-	Remark         string `json:"remark"`
-	ClientKey      string `json:"client_key"`
-	ExternalSource string `json:"external_source"`
-	ExternalRef    string `json:"external_ref"`
-	BaseUpdatedAt  string `json:"base_updated_at,omitempty"`
-	ForceDuplicate bool   `json:"force_duplicate,omitempty"`
+	Type             string `json:"type"`
+	AmountCents      int64  `json:"amount_cents"`
+	AccountID        int64  `json:"account_id"`
+	ToAccountID      *int64 `json:"to_account_id"`
+	CategoryID       *int64 `json:"category_id"`
+	Tags             Tags   `json:"tags"`
+	OccurredOn       string `json:"occurred_on"`
+	Remark           string `json:"remark"`
+	ClientKey        string `json:"client_key"`
+	ExternalSource   string `json:"external_source"`
+	ExternalRef      string `json:"external_ref"`
+	ExcludeFromStats bool   `json:"exclude_from_stats"`
+	RefundOfID       *int64 `json:"refund_of_id"`
+	BaseUpdatedAt    string `json:"base_updated_at,omitempty"`
+	ForceDuplicate   bool   `json:"force_duplicate,omitempty"`
 }
 
 type Transaction struct {
 	Input
 	ID            int64  `json:"id"`
+	RefundedCents int64  `json:"refunded_cents"`
 	SuspectOfID   *int64 `json:"suspect_of_id"`
 	AccountName   string `json:"account_name"`
 	ToAccountName string `json:"to_account_name"`
@@ -54,6 +57,16 @@ type result struct {
 
 type batch struct {
 	IDs []int64 `json:"ids"`
+}
+
+type batchUpdateRequest struct {
+	IDs              []int64  `json:"ids"`
+	AccountID        *int64   `json:"account_id"`
+	CategoryID       *int64   `json:"category_id"`
+	ClearCategory    bool     `json:"clear_category"`
+	AddTags          []string `json:"add_tags"`
+	RemoveTags       []string `json:"remove_tags"`
+	ExcludeFromStats *bool    `json:"exclude_from_stats"`
 }
 
 type csvRequest struct {

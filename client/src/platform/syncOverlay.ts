@@ -5,6 +5,7 @@ import type {
   TransactionsResponse,
   WidgetsBundle,
 } from "@/types/api"
+import { computeRefundDeltas, matchesLedgerFilters } from "./syncOverlayHelpers"
 
 function compareTxOrder(a: { occurred_on?: string; id?: number }, b: { occurred_on?: string; id?: number }): number {
   const byDate = (b.occurred_on ?? "").localeCompare(a.occurred_on ?? "")
@@ -34,30 +35,7 @@ function toAccountDelta(accType: string | undefined, amountCents: number, revers
   return amountCents * sign
 }
 
-function matchesLedgerFilters(tx: Transaction, params: URLSearchParams): boolean {
-  const month = params.get("month")
-  const start = params.get("start")
-  const end = params.get("end")
-  const type = params.get("type")
-  const accountId = params.get("account_id")
-  const categoryId = params.get("category_id")
-  const tag = params.get("tag")
-  const q = params.get("q")?.trim().toLowerCase()
-  if (month && !tx.occurred_on.startsWith(month)) return false
-  if (start && tx.occurred_on < start) return false
-  if (end && tx.occurred_on > end) return false
-  if (type && tx.type !== type) return false
-  if (accountId && String(tx.account_id) !== accountId && String(tx.to_account_id ?? "") !== accountId) return false
-  if (categoryId && String(tx.category_id ?? "") !== categoryId) return false
-  if (tag && !(tx.tags ?? []).includes(tag)) return false
-  if (q) {
-    const hay = `${tx.remark} ${tx.category_name} ${tx.account_name} ${tx.to_account_name}`.toLowerCase()
-    if (!hay.includes(q)) return false
-  }
-  return true
-}
-
-function syntheticTxFromItem(item: OutboxItem): Transaction | null {
+function syntheticTxFromItem(item: OutboxItem, prevRefundedCents = 0): Transaction | null {
   const p = item.payload
   if (!p) return null
   const id = item.action === "create" ? (item.temp_id ?? -1) : (item.transaction_id ?? 0)
@@ -78,11 +56,24 @@ function syntheticTxFromItem(item: OutboxItem): Transaction | null {
     client_key: item.client_key ?? p.client_key,
     external_source: p.external_source,
     external_ref: p.external_ref,
+    exclude_from_stats: Boolean(p.exclude_from_stats),
+    refund_of_id: p.refund_of_id ?? null,
+    refunded_cents: prevRefundedCents,
     suspect_of_id: null,
     _pending: true,
     created_at: item.created_at,
     updated_at: item.created_at,
   }
+}
+
+function statsDelta(tx: { type: string; amount_cents: number; exclude_from_stats?: boolean; refund_of_id?: number | null }, sign: 1 | -1) {
+  if (tx.exclude_from_stats) return { inc: 0, exp: 0 }
+  if (tx.type === "income") {
+    if (tx.refund_of_id != null) return { inc: 0, exp: -tx.amount_cents * sign }
+    return { inc: tx.amount_cents * sign, exp: 0 }
+  }
+  if (tx.type === "expense") return { inc: 0, exp: tx.amount_cents * sign }
+  return { inc: 0, exp: 0 }
 }
 
 export function applyTransactionsOverlay(path: string, base: TransactionsResponse, items: OutboxItem[]): TransactionsResponse {
@@ -102,20 +93,23 @@ export function applyTransactionsOverlay(path: string, base: TransactionsRespons
   for (const row of base.items) {
     if (deleted.has(row.id)) {
       total = Math.max(0, total - 1)
-      if (row.type === "income") incomeCents -= row.amount_cents
-      if (row.type === "expense") expenseCents -= row.amount_cents
+      const d = statsDelta(row, -1)
+      incomeCents += d.inc
+      expenseCents += d.exp
       continue
     }
     const upd = updates.get(row.id)
     if (upd) {
       matchedUpdateIDs.add(row.id)
-      const next = syntheticTxFromItem(upd)
+      const next = syntheticTxFromItem(upd, row.refunded_cents ?? upd.meta?.prev_tx?.refunded_cents ?? 0)
       if (next) {
-        if (row.type === "income") incomeCents -= row.amount_cents
-        if (row.type === "expense") expenseCents -= row.amount_cents
-        if (matchesLedgerFilters(next, params)) {
-          if (next.type === "income") incomeCents += next.amount_cents
-          if (next.type === "expense") expenseCents += next.amount_cents
+        const dPrev = statsDelta(row, -1)
+        incomeCents += dPrev.inc
+        expenseCents += dPrev.exp
+        if (matchesLedgerFilters(next, params, upd.meta?.inherited_category_id)) {
+          const dNext = statsDelta(next, 1)
+          incomeCents += dNext.inc
+          expenseCents += dNext.exp
           rows.push(next)
         } else {
           total = Math.max(0, total - 1)
@@ -129,25 +123,35 @@ export function applyTransactionsOverlay(path: string, base: TransactionsRespons
   if (page <= 1) {
     for (const [id, upd] of updates.entries()) {
       if (matchedUpdateIDs.has(id)) continue
-      const tx = syntheticTxFromItem(upd)
-      if (!tx || !matchesLedgerFilters(tx, params)) continue
+      const tx = syntheticTxFromItem(upd, upd.meta?.prev_tx?.refunded_cents ?? 0)
+      if (!tx || !matchesLedgerFilters(tx, params, upd.meta?.inherited_category_id)) continue
       rows.unshift(tx)
       total += 1
-      if (tx.type === "income") incomeCents += tx.amount_cents
-      if (tx.type === "expense") expenseCents += tx.amount_cents
+      const d = statsDelta(tx, 1)
+      incomeCents += d.inc
+      expenseCents += d.exp
     }
     const creates = items.filter((i) => i.action === "create")
     for (const c of creates) {
       const tx = syntheticTxFromItem(c)
-      if (!tx || !matchesLedgerFilters(tx, params)) continue
+      if (!tx || !matchesLedgerFilters(tx, params, c.meta?.inherited_category_id)) continue
       rows.unshift(tx)
       total += 1
-      if (tx.type === "income") incomeCents += tx.amount_cents
-      if (tx.type === "expense") expenseCents += tx.amount_cents
+      const d = statsDelta(tx, 1)
+      incomeCents += d.inc
+      expenseCents += d.exp
     }
   }
-  rows.sort(compareTxOrder)
-  const capped = base.page_size > 0 && rows.length > base.page_size ? rows.slice(0, base.page_size) : rows
+  const refundDeltas = computeRefundDeltas(items)
+  const adjustedRows = refundDeltas.size
+    ? rows.map((row) => {
+        const delta = refundDeltas.get(row.id)
+        if (!delta) return row
+        return { ...row, refunded_cents: Math.max(0, (row.refunded_cents ?? 0) + delta) }
+      })
+    : rows
+  adjustedRows.sort(compareTxOrder)
+  const capped = base.page_size > 0 && adjustedRows.length > base.page_size ? adjustedRows.slice(0, base.page_size) : adjustedRows
   return { ...base, items: capped, total, income_cents: incomeCents, expense_cents: expenseCents }
 }
 
@@ -210,11 +214,12 @@ export function applyBundleOverlay(path: string, base: WidgetsBundle, items: Out
   let expense = base.month_expense_cents
   let count = base.tx_count
   let recent = [...(base.recent_transactions ?? [])]
-  const applyTxDelta = (tx: { type: string; amount_cents: number; occurred_on: string }, sign: 1 | -1) => {
+  const applyTxDelta = (tx: { type: string; amount_cents: number; occurred_on: string; exclude_from_stats?: boolean; refund_of_id?: number | null }, sign: 1 | -1) => {
     if (!tx.occurred_on.startsWith(targetMonth)) return
     count = Math.max(0, count + sign)
-    if (tx.type === "income") income += tx.amount_cents * sign
-    if (tx.type === "expense") expense += tx.amount_cents * sign
+    const d = statsDelta(tx, sign)
+    income += d.inc
+    expense += d.exp
   }
   for (const item of items) {
     if (item.action === "create" && item.payload) {

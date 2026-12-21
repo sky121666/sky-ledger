@@ -23,6 +23,7 @@ func Register(a httpx.API) {
 		}
 		return httpx.OK()
 	})
+	a.Route("POST", "/transactions/batch-update", batchUpdate)
 	a.Route("POST", "/transactions/batch-delete", func(c *httpx.C) (any, error) {
 		b, e := httpx.Bind[batch](c)
 		if e != nil {

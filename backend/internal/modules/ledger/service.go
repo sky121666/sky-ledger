@@ -64,6 +64,9 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 	if b.ExternalSource, e = normalizeExternalSource(b.ExternalSource); e != nil {
 		return zero, e
 	}
+	if e = validateRefundInput(c.Q, id, &b); e != nil {
+		return zero, e
+	}
 	if b.Type == "transfer" {
 		if b.ToAccountID == nil || *b.ToAccountID <= 0 || *b.ToAccountID == b.AccountID {
 			return zero, errs.Invalid()
@@ -94,6 +97,9 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 		if e := checkBaseVersion(baseUpdatedAt, previous.UpdatedAt); e != nil {
 			return zero, e
 		}
+		if e := validateOriginalExpenseEdit(c.Q, previous, b); e != nil {
+			return zero, e
+		}
 		old = &previous
 		b.ClientKey = previous.ClientKey
 		if b.ExternalSource == "" {
@@ -103,7 +109,7 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 			b.ExternalRef = previous.ExternalRef
 		}
 		suspectOfID = previous.SuspectOfID
-	} else if !b.ForceDuplicate {
+	} else if !b.ForceDuplicate && b.RefundOfID == nil {
 		if suspectOfID, e = detectSuspectDuplicate(c.Q, b); e != nil {
 			return zero, e
 		}
@@ -138,7 +144,7 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 	if e = validateDebt(c.Q); e != nil {
 		return zero, e
 	}
-	if t.Type == "expense" && c.Context != nil && c.DB != nil {
+	if t.Type == "expense" && !t.ExcludeFromStats && c.Context != nil && c.DB != nil {
 		targetDB, now, occ, cat := c.DB, c.Now, t.OccurredOn, t.CategoryID
 		c.OnCommit(func() { notifications.TriggerBudgetOver(targetDB, now, occ, cat) })
 	}
@@ -203,6 +209,9 @@ func erase(c *httpx.C, ids []int64) error {
 	}
 	for _, t := range txs {
 		if e := effect(c, t, true); e != nil {
+			return e
+		}
+		if _, e := c.Q.Exec("update transactions set refund_of_id=null where refund_of_id=?", t.ID); e != nil {
 			return e
 		}
 		res, e := c.Q.Exec("delete from transactions where id=?", t.ID)

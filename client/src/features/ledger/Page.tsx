@@ -7,6 +7,7 @@ import { monthISO, useApp } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
 import { batchDeleteTransactions, filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
+import { BatchEditModal } from "./BatchEditModal"
 import { CsvModal } from "./CsvModal"
 import { DuplicateSuspectBanner } from "./DuplicateSuspectBanner"
 import { LedgerFilterBar } from "./LedgerFilterBar"
@@ -39,6 +40,8 @@ export function Ledger() {
     setSelectedIds([])
   }
   const [editing, setEditing] = useState<Transaction | undefined>()
+  const [refundSource, setRefundSource] = useState<Transaction | undefined>()
+  const [batchEditOpen, setBatchEditOpen] = useState(false)
   const [modalMode, setModalMode] = useState<LedgerModalMode>("")
 
   const debouncedQ = useDebouncedValue(filters.q, 200)
@@ -47,13 +50,19 @@ export function Ledger() {
   const allCats = useMemo(() => [...expenseCats, ...incomeCats], [expenseCats, incomeCats])
   const { data, isLoading, isFetching } = useTransactionsQuery(queryFilters, page)
   const groups = useMemo(() => groupTransactionsByDate(data?.items ?? []), [data?.items])
+  const selectedItems = useMemo(() => (data?.items ?? []).filter((t) => selectedIds.includes(t.id)), [data?.items, selectedIds])
   const showSkeleton = useDelayedFlag(isLoading && !data)
   const dimList = useDelayedFlag(isFetching && !!data, 240, 300)
-  const hasFilters = Boolean(filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end)
+  const hasFilters = Boolean(filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end || filters.min_amount_cents || filters.max_amount_cents)
+  const scopedByTime = Boolean(filters.month || filters.start || filters.end)
 
   const updateFilters = (patch: Partial<LedgerFilters>) => {
     setFilters((prev) => ({ ...prev, ...patch }))
     setPage(1)
+    setSelectedIds([])
+  }
+  const changePage = (next: number) => {
+    setPage(next)
     setSelectedIds([])
   }
   const resetFilters = () => {
@@ -90,7 +99,7 @@ export function Ledger() {
         </DropdownMenu>
       </PageTopBar>
 
-      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchDelete={() => void handleBatchDelete()} />
+      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void handleBatchDelete()} onClearSelection={() => setSelectedIds([])} />
       <DuplicateSuspectBanner />
       <BentoCard>
         <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters} />
@@ -100,7 +109,19 @@ export function Ledger() {
           <div className="min-h-[180px]" aria-busy="true" />
         ) : !data?.items?.length ? (
           hasFilters ? (
-            <EmptyState kind="no-results" title="没有匹配的交易" description="可调整关键词或清除当前筛选条件" action={<Button variant="secondary" size="sm" onClick={resetFilters}>清空筛选</Button>} />
+            <EmptyState
+              kind="no-results"
+              title="没有匹配的交易"
+              description="可调整关键词或清除当前筛选条件"
+              action={
+                <div className="flex flex-wrap justify-center gap-2">
+                  {filters.q && scopedByTime && (
+                    <Button variant="primary" size="sm" onClick={() => updateFilters({ month: "", start: "", end: "" })}>在全部历史中搜索</Button>
+                  )}
+                  <Button variant="secondary" size="sm" onClick={resetFilters}>清空筛选</Button>
+                </div>
+              }
+            />
           ) : (
             <EmptyState kind="first-use" title="本月还没有记账" description="记下第一笔收支，或通过 AI 一句话快速录入" action={<Button variant="primary" size="sm" onClick={() => quick()}>记一笔</Button>} />
           )
@@ -122,10 +143,17 @@ export function Ledger() {
             ))}
           </div>
         )}
-        <Pager page={page} total={data?.total} size={30} onChange={setPage} />
+        <Pager page={page} total={data?.total} size={30} onChange={changePage} />
       </BentoCard>
 
-      {editing && <Quick initial={editing} close={() => setEditing(undefined)} />}
+      {editing && <Quick initial={editing} close={() => setEditing(undefined)} onStartRefund={(tx) => { setEditing(undefined); setRefundSource(tx) }} />}
+      {refundSource && (
+        <Quick
+          initial={{ type: "income", account_id: refundSource.account_id, amount_cents: Math.max(0, refundSource.amount_cents - (refundSource.refunded_cents ?? 0)), remark: `${refundSource.remark || refundSource.category_name || "支出"} 退款`, refund_source: refundSource }}
+          close={() => setRefundSource(undefined)}
+        />
+      )}
+      {batchEditOpen && <BatchEditModal items={selectedItems} accounts={accounts} expenseCats={expenseCats} incomeCats={incomeCats} tags={tags} onClose={() => setBatchEditOpen(false)} onDone={() => setSelectedIds([])} />}
       {modalMode === "csv" && <CsvModal accounts={accounts} start={filters.start} end={filters.end} close={() => setModalMode("")} />}
       {(modalMode === "templates" || modalMode === "recurring") && <TemplatesModal mode={modalMode} close={() => setModalMode("")} />}
     </>

@@ -9,8 +9,8 @@ func monthly(q db.Query, v string) (Budget, error) {
 }
 
 func categories(q db.Query, v string) ([]Category, error) {
-	return db.Select[Category](q, `with spent as (select category_id,sum(amount_cents) amount from transactions where type='expense' and occurred_on between ? and ? group by category_id)
- select b.id,b.limit_cents,b.category_id,k.name category_name,k.icon category_icon,coalesce(s.amount,0) spent_cents from budgets b join categories k on k.id=b.category_id left join spent s on s.category_id=b.category_id where b.month=? order by b.id`, v, v+"-99", v)
+	return db.Select[Category](q, `with spent as (select case when t.type='expense' then t.category_id else orig.category_id end category_id,sum(case when t.type='expense' then t.amount_cents else -t.amount_cents end) amount from transactions t left join transactions orig on orig.id=t.refund_of_id where t.exclude_from_stats=0 and (t.type='expense' or (t.type='income' and t.refund_of_id is not null)) and t.occurred_on between ? and ? group by case when t.type='expense' then t.category_id else orig.category_id end)
+ select b.id,b.limit_cents,b.category_id,k.name category_name,k.icon category_icon,case when coalesce(s.amount,0)<0 then 0 else coalesce(s.amount,0) end spent_cents from budgets b join categories k on k.id=b.category_id left join spent s on s.category_id=b.category_id where b.month=? order by b.id`, v, v+"-99", v)
 }
 
 func upsert(q db.Query, b input) (row, error) {

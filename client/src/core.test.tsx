@@ -27,6 +27,13 @@ if (typeof window !== "undefined" && !window.matchMedia) {
     removeEventListener: vi.fn(),
   }))
 }
+if (typeof globalThis.ResizeObserver === "undefined") {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
 
 afterEach(() => {
   cleanup()
@@ -193,6 +200,7 @@ it("快记支持算式金额、整数分、去重提交键与标签", async () =
     tags: ["早饭"],
     occurred_on: todayISO(),
     remark: "",
+    exclude_from_stats: false,
   })
   expect(new Headers(init.headers).get("Idempotency-Key")).toBeTruthy()
 })
@@ -205,4 +213,18 @@ it("恢复备份直接发送原始文件，保留 int64 数据", async () => {
   await api("backup/restore", "POST", file)
   expect(fetch.mock.calls[0][1].body).toBe(file)
   expect(fetch.mock.calls[0][1].headers.get("Content-Type")).toBe("application/json")
+})
+
+it("分类构成图表支持跨月退款负净额行且仅将正支出绘入饼图", async () => {
+  const { RoundedDonutChart } = await import("./components/bento/SmoothChart")
+  const rows = [
+    { category_id: 2, name: "B类", icon: "shopping-bag", amount_cents: 80, percent: 100, tx_count: 1 },
+    { category_id: 1, name: "A类", icon: "shirt", amount_cents: -50, percent: 0, tx_count: 0 },
+  ]
+  const { container } = render(
+    <MemoryRouter>
+      <RoundedDonutChart rows={rows} size={140} />
+    </MemoryRouter>,
+  )
+  expect(container.textContent).toContain("¥0.30")
 })

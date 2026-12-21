@@ -1,6 +1,7 @@
 import { Check, Pencil } from "lucide-react"
 import { CleanRow, EntityIcon, MoneyText } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
+import { formatMoney } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
 
@@ -70,6 +71,21 @@ export function LedgerRow({
           {t._pending && (
             <Badge tone="warn" className="px-1.5 py-0 text-[11px]">
               待同步
+            </Badge>
+          )}
+          {t.refund_of_id != null && (
+            <Badge tone="accent" className="px-1.5 py-0 text-[11px]">
+              退款/报销
+            </Badge>
+          )}
+          {(t.refunded_cents ?? 0) > 0 && (
+            <Badge tone="accent" className="px-1.5 py-0 text-[11px] tabular-nums">
+              已退 {formatMoney(t.refunded_cents!)}
+            </Badge>
+          )}
+          {t.exclude_from_stats && (
+            <Badge tone="neutral" className="px-1.5 py-0 text-[11px]">
+              不计统计
             </Badge>
           )}
           {t.suspect_of_id != null && (

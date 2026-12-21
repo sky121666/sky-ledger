@@ -5,6 +5,7 @@ import { Button, DatePicker, Input, MonthPicker } from "@/components/ui"
 import { monthISO, txTypeLabels } from "@/core"
 import type { Account, Category, Tag } from "@/types/api"
 import { hasActiveFilters, type LedgerFilters } from "./api"
+import { LedgerAmountFilterChip } from "./LedgerAmountFilterChip"
 
 function OptionList({
   value,
@@ -50,11 +51,13 @@ export function LedgerFilterBar({
   const [moreOpen, setMoreOpen] = useState(false)
   const defaultMonth = monthISO()
   const active = hasActiveFilters(filters, defaultMonth)
+  const isAllTime = !filters.month && !filters.start && !filters.end
   const secondaryCount = [
     filters.account_id,
     filters.category_id,
     filters.tag,
     filters.start || filters.end,
+    filters.min_amount_cents || filters.max_amount_cents,
   ].filter(Boolean).length
   const showSecondary = moreOpen || secondaryCount > 0
 
@@ -77,6 +80,15 @@ export function LedgerFilterBar({
           value={filters.month || defaultMonth}
           onChange={(month) => onChange({ month, start: "", end: "" })}
         />
+        <Button
+          variant={isAllTime ? "accent" : "soft"}
+          size="sm"
+          aria-pressed={isAllTime}
+          onClick={() => onChange({ month: isAllTime ? defaultMonth : "", start: "", end: "" })}
+          className="h-9 rounded-full px-3 text-[13px] max-md:h-10"
+        >
+          全部时间
+        </Button>
         <FilterChip label={typeLabel} active={Boolean(filters.type)} onClear={() => onChange({ type: "" })}>
           {(close) => (
             <OptionList
@@ -180,6 +192,11 @@ export function LedgerFilterBar({
               <DatePicker value={filters.end} onChange={(end) => onChange({ end, month: "" })} placeholder="结束日期" allowClear />
             </div>
           </FilterChip>
+          <LedgerAmountFilterChip
+            minCents={filters.min_amount_cents}
+            maxCents={filters.max_amount_cents}
+            onApply={(min_amount_cents, max_amount_cents) => onChange({ min_amount_cents, max_amount_cents })}
+          />
         </div>
       )}
     </div>

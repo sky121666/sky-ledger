@@ -179,7 +179,10 @@ func TriggerBudgetOver(d *db.DB, now time.Time, occurredOn string, categoryID *i
 		var limit, spent int64
 		_ = d.RO.QueryRowContext(ctx, "select coalesce(sum(limit_cents),0) from budgets where month=? and category_id is null", month).Scan(&limit)
 		if limit > 0 {
-			_ = d.RO.QueryRowContext(ctx, "select coalesce(sum(amount_cents),0) from transactions where type='expense' and substr(occurred_on,1,7)=?", month).Scan(&spent)
+			_ = d.RO.QueryRowContext(ctx, "select coalesce(sum(case when type='expense' and exclude_from_stats=0 then amount_cents when type='income' and refund_of_id is not null and exclude_from_stats=0 then -amount_cents else 0 end),0) from transactions where substr(occurred_on,1,7)=?", month).Scan(&spent)
+			if spent < 0 {
+				spent = 0
+			}
 			if spent > limit {
 				pct := spent * 100 / limit
 				queueRealtime(
@@ -193,7 +196,7 @@ func TriggerBudgetOver(d *db.DB, now time.Time, occurredOn string, categoryID *i
 		if catCopy != nil {
 			var name string
 			var catLimit, catSpent int64
-			err := d.RO.QueryRowContext(ctx, `select c.name, b.limit_cents, coalesce((select sum(t.amount_cents) from transactions t where t.type='expense' and t.category_id=b.category_id and substr(t.occurred_on,1,7)=?),0)
+			err := d.RO.QueryRowContext(ctx, `select c.name, b.limit_cents, coalesce((select sum(case when t.type='expense' then t.amount_cents else -t.amount_cents end) from transactions t left join transactions orig on orig.id=t.refund_of_id where t.exclude_from_stats=0 and substr(t.occurred_on,1,7)=? and ((t.type='expense' and t.category_id=b.category_id) or (t.type='income' and t.refund_of_id is not null and orig.category_id=b.category_id))),0)
 				from budgets b join categories c on c.id=b.category_id where b.month=? and b.category_id=? and b.limit_cents>0`, month, month, *catCopy).Scan(&name, &catLimit, &catSpent)
 			if err == nil && catLimit > 0 && catSpent > catLimit {
 				pct := catSpent * 100 / catLimit
