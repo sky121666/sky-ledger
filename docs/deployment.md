@@ -6,8 +6,8 @@
 
 ```sh
 cp .env.example .env
-# 修改 LEDGER_POSTGRES_PASSWORD，并将同一个密码写入 LEDGER_DB_DSN
-# 再填入随机生成的 LEDGER_JWT_SECRET
+# 填入随机的 LEDGER_POSTGRES_PASSWORD 和 LEDGER_JWT_SECRET
+# LEDGER_DB_DSN 留空即可，Compose 会自动使用上面的 PostgreSQL 参数
 docker compose up -d --build
 ```
 
@@ -63,6 +63,22 @@ go run ./cmd/migrate-db \
 - **代理环境整洁**：重复使用旧容器环境变量重建时，请仅保留 `LEDGER_*` 与 `TZ`，避免累积重复的 `HTTP_PROXY` / `NO_PROXY`。
 
 ## 6. 备份、恢复与升级
+
+### PostgreSQL 备份与恢复
+
+Compose 部署不要只依赖 Docker 数据卷。使用仓库脚本生成可移出的 custom-format 备份：
+
+```sh
+./scripts/backup-postgres.sh backups/ledger-$(date +%Y%m%d-%H%M%S).dump
+```
+
+恢复会清理目标库中的同名对象，必须显式确认：
+
+```sh
+./scripts/restore-postgres.sh backups/ledger-20261221-120000.dump --confirm
+```
+
+恢复前先停止应用容器，恢复后再启动并检查健康接口。备份文件包含账务数据，必须按敏感凭据保存。
 
 ### 升级步骤
 

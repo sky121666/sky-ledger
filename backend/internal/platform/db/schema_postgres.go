@@ -1,5 +1,7 @@
 package db
 
+import "fmt"
+
 // PostgreSQL keeps the application's 0/1 flags and text JSON representation
 // compatible with the existing Go scanners and SQLite export format.
 const schemaPostgres = `
@@ -45,7 +47,19 @@ func migratePostgres(tx *Tx) error {
 	if _, err := tx.Exec(schemaPostgres); err != nil {
 		return err
 	}
-	_, err := tx.Exec(`CREATE TABLE IF NOT EXISTS ledger_schema_meta(version INTEGER NOT NULL);
-INSERT INTO ledger_schema_meta(version) SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM ledger_schema_meta);`)
-	return err
+	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS ledger_schema_meta(version INTEGER NOT NULL);`); err != nil {
+		return err
+	}
+	var version int
+	if err := tx.QueryRow(`SELECT COALESCE(MAX(version),0) FROM ledger_schema_meta`).Scan(&version); err != nil {
+		return err
+	}
+	if version > 1 {
+		return fmt.Errorf("unsupported PostgreSQL schema version %d", version)
+	}
+	if version == 0 {
+		_, err := tx.Exec(`INSERT INTO ledger_schema_meta(version) VALUES(1)`)
+		return err
+	}
+	return nil
 }

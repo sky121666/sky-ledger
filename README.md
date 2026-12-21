@@ -24,7 +24,8 @@
 
 ```sh
 cp .env.example .env
-# 生成两个随机值，并将结果填入 LEDGER_JWT_SECRET、LEDGER_POSTGRES_PASSWORD
+# 生成两个随机值，分别填入 LEDGER_JWT_SECRET、LEDGER_POSTGRES_PASSWORD
+openssl rand -hex 32
 openssl rand -hex 32
 docker compose up -d --build
 curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
@@ -38,7 +39,7 @@ curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 | :--- | :--- | :--- |
 | `LEDGER_PORT` | `8080` | 监听端口（Docker Compose 映射宿主机 `8088:8080`） |
 | `LEDGER_MODE` | `release` | 运行模式 |
-| `LEDGER_DB_DRIVER` | `postgres` | `postgres` 或 `sqlite` |
+| `LEDGER_DB_DRIVER` | 直接运行默认为 `sqlite`，Compose 默认为 `postgres` | `postgres` 或 `sqlite` |
 | `LEDGER_DB_DSN` | Compose 内部 PostgreSQL DSN | PostgreSQL 连接串，`sqlite` 模式可留空 |
 | `LEDGER_DB_PATH` | `ledger.db` | SQLite 数据库路径（SQLite 模式使用，Docker 默认 `/data/ledger.db`） |
 | `LEDGER_WEB_DIST` | `web` | 前端静态产物目录（Docker 镜像内默认为 `/app/web`） |

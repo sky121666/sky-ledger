@@ -45,23 +45,32 @@ func main() {
 	if count > 0 {
 		log.Fatal("target PostgreSQL already contains users, refusing to merge")
 	}
-	for _, table := range tables {
-		n, err := copyTable(src, dst, table)
-		if err != nil {
-			log.Fatalf("copy %s: %v", table, err)
+	counts := make(map[string]int, len(tables))
+	if err = dst.WithTx(context.Background(), func(tx *db.Tx) error {
+		for _, table := range tables {
+			n, e := copyTable(tx, src, table)
+			if e != nil {
+				return fmt.Errorf("copy %s: %w", table, e)
+			}
+			counts[table] = n
 		}
-		fmt.Printf("%-24s %d rows\n", table, n)
+		for _, table := range serialTables {
+			stmt := fmt.Sprintf("select setval(pg_get_serial_sequence('%s','id'), coalesce(max(id),1), max(id) is not null) from %s", table, table)
+			if _, e := tx.Exec(stmt); e != nil {
+				return fmt.Errorf("reset sequence %s: %w", table, e)
+			}
+		}
+		return nil
+	}); err != nil {
+		log.Fatal(err)
 	}
-	for _, table := range serialTables {
-		stmt := fmt.Sprintf("select setval(pg_get_serial_sequence('%s','id'), coalesce(max(id),1), max(id) is not null) from %s", table, table)
-		if _, err = dst.RW.Exec(stmt); err != nil {
-			log.Fatalf("reset sequence %s: %v", table, err)
-		}
+	for _, table := range tables {
+		fmt.Printf("%-24s %d rows\n", table, counts[table])
 	}
 	fmt.Println("SQLite to PostgreSQL migration completed")
 }
 
-func copyTable(src, dst *db.DB, table string) (int, error) {
+func copyTable(tx *db.Tx, src *db.DB, table string) (int, error) {
 	rows, err := src.RO.Query("select * from " + table)
 	if err != nil {
 		return 0, err
@@ -77,24 +86,26 @@ func copyTable(src, dst *db.DB, table string) (int, error) {
 	}
 	stmt := fmt.Sprintf("insert into %s(%s) values(%s) on conflict do nothing", table, join(cols), join(placeholders))
 	count := 0
-	err = dst.WithTx(context.Background(), func(tx *db.Tx) error {
-		for rows.Next() {
-			values := make([]any, len(cols))
-			dest := make([]any, len(cols))
-			for i := range values {
-				dest[i] = &values[i]
-			}
-			if err := rows.Scan(dest...); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(stmt, values...); err != nil {
-				return err
-			}
-			count++
+	for rows.Next() {
+		values := make([]any, len(cols))
+		dest := make([]any, len(cols))
+		for i := range values {
+			dest[i] = &values[i]
 		}
-		return rows.Err()
-	})
-	return count, err
+		if err := rows.Scan(dest...); err != nil {
+			return 0, err
+		}
+		result, err := tx.Exec(stmt, values...)
+		if err != nil {
+			return 0, err
+		}
+		affected, err := result.RowsAffected()
+		if err != nil {
+			return 0, err
+		}
+		count += int(affected)
+	}
+	return count, rows.Err()
 }
 
 func join(values []string) string {
