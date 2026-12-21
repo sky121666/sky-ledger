@@ -12,6 +12,9 @@ import {
   type AnalyticsFlowType,
   type AnalyticsPeriod,
 } from "./api"
+import { CalendarFlowCard } from "./CalendarFlowCard"
+import { NetWorthHistoryCard } from "./NetWorthHistoryCard"
+import { TagAnalyticsCard } from "./TagAnalyticsCard"
 import { CategoryDonutCard } from "./CategoryDonutCard"
 import { TrendBentoCard } from "./TrendBentoCard"
 
@@ -34,7 +37,8 @@ export function Analytics() {
   }
 
   const { data, isLoading } = useAnalyticsOverview(period, monthValue)
-  const trendRows = useAnalyticsTrend(period, monthValue)
+  const trend = useAnalyticsTrend(period, monthValue)
+  const trendRows = trend.data?.items ?? []
   const categoryData = useAnalyticsCategories(period, monthValue, flowType)
   const yearOptions = getYearOptions(monthValue.slice(0, 4))
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
@@ -71,6 +75,15 @@ export function Analytics() {
             onFlowTypeChange={setFlowType}
             period={period}
             monthValue={monthValue}
+          />
+          <NetWorthHistoryCard period={period} monthValue={monthValue} />
+          <TagAnalyticsCard period={period} monthValue={monthValue} />
+          <CalendarFlowCard
+            period={period}
+            monthValue={monthValue}
+            rows={trendRows}
+            loading={trend.isPending || trend.isPlaceholderData}
+            failed={trend.isError && !trend.data}
           />
         </BentoGrid>
       )}

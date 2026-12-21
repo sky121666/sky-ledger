@@ -68,15 +68,17 @@ func Trend(q db.Query, start time.Time, count int, monthly bool) ([]Point, error
 	if e != nil {
 		return nil, e
 	}
-	flows := make(map[string]Flow, len(rows))
+	flows := make(map[string]Point, len(rows))
 	for _, r := range rows {
-		flows[r.Label] = r.Flow
+		flows[r.Label] = r
 	}
 	out := make([]Point, count)
 	for i := range out {
 		s := start.AddDate(0, i*months, i*days).Format(layout)
 		f := flows[s]
-		out[i] = Point{f, s, f.IncomeCents - f.ExpenseCents}
+		f.Label = s
+		f.BalanceCents = f.IncomeCents - f.ExpenseCents
+		out[i] = f
 	}
 	return out, nil
 }

@@ -11,7 +11,7 @@ func totals(q db.Query, v string) (Totals, error) {
 }
 
 func grouped(q db.Query, start, end string, width int) ([]Point, error) {
-	return db.Select[Point](q, "select substr(occurred_on,1,?) label,"+sums+" from transactions where occurred_on between ? and ? group by label", width, start, end)
+	return db.Select[Point](q, "select substr(occurred_on,1,?) label,count(*) tx_count,"+sums+" from transactions where occurred_on between ? and ? group by label", width, start, end)
 }
 
 func categories(q db.Query, v, typ string) ([]Category, error) {

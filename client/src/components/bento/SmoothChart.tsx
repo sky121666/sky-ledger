@@ -1,5 +1,5 @@
 import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Area, AreaChart, Bar, BarChart, Cell, Pie, PieChart, Tooltip, XAxis } from "recharts"
+import { Area, AreaChart, Bar, BarChart, Cell, Pie, PieChart, Tooltip, XAxis, YAxis } from "recharts"
 import { useApp } from "@/core"
 import { formatMoney } from "@/lib/utils"
 import type { CategoryRank, TrendPoint } from "@/types/api"
@@ -72,12 +72,16 @@ export const SmoothAreaChart = memo(function SmoothAreaChart({
   field = "expense_cents",
   height = 148,
   color = "var(--accent)",
+  seriesLabel,
+  autoDomain = false,
   onHoverPoint,
 }: {
   rows?: TrendPoint[]
   field?: "expense_cents" | "income_cents" | "balance_cents"
   height?: number
   color?: string
+  seriesLabel?: string
+  autoDomain?: boolean
   onHoverPoint?: (point: TrendPoint | null) => void
 }) {
   const gid = useId().replace(/:/g, "")
@@ -98,11 +102,12 @@ export const SmoothAreaChart = memo(function SmoothAreaChart({
               <stop offset="100%" stopColor={color} stopOpacity={0} />
             </linearGradient>
           </defs>
+          {autoDomain && <YAxis hide domain={["dataMin", "dataMax"]} />}
           {data.length > 1 && (
             <XAxis dataKey="x" axisLine={false} tickLine={false} padding={{ left: 8, right: 8 }} minTickGap={32} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(v: string) => (v.length === 10 ? v.slice(5) : v)} />
           )}
           <Tooltip content={<ChartTooltipBox />} cursor={{ stroke: "var(--edge-strong)", strokeWidth: 1, strokeDasharray: "3 4" }} />
-          <Area type="monotone" dataKey="v" name={FIELD_LABELS[field]} stroke={color} strokeWidth={2.25} fill={`url(#area-${gid})`} activeDot={{ r: 5, fill: "var(--card)", stroke: color, strokeWidth: 2.5 }} dot={false} isAnimationActive={false} />
+          <Area type="monotone" dataKey="v" name={seriesLabel ?? FIELD_LABELS[field]} stroke={color} strokeWidth={2.25} fill={`url(#area-${gid})`} baseValue={autoDomain ? "dataMin" : undefined} activeDot={{ r: 5, fill: "var(--card)", stroke: color, strokeWidth: 2.5 }} dot={false} isAnimationActive={false} />
         </AreaChart>
       )}
     </div>

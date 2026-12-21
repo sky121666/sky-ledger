@@ -263,7 +263,7 @@ func TestTrendAndPreviousPeriod(t *testing.T) {
 	r := rows(f.get("/analytics/trend?period=month&value=2024-03"))
 	eq(t, len(r), 31)
 	eq(t, r[0].(object)["balance_cents"], 0)
-	eq(t, r[30], object{"label": "2024-03-31", "income_cents": 50, "expense_cents": 123, "balance_cents": -73})
+	eq(t, r[30], object{"label": "2024-03-31", "income_cents": 50, "expense_cents": 123, "balance_cents": -73, "tx_count": 2})
 	y := rows(f.get("/analytics/trend?period=year&value=2024"))
 	eq(t, len(y), 12)
 	eq(t, y[1].(object)["income_cents"], 500)

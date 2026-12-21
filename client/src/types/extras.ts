@@ -73,6 +73,7 @@ export interface TrendPoint {
   income_cents: number
   expense_cents: number
   balance_cents?: number
+  tx_count?: number
 }
 
 export type ExpiryStatus = "expired" | "expiring_soon" | "future" | "no_expiry"

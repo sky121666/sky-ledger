@@ -27,6 +27,7 @@ type Overview struct {
 }
 
 type Point struct {
+	TxCount int64 `json:"tx_count"`
 	Flow
 	Label        string `json:"label"`
 	BalanceCents int64  `json:"balance_cents"`

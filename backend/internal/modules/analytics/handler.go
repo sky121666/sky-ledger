@@ -21,7 +21,7 @@ func parsePeriod(c *httpx.C) (period, error) {
 }
 
 func Register(a httpx.API) {
-	for _, op := range []string{"overview", "categories", "trend"} {
+	for _, op := range []string{"overview", "categories", "trend", "net-worth-history", "tags"} {
 		a.Route("GET", "/analytics/"+op, func(c *httpx.C) (any, error) {
 			p, e := parsePeriod(c)
 			if e != nil {
@@ -30,6 +30,10 @@ func Register(a httpx.API) {
 			switch op {
 			case "categories":
 				return Categories(c.Q, p.value, c.DefaultQuery("type", "expense"))
+			case "tags":
+				return TagStats(c.Q, p.value, c.DefaultQuery("type", "expense"))
+			case "net-worth-history":
+				return NetWorthHistory(c.Q, p)
 			case "trend":
 				n := p.start.AddDate(0, 1, -1).Day()
 				if p.kind == "year" {

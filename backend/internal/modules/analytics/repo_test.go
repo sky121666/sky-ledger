@@ -32,3 +32,22 @@ func TestTrendQueryCount(t *testing.T) {
 		}
 	}
 }
+
+func TestNetWorthQueryCount(t *testing.T) {
+	d, e := db.Open(":memory:")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer d.Close()
+	for _, tc := range []struct {
+		kind  string
+		month time.Month
+		count int
+	}{{"month", time.February, 29}, {"year", time.January, 12}} {
+		q := &counted{Conn: d.RO}
+		h, e := NetWorthHistory(q, period{kind: tc.kind, start: time.Date(2024, tc.month, 1, 0, 0, 0, 0, time.UTC)})
+		if e != nil || len(h.Items) != tc.count || q.calls != 2 {
+			t.Fatalf("%s points=%d queries=%d err=%v", tc.kind, len(h.Items), q.calls, e)
+		}
+	}
+}

@@ -168,7 +168,9 @@ Response `200`: `{ "ok": true, "token": "..." }`（递增 `epoch` 并同步签�
 ## 8. Analytics
 - `GET /api/v1/analytics/overview?period=month|year&value=YYYY-MM|YYYY` -> `{ "period", "value", "income_cents", "expense_cents", "balance_cents", "savings_rate_bps", "tx_count", "prev_income_cents", "prev_expense_cents" }`
 - `GET /api/v1/analytics/categories?period=month|year&value=...&type=expense|income` -> `{ "total_cents", "items": [{ "category_id", "name", "icon", "amount_cents", "percent", "tx_count" }] }`（跨月退款导致某支出分类净额为负时保留该分类项，`amount_cents < 0` 且 `percent: 0`，确保 `sum(items.amount_cents) == total_cents == overview.expense_cents`；正支出分类 `percent` 按正支出合计归一化）
-- `GET /api/v1/analytics/trend?period=month|year&value=...` -> `{ "items": [{ "label": "2026-12-01" | "2026-01", "income_cents", "expense_cents", "balance_cents" }] }`
+- `GET /api/v1/analytics/trend?period=month|year&value=...` -> `{ "items": [{ "label": "2026-12-01" | "2026-01", "income_cents", "expense_cents", "balance_cents", "tx_count" }] }`
+- `GET /api/v1/analytics/net-worth-history?period=month|year&value=YYYY-MM|YYYY` -> `{ "period": "month"|"year", "value": string, "start_net_cents": int64, "end_net_cents": int64, "change_cents": int64, "items": [{ "label": "YYYY-MM-DD"|"YYYY-MM", "assets_cents": int64, "liabilities_cents": int64, "net_assets_cents": int64 }] }`（基于未归档账户 `is_archived=0` 的 `initial_balance_cents` 与截至各统计点累计 `account_logs.delta_cents` 精确重建，不含无历史时间戳的借贷 `lendings` 余额；`exclude_from_stats: true` 真实影响账户余额故自然反映在净资产曲线中；负债账户余额为正向欠款，`net_assets_cents = assets_cents - liabilities_cents`）
+- `GET /api/v1/analytics/tags?period=month|year&value=YYYY-MM|YYYY&type=expense|income` -> `{ "total_cents": int64, "items": [{ "tag": string, "amount_cents": int64, "percent": float64, "tx_count": int64 }] }`（排除 `exclude_from_stats=1`；`type=income` 仅统计普通收入排除退款；`type=expense` 统计普通支出并按退款冲减，退款自身无标签时自动继承原支出标签，单笔交易内重复标签去重计数；跨月负净额标签保留且 `percent: 0`，正数标签 `percent` 按正额合计归一化）
 
 ## 9. Inventory (7 天临期边界 + 药箱 + 待买清单 + 条码)
 - 批次状态由服务端按业务日 `today` 实时计算：`status` ∈ `expired` (`expires_on < today`) | `expiring_soon` (`0 <= days <= 7`) | `future` (`days > 7`) | `no_expiry` (`expires_on == ""`)。

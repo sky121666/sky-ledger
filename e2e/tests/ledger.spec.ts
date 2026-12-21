@@ -490,6 +490,40 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("垫付不计统计", { exact: true })).toHaveCount(0)
   })
 
+  test("8c. 净资产历史趋势、标签消费分析与日历收支视图", async () => {
+    await page.goto(`${baseUrl}/#/analytics`)
+    await expect(page.getByRole("heading", { name: "净资产走势" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "标签分析" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "收支日历" })).toBeVisible()
+
+    // 切换净资产三态指标
+    await page.getByRole("button", { name: "总资产", exact: true }).click()
+    await page.getByRole("button", { name: "总负债", exact: true }).click()
+    await page.getByRole("button", { name: "净资产", exact: true }).click()
+    await expect(page.getByText("净资产较期初")).toBeVisible()
+
+    // 标签分析校验退款继承与不计统计口径（300 - 100 = 200，垫付 200 排除）并测试下钻
+    const tagLink = page.getByRole("link", { name: /#批量整理/ })
+    await expect(tagLink).toBeVisible()
+    await expect(tagLink).toContainText("¥200.00")
+    await tagLink.click()
+    await expect(page).toHaveURL(/#\/ledger\?.*tag=/)
+    await expect(page.getByText("退款原单", { exact: true })).toBeVisible()
+
+    // 返回统计页验证收支日历点击选中、当日明细入口及 390x844 无横向溢出
+    await page.goto(`${baseUrl}/#/analytics`)
+    const todayCell = page.locator('button[aria-current="date"]')
+    await expect(todayCell).toBeVisible()
+    await todayCell.click()
+    await expect(page.getByRole("link", { name: "查看当日明细" })).toBeVisible()
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.waitForTimeout(150)
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
   test("9. 品牌图标替换与可折叠侧栏导航", async () => {
     const shotDir = process.env.LEDGER_E2E_SHOT_DIR || path.join(tmpDir, "shots")
     fs.mkdirSync(shotDir, { recursive: true })

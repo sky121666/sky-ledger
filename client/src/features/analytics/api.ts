@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/platform/bridge"
-import type { AnalyticsOverview, CategoryRank, ListResponse, TrendPoint } from "@/types/api"
+import type { AnalyticsOverview, CategoryRank, ListResponse, NetWorthHistoryResponse, TagBreakdown, TrendPoint } from "@/types/api"
 
 export type AnalyticsPeriod = "month" | "year"
 export type AnalyticsFlowType = "expense" | "income"
@@ -34,14 +34,13 @@ export function useAnalyticsOverview(period: AnalyticsPeriod, monthValue: string
   })
 }
 
-export function useAnalyticsTrend(period: AnalyticsPeriod, monthValue: string): TrendPoint[] {
+export function useAnalyticsTrend(period: AnalyticsPeriod, monthValue: string) {
   const path = `analytics/trend${buildAnalyticsQuery(period, monthValue)}`
-  const query = useQuery<ListResponse<TrendPoint>>({
+  return useQuery<ListResponse<TrendPoint>>({
     queryKey: [path],
     queryFn: () => api(path) as Promise<ListResponse<TrendPoint>>,
     placeholderData: (prev) => prev,
   })
-  return query.data?.items ?? []
 }
 
 export function useAnalyticsCategories(
@@ -56,4 +55,20 @@ export function useAnalyticsCategories(
     placeholderData: (prev) => prev,
   })
   return query.data ?? { total_cents: 0, items: [] }
+}
+
+export function useAnalyticsNetWorthHistory(period: AnalyticsPeriod, monthValue: string) {
+  const path = `analytics/net-worth-history${buildAnalyticsQuery(period, monthValue)}`
+  return useQuery({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<NetWorthHistoryResponse>,
+  })
+}
+
+export function useAnalyticsTags(period: AnalyticsPeriod, monthValue: string, type: AnalyticsFlowType) {
+  const path = `analytics/tags${buildAnalyticsQuery(period, monthValue)}&type=${type}`
+  return useQuery({
+    queryKey: [path],
+    queryFn: () => api(path) as Promise<TagBreakdown>,
+  })
 }
