@@ -52,6 +52,9 @@ func validate(table string, r httpx.Patch, fields []string) error {
 		if r["client_key"] == nil || string(r["client_key"]) == "null" {
 			_ = r.Set("client_key", "")
 		}
+		if r["external_source"] == nil || string(r["external_source"]) == "null" {
+			_ = r.Set("external_source", "")
+		}
 		if r["external_ref"] == nil || string(r["external_ref"]) == "null" {
 			_ = r.Set("external_ref", "")
 		}
@@ -114,7 +117,7 @@ func validate(table string, r httpx.Patch, fields []string) error {
 		if r.Decode("tags", &body) != nil || json.Unmarshal([]byte(body), &tags) != nil || tags == nil {
 			return errs.Invalid()
 		}
-		for _, k := range []string{"client_key", "external_ref"} {
+		for _, k := range []string{"client_key", "external_source", "external_ref"} {
 			var s string
 			if r.Decode(k, &s) != nil || utf8.RuneCountInString(s) > 128 || len(s) > 256 {
 				return errs.Invalid()

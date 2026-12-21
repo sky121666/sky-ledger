@@ -3,7 +3,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import type { AccountsResponse, OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction, TransactionsResponse, WidgetsBundle } from "@/types/api"
 import { api, isOffline, onNetworkStateChange, server, setActiveSyncUser, setOfflineState, setSnapshotOverlay } from "./bridge"
 import { buildScope, deleteOutboxItem, listOutbox, putOutboxItem } from "./offlineStore"
-import { coalesceCreate, coalesceDelete, coalesceUpdate, migrateLegacyLocalStorage, reconcileAppliedItem } from "./syncOutbox"
+import { coalesceCreate, coalesceDelete, coalesceUpdate, makeOpId, migrateLegacyLocalStorage, reconcileAppliedItem } from "./syncOutbox"
 import { applyAccountsOverlay, applyBundleOverlay, applyTransactionsOverlay } from "./syncOverlay"
 
 export interface SyncStatus { offline: boolean; syncing: boolean; pendingCount: number; conflictCount: number; items: OutboxItem[] }
@@ -211,9 +211,10 @@ export async function resolveOutboxConflict(user: number, opId: string, action: 
   }
   const existing = itemsCache.find((i) => i.op_id === opId)
   if (!existing) return
-  const next: OutboxItem = { ...existing, force: true, status: "pending", message: undefined }
+  const next: OutboxItem = { ...existing, op_id: makeOpId(), force: true, status: "pending", message: undefined }
   itemsCache = itemsCache.map((cur) => (cur.op_id === opId ? next : cur))
   emit()
+  await deleteOutboxItem(scope, opId)
   await putOutboxItem(scope, next)
   const res = await flushOutbox(user, onApplied)
   if (res.failed) throw Error("当前仍无法连接服务端，稍后重试")

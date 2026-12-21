@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useId, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { Check, Trash2 } from "lucide-react"
 import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select, Tip, useConfirm } from "@/components/ui"
@@ -6,7 +6,8 @@ import { decimal, evalMoneyCents, makeIdempotencyKey, todayISO, txTypeLabels, us
 import type { Account, QuickEntryDraft, RecurringItem, Transaction, TxType } from "@/types/api"
 import { AiRecognizeBar } from "./AiRecognizeBar"
 import { deleteTransactionById, submitQuickEntry, useLedgerRefs, type QuickMode } from "./api"
-import { AmountInputBox, QuickDateRow } from "./QuickEntryInputs"
+import { AmountInputBox } from "./QuickEntryInputs"
+import { QuickEntryDetails } from "./QuickEntryDetails"
 import { QuickPickersSection } from "./QuickEntryPickers"
 
 type InitialQuick = Partial<Transaction & { name?: string; frequency?: RecurringItem["frequency"] }>
@@ -52,6 +53,7 @@ export function Quick({
   const [formError, setFormError] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [justSaved, setJustSaved] = useState(false)
+  const formId = useId()
   const savedTimer = useRef(0)
   const categories = type === "income" ? incomeCats : expenseCats
 
@@ -152,9 +154,28 @@ export function Quick({
 
   const title = initial.id ? "编辑交易" : mode === "transactions" ? "记一笔" : mode === "templates" ? "新建模板" : "周期记账"
   const canKeepOpen = mode === "transactions" && !initial.id
+  const actions = accounts.length ? (
+    <div className="flex items-center gap-2">
+      {initial.id && (
+        <Tip label="删除交易">
+          <Button variant="danger" size="lg" aria-label="删除交易" onClick={() => void handleDelete()}>
+            <Trash2 size={16} />
+          </Button>
+        </Tip>
+      )}
+      {canKeepOpen && (
+        <Button variant="soft" size="lg" disabled={submitting} onClick={() => void submit(true)}>
+          {justSaved ? <><Check size={15} className="check-pop text-[var(--accent)]" /><span>已记入</span></> : "再记一笔"}
+        </Button>
+      )}
+      <Button variant="primary" size="lg" type="submit" form={formId} loading={submitting} className="flex-1">
+        保存
+      </Button>
+    </div>
+  ) : undefined
 
   return (
-    <ResponsiveModal title={title} onClose={close} className="w-[min(94vw,520px)]">
+    <ResponsiveModal title={title} onClose={close} footer={actions} className="w-[min(94vw,520px)]">
       {!accounts.length ? (
         <div className="flex flex-col items-center gap-3 py-8">
           <p className="m-0 text-[13.5px] text-[var(--muted)]">请先创建至少一个账户</p>
@@ -163,7 +184,7 @@ export function Quick({
       ) : (
         <>
           {mode === "transactions" && <AiRecognizeBar initialText={prefillText} onApply={handleApplyDraft} />}
-          <form className="grid gap-3.5" onSubmit={(e) => { e.preventDefault(); void submit(false) }}>
+          <form id={formId} className="grid gap-3.5" onSubmit={(e) => { e.preventDefault(); void submit(false) }}>
             <div className="flex items-center justify-between gap-2">
               <SegmentedControl<TxType> value={type} items={txTypeLabels} onChange={handleTypeChange} />
               {mode === "recurring" && (
@@ -177,30 +198,16 @@ export function Quick({
             )}
             <AmountInputBox value={amountRaw} onChange={(v) => { setAmountRaw(v); setFormError("") }} />
             <QuickPickersSection
-              type={type} accounts={accounts} categories={categories} existingTags={existingTags}
-              accountId={accountId} toAccountId={toAccountId} categoryId={categoryId} tags={tags}
+              type={type} accounts={accounts} categories={categories}
+              accountId={accountId} toAccountId={toAccountId} categoryId={categoryId}
               onAccountChange={handleAccountChange} onToAccountChange={(id) => { setToAccountId(id); setFormError("") }}
-              onCategoryChange={setCategoryId} onTagsChange={setTags}
+              onCategoryChange={setCategoryId}
             />
-            <QuickDateRow value={occurredOn} onChange={setOccurredOn} remark={remark} onRemarkChange={setRemark} />
+            <QuickEntryDetails
+              occurredOn={occurredOn} onDateChange={setOccurredOn} remark={remark} onRemarkChange={setRemark}
+              tags={tags} existingTags={existingTags} onTagsChange={setTags}
+            />
             {formError && <p role="alert" className="m-0 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">{formError}</p>}
-            <div className="mt-1 flex items-center gap-2">
-              {initial.id && (
-                <Tip label="删除交易">
-                  <Button variant="danger" size="lg" aria-label="删除交易" onClick={() => void handleDelete()}>
-                    <Trash2 size={16} />
-                  </Button>
-                </Tip>
-              )}
-              {canKeepOpen && (
-                <Button variant="soft" size="lg" disabled={submitting} onClick={() => void submit(true)}>
-                  {justSaved ? <><Check size={15} className="check-pop text-[var(--accent)]" /><span>已记入</span></> : "再记一笔"}
-                </Button>
-              )}
-              <Button variant="primary" size="lg" type="submit" loading={submitting} className="flex-1">
-                保存
-              </Button>
-            </div>
           </form>
         </>
       )}

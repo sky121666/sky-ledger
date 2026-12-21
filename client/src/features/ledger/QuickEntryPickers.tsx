@@ -1,8 +1,7 @@
 import { EntityIcon } from "@/components/bento"
 import { Button } from "@/components/ui"
 import { cn } from "@/lib/utils"
-import type { Account, Category, Tag, TxType } from "@/types/api"
-import { TagChipPicker } from "./QuickEntryInputs"
+import type { Account, Category, TxType } from "@/types/api"
 
 export function CategoryIconGrid({
   categories,
@@ -15,7 +14,7 @@ export function CategoryIconGrid({
 }) {
   if (!categories.length) return null
   return (
-    <div className="grid grid-cols-5 gap-1.5 max-sm:grid-cols-4">
+    <div className="grid max-h-[142px] grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain md:max-h-none md:grid-cols-5 md:overflow-visible">
       {categories.map((cat) => {
         const active = selectedId === cat.id
         return (
@@ -24,7 +23,7 @@ export function CategoryIconGrid({
             variant="ghost"
             onClick={() => onSelect(cat.id)}
             className={cn(
-              "h-auto min-h-[70px] flex-col gap-1.5 rounded-2xl px-1 py-2 text-[11.5px] leading-tight font-medium max-md:h-auto max-md:min-h-[72px]",
+              "h-auto min-h-[58px] flex-col gap-1 rounded-xl px-1 py-1.5 text-[11.5px] leading-tight font-medium md:min-h-[70px] md:gap-1.5 md:rounded-2xl md:py-2",
               active
                 ? "bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent)]/40 hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
                 : "bg-[var(--slot)]/60 text-[var(--ink-secondary)] hover:bg-[var(--slot)]",
@@ -59,7 +58,7 @@ export function AccountChips({
   return (
     <div className="grid gap-1.5">
       <span className="text-[12px] font-medium text-[var(--muted)]">{label}</span>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex gap-1.5 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible md:pb-0">
         {accounts.map((acc) => {
           const active = selectedId === acc.id
           return (
@@ -69,7 +68,7 @@ export function AccountChips({
               size="sm"
               disabled={disabledId === acc.id}
               onClick={() => onSelect(acc.id)}
-              className={cn("rounded-full px-3", active && "ring-1 ring-[var(--accent)]/35")}
+              className={cn("shrink-0 rounded-full px-3", active && "ring-1 ring-[var(--accent)]/35")}
             >
               {acc.name}
             </Button>
@@ -84,28 +83,22 @@ export function QuickPickersSection({
   type,
   accounts,
   categories,
-  existingTags,
   accountId,
   toAccountId,
   categoryId,
-  tags,
   onAccountChange,
   onToAccountChange,
   onCategoryChange,
-  onTagsChange,
 }: {
   type: TxType
   accounts: Account[]
   categories: Category[]
-  existingTags: Tag[]
   accountId: number | null
   toAccountId: number | null
   categoryId: number | null
-  tags: string[]
   onAccountChange: (id: number) => void
   onToAccountChange: (id: number) => void
   onCategoryChange: (id: number) => void
-  onTagsChange: (next: string[]) => void
 }) {
   return (
     <>
@@ -122,11 +115,10 @@ export function QuickPickersSection({
         </div>
       ) : (
         <>
-          <CategoryIconGrid categories={categories} selectedId={categoryId} onSelect={onCategoryChange} />
           <AccountChips label="账户" accounts={accounts} selectedId={accountId} onSelect={onAccountChange} />
+          <CategoryIconGrid categories={categories} selectedId={categoryId} onSelect={onCategoryChange} />
         </>
       )}
-      <TagChipPicker existingTags={existingTags} selected={tags} onChange={onTagsChange} />
     </>
   )
 }

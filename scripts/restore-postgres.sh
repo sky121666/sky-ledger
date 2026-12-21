@@ -80,10 +80,12 @@ if docker compose -f "$compose_file" ps --status running --services 2>/dev/null 
 fi
 
 restore_rc=0
-if ! docker compose -f "$compose_file" exec -T postgres pg_restore \
+if docker compose -f "$compose_file" exec -T postgres pg_restore \
   --single-transaction --exit-on-error --clean --if-exists --no-owner --no-acl \
   -U "$pg_user" \
   -d "$pg_db" <"$file"; then
+  :
+else
   restore_rc=$?
 fi
 

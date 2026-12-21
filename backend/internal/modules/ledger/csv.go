@@ -24,7 +24,7 @@ func exportCSV(c *httpx.C) (any, error) {
 	}
 	var s strings.Builder
 	w := csv.NewWriter(&s)
-	if e = w.Write(strings.Fields("occurred_on type amount_cents account_id to_account_id category_id remark tags")); e != nil {
+	if e = w.Write(strings.Fields("occurred_on type amount_cents account_id to_account_id category_id remark tags external_source external_ref")); e != nil {
 		return nil, e
 	}
 	optional := func(v *int64) string {
@@ -38,7 +38,7 @@ func exportCSV(c *httpx.C) (any, error) {
 		if e != nil {
 			return nil, e
 		}
-		if e = w.Write([]string{r.OccurredOn, r.Type, optional(&r.AmountCents), optional(&r.AccountID), optional(r.ToAccountID), optional(r.CategoryID), r.Remark, string(tags)}); e != nil {
+		if e = w.Write([]string{r.OccurredOn, r.Type, optional(&r.AmountCents), optional(&r.AccountID), optional(r.ToAccountID), optional(r.CategoryID), r.Remark, string(tags), r.ExternalSource, r.ExternalRef}); e != nil {
 			return nil, e
 		}
 	}
@@ -72,6 +72,10 @@ func importLine(c *httpx.C, keys, line []string, account int64) error {
 			if json.Unmarshal([]byte(v), &b.Tags) != nil {
 				return errs.Invalid()
 			}
+		case "external_source":
+			b.ExternalSource = v
+		case "external_ref":
+			b.ExternalRef = v
 		case "amount_cents", "account_id", "category_id", "to_account_id":
 			n, e := httpx.Positive(v)
 			if e != nil {
@@ -89,7 +93,7 @@ func importLine(c *httpx.C, keys, line []string, account int64) error {
 			}
 		}
 	}
-	_, e := write(c, 0, b)
+	_, _, e := CreateWithDedup(c, b, "")
 	return e
 }
 

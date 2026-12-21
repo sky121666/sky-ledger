@@ -41,6 +41,11 @@ func validateSyncKey(raw string) (string, error) {
 	return k, nil
 }
 
+func normalizeExternalSource(raw string) (string, error) {
+	s, err := validateSyncKey(raw)
+	return strings.ToLower(s), err
+}
+
 func expectedUpdatedAt(c *httpx.C, bodyVal string) string {
 	if s := strings.TrimSpace(bodyVal); s != "" {
 		return s
@@ -72,8 +77,9 @@ func checkBaseVersion(expect, actual string) error {
 }
 
 // FindByDedupKey checks whether a transaction already exists for client_key or external_ref.
-func FindByDedupKey(q db.Query, clientKey, externalRef string) (Transaction, bool, error) {
+func FindByDedupKey(q db.Query, clientKey, externalSource, externalRef string) (Transaction, bool, error) {
 	clientKey = strings.TrimSpace(clientKey)
+	externalSource = strings.ToLower(strings.TrimSpace(externalSource))
 	externalRef = strings.TrimSpace(externalRef)
 	if clientKey != "" {
 		tx, err := db.One[Transaction](q, Select+"where t.client_key=?", clientKey)
@@ -86,7 +92,7 @@ func FindByDedupKey(q db.Query, clientKey, externalRef string) (Transaction, boo
 		}
 	}
 	if externalRef != "" {
-		tx, err := db.One[Transaction](q, Select+"where t.external_ref=?", externalRef)
+		tx, err := db.One[Transaction](q, Select+"where t.external_source=? and t.external_ref=?", externalSource, externalRef)
 		if err == nil {
 			return tx, true, nil
 		}
@@ -96,6 +102,25 @@ func FindByDedupKey(q db.Query, clientKey, externalRef string) (Transaction, boo
 		}
 	}
 	return Transaction{}, false, nil
+}
+
+func dedupPayloadConflicts(existing Transaction, incoming Input) bool {
+	if incoming.Type != "" && existing.Type != incoming.Type {
+		return true
+	}
+	if incoming.AmountCents > 0 && existing.AmountCents != incoming.AmountCents {
+		return true
+	}
+	if incoming.AccountID > 0 && existing.AccountID != incoming.AccountID {
+		return true
+	}
+	if incoming.ToAccountID != nil && !ptrIntEqual(existing.ToAccountID, incoming.ToAccountID) {
+		return true
+	}
+	if strings.TrimSpace(incoming.OccurredOn) != "" && existing.OccurredOn != incoming.OccurredOn {
+		return true
+	}
+	return false
 }
 
 func findLegacyTxRequest(q db.Query, key string) (Transaction, bool, error) {
@@ -137,9 +162,15 @@ func CreateWithDedup(c *httpx.C, b Input, headerKey string) (Transaction, bool, 
 	if b.ExternalRef, err = validateSyncKey(b.ExternalRef); err != nil {
 		return Transaction{}, false, err
 	}
-	if existing, found, err := FindByDedupKey(c.Q, b.ClientKey, b.ExternalRef); err != nil {
+	if b.ExternalSource, err = normalizeExternalSource(b.ExternalSource); err != nil {
+		return Transaction{}, false, err
+	}
+	if existing, found, err := FindByDedupKey(c.Q, b.ClientKey, b.ExternalSource, b.ExternalRef); err != nil {
 		return Transaction{}, false, err
 	} else if found {
+		if dedupPayloadConflicts(existing, b) {
+			return Transaction{}, false, errs.Conflict("幂等键或外部单号已用于不同交易")
+		}
 		return existing, true, nil
 	}
 	if headerKey != "" {
@@ -157,7 +188,10 @@ func CreateWithDedup(c *httpx.C, b Input, headerKey string) (Transaction, bool, 
 		_, _ = c.Q.Exec("rollback to dedup_create")
 		_, _ = c.Q.Exec("release dedup_create")
 		if isUniqueViolation(err) {
-			if existing, found, ferr := FindByDedupKey(c.Q, b.ClientKey, b.ExternalRef); ferr == nil && found {
+			if existing, found, ferr := FindByDedupKey(c.Q, b.ClientKey, b.ExternalSource, b.ExternalRef); ferr == nil && found {
+				if dedupPayloadConflicts(existing, b) {
+					return Transaction{}, false, errs.Conflict("幂等键或外部单号已用于不同交易")
+				}
 				return existing, true, nil
 			}
 		}

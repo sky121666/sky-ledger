@@ -2,9 +2,7 @@ package ledger
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
-	"slices"
 	"strings"
 
 	"sky-ledger/internal/platform/db"
@@ -46,19 +44,6 @@ type syncOpResult struct {
 	ServerTx    *Transaction `json:"server_transaction,omitempty"`
 }
 
-func eraseWithBase(c *httpx.C, id int64, baseUpdatedAt string) error {
-	if strings.TrimSpace(baseUpdatedAt) != "" {
-		t, err := getForUpdate(c.Q, id)
-		if err != nil {
-			return err
-		}
-		if err = checkBaseVersion(baseUpdatedAt, t.UpdatedAt); err != nil {
-			return err
-		}
-	}
-	return erase(c, []int64{id})
-}
-
 func syncTransactions(c *httpx.C) (any, error) {
 	req, err := httpx.Bind[syncRequest](c)
 	if err != nil {
@@ -70,6 +55,9 @@ func syncTransactions(c *httpx.C) (any, error) {
 	seen := make(map[string]struct{}, len(req.Operations))
 	for _, op := range req.Operations {
 		if k := strings.TrimSpace(op.OpID); k != "" {
+			if _, err := validateSyncKey(k); err != nil {
+				return nil, err
+			}
 			if _, dup := seen[k]; dup {
 				return nil, errs.BadRequest("同步请求包含重复的操作 ID")
 			}
@@ -78,9 +66,29 @@ func syncTransactions(c *httpx.C) (any, error) {
 	}
 	results := make([]syncOpResult, 0, len(req.Operations))
 	for _, op := range req.Operations {
-		if strings.TrimSpace(op.OpID) == "" {
+		op.OpID = strings.TrimSpace(op.OpID)
+		if op.OpID == "" {
 			results = append(results, syncOpResult{OpID: op.OpID, Status: "error", Message: "缺少操作 ID"})
 			continue
+		}
+		requestHash, err := syncOperationHash(op)
+		if err != nil {
+			return nil, err
+		}
+		claimed, err := claimSyncOperation(c.Q, op.OpID, requestHash, c.Stamp())
+		if err != nil {
+			return nil, err
+		}
+		if !claimed {
+			stored, found, err := loadSyncOperation(c.Q, op.OpID, requestHash)
+			if err != nil {
+				return nil, err
+			}
+			if found {
+				results = append(results, stored)
+				continue
+			}
+			return nil, errs.Internal("同步操作状态丢失")
 		}
 		if _, err := c.Q.Exec("savepoint sync_op"); err != nil {
 			return nil, err
@@ -94,6 +102,9 @@ func syncTransactions(c *httpx.C) (any, error) {
 			if latest, err := get(c.Q, op.TransactionID); err == nil {
 				res.ServerTx = &latest
 			}
+		}
+		if err := saveSyncOperation(c.Q, op.OpID, requestHash, res); err != nil {
+			return nil, err
 		}
 		results = append(results, res)
 	}
@@ -225,81 +236,4 @@ func mergeRemarks(orig, dup string) string {
 		return string(r[:200])
 	}
 	return joined
-}
-
-func resolveDuplicate(c *httpx.C) (any, error) {
-	req, err := httpx.Bind[resolveDupRequest](c)
-	if err != nil {
-		return nil, err
-	}
-	if !httpx.In(req.Action, "merge keep") {
-		return nil, errs.Invalid()
-	}
-	preview, err := get(c.Q, c.ID)
-	if err != nil {
-		return nil, err
-	}
-	if preview.SuspectOfID == nil || *preview.SuspectOfID == preview.ID {
-		return nil, errs.BadRequest("该记录不是疑似重复项")
-	}
-	if req.Action == "keep" {
-		dup, err := getForUpdate(c.Q, c.ID)
-		if err != nil {
-			return nil, err
-		}
-		if dup.SuspectOfID == nil {
-			return nil, errs.BadRequest("该记录不是疑似重复项")
-		}
-		if _, err = c.Q.Exec("update transactions set suspect_of_id=null,updated_at=? where id=?", nextUpdatedAt(dup.UpdatedAt, c.Stamp()), dup.ID); err != nil {
-			return nil, err
-		}
-		tx, err := get(c.Q, dup.ID)
-		return gin.H{"ok": true, "transaction": tx}, err
-	}
-	origID := *preview.SuspectOfID
-	// Lock both rows strictly in ascending ID order to prevent PostgreSQL deadlocks.
-	firstID, secondID := origID, c.ID
-	if secondID < firstID {
-		firstID, secondID = secondID, firstID
-	}
-	if _, err = getForUpdate(c.Q, firstID); err != nil {
-		return nil, err
-	}
-	if _, err = getForUpdate(c.Q, secondID); err != nil {
-		return nil, err
-	}
-	dup, err := get(c.Q, c.ID)
-	if err != nil {
-		return nil, err
-	}
-	orig, err := get(c.Q, origID)
-	if err != nil {
-		return nil, err
-	}
-	if dup.SuspectOfID == nil || *dup.SuspectOfID != orig.ID {
-		return nil, errs.Conflict("记录状态已变更，请刷新后重试")
-	}
-	mergedRemark := mergeRemarks(orig.Remark, dup.Remark)
-	mergedExt := orig.ExternalRef
-	if mergedExt == "" && dup.ExternalRef != "" {
-		mergedExt = dup.ExternalRef
-	}
-	mergedTags := append([]string{}, orig.Tags...)
-	for _, tag := range dup.Tags {
-		if !slices.Contains(mergedTags, tag) {
-			mergedTags = append(mergedTags, tag)
-		}
-	}
-	if err = erase(c, []int64{dup.ID}); err != nil {
-		return nil, err
-	}
-	rawTags, err := json.Marshal(mergedTags)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = c.Q.Exec("update transactions set remark=?,tags=?,external_ref=?,updated_at=? where id=?", mergedRemark, string(rawTags), mergedExt, nextUpdatedAt(orig.UpdatedAt, c.Stamp()), orig.ID); err != nil {
-		return nil, err
-	}
-	updated, err := get(c.Q, orig.ID)
-	return gin.H{"ok": true, "transaction": updated}, err
 }

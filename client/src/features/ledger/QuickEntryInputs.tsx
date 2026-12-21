@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import { Plus, X } from "lucide-react"
 import { Button, DatePicker, Input } from "@/components/ui"
 import { evalMoneyCents, formatMoney, hasArithmeticOp, todayISO } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Tag } from "@/types/api"
 import { parseTags } from "./api"
+import { MobileExpressionControls } from "./MobileExpressionControls"
 
 function yesterdayISO(): string {
   const d = new Date()
@@ -64,6 +65,7 @@ export function AmountInputBox({
   value: string
   onChange: (value: string) => void
 }) {
+  const inputRef = useRef<HTMLInputElement>(null)
   const preview = useMemo(() => {
     if (!hasArithmeticOp(value)) return null
     try {
@@ -73,13 +75,28 @@ export function AmountInputBox({
     }
   }, [value])
 
+  const insertOperator = (operator: "+" | "-") => {
+    const input = inputRef.current
+    const start = input?.selectionStart ?? value.length
+    const end = input?.selectionEnd ?? value.length
+    const next = `${value.slice(0, start)}${operator}${value.slice(end)}`
+    onChange(next)
+    input?.focus()
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus()
+      const caret = start + operator.length
+      inputRef.current?.setSelectionRange(caret, caret)
+    })
+  }
+
   return (
-    <div className="rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/65 px-4 py-3">
+    <div className="rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/65 px-4 py-2.5 md:py-3">
       <div className="flex items-baseline gap-1.5">
         <span className="text-[24px] font-medium text-[var(--muted)]">¥</span>
         <input
-          inputMode="text"
-          autoFocus
+          ref={inputRef}
+          inputMode="decimal"
+          enterKeyHint="done"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="0.00"
@@ -87,6 +104,7 @@ export function AmountInputBox({
           className="w-full min-w-0 bg-transparent text-[40px] leading-[1.1] font-bold tracking-[-0.04em] tabular-nums text-[var(--ink)] outline-none placeholder:text-[var(--muted)]/45"
         />
       </div>
+      <MobileExpressionControls value={value} onInsert={insertOperator} />
       {preview && (
         <div
           className={`mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums ${

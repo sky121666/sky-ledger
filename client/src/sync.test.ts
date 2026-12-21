@@ -101,13 +101,15 @@ it("冲突处理支持强制覆盖与放弃本地修改", async () => {
     remark: "冲突测试",
   }, "2026-12-21T00:00:00Z")
 
+  const firstOpId = (await hydrateOutbox(1))[0].op_id
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(Response.json({
-      results: [{ op_id: (await hydrateOutbox(1))[0].op_id, status: "conflict", message: "已被修改" }],
+      results: [{ op_id: firstOpId, status: "conflict", message: "已被修改" }],
     }))
-    .mockResolvedValueOnce(Response.json({
-      results: [{ op_id: (await hydrateOutbox(1))[0].op_id, status: "applied" }],
-    }))
+    .mockImplementationOnce(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { operations: [{ op_id: string }] }
+      return Response.json({ results: [{ op_id: body.operations[0].op_id, status: "applied" }] })
+    })
   vi.stubGlobal("fetch", fetchMock)
 
   const first = await flushOutbox(1)

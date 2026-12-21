@@ -11,7 +11,7 @@ import (
 	"sky-ledger/internal/platform/httpx"
 )
 
-var clearOrder = strings.Fields("batches inventory_items records lendings plans budgets recurring templates account_logs requests transactions tags accounts")
+var clearOrder = strings.Fields("sync_operations batches inventory_items records lendings plans budgets recurring templates account_logs requests transactions tags accounts")
 
 type demoAcc struct {
 	name, typ, icon, note string

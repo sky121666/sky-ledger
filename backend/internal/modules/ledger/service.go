@@ -61,6 +61,9 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 	if b.ExternalRef, e = validateSyncKey(b.ExternalRef); e != nil {
 		return zero, e
 	}
+	if b.ExternalSource, e = normalizeExternalSource(b.ExternalSource); e != nil {
+		return zero, e
+	}
 	if b.Type == "transfer" {
 		if b.ToAccountID == nil || *b.ToAccountID <= 0 || *b.ToAccountID == b.AccountID {
 			return zero, errs.Invalid()
@@ -93,6 +96,9 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 		}
 		old = &previous
 		b.ClientKey = previous.ClientKey
+		if b.ExternalSource == "" {
+			b.ExternalSource = previous.ExternalSource
+		}
 		if b.ExternalRef == "" {
 			b.ExternalRef = previous.ExternalRef
 		}
@@ -149,18 +155,6 @@ func save(c *httpx.C) (any, error) {
 	key, err := validateSyncKey(c.GetHeader("Idempotency-Key"))
 	if err != nil {
 		return nil, err
-	}
-	if key != "" && c.ID == 0 {
-		if existing, found, err := FindByDedupKey(c.Q, key, ""); err != nil {
-			return nil, err
-		} else if found {
-			return existing, nil
-		}
-		if saved, found, err := findLegacyTxRequest(c.Q, key); err != nil {
-			return nil, err
-		} else if found {
-			return saved, nil
-		}
 	}
 	b, e := httpx.Bind[Input](c)
 	if e != nil {

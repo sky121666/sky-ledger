@@ -76,6 +76,7 @@ function syntheticTxFromItem(item: OutboxItem): Transaction | null {
     occurred_on: p.occurred_on,
     remark: p.remark ?? "",
     client_key: item.client_key ?? p.client_key,
+    external_source: p.external_source,
     external_ref: p.external_ref,
     suspect_of_id: null,
     _pending: true,

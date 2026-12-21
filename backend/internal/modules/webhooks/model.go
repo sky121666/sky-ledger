@@ -35,20 +35,21 @@ type PatchTokenInput struct {
 }
 
 type QuickRecordInput struct {
-	Text         string   `json:"text"`
-	Type         string   `json:"type"`
-	AmountCents  int64    `json:"amount_cents"`
-	Amount       string   `json:"amount"`
-	AccountID    *int64   `json:"account_id"`
-	AccountName  string   `json:"account_name"`
-	ToAccountID  *int64   `json:"to_account_id"`
-	CategoryID   *int64   `json:"category_id"`
-	CategoryName string   `json:"category_name"`
-	OccurredOn   string   `json:"occurred_on"`
-	Remark       string   `json:"remark"`
-	Tags         []string `json:"tags"`
-	ClientKey    string   `json:"client_key"`
-	ExternalRef  string   `json:"external_ref"`
+	Text           string   `json:"text"`
+	Type           string   `json:"type"`
+	AmountCents    int64    `json:"amount_cents"`
+	Amount         string   `json:"amount"`
+	AccountID      *int64   `json:"account_id"`
+	AccountName    string   `json:"account_name"`
+	ToAccountID    *int64   `json:"to_account_id"`
+	CategoryID     *int64   `json:"category_id"`
+	CategoryName   string   `json:"category_name"`
+	OccurredOn     string   `json:"occurred_on"`
+	Remark         string   `json:"remark"`
+	Tags           []string `json:"tags"`
+	ClientKey      string   `json:"client_key"`
+	ExternalSource string   `json:"external_source"`
+	ExternalRef    string   `json:"external_ref"`
 }
 
 func generateToken() (plain, hash, preview string, err error) {

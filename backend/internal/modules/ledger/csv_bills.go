@@ -281,14 +281,17 @@ func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx 
 			addRouteStat(routeStats, accountID, accNames[accountID], amtCents)
 			continue
 		}
-		in := Input{Type: txType, AmountCents: amtCents, AccountID: accountID, CategoryID: catID, Tags: Tags{sourceTag}, OccurredOn: dateStr, Remark: remark, ForceDuplicate: !skipManualDup || forced[rowKey]}
+		in := Input{Type: txType, AmountCents: amtCents, AccountID: accountID, CategoryID: catID, Tags: Tags{sourceTag}, OccurredOn: dateStr, Remark: remark, ExternalSource: source, ExternalRef: orderID, ForceDuplicate: !skipManualDup || forced[rowKey]}
 		if _, err = c.Q.Exec("savepoint bill_line"); err != nil {
 			return nil, err
 		}
-		tx, werr := write(c, 0, in)
+		tx, hardDuplicate, werr := CreateWithDedup(c, in, "")
 		if werr != nil {
 			_, _ = c.Q.Exec("rollback to bill_line")
 			failures = append(failures, "无效行 "+strconv.Itoa(i+1))
+			skipped++
+		} else if hardDuplicate {
+			duplicated++
 			skipped++
 		} else {
 			if idempKey != "" {

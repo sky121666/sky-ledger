@@ -78,6 +78,7 @@ export async function coalesceUpdate(
     if (existing) {
       const updated: OutboxItem = {
         ...existing,
+        op_id: existing.status === "pending" ? existing.op_id : makeOpId(),
         rev: (existing.rev ?? 0) + 1,
         payload: { ...payload, client_key: existing.client_key },
         meta: { ...existing.meta, ...meta, prev_tx: existing.meta?.prev_tx },
@@ -95,6 +96,7 @@ export async function coalesceUpdate(
       : existing.base_updated_at || baseUpdatedAt
     const updated: OutboxItem = {
       ...existing,
+      op_id: existing.status === "pending" ? existing.op_id : makeOpId(),
       rev: (existing.rev ?? 0) + 1,
       payload,
       base_updated_at: base,

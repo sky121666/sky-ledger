@@ -12,6 +12,7 @@ export interface SaveTransactionPayload {
   occurred_on: string
   remark: string
   client_key?: string
+  external_source?: string
   external_ref?: string
   force_duplicate?: boolean
   base_updated_at?: string

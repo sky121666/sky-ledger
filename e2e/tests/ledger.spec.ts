@@ -195,6 +195,25 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("¥1,000.00").first()).toBeVisible()
   })
 
+  test("3a. 手机端记一笔主路径保持紧凑", async () => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`${baseUrl}/#/ledger`)
+    await page.getByRole("button", { name: "记一笔" }).locator(":visible").click()
+    await expect(page.getByRole("heading", { name: "记一笔" })).toBeVisible()
+    const amount = page.getByLabel("金额（元）")
+    await expect(amount).toHaveAttribute("inputmode", "decimal")
+    await expect(amount).not.toBeFocused()
+    await amount.fill("12")
+    await page.getByRole("button", { name: "输入算式" }).click()
+    await page.getByRole("button", { name: "插入加号" }).click()
+    await expect(amount).toHaveValue("12+")
+    await expect(page.getByRole("button", { name: "更多设置" })).toBeVisible()
+    await page.getByRole("button", { name: "更多设置" }).click()
+    await expect(page.getByLabel("备注")).toBeVisible()
+    await page.getByRole("button", { name: "关闭" }).click()
+    await page.setViewportSize({ width: 1440, height: 900 })
+  })
+
   test("4. 账单 CSV 预检与导入", async () => {
     const today = new Date()
     const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`

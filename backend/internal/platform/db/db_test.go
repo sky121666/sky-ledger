@@ -125,7 +125,7 @@ func TestWALPools(t *testing.T) {
 	if d.RW.Stats().MaxOpenConnections != 1 || d.RO.Stats().MaxOpenConnections != 4 {
 		t.Fatal("pool limits")
 	}
-	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": "3"} {
+	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": "4"} {
 		var got string
 		if e = d.RO.QueryRow("pragma " + k).Scan(&got); e != nil || got != want {
 			t.Fatalf("%s: %s %v", k, got, e)
@@ -251,17 +251,17 @@ PRAGMA user_version=2;`); err != nil {
 			t.Fatalf("open #%d: %v", i+1, err)
 		}
 		ver, err := SchemaVersion(d.RO)
-		if err != nil || ver != 3 {
+		if err != nil || ver != 4 {
 			d.Close()
 			t.Fatalf("open #%d schema_version=%d err=%v", i+1, ver, err)
 		}
-		var ck, ext string
+		var ck, source, ext string
 		var suspect sql.NullInt64
-		if err = d.RO.QueryRow("select client_key,external_ref,suspect_of_id from transactions where id=1").Scan(&ck, &ext, &suspect); err != nil {
+		if err = d.RO.QueryRow("select client_key,external_source,external_ref,suspect_of_id from transactions where id=1").Scan(&ck, &source, &ext, &suspect); err != nil {
 			d.Close()
 			t.Fatalf("open #%d scan failed: %v", i+1, err)
 		}
-		if ck != "" || ext != "" || suspect.Valid {
+		if ck != "" || source != "" || ext != "" || suspect.Valid {
 			d.Close()
 			t.Fatalf("unexpected defaults: %q %q %v", ck, ext, suspect)
 		}

@@ -132,6 +132,7 @@ export interface Transaction {
   occurred_on: string
   remark: string
   client_key?: string
+  external_source?: string
   external_ref?: string
   suspect_of_id?: number | null
   _pending?: boolean
@@ -155,6 +156,7 @@ export interface OutboxPayload {
   occurred_on: string
   remark?: string
   client_key?: string
+  external_source?: string
   external_ref?: string
   base_updated_at?: string
   force_duplicate?: boolean

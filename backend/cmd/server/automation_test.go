@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -222,6 +223,101 @@ func TestCrossPlatformBillDedup(t *testing.T) {
 	}, 200, "")
 	eq(t, forced["imported"], 1)
 	eq(t, f.get("/transactions")["total"], 2)
+}
+
+func TestSyncOperationReplayAndExternalSourceNamespace(t *testing.T) {
+	f := setup(t)
+	accID := f.create("/accounts", object{"name": "主账户", "type": "bank", "initial_balance_cents": 100000})["id"]
+	created := f.create("/transactions", object{
+		"type": "expense", "amount_cents": 1000, "account_id": accID,
+		"occurred_on": "2026-12-20", "remark": "午餐", "client_key": "sync-replay-base",
+	})
+
+	update := object{
+		"operations": []object{{
+			"op_id": "op-replay-update", "action": "update", "transaction_id": created["id"],
+			"base_updated_at": created["updated_at"], "payload": object{
+				"type": "expense", "amount_cents": 1500, "account_id": accID,
+				"occurred_on": "2026-12-20", "remark": "午餐（改）",
+			},
+		}},
+	}
+	first := f.request("POST", "/transactions/sync", update, 200, "")
+	firstResult := first["results"].([]any)[0].(object)
+	eq(t, firstResult["status"], "applied")
+	firstTx := firstResult["transaction"].(object)
+	second := f.request("POST", "/transactions/sync", update, 200, "")
+	secondResult := second["results"].([]any)[0].(object)
+	eq(t, secondResult["status"], "applied")
+	eq(t, secondResult["transaction"].(object)["updated_at"], firstTx["updated_at"])
+	eq(t, rows(f.get("/accounts"))[0].(object)["balance_cents"], 98500)
+
+	changedPayload := object{
+		"operations": []object{{
+			"op_id": "op-replay-update", "action": "update", "transaction_id": created["id"],
+			"payload": object{"type": "expense", "amount_cents": 1600, "account_id": accID, "occurred_on": "2026-12-20", "remark": "不应覆盖"},
+		}},
+	}
+	changed := f.request("POST", "/transactions/sync", changedPayload, 200, "")
+	eq(t, changed["results"].([]any)[0].(object)["status"], "conflict")
+	eq(t, f.get("/transactions")["items"].([]any)[0].(object)["amount_cents"], 1500)
+
+	conflictReplay := object{"operations": []object{{
+		"op_id": "op-replay-conflict", "action": "update", "transaction_id": created["id"],
+		"base_updated_at": created["updated_at"], "payload": object{
+			"type": "expense", "amount_cents": 1800, "account_id": accID,
+			"occurred_on": "2026-12-20", "remark": "过期冲突",
+		},
+	}}}
+	conflictFirst := f.request("POST", "/transactions/sync", conflictReplay, 200, "")
+	conflictFirstResult := conflictFirst["results"].([]any)[0].(object)
+	eq(t, conflictFirstResult["status"], "conflict")
+	eq(t, conflictFirstResult["server_transaction"].(object)["amount_cents"], 1500)
+	f.request("PUT", fmt.Sprintf("/transactions/%v", created["id"]), object{
+		"type": "expense", "amount_cents": 1700, "account_id": accID,
+		"occurred_on": "2026-12-20", "remark": "服务器后续修改",
+		"base_updated_at": firstTx["updated_at"],
+	}, 200, "")
+	conflictAgain := f.request("POST", "/transactions/sync", conflictReplay, 200, "")
+	eq(t, conflictAgain["results"].([]any)[0].(object)["status"], "conflict")
+	eq(t, conflictAgain["results"].([]any)[0].(object)["server_transaction"].(object)["amount_cents"], 1500)
+
+	invalidSync := object{"operations": []object{{"op_id": "op-replay-error", "action": "unknown"}}}
+	invalidFirst := f.request("POST", "/transactions/sync", invalidSync, 200, "")
+	eq(t, invalidFirst["results"].([]any)[0].(object)["status"], "error")
+	invalidAgain := f.request("POST", "/transactions/sync", invalidSync, 200, "")
+	eq(t, invalidAgain["results"].([]any)[0].(object)["status"], "error")
+	eq(t, invalidAgain["results"].([]any)[0].(object)["message"], invalidFirst["results"].([]any)[0].(object)["message"])
+
+	delete := object{"operations": []object{{"op_id": "op-replay-delete", "action": "delete", "transaction_id": created["id"]}}}
+	deleted := f.request("POST", "/transactions/sync", delete, 200, "")
+	eq(t, deleted["results"].([]any)[0].(object)["status"], "applied")
+	deletedAgain := f.request("POST", "/transactions/sync", delete, 200, "")
+	eq(t, deletedAgain["results"].([]any)[0].(object)["status"], "applied")
+
+	wx := f.create("/transactions", object{
+		"type": "expense", "amount_cents": 2800, "account_id": accID,
+		"occurred_on": "2026-12-20", "remark": "微信订单", "external_source": "wechat", "external_ref": "ORDER-1", "force_duplicate": true,
+	})
+	ali := f.create("/transactions", object{
+		"type": "expense", "amount_cents": 2800, "account_id": accID,
+		"occurred_on": "2026-12-20", "remark": "支付宝订单", "external_source": "alipay", "external_ref": "ORDER-1", "force_duplicate": true,
+	})
+	if wx["id"] == ali["id"] {
+		t.Fatalf("different external sources should not deduplicate: wx=%v ali=%v", wx["id"], ali["id"])
+	}
+	same := f.create("/transactions", object{
+		"type": "expense", "amount_cents": 2800, "account_id": accID,
+		"occurred_on": "2026-12-20", "remark": "微信订单重试", "external_source": "wechat", "external_ref": "ORDER-1", "force_duplicate": true,
+	})
+	eq(t, same["id"], wx["id"])
+	conflict := f.request("POST", "/transactions", object{
+		"type": "income", "amount_cents": 2800, "account_id": accID,
+		"occurred_on": "2026-12-20", "remark": "错误复用单号", "external_source": "wechat", "external_ref": "ORDER-1", "force_duplicate": true,
+	}, 409, "")
+	if conflict["error"] == nil {
+		t.Fatal("expected explicit conflict for same source external_ref with different transaction")
+	}
 }
 
 func TestSecurityAndProtocolFixes(t *testing.T) {

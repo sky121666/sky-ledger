@@ -27,6 +27,7 @@ type Input struct {
 	OccurredOn     string `json:"occurred_on"`
 	Remark         string `json:"remark"`
 	ClientKey      string `json:"client_key"`
+	ExternalSource string `json:"external_source"`
 	ExternalRef    string `json:"external_ref"`
 	BaseUpdatedAt  string `json:"base_updated_at,omitempty"`
 	ForceDuplicate bool   `json:"force_duplicate,omitempty"`

@@ -104,11 +104,11 @@ func persist(c *httpx.C, id int64, b Input, suspectOfID *int64, oldUpdatedAt str
 	if id != 0 {
 		stamp = nextUpdatedAt(oldUpdatedAt, stamp)
 	}
-	args := []any{b.Type, b.AmountCents, b.AccountID, b.ToAccountID, b.CategoryID, string(tags), b.OccurredOn, b.Remark, b.ClientKey, b.ExternalRef, suspectOfID, stamp}
+	args := []any{b.Type, b.AmountCents, b.AccountID, b.ToAccountID, b.CategoryID, string(tags), b.OccurredOn, b.Remark, b.ClientKey, b.ExternalSource, b.ExternalRef, suspectOfID, stamp}
 	if id == 0 {
-		id, e = db.Insert(c.Q, "insert into transactions(type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,client_key,external_ref,suspect_of_id,updated_at,created_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?)", append(args, stamp)...)
+		id, e = db.Insert(c.Q, "insert into transactions(type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,client_key,external_source,external_ref,suspect_of_id,updated_at,created_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", append(args, stamp)...)
 	} else {
-		_, e = c.Q.Exec("update transactions set type=?,amount_cents=?,account_id=?,to_account_id=?,category_id=?,tags=?,occurred_on=?,remark=?,client_key=?,external_ref=?,suspect_of_id=?,updated_at=? where id=?", append(args, id)...)
+		_, e = c.Q.Exec("update transactions set type=?,amount_cents=?,account_id=?,to_account_id=?,category_id=?,tags=?,occurred_on=?,remark=?,client_key=?,external_source=?,external_ref=?,suspect_of_id=?,updated_at=? where id=?", append(args, id)...)
 	}
 	if e != nil {
 		return Transaction{}, e

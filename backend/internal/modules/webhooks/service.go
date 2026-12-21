@@ -77,15 +77,6 @@ func handleQuickRecord(c *httpx.C, tok Token) (string, ledger.Transaction, error
 		return "", ledger.Transaction{}, err
 	}
 	headerKey := strings.TrimSpace(c.GetHeader("Idempotency-Key"))
-	ck := strings.TrimSpace(in.ClientKey)
-	if ck == "" {
-		ck = headerKey
-	}
-	if existing, found, err := ledger.FindByDedupKey(c.Q, ck, in.ExternalRef); err != nil {
-		return "", ledger.Transaction{}, err
-	} else if found {
-		return "direct", existing, nil
-	}
 	tags := ledger.Tags{}
 	if in.Tags != nil {
 		tags = in.Tags
@@ -121,16 +112,17 @@ func handleQuickRecord(c *httpx.C, tok Token) (string, ledger.Transaction, error
 			return "", ledger.Transaction{}, err
 		}
 		txIn = ledger.Input{
-			Type:        typ,
-			AmountCents: amount,
-			AccountID:   accID,
-			ToAccountID: in.ToAccountID,
-			CategoryID:  resolveCategoryID(c.Q, typ, in.CategoryID, in.CategoryName),
-			Tags:        tags,
-			OccurredOn:  occ,
-			Remark:      strings.TrimSpace(in.Remark),
-			ClientKey:   strings.TrimSpace(in.ClientKey),
-			ExternalRef: strings.TrimSpace(in.ExternalRef),
+			Type:           typ,
+			AmountCents:    amount,
+			AccountID:      accID,
+			ToAccountID:    in.ToAccountID,
+			CategoryID:     resolveCategoryID(c.Q, typ, in.CategoryID, in.CategoryName),
+			Tags:           tags,
+			OccurredOn:     occ,
+			Remark:         strings.TrimSpace(in.Remark),
+			ClientKey:      strings.TrimSpace(in.ClientKey),
+			ExternalSource: strings.TrimSpace(in.ExternalSource),
+			ExternalRef:    strings.TrimSpace(in.ExternalRef),
 		}
 	} else if strings.TrimSpace(in.Text) != "" {
 		var draft ai.Draft
@@ -165,16 +157,17 @@ func handleQuickRecord(c *httpx.C, tok Token) (string, ledger.Transaction, error
 			remark = draft.Remark
 		}
 		txIn = ledger.Input{
-			Type:        draft.Type,
-			AmountCents: draft.AmountCents,
-			AccountID:   resolvedAcc,
-			ToAccountID: in.ToAccountID,
-			CategoryID:  catID,
-			Tags:        tags,
-			OccurredOn:  occ,
-			Remark:      remark,
-			ClientKey:   strings.TrimSpace(in.ClientKey),
-			ExternalRef: strings.TrimSpace(in.ExternalRef),
+			Type:           draft.Type,
+			AmountCents:    draft.AmountCents,
+			AccountID:      resolvedAcc,
+			ToAccountID:    in.ToAccountID,
+			CategoryID:     catID,
+			Tags:           tags,
+			OccurredOn:     occ,
+			Remark:         remark,
+			ClientKey:      strings.TrimSpace(in.ClientKey),
+			ExternalSource: strings.TrimSpace(in.ExternalSource),
+			ExternalRef:    strings.TrimSpace(in.ExternalRef),
 		}
 	} else {
 		return "", ledger.Transaction{}, errs.BadRequest("请提供 text 或 amount_cents")

@@ -20,6 +20,9 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 	if _, e = q.Exec("delete from inventory_images"); e != nil {
 		return nil, e
 	}
+	if _, e = q.Exec("delete from sync_operations"); e != nil {
+		return nil, e
+	}
 	for i := len(tables) - 1; i >= 0; i-- {
 		if _, e = q.Exec("delete from " + tables[i]); e != nil {
 			return nil, e

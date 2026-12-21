@@ -61,7 +61,7 @@ func reconcileBucketKey(dateStr, txType string, amountCents int64) string {
 }
 
 func loadManualBuckets(q db.Query) (map[string][]*manualCandidate, error) {
-	rows, err := q.Query(`select t.id,t.occurred_on,t.type,t.amount_cents,t.account_id,a.name,t.category_id,coalesce(c.name,''),t.remark,t.tags
+	rows, err := q.Query(`select t.id,t.occurred_on,t.type,t.amount_cents,t.account_id,a.name,t.category_id,coalesce(c.name,''),t.remark,t.external_source,t.tags
 		from transactions t
 		join accounts a on a.id=t.account_id
 		left join categories c on c.id=t.category_id
@@ -76,14 +76,14 @@ func loadManualBuckets(q db.Query) (map[string][]*manualCandidate, error) {
 		var cand manualCandidate
 		var dateStr, txType, tagsRaw string
 		var amount int64
-		if err = rows.Scan(&cand.ID, &dateStr, &txType, &amount, &cand.AccountID, &cand.AccountName, &cand.CategoryID, &cand.CategoryName, &cand.Remark, &tagsRaw); err != nil {
+		if err = rows.Scan(&cand.ID, &dateStr, &txType, &amount, &cand.AccountID, &cand.AccountName, &cand.CategoryID, &cand.CategoryName, &cand.Remark, &cand.Source, &tagsRaw); err != nil {
 			return nil, err
 		}
 		var tags []string
 		_ = json.Unmarshal([]byte(tagsRaw), &tags)
-		if slices.Contains(tags, "微信账单") {
+		if cand.Source == "" && slices.Contains(tags, "微信账单") {
 			cand.Source = "wechat"
-		} else if slices.Contains(tags, "支付宝账单") {
+		} else if cand.Source == "" && slices.Contains(tags, "支付宝账单") {
 			cand.Source = "alipay"
 		}
 		key := reconcileBucketKey(dateStr, txType, amount)
