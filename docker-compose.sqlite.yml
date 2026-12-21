@@ -2,13 +2,16 @@ services:
   ledger:
     build: .
     ports:
-      - "8088:8080"
+      - "${LEDGER_HOST_PORT:-8088}:8080"
     volumes:
       - sky-ledger-data:/data
     environment:
+      TZ: ${TZ:-Asia/Shanghai}
       LEDGER_DB_DRIVER: sqlite
       LEDGER_DB_PATH: /data/ledger.db
-      LEDGER_CORS_ORIGINS: tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*
+      LEDGER_ENCRYPTION_KEY: ${LEDGER_ENCRYPTION_KEY:-}
+      LEDGER_TRUSTED_PROXIES: ${LEDGER_TRUSTED_PROXIES:-127.0.0.1/32,::1/128}
+      LEDGER_CORS_ORIGINS: ${LEDGER_CORS_ORIGINS:-tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*}
       LEDGER_JWT_SECRET: ${LEDGER_JWT_SECRET:-}
       LEDGER_TLS_CERT_FILE: ${LEDGER_TLS_CERT_FILE:-}
       LEDGER_TLS_KEY_FILE: ${LEDGER_TLS_KEY_FILE:-}

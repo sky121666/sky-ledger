@@ -5,26 +5,24 @@
 适合仅在家庭局域网或 VPN 内访问的场景：
 
 ```sh
-cp .env.example .env
-# 填入随机的 LEDGER_POSTGRES_PASSWORD 和 LEDGER_JWT_SECRET
-# LEDGER_DB_DSN 留空即可，Compose 会自动使用上面的 PostgreSQL 参数
+./scripts/setup.sh
 docker compose up -d --build
 ```
 
 - **权限模型**：镜像内 `docker-entrypoint.sh` 自动准备 `/data` 权限后，以非 root 用户 `ledger`（UID `10001`）启动 `/app/server`。
 - **数据持久化**：PostgreSQL 数据库保存在 `sky-ledger-postgres-data`，附件与备份保存在 `sky-ledger-data`。
+- **连接串安全**：Compose 传递分解的 `LEDGER_POSTGRES_*` 参数，由 Go 端使用 `url.UserPassword` 安全编码拼接 DSN，支持包含 `@:/?#%` 等特殊字符的密码（也可显式指定 `LEDGER_DB_DSN` 覆盖）。
 - **健康检查**：内置 `HEALTHCHECK` 通过 `wget -Y off` 显式绕过容器代理环境变量探测 `127.0.0.1:${LEDGER_PORT}/api/v1/health`，防止代理配置导致误报不健康。
 - **跨设备连接**：Web 直接打开 `http://<服务器内网IP>:8088`；桌面端或手机端填写同一地址即可连接。
 
-首次启动会自动创建 PostgreSQL schema。Compose 使用 PostgreSQL 18 镜像，连接串通过 `LEDGER_DB_DSN` 注入。
+首次启动会自动通过事务级咨询锁执行版本化 PostgreSQL schema 迁移（`schema_migrations`），当前数据库 `schema_version` 为 `2`。Compose 使用 PostgreSQL 18 镜像。
 
 ## 2. SQLite 单机模式
 
 需要零依赖单文件部署时使用 SQLite：
 
 ```sh
-cp .env.example .env
-sed -i '' 's/^LEDGER_DB_DRIVER=.*/LEDGER_DB_DRIVER=sqlite/' .env  # macOS
+./scripts/setup.sh --driver sqlite
 docker compose -f docker-compose.sqlite.yml up -d --build
 ```
 
@@ -32,16 +30,21 @@ SQLite 文件位于 `sky-ledger-data:/data/ledger.db`，适合单用户或低并
 
 ## 3. SQLite 迁移到 PostgreSQL
 
-不要直接复制 SQLite 文件到 PostgreSQL。先备份，再启动一个空 PostgreSQL 数据库，然后执行：
+不要直接复制 SQLite 文件到 PostgreSQL。镜像内已自带 `/app/migrate-db`，推荐直接通过 Compose 内网执行（无需暴露宿主机 `5432` 端口）。先只读预检，再执行正式迁移：
 
 ```sh
-cd backend
-go run ./cmd/migrate-db \
-  -source /path/to/ledger.db \
-  -dsn 'postgres://ledger:密码@127.0.0.1:5432/ledger?sslmode=disable'
+# 1. 只读预检（不修改源 SQLite，也不向 PostgreSQL 写入任何数据）
+docker compose run --rm \
+  -v /path/to/ledger.db:/tmp/ledger.db:ro \
+  ledger /app/migrate-db -source /tmp/ledger.db -dry-run
+
+# 2. 正式事务迁移（要求目标全部业务表为空，自动核对行数/资金总额/平衡恒等式并重置全部 BIGSERIAL 序列）
+docker compose run --rm \
+  -v /path/to/ledger.db:/tmp/ledger.db:ro \
+  ledger /app/migrate-db -source /tmp/ledger.db
 ```
 
-迁移命令会拒绝写入已有用户的 PostgreSQL 数据库，并在导入后重置自增序列。迁移完成后，将服务配置为 `LEDGER_DB_DRIVER=postgres` 和同一个 `LEDGER_DB_DSN`，再启动服务。
+也可在宿主机直连目标库运行 `go run ./cmd/migrate-db -source /path/to/ledger.db -dry-run`（通过 `LEDGER_DB_DSN` 或 `LEDGER_POSTGRES_*` 环境变量传入凭据，避免密码暴露在进程参数）。任何约束冲突或校验不匹配都会整事务回滚。
 
 ## 4. 公网或内网 CA 的 HTTPS 方案
 
@@ -56,29 +59,40 @@ go run ./cmd/migrate-db \
 
 ## 5. 安全基线
 
-- **会话密钥**：务必在 `.env` 配置随机 `LEDGER_JWT_SECRET`（`openssl rand -hex 32`）。若留空，每次容器重启会重新生成随机密钥，导致已有登录态全部失效。
+- **会话密钥**：务必在 `.env` 配置随机 `LEDGER_JWT_SECRET`（`openssl rand -hex 32`）。若留空，每次容器重启会重新生成随机密钥并在启动日志输出 `WARNING`。
+- **静态密钥加密**：建议配置 `LEDGER_ENCRYPTION_KEY`（64 位十六进制 / 32 字节），启用后 AI 服务商 `api_key` 与通知通道敏感字段均以 AES-256-GCM（`enc:v1:...`）密文落库，存量明文在启动时自动原地升级；未配置时仅在日志告警并在设置页显示「未加密」。
+- **反向代理信任边界**：仅当直连来源命中 `LEDGER_TRUSTED_PROXIES`（默认 `127.0.0.1/32,::1/128`）时才采信 `X-Forwarded-Proto: https`。若反代运行在独立 Docker 网桥，请显式加入其网段。
 - **认证双模**：同源 Web 使用 `HttpOnly; SameSite=Lax` Cookie `ledger_session`；Tauri/Capacitor/API 客户端使用 `Authorization: Bearer <token>`。修改密码后 `epoch` 递增，旧令牌立即失效。
 - **失败限流**：`POST /api/v1/auth/login` 与 `POST /api/v1/webhooks/quick-record` 对同一 IP 在 5 分钟内连续失败 5 次返回 `429 Too Many Requests`（带 `Retry-After` 秒数），成功即重置计数。
 - **密钥隔离**：`GET /api/v1/ai/providers`、`GET /api/v1/notifications/channels`、`GET /api/v1/webhooks/tokens` 与 `GET /api/v1/backup/export` 均脱敏密钥，不回传明文。
+- **通知死信队列**：异步通知连续失败 8 次后标记 `status='dead'` 停止无限重试，可查 `notification_jobs` 表定位 `last_error`。
 - **代理环境整洁**：重复使用旧容器环境变量重建时，请仅保留 `LEDGER_*` 与 `TZ`，避免累积重复的 `HTTP_PROXY` / `NO_PROXY`。
 
 ## 6. 备份、恢复与升级
 
 ### PostgreSQL 备份与恢复
 
-Compose 部署不要只依赖 Docker 数据卷。使用仓库脚本生成可移出的 custom-format 备份：
+Compose 部署不要只依赖 Docker 数据卷。使用仓库脚本生成经 `pg_restore --list` 校验并原子落盘的 custom-format 备份（自动读取 `.env` 中的库名/用户名）：
 
 ```sh
-./scripts/backup-postgres.sh backups/ledger-$(date +%Y%m%d-%H%M%S).dump
+./scripts/backup-postgres.sh backups/ledger-$(date +%Y%m%d-%H%M%S).dump --keep 14
 ```
 
-恢复会清理目标库中的同名对象，必须显式确认：
+恢复前先验证归档，并默认拒绝在 `ledger` 容器运行时写入（可追加 `--stop-app` 自动停启；`--single-transaction --exit-on-error` 保证失败即回滚）：
 
 ```sh
-./scripts/restore-postgres.sh backups/ledger-20261221-120000.dump --confirm
+./scripts/restore-postgres.sh backups/ledger-20261221-120000.dump --confirm --stop-app
 ```
 
-恢复前先停止应用容器，恢复后再启动并检查健康接口。备份文件包含账务数据，必须按敏感凭据保存。
+备份文件包含账务数据，必须按敏感凭据保存（建议配合 `LEDGER_ENCRYPTION_KEY` 与异地同步）。
+
+### 定时与异地备份（cron 示例）
+
+```cron
+# 每日凌晨 03:15 备份并保留近 14 份
+15 3 * * * cd /srv/sky-ledger && ./scripts/backup-postgres.sh --keep 14 >>/var/log/sky-ledger-backup.log 2>&1
+# 可按需追加 rclone/rsync 同步 backups/ 至异地加密存储
+```
 
 ### 升级步骤
 

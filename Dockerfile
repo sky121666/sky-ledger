@@ -14,7 +14,8 @@ COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/cmd ./cmd
 COPY backend/internal ./internal
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /build/server ./cmd/server
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /build/server ./cmd/server \
+    && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /build/migrate-db ./cmd/migrate-db
 
 FROM alpine:3.25.0
 RUN apk add --no-cache ca-certificates tzdata su-exec \
@@ -22,6 +23,7 @@ RUN apk add --no-cache ca-certificates tzdata su-exec \
 WORKDIR /app
 COPY --from=client /build/client/dist /app/web
 COPY --from=backend /build/server /app/server
+COPY --from=backend /build/migrate-db /app/migrate-db
 COPY --chmod=755 docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 ENV LEDGER_PORT=8080 LEDGER_DB_DRIVER=sqlite LEDGER_DB_PATH=/data/ledger.db LEDGER_WEB_DIST=/app/web TZ=Asia/Shanghai
 EXPOSE 8080

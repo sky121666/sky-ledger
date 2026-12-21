@@ -20,15 +20,24 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "8088:8080"
+      - "${LEDGER_HOST_PORT:-8088}:8080"
     volumes:
       - sky-ledger-data:/data
     environment:
+      TZ: ${TZ:-Asia/Shanghai}
       LEDGER_DB_DRIVER: ${LEDGER_DB_DRIVER:-postgres}
-      LEDGER_DB_DSN: ${LEDGER_DB_DSN:-postgres://${LEDGER_POSTGRES_USER:-ledger}:${LEDGER_POSTGRES_PASSWORD}@postgres:5432/${LEDGER_POSTGRES_DB:-ledger}?sslmode=disable}
+      LEDGER_DB_DSN: ${LEDGER_DB_DSN:-}
+      LEDGER_POSTGRES_HOST: ${LEDGER_POSTGRES_HOST:-postgres}
+      LEDGER_POSTGRES_PORT: ${LEDGER_POSTGRES_PORT:-5432}
+      LEDGER_POSTGRES_DB: ${LEDGER_POSTGRES_DB:-ledger}
+      LEDGER_POSTGRES_USER: ${LEDGER_POSTGRES_USER:-ledger}
+      LEDGER_POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:?Set LEDGER_POSTGRES_PASSWORD in .env}
+      LEDGER_POSTGRES_SSLMODE: ${LEDGER_POSTGRES_SSLMODE:-disable}
       LEDGER_DB_PATH: ${LEDGER_DB_PATH:-/data/ledger.db}
       LEDGER_JWT_SECRET: ${LEDGER_JWT_SECRET:-}
-      LEDGER_CORS_ORIGINS: tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*
+      LEDGER_ENCRYPTION_KEY: ${LEDGER_ENCRYPTION_KEY:-}
+      LEDGER_TRUSTED_PROXIES: ${LEDGER_TRUSTED_PROXIES:-127.0.0.1/32,::1/128}
+      LEDGER_CORS_ORIGINS: ${LEDGER_CORS_ORIGINS:-tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*}
       LEDGER_TLS_CERT_FILE: ${LEDGER_TLS_CERT_FILE:-}
       LEDGER_TLS_KEY_FILE: ${LEDGER_TLS_KEY_FILE:-}
     restart: unless-stopped
