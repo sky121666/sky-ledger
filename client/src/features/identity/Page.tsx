@@ -27,9 +27,22 @@ export function LockScreen({
   )
 }
 
-export function Identity({ initialized }: { initialized?: boolean }) {
+export function Identity({
+  initialized,
+  dbDriver,
+  encryptionEnabled,
+}: {
+  initialized?: boolean
+  dbDriver?: "sqlite" | "postgres"
+  encryptionEnabled?: boolean
+}) {
   const [brandTitle] = useState(() => readBrandTitle())
   const [retrying, setRetrying] = useState(false)
+  const dbLabel = dbDriver === "postgres" ? "PostgreSQL" : "SQLite"
+  const initDesc =
+    dbDriver === "postgres"
+      ? "设置管理员账号，数据持久化保存在 PostgreSQL 服务"
+      : "设置管理员账号，数据保存在本地 SQLite 数据库"
 
   const handleReconnect = () => {
     if (retrying) return
@@ -45,9 +58,10 @@ export function Identity({ initialized }: { initialized?: boolean }) {
           {brandTitle}
         </h1>
         {initialized === false && (
-          <Badge tone="accent" className="mt-2">
-            首次创建账本
-          </Badge>
+          <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+            <Badge tone="accent">步骤 1/3 · 创建管理员</Badge>
+            <Badge tone="neutral">{dbLabel}</Badge>
+          </div>
         )}
         {initialized === undefined && (
           <Badge tone="warn" className="mt-2">
@@ -57,15 +71,17 @@ export function Identity({ initialized }: { initialized?: boolean }) {
       </div>
 
       <div className="mb-6 hidden lg:block">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h1 className="m-0 text-[22px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             {initialized === false ? "创建账本" : initialized === undefined ? "服务未就绪" : "欢迎回来"}
           </h1>
-          {initialized === false && <Badge tone="accent">初始化</Badge>}
+          {initialized === false && <Badge tone="accent">步骤 1/3</Badge>}
+          {initialized === false && dbDriver && <Badge tone="neutral">{dbLabel}</Badge>}
+          {initialized === false && encryptionEnabled === false && <Badge tone="warn">未加密</Badge>}
         </div>
         <p className="m-0 mt-1.5 text-[13px] text-[var(--muted)]">
           {initialized === false
-            ? "设置本地管理员账号，数据仅保存在你的设备"
+            ? initDesc
             : initialized === undefined
               ? "暂时无法连接到账本服务"
               : `登录 ${brandTitle} 继续管理账务与提醒`}

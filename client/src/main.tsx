@@ -7,7 +7,7 @@ import { AppContext, client, defaultPreferences, monthISO, notify, run, useApiDa
 import { api, flush, mobile, native, onQuick, server, syncWidgetBundle, unlock } from "@/platform/bridge"
 import { Button, ConfirmProvider, TipProvider, useDelayedFlag } from "@/components/ui"
 import { CommandPalette } from "@/components/bento"
-import { Identity, LockScreen } from "@/features/identity"
+import { Identity, LockScreen, readSetupStep, SetupWizard, writeSetupStep } from "@/features/identity"
 import { Workspace } from "@/features/workspace"
 import type { AuthStatus, Preferences, WidgetsBundle } from "@/types/api"
 import { Navigation } from "./Navigation"
@@ -146,14 +146,19 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
 
 function App() {
   const [locked, setLocked] = useState(mobile && localStorage.bio === "on")
+  const [setupStep, setSetupStep] = useState(readSetupStep)
   const { data, isLoading, isPlaceholderData } = useQuery<AuthStatus>({
     queryKey: ["status"],
     placeholderData: () => (!native || server() ? readBootAuth() : undefined),
     queryFn: () => api("auth/status") as Promise<AuthStatus>,
     enabled: !locked && (!native || !!server()),
   })
-
   const showLoading = useDelayedFlag(isLoading && !data, 240, 360)
+  useEffect(() => {
+    const onSetup = () => setSetupStep(readSetupStep())
+    window.addEventListener("sky-setup-step", onSetup)
+    return () => window.removeEventListener("sky-setup-step", onSetup)
+  }, [])
   useEffect(() => {
     if (!data || isPlaceholderData) return
     writeBootAuth(data)
@@ -161,38 +166,27 @@ function App() {
   }, [data, isPlaceholderData])
   useEffect(() => {
     const expired = () => {
-      sessionStorage.removeItem("token")
-      clearBootSession()
-      void client.cancelQueries({ queryKey: ["status"] })
-      void syncWidgetBundle(null)
-      client.setQueryData(["status"], { initialized: true, authenticated: false, user: null })
-      client.removeQueries({ type: "inactive" })
+      sessionStorage.removeItem("token"); clearBootSession(); void client.cancelQueries({ queryKey: ["status"] }); void syncWidgetBundle(null)
+      client.setQueryData(["status"], { initialized: true, authenticated: false, user: null }); client.removeQueries({ type: "inactive" })
     }
     window.addEventListener("expired", expired)
     return () => window.removeEventListener("expired", expired)
   }, [])
-
   if (locked) {
     return (
       <LockScreen
-        onUnlock={() =>
-          run(async () => {
-            if (!(await unlock())) throw Error("验证失败")
-            setLocked(false)
-          })
-        }
-        onFallback={() => {
-          sessionStorage.removeItem("token")
-          clearBootSession()
-          setLocked(false)
-        }}
+        onUnlock={() => run(async () => { if (!(await unlock())) throw Error("验证失败"); setLocked(false) })}
+        onFallback={() => { sessionStorage.removeItem("token"); clearBootSession(); setLocked(false) }}
       />
     )
   }
   if (showLoading) return <main role="status" className="grid min-h-dvh place-items-center text-sm text-[var(--muted)]">正在加载…</main>
   if (isLoading && !data) return <main className="min-h-dvh bg-[var(--bg)]" />
+  if (data?.authenticated && data.user && setupStep) {
+    return <SetupWizard step={setupStep} dbDriver={data.db_driver} encryptionEnabled={data.encryption_enabled} onStepChange={writeSetupStep} onFinish={(h) => { writeSetupStep(null); if (h) location.hash = h; void client.invalidateQueries() }} />
+  }
   if (data?.authenticated && data.user) return <Shell key={data.user.id} user={data.user.id} verified={!isPlaceholderData} />
-  return <Identity initialized={data?.initialized} />
+  return <Identity initialized={data?.initialized} dbDriver={data?.db_driver} encryptionEnabled={data?.encryption_enabled} />
 }
 
 if (typeof document !== "undefined") document.addEventListener("touchstart", () => {}, { passive: true })

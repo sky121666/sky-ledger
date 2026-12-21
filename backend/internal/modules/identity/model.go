@@ -29,8 +29,9 @@ type Preferences struct {
 }
 
 type credentials struct {
-	Username string `json:"username"`
-	Password string `json:"password"`
+	Username   string `json:"username"`
+	Password   string `json:"password"`
+	BrandTitle string `json:"brand_title"`
 }
 
 type passwordChange struct {

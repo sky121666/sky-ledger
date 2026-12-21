@@ -23,15 +23,12 @@
 在仓库根目录执行，默认启动 PostgreSQL 18：
 
 ```sh
-cp .env.example .env
-# 生成两个随机值，分别填入 LEDGER_JWT_SECRET、LEDGER_POSTGRES_PASSWORD
-openssl rand -hex 32
-openssl rand -hex 32
+./scripts/setup.sh
 docker compose up -d --build
 curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 ```
 
-打开 `http://localhost:8088` 初始化账户。PostgreSQL 数据卷为 `sky-ledger-postgres-data`，附件与备份数据卷为 `sky-ledger-data`。入口脚本以 UID `10001` 运行。升级前请先备份数据，不要执行 `docker compose down -v`。TLS 与运维细节见 [部署与运维指南](docs/deployment.md)。
+`scripts/setup.sh` 会交互选择 PostgreSQL 18 / SQLite，自动生成随机 `LEDGER_JWT_SECRET`、`LEDGER_ENCRYPTION_KEY`、`LEDGER_POSTGRES_PASSWORD`，并以 `0600` 权限写入 `.env`。打开 `http://localhost:8088` 按 3 步 Web 向导完成管理员与账本初始化。PostgreSQL 数据卷为 `sky-ledger-postgres-data`，附件与备份数据卷为 `sky-ledger-data`。入口脚本以 UID `10001` 运行。升级前请先备份数据，不要执行 `docker compose down -v`。TLS 与运维细节见 [部署与运维指南](docs/deployment.md)。
 
 ## 环境变量
 

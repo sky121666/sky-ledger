@@ -13,6 +13,22 @@ import type { AuthSession, AuthStatus, Preferences } from "@/types/api"
 
 export { readLastUsername, writeLastUsername }
 
+const SETUP_STEP_KEY = "sky_setup_step"
+export type SetupStep = "starter" | "done" | null
+
+export function readSetupStep(): SetupStep {
+  if (typeof sessionStorage === "undefined") return null
+  const v = sessionStorage.getItem(SETUP_STEP_KEY)
+  return v === "starter" || v === "done" ? v : null
+}
+
+export function writeSetupStep(step: SetupStep): void {
+  if (typeof sessionStorage === "undefined") return
+  if (step) sessionStorage.setItem(SETUP_STEP_KEY, step)
+  else sessionStorage.removeItem(SETUP_STEP_KEY)
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("sky-setup-step"))
+}
+
 export function readBrandTitle(): string {
   return readBootPrefs()?.brand_title ?? defaultPreferences.brand_title
 }
@@ -62,6 +78,7 @@ export async function submitAuth(
     sessionStorage.setItem("token", result.token)
   }
   writeLastUsername(result?.user?.username || payload.username)
+  if (!initialized) writeSetupStep("starter")
   onVerified?.()
   const nextStatus: AuthStatus = {
     initialized: true,

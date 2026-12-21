@@ -2,6 +2,8 @@ package identity
 
 import (
 	"encoding/json"
+	"strings"
+	"unicode/utf8"
 
 	"sky-ledger/internal/modules/catalog"
 	"sky-ledger/internal/platform/db"
@@ -40,7 +42,26 @@ func seed(c *httpx.C, b credentials) error {
 	if e = catalog.Seed(c.Q); e != nil {
 		return e
 	}
-	_, e = c.Q.Exec("insert into preferences values(1,?)", defaults)
+	prefRaw := defaults
+	if title := strings.TrimSpace(b.BrandTitle); title != "" {
+		if utf8.RuneCountInString(title) > 24 {
+			return errs.Invalid()
+		}
+		var p Preferences
+		if e = json.Unmarshal([]byte(defaults), &p); e != nil {
+			return e
+		}
+		p.BrandTitle = title
+		if e = Validate(p); e != nil {
+			return e
+		}
+		encoded, err := json.Marshal(p)
+		if err != nil {
+			return err
+		}
+		prefRaw = string(encoded)
+	}
+	_, e = c.Q.Exec("insert into preferences values(1,?)", prefRaw)
 	return e
 }
 

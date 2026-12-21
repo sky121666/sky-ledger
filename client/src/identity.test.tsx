@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { TipProvider, useDebouncedValue } from "./components/ui"
 import { client, invalidateDomainQueries } from "./core"
-import { Identity } from "./features/identity"
+import { Identity, SetupWizard } from "./features/identity"
 import {
   clearBootSession,
   readBootPrefs,
@@ -160,4 +160,36 @@ it("invalidateDomainQueries 仅失效关联域，跳过 status、preferences 与
   expect(client.getQueryState(["categories?type=expense"])?.isInvalidated).toBe(false)
   expect(client.getQueryState(["inventory?tab=all&q="])?.isInvalidated).toBe(true)
   expect(client.getQueryState(["widgets/bundle?month=2026-12"])?.isInvalidated).toBe(true)
+})
+
+it("初始化页根据后端数据库引擎显示准确文案并展示加密状态", () => {
+  render(
+    <TipProvider>
+      <Identity initialized={false} dbDriver="postgres" encryptionEnabled={false} />
+    </TipProvider>,
+  )
+  expect(screen.getByText("设置管理员账号，数据持久化保存在 PostgreSQL 服务")).not.toBeNull()
+  expect(screen.getAllByText("PostgreSQL").length).toBeGreaterThan(0)
+  expect(screen.getByText("未加密")).not.toBeNull()
+})
+
+it("SetupWizard 支持跳过进入完成步骤并回调进入工作台", async () => {
+  const onStepChange = vi.fn()
+  const onFinish = vi.fn()
+  const { rerender } = render(
+    <TipProvider>
+      <SetupWizard step="starter" dbDriver="postgres" encryptionEnabled={true} onStepChange={onStepChange} onFinish={onFinish} />
+    </TipProvider>,
+  )
+  expect(screen.getByText("密钥已加密")).not.toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "先跳过" }))
+  await vi.waitFor(() => expect(onStepChange).toHaveBeenCalledWith("done"))
+
+  rerender(
+    <TipProvider>
+      <SetupWizard step="done" dbDriver="postgres" encryptionEnabled={true} onStepChange={onStepChange} onFinish={onFinish} />
+    </TipProvider>,
+  )
+  fireEvent.click(screen.getByRole("button", { name: "进入工作台" }))
+  expect(onFinish).toHaveBeenCalledWith("#/")
 })
