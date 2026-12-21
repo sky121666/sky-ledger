@@ -5,6 +5,7 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { Toaster } from "sonner"
 import { AppContext, client, defaultPreferences, invalidateDomainQueries, monthISO, notify, run, useApiData } from "@/core"
 import { api, clearAuthSnapshot, clearAuthToken, mobile, native, onQuick, server, setActiveSyncUser, syncWidgetBundle, unlock } from "@/platform/bridge"
+import { listenPendingPayments, localDateFromISO, removePendingPayment, type PendingPayment } from "@/platform/nativePayments"
 import { clearSyncMemory, ensureSnapshotOverlay, startSyncLoop } from "@/platform/syncQueue"
 import { Button, ConfirmProvider, TipProvider, useDelayedFlag } from "@/components/ui"
 import { CommandPalette } from "@/components/bento"
@@ -13,7 +14,7 @@ import { Workspace } from "@/features/workspace"
 import type { AuthStatus, Preferences, WidgetsBundle } from "@/types/api"
 import { Navigation } from "./Navigation"
 import { applyThemeDom, clearBootSession, prefetchPrimaryRoutes, readBootAuth, readBootPrefs, writeBootAuth, writeBootPrefs } from "@/lib/bootCache"
-import { Ledger, Quick } from "@/features/ledger"
+import { Ledger, PendingPaymentsBanner, Quick } from "@/features/ledger"
 import { Accounts } from "@/features/accounts"
 import { Analytics } from "@/features/analytics"
 import { Budgets } from "@/features/budgets"
@@ -32,13 +33,20 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
     queryFn: () => api("auth/preferences") as Promise<Preferences>,
   })
   const [local, setLocal] = useState<Preferences>()
-  const [quickState, setQuickState] = useState<{ open: boolean; text?: string; seq: number }>({ open: false, seq: 0 })
+  const [quickState, setQuickState] = useState<{ open: boolean; text?: string; aiOpen?: boolean; initial?: Parameters<typeof Quick>[0]["initial"]; pendingHash?: string; seq: number }>({ open: false, seq: 0 })
   const [cmdOpen, setCmdOpen] = useState(false)
   const [systemDark, setSystemDark] = useState(media.matches)
-
   const prefs = local || data || defaultPreferences
   const dark = prefs.color_mode === "system" ? systemDark : prefs.color_mode === "dark"
-  const openQuick = useCallback((text?: string) => setQuickState((p) => ({ open: true, text, seq: p.seq + 1 })), [])
+  const openQuick = useCallback((text?: string, aiOpen = false) => setQuickState((p) => ({ open: true, text, aiOpen, seq: p.seq + 1 })), [])
+  useEffect(() => onQuick((mode) => openQuick(undefined, mode === "ai")), [openQuick])
+  const [payments, setPayments] = useState<PendingPayment[]>([])
+  useEffect(() => verified ? listenPendingPayments(user, setPayments) : undefined, [verified, user])
+  const openPendingPayment = useCallback((item: PendingPayment) => setQuickState((p) => ({
+    open: true, pendingHash: item.hash, seq: p.seq + 1,
+    initial: { type: "expense", amount_cents: item.amount_cents, remark: item.merchant.trim(), occurred_on: localDateFromISO(item.created_at) },
+  })), [])
+  const dismissPayment = useCallback((hash: string) => setPayments(removePendingPayment(user, hash)), [user])
 
   useApiData("accounts")
   useApiData("categories?type=expense")
@@ -92,11 +100,9 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
       }
     }
     const stopSync = verified ? startSyncLoop(user, client, () => invalidateDomainQueries("transactions")) : undefined
-    const stop = onQuick(() => openQuick())
     media.addEventListener("change", onTheme)
     window.addEventListener("keydown", onKey)
     return () => {
-      stop?.()
       stopSync?.()
       media.removeEventListener("change", onTheme)
       window.removeEventListener("keydown", onKey)
@@ -116,6 +122,7 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
       <div className={`app-shell${prefs.nav_mode === "rail" ? " rail-shell" : ""}${prefs.nav_mode === "rail" && prefs.rail_collapsed ? " rail-collapsed" : ""}`}>
         <Navigation dark={dark} onOpenCommand={() => setCmdOpen(true)} />
         <main className="sky-main">
+          <PendingPaymentsBanner items={payments} onConfirm={openPendingPayment} onDismiss={dismissPayment} />
           <Routes>
             <Route path="/" element={<Workspace />} />
             <Route path="/ledger" element={<Ledger />} />
@@ -131,10 +138,9 @@ function Shell({ user, verified }: { user: number; verified: boolean }) {
       </div>
       <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} onQuickAdd={openQuick} dark={dark} />
       {quickState.open && (
-        <Quick
-          key={quickState.seq}
-          prefillText={quickState.text}
-          close={() => setQuickState((p) => ({ ...p, open: false }))}
+        <Quick key={quickState.seq} initial={quickState.initial} initialAiOpen={quickState.aiOpen} prefillText={quickState.text}
+          onSaved={quickState.pendingHash ? () => dismissPayment(quickState.pendingHash!) : undefined}
+          close={() => setQuickState((p) => ({ ...p, open: false, pendingHash: undefined }))}
         />
       )}
     </AppContext.Provider>

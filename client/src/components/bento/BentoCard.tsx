@@ -82,6 +82,7 @@ export function CleanRow({
   sub,
   children,
   onClick,
+  interactiveContainer = "button",
   className,
 }: {
   icon?: ReactNode
@@ -89,12 +90,22 @@ export function CleanRow({
   sub?: ReactNode
   children?: ReactNode
   onClick?: () => void
+  interactiveContainer?: "button" | "div"
   className?: string
 }) {
-  const Tag = onClick ? "button" : "div"
+  const Tag = onClick ? interactiveContainer : "div"
+  const interactiveDiv = Tag === "div" && onClick
   return (
     <Tag
-      type={onClick ? "button" : undefined}
+      type={Tag === "button" ? "button" : undefined}
+      role={interactiveDiv ? "button" : undefined}
+      tabIndex={interactiveDiv ? 0 : undefined}
+      onKeyDown={interactiveDiv ? (e) => {
+        if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault()
+          onClick()
+        }
+      } : undefined}
       onClick={onClick}
       className={cn(
         "relative flex min-h-[54px] w-full items-center gap-3 border-b border-[var(--edge)] py-2.5 text-left last:border-b-0",

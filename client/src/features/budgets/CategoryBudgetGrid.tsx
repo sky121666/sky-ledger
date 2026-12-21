@@ -43,7 +43,7 @@ export function CategoryBudgetGrid({
       {items.map((item) => {
         const over = item.remaining_cents < 0
         const pct = Math.min(100, Math.max(0, item.usage_percent))
-        const drill = () => nav(`/ledger?month=${encodeURIComponent(month)}&type=expense&category_id=${item.category_id}`)
+        const drill = () => nav(`/ledger?month=${encodeURIComponent(month)}&category_id=${item.category_id}`)
         return (
           <BentoCard
             key={item.id || item.category_id}

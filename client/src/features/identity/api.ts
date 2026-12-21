@@ -11,6 +11,7 @@ import {
 import { api, connect, native, server, setActiveSyncUser, setAuthToken } from "@/platform/bridge"
 import type { AuthSession, AuthStatus, Preferences } from "@/types/api"
 
+export { normalizeServerUrl, probeServer } from "@/platform/bridge"
 export { readLastUsername, writeLastUsername }
 
 const SETUP_STEP_KEY = "sky_setup_step"
@@ -64,7 +65,7 @@ export function getSavedServer() {
 }
 
 export function saveServer(url: string) {
-  connect(url.trim())
+  connect(url)
 }
 
 export async function submitAuth(

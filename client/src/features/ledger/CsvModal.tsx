@@ -10,11 +10,13 @@ import { useCsvAiCategoryAssist } from "./useCsvAiCategoryAssist"
 
 export function CsvModal({
   accounts,
+  month,
   start,
   end,
   close,
 }: {
   accounts: Account[]
+  month?: string
   start: string
   end: string
   close: () => void
@@ -86,7 +88,7 @@ export function CsvModal({
   const handleExport = async () => {
     setExporting(true)
     try {
-      await exportLedgerCsv(start, end)
+      await exportLedgerCsv(start, end, month)
     } finally {
       setExporting(false)
     }
@@ -130,7 +132,7 @@ export function CsvModal({
       <div className="grid gap-4">
         <div className="grid gap-2 rounded-2xl bg-[var(--slot)]/70 p-3.5">
           <div className="text-[12.5px] font-medium text-[var(--muted)]">
-            {start || end ? `范围 ${start || "不限"} ~ ${end || "不限"}` : "全部交易"}
+            {start || end ? `${start || "起"} ~ ${end || "止"}` : month ? `本月 ${month}` : "全部历史"}
           </div>
           <Button variant="secondary" size="md" loading={exporting} className="w-full" onClick={() => void handleExport()}>
             <Download size={15} />

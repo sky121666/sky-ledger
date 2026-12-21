@@ -1,6 +1,8 @@
 use serde::Deserialize;
 use tauri::{
-    menu::{Menu, MenuItem}, tray::TrayIconBuilder, AppHandle, Emitter, Manager, WindowEvent, Wry,
+    menu::{Menu, MenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Emitter, Manager, WindowEvent, Wry,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -55,8 +57,18 @@ pub fn run() {
             let menu = Menu::with_items(app, &[&main, &quick, &summary, &quit])?;
             app.manage(summary);
             TrayIconBuilder::with_id("ledger")
-                .icon(app.default_window_icon().unwrap().clone())
+                .icon(app.default_window_icon().ok_or("missing window icon")?.clone())
                 .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event {
+                        open(tray.app_handle(), false);
+                    }
+                })
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "open" => open(app, false),
                     "quick" => open(app, true),

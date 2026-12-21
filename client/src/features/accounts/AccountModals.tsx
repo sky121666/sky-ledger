@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useId, useState, type FormEvent } from "react"
 import { accountKindLabels, decimal, evalMoneyCents, formatMoney, hasArithmeticOp, todayISO } from "@/core"
 import type { Account, AccountType } from "@/types/api"
 import { IconPicker } from "@/components/bento"
@@ -52,9 +52,20 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
     setBusy(false)
   }
 
+  const formId = useId()
+
   return (
-    <ResponsiveModal title={isEdit ? "编辑账户" : "新增账户"} onClose={onClose}>
-      <form className="grid gap-3.5" onSubmit={handleSubmit}>
+    <ResponsiveModal
+      title={isEdit ? "编辑账户" : "新增账户"}
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="soft" onClick={onClose}>取消</Button>
+          <Button form={formId} type="submit" variant="primary" loading={busy}>保存</Button>
+        </div>
+      }
+    >
+      <form id={formId} className="grid gap-3.5" onSubmit={handleSubmit}>
         <Field label="名称">
           <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="如：招行储蓄卡" />
         </Field>
@@ -82,10 +93,6 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="可选" />
         </Field>
         {error && <p className="m-0 text-[12.5px] font-medium text-[var(--danger)]">{error}</p>}
-        <div className="mt-1 flex justify-end gap-2">
-          <Button variant="soft" onClick={onClose}>取消</Button>
-          <Button type="submit" variant="primary" loading={busy}>保存</Button>
-        </div>
       </form>
     </ResponsiveModal>
   )
@@ -116,9 +123,20 @@ export function AccountAdjustModal({ account, onClose }: { account: Account; onC
     setBusy(false)
   }
 
+  const formId = useId()
+
   return (
-    <ResponsiveModal title={`校准 · ${account.name}`} onClose={onClose}>
-      <form className="grid gap-3.5" onSubmit={handleSubmit}>
+    <ResponsiveModal
+      title={`校准 · ${account.name}`}
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="soft" onClick={onClose}>取消</Button>
+          <Button form={formId} type="submit" variant="primary" loading={busy}>确认校准</Button>
+        </div>
+      }
+    >
+      <form id={formId} className="grid gap-3.5" onSubmit={handleSubmit}>
         <Field label={liability ? "实际欠款" : "实际余额"}>
           <Input value={targetRaw} onChange={(e) => setTargetRaw(e.target.value)} inputMode="decimal" placeholder="0.00" />
           {preview && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{preview}</span>}
@@ -130,10 +148,6 @@ export function AccountAdjustModal({ account, onClose }: { account: Account; onC
           <Input value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="可选" />
         </Field>
         {error && <p className="m-0 text-[12.5px] font-medium text-[var(--danger)]">{error}</p>}
-        <div className="mt-1 flex justify-end gap-2">
-          <Button variant="soft" onClick={onClose}>取消</Button>
-          <Button type="submit" variant="primary" loading={busy}>确认校准</Button>
-        </div>
       </form>
     </ResponsiveModal>
   )

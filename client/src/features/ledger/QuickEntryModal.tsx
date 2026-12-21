@@ -19,13 +19,17 @@ export function Quick({
   initial = {},
   mode = "transactions",
   prefillText,
+  initialAiOpen,
   onStartRefund,
+  onSaved,
 }: {
   close: () => void
   initial?: InitialQuick
   mode?: QuickMode
   prefillText?: string
+  initialAiOpen?: boolean
   onStartRefund?: (tx: Transaction) => void
+  onSaved?: () => void
 }) {
   const { user } = useApp()
   const askConfirm = useConfirm()
@@ -130,7 +134,10 @@ export function Quick({
               window.clearTimeout(savedTimer.current)
               savedTimer.current = window.setTimeout(() => setJustSaved(false), 650)
             }
-          : close,
+          : () => {
+              onSaved?.()
+              close()
+            },
         body: {
           type, amount_cents: amountCents, account_id: accountId,
           to_account_id: type === "transfer" ? toAccountId : null,
@@ -181,7 +188,7 @@ export function Quick({
       ) : (
         <>
           <QuickEntryRefundBanner refundSource={refundSource} editingExpense={initial.id ? (initial as Transaction) : undefined} onStartRefund={onStartRefund} />
-          {mode === "transactions" && !isRefund && <AiRecognizeBar initialText={prefillText} onApply={handleApplyDraft} />}
+          {mode === "transactions" && !isRefund && <AiRecognizeBar initialExpanded={initialAiOpen} initialText={prefillText} onApply={handleApplyDraft} />}
           <form id={formId} className="grid gap-3.5" onSubmit={(e) => { e.preventDefault(); void submit(false) }}>
             {!isRefund && (
               <div className="flex items-center justify-between gap-2">

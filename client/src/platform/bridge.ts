@@ -4,14 +4,19 @@ import { isTauri, invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { buildScope, deleteSnapshot, getSnapshot, putSnapshot } from "./offlineStore"
 
+import { normalizeServerUrl } from "./serverConnect"
+export { normalizeServerUrl, probeServer } from "./serverConnect"
+
 const TOKEN_STORAGE_KEY = "sky_native_token_v2"
 const LEGACY_TOKEN_KEY = "token"
 
 const plugin = registerPlugin<{
+  drainPendingNotifications: () => Promise<{ items: unknown[] }>
   syncWidgetBundle: (args: { json: string }) => Promise<void>
   authenticateBiometric: () => Promise<{ authenticated: boolean }>
 }>("LedgerWidget")
 
+export const drainPendingNotifications = () => plugin.drainPendingNotifications()
 export const mobile = Capacitor.isNativePlatform()
 export const native = isTauri() || mobile
 export const unlock = async () => (await plugin.authenticateBiometric()).authenticated
@@ -90,15 +95,22 @@ function shouldCacheGet(path: string): boolean {
   return !path.startsWith("backup/export") && !path.startsWith("transactions/duplicates") && !path.startsWith("transactions/export")
 }
 
-export function isQuickUrl(url: string) {
-  return url === "skyledger://quick-add" || url === "skyledger://ai-quick-entry"
+export function parseQuickUrl(url: string): "quick" | "ai" | null {
+  if (url === "skyledger://quick-add") return "quick"
+  if (url === "skyledger://ai-quick-entry") return "ai"
+  return null
 }
 
-export function onQuick(fn: () => void) {
+export function isQuickUrl(url: string) {
+  return parseQuickUrl(url) !== null
+}
+
+export function onQuick(fn: (mode: "quick" | "ai") => void) {
   if (mobile) {
     let active = true
     function open(event?: { url: string }) {
-      if (active && event && isQuickUrl(event.url)) fn()
+      const mode = event && parseQuickUrl(event.url)
+      if (active && mode) fn(mode)
     }
     const stop = App.addListener("appUrlOpen", open).catch(() => undefined)
     void App.getLaunchUrl()
@@ -110,7 +122,7 @@ export function onQuick(fn: () => void) {
     }
   }
   if (!isTauri()) return
-  const stop = listen("ledger:quick-add", fn).catch(() => undefined)
+  const stop = listen("ledger:quick-add", () => fn("quick")).catch(() => undefined)
   return () => {
     void stop.then((f) => f?.())
   }
@@ -123,9 +135,8 @@ export function clearAuthSnapshot(): void {
 }
 
 export function connect(value: string) {
-  const url = new URL(value)
-  if (!/^https?:$/.test(url.protocol) || url.username || url.password) throw Error("请输入有效的 HTTP 或 HTTPS 地址")
-  if (server() !== url.origin) {
+  const origin = normalizeServerUrl(value)
+  if (server() !== origin) {
     clearAuthToken()
     clearAuthSnapshot()
     try {
@@ -135,7 +146,7 @@ export function connect(value: string) {
       /* ignore storage errors */
     }
   }
-  localStorage.setItem("server", url.origin)
+  localStorage.setItem("server", origin)
   location.reload()
 }
 

@@ -1,17 +1,20 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
-import { accountKindLabels, cn } from "@/core"
+import { accountKindLabels, cn, useApp } from "@/core"
 import { BentoCard, BentoGrid, BentoSkeleton, EntityIcon, MoneyText, PageTopBar } from "@/components/bento"
 import { Badge, Button, EmptyState, Switch, useDelayedFlag } from "@/components/ui"
 import { AccountDetailPanel } from "./AccountDetailPanel"
 import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
-import { useAccounts } from "./api"
+import type { Account } from "@/types/api"
+import { Quick } from "@/features/ledger"
+import { isLiabilityType, useAccounts } from "./api"
 import { NetWorthBanner } from "./NetWorthBanner"
 
 type ModalMode = "create" | "edit" | "adjust" | null
 
 export function Accounts() {
+  const hidden = useApp().prefs.hide_amounts
   const [searchParams] = useSearchParams()
   const paramAccountId = Number(searchParams.get("account_id")) || 0
   const [prevParamId, setPrevParamId] = useState(paramAccountId)
@@ -21,6 +24,7 @@ export function Accounts() {
     if (paramAccountId > 0) setSelectedId(paramAccountId)
   }
   const [includeArchived, setIncludeArchived] = useState(false)
+  const [repay, setRepay] = useState<Account | null>(null)
   const [modal, setModal] = useState<ModalMode>(null)
   const { data, isLoading, isFetching } = useAccounts(includeArchived)
 
@@ -109,6 +113,7 @@ export function Accounts() {
 
           <AccountDetailPanel
             account={activeAccount}
+            onRepay={setRepay}
             onEdit={() => setModal("edit")}
             onAdjust={() => setModal("adjust")}
             onCreate={() => setModal("create")}
@@ -117,6 +122,19 @@ export function Accounts() {
         </BentoGrid>
       )}
 
+      {repay && (
+        <Quick
+          close={() => setRepay(null)}
+          initial={{
+            type: "transfer",
+            // Quick 对 null 自动选择首个账户，0 保持未选并触发提交校验。
+            account_id: items.find((a) => !a.is_archived && !isLiabilityType(a.type))?.id ?? 0,
+            to_account_id: repay.id,
+            ...(hidden ? {} : { amount_cents: repay.balance_cents }),
+            remark: `还款 ${repay.name}`,
+          }}
+        />
+      )}
       {modal === "create" && <AccountFormModal key="create" onClose={closeModal} />}
       {modal === "edit" && activeAccount && (
         <AccountFormModal key={`edit-${activeAccount.id}`} account={activeAccount} onClose={closeModal} />

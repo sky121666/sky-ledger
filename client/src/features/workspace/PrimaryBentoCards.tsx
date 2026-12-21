@@ -117,7 +117,7 @@ export function SpendingCard({ data }: { data: WidgetsBundle }) {
       rows={data.top_categories}
       limit={5}
       onSelectRow={(r) => {
-        const qs = new URLSearchParams({ month: data.month, type: "expense" })
+        const qs = new URLSearchParams({ month: data.month })
         if (r.category_id) qs.set("category_id", String(r.category_id))
         nav(`/ledger?${qs.toString()}`)
       }}

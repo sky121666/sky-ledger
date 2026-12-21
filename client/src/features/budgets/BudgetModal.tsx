@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react"
+import { useId, useState, type FormEvent } from "react"
 import { Trash2 } from "lucide-react"
 import { decimal, evalMoneyCents, formatMoney, hasArithmeticOp } from "@/core"
 import type { Category } from "@/types/api"
@@ -97,9 +97,39 @@ export function BudgetModal({
     setBusy(false)
   }
 
+  const formId = useId()
+
   return (
-    <ResponsiveModal title={title} onClose={onClose}>
-      <form className="grid gap-3.5" onSubmit={handleSubmit}>
+    <ResponsiveModal
+      title={title}
+      onClose={onClose}
+      footer={
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            {canDelete && (
+              <Button variant="danger" size="sm" disabled={busy} onClick={handleDelete}>
+                <Trash2 size={14} />
+                删除预算
+              </Button>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button variant="soft" onClick={onClose}>
+              取消
+            </Button>
+            <Button
+              form={formId} type="submit"
+              variant="primary"
+              loading={busy}
+              disabled={isNewCategory && categoryOptions.length === 0}
+            >
+              保存
+            </Button>
+          </div>
+        </div>
+      }
+    >
+      <form id={formId} className="grid gap-3.5" onSubmit={handleSubmit}>
         {isNewCategory && (
           <Field label="支出分类">
             {categoryOptions.length > 0 ? (
@@ -131,30 +161,6 @@ export function BudgetModal({
         </Field>
 
         {error && <p className="m-0 text-[12.5px] font-medium text-[var(--danger)]">{error}</p>}
-
-        <div className="mt-1 flex items-center justify-between gap-2">
-          <div>
-            {canDelete && (
-              <Button variant="danger" size="sm" disabled={busy} onClick={handleDelete}>
-                <Trash2 size={14} />
-                删除预算
-              </Button>
-            )}
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="soft" onClick={onClose}>
-              取消
-            </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              loading={busy}
-              disabled={isNewCategory && categoryOptions.length === 0}
-            >
-              保存
-            </Button>
-          </div>
-        </div>
       </form>
     </ResponsiveModal>
   )

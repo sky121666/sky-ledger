@@ -466,11 +466,18 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     expect(afterOv.expense_cents).toBe(beforeOv.expense_cents + 20000)
     expect(afterOv.income_cents).toBe(beforeOv.income_cents)
 
+    // 校验明细行不存在嵌套 button，且隐藏金额能脱敏已退徽章
+    expect(await page.locator("button button").count()).toBe(0)
+    await page.getByRole("button", { name: "隐藏金额" }).click()
+    await expect(page.getByText("已退 ¥100.00")).toHaveCount(0)
+    await page.getByRole("button", { name: "显示金额" }).click()
+    await expect(page.getByText("已退 ¥100.00")).toBeVisible()
+
     // 批量编辑追加标签
-    const origRow = page.getByText("退款原单", { exact: true }).locator("xpath=ancestor::button[contains(@class,'group')][1]")
+    const origRow = page.getByText("退款原单", { exact: true }).locator("xpath=ancestor::div[@role='button' and contains(@class,'group')][1]")
     await origRow.hover()
     await origRow.getByRole("checkbox", { name: "选择交易" }).click()
-    const exclRow = page.getByText("垫付不计统计", { exact: true }).locator("xpath=ancestor::button[contains(@class,'group')][1]")
+    const exclRow = page.getByText("垫付不计统计", { exact: true }).locator("xpath=ancestor::div[@role='button' and contains(@class,'group')][1]")
     await exclRow.hover()
     await exclRow.getByRole("checkbox", { name: "选择交易" }).click()
     await page.getByRole("button", { name: "批量编辑" }).click()

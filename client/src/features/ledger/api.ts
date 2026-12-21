@@ -179,8 +179,9 @@ export function deleteLibraryItem(mode: "templates" | "recurring", id: number) {
   }, undefined, mode)
 }
 
-export function exportLedgerCsv(start: string, end: string) {
+export function exportLedgerCsv(start: string, end: string, month = "") {
   const qs = new URLSearchParams()
+  if (!start && !end && month) qs.set("month", month)
   if (start) qs.set("start", start)
   if (end) qs.set("end", end)
   return run(async () => {

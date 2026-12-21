@@ -1,23 +1,44 @@
-import { useId, useState, type FormEvent } from "react"
+import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { Check, CircleAlert, Fingerprint, Link2, ShieldCheck } from "lucide-react"
 import { Badge, Button, Input } from "@/components/ui"
 import { native } from "@/platform/bridge"
-import { getSavedServer, readBrandTitle, readLastUsername, saveServer } from "./api"
+import { getSavedServer, normalizeServerUrl, probeServer, readBrandTitle, readLastUsername, saveServer } from "./api"
 
 export function ConnectionForm() {
   const inputId = useId()
   const [url, setUrl] = useState(() => getSavedServer())
   const [error, setError] = useState("")
 
+  const [busy, setBusy] = useState(false)
+  const [canForce, setCanForce] = useState(false)
+  const probeRef = useRef<AbortController | null>(null)
+  useEffect(() => () => probeRef.current?.abort(), [])
   if (!native) return null
 
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    if (busy) return
+    probeRef.current?.abort()
+    const controller = new AbortController()
+    probeRef.current = controller
+    setBusy(true)
     setError("")
+    setCanForce(false)
+    let probing = false
     try {
-      saveServer(url)
+      const origin = normalizeServerUrl(url)
+      probing = true
+      const info = await probeServer(origin, controller.signal)
+      if (controller.signal.aborted) return
+      probing = false
+      saveServer(info.origin)
     } catch (err) {
-      setError(err instanceof Error ? err.message : "请输入有效的服务器地址")
+      if (controller.signal.aborted) return
+      setCanForce(probing)
+      setError(err instanceof Error ? err.message : "服务器连接失败")
+    } finally {
+      if (probeRef.current === controller) probeRef.current = null
+      if (!controller.signal.aborted) setBusy(false)
     }
   }
 
@@ -38,10 +59,13 @@ export function ConnectionForm() {
           />
           <Input
             id={inputId}
-            type="url"
+            type="text"
+            inputMode="url"
+            disabled={busy}
             value={url}
             onChange={(e) => {
               setUrl(e.target.value)
+              setCanForce(false)
               if (error) setError("")
             }}
             placeholder="https://ledger.example.com"
@@ -59,9 +83,16 @@ export function ConnectionForm() {
           <span>{error}</span>
         </div>
       )}
-      <Button type="submit" variant="soft" size="lg" className="w-full">
-        连接服务器
+      <Button loading={busy} type="submit" variant="soft" size="lg" className="w-full">
+        {busy ? "正在检查连接…" : "连接服务器"}
       </Button>
+      {canForce && (
+        <Button type="button" variant="ghost" onClick={() => {
+          try { saveServer(normalizeServerUrl(url)) } catch { setError("无法保存服务器地址") }
+        }}>
+          仍强制保存此地址
+        </Button>
+      )}
     </form>
   )
 }

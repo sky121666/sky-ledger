@@ -1,7 +1,6 @@
 import { Check, Pencil } from "lucide-react"
 import { CleanRow, EntityIcon, MoneyText } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
-import { formatMoney } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
 
@@ -28,6 +27,7 @@ export function LedgerRow({
 
   return (
     <CleanRow
+      interactiveContainer="div"
       className="group"
       onClick={() => onEdit(t)}
       icon={
@@ -80,7 +80,7 @@ export function LedgerRow({
           )}
           {(t.refunded_cents ?? 0) > 0 && (
             <Badge tone="accent" className="px-1.5 py-0 text-[11px] tabular-nums">
-              已退 {formatMoney(t.refunded_cents!)}
+              已退 <MoneyText value={t.refunded_cents} />
             </Badge>
           )}
           {t.exclude_from_stats && (

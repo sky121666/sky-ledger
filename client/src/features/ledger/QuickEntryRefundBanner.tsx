@@ -1,6 +1,6 @@
 import { RotateCcw } from "lucide-react"
 import { Button } from "@/components/ui"
-import { formatMoney } from "@/core"
+import { MoneyText } from "@/components/bento"
 import type { Account, Category, OutboxItem, Transaction } from "@/types/api"
 
 export function buildQuickMeta(args: {
@@ -66,9 +66,9 @@ export function QuickEntryRefundBanner({
           <span>冲减原支出：{refundSource.remark || refundSource.category_name || "支出记录"}</span>
         </div>
         <div className="mt-0.5 tabular-nums opacity-85">
-          原额 {formatMoney(refundSource.amount_cents)}
-          {refunded > 0 ? ` · 已退 ${formatMoney(refunded)}` : ""}
-          {` · 可退 ${formatMoney(remaining)}`}
+          原额 <MoneyText value={refundSource.amount_cents} />
+          {refunded > 0 && <> · 已退 <MoneyText value={refunded} /></>}
+           · 可退 <MoneyText value={remaining} />
         </div>
       </div>
     )
@@ -82,7 +82,7 @@ export function QuickEntryRefundBanner({
   return (
     <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/65 px-3.5 py-2">
       <div className="min-w-0 text-[12px] text-[var(--muted)] tabular-nums">
-        {refunded > 0 ? `已退款/报销 ${formatMoney(refunded)} · 剩余 ${formatMoney(remaining)}` : "退货、垫付收回或报销可关联冲减"}
+        {refunded > 0 ? <>已退款/报销 <MoneyText value={refunded} /> · 剩余 <MoneyText value={remaining} /></> : "退货、垫付收回或报销可关联冲减"}
       </div>
       {remaining > 0 && (
         <Button variant="soft" size="sm" onClick={() => onStartRefund(editingExpense)} className="shrink-0 rounded-full">

@@ -27,7 +27,8 @@ export function CategoryDonutCard({
   const hoverRow = hoverIdx !== null ? rows[hoverIdx] : undefined
 
   const drillToLedger = (row: CategoryRank) => {
-    const qs = new URLSearchParams({ type: flowType })
+    const qs = new URLSearchParams()
+    if (flowType === "income") qs.set("type", flowType)
     if (period === "year") {
       const year = monthValue.slice(0, 4)
       qs.set("start", `${year}-01-01`)

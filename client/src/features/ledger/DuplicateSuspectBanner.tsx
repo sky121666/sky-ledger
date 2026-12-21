@@ -9,6 +9,8 @@ import { BentoCard, MoneyText } from "@/components/bento"
 
 export function DuplicateSuspectBanner() {
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [keepingAll, setKeepingAll] = useState(false)
+  const busy = keepingAll || busyId !== null
   const { data } = useQuery<ListResponse<DuplicateSuspectItem>>({
     queryKey: ["transactions/duplicates"],
     staleTime: 15_000,
@@ -24,6 +26,24 @@ export function DuplicateSuspectBanner() {
   })
   const items = data?.items ?? []
   if (!items.length) return null
+
+  const keepAll = async () => {
+    setKeepingAll(true)
+    let failed = 0
+    try {
+      for (const { transaction } of items) {
+        try {
+          await api(`transactions/${transaction.id}/resolve-duplicate`, "POST", { action: "keep" })
+        } catch {
+          failed++
+        }
+      }
+      await invalidateDomainQueries("transactions")
+      notify(failed ? `已保留 ${items.length - failed} 笔，${failed} 笔处理失败` : `已全部保留 ${items.length} 笔记录`)
+    } finally {
+      setKeepingAll(false)
+    }
+  }
 
   const resolve = async (id: number, action: "merge" | "keep") => {
     setBusyId(id)
@@ -41,6 +61,11 @@ export function DuplicateSuspectBanner() {
   return (
     <BentoCard
       className="mb-4 border-[var(--warn)]/35 bg-[var(--warn-soft)]/30"
+      action={items.length > 1 && (
+        <Button variant="soft" size="sm" disabled={busy} loading={keepingAll} onClick={keepAll}>
+          全部保留
+        </Button>
+      )}
       title={
         <span className="inline-flex items-center gap-1.5 text-[14px]">
           <AlertTriangle size={15} className="text-[var(--warn)]" />
@@ -72,6 +97,7 @@ export function DuplicateSuspectBanner() {
               <Button
                 variant="soft"
                 size="sm"
+                disabled={busy}
                 loading={busyId === dup.id}
                 onClick={() => void resolve(dup.id, "merge")}
               >
@@ -81,7 +107,7 @@ export function DuplicateSuspectBanner() {
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={busyId === dup.id}
+                disabled={busy}
                 onClick={() => void resolve(dup.id, "keep")}
               >
                 <Check size={14} />

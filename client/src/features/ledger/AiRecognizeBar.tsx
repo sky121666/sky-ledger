@@ -10,13 +10,15 @@ import { recognizeQuickEntry } from "./api"
 
 export function AiRecognizeBar({
   initialText = "",
+  initialExpanded = false,
   onApply,
 }: {
   initialText?: string
+  initialExpanded?: boolean
   onApply: (draft: QuickEntryDraft) => void
 }) {
-  const [expanded, setExpanded] = useState(Boolean(initialText))
-  const [haloSeq, setHaloSeq] = useState(() => (initialText ? 1 : 0))
+  const [expanded, setExpanded] = useState(initialExpanded || Boolean(initialText))
+  const [haloSeq, setHaloSeq] = useState(() => (expanded ? 1 : 0))
   const [text, setText] = useState(initialText)
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)

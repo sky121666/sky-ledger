@@ -154,7 +154,7 @@ export function Ledger() {
         />
       )}
       {batchEditOpen && <BatchEditModal items={selectedItems} accounts={accounts} expenseCats={expenseCats} incomeCats={incomeCats} tags={tags} onClose={() => setBatchEditOpen(false)} onDone={() => setSelectedIds([])} />}
-      {modalMode === "csv" && <CsvModal accounts={accounts} start={filters.start} end={filters.end} close={() => setModalMode("")} />}
+      {modalMode === "csv" && <CsvModal month={filters.month} accounts={accounts} start={filters.start} end={filters.end} close={() => setModalMode("")} />}
       {(modalMode === "templates" || modalMode === "recurring") && <TemplatesModal mode={modalMode} close={() => setModalMode("")} />}
     </>
   )
