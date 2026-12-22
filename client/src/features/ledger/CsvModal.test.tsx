@@ -27,7 +27,6 @@ function preview(token: string, ...rows: CsvPreviewRow[]): CsvImportResult {
     })),
   }
 }
-
 function open() {
   render(<CsvModal accounts={accounts} start="" end="" close={vi.fn()} />)
   select()
@@ -54,6 +53,7 @@ it.each(["wechat", "alipay"])("标准 CSV 提醒重复入账风险，换成 %s �
     .mockResolvedValueOnce(bill).mockResolvedValueOnce({ ...bill, preview_token: "changed" })
   open()
   screen.getByRole("group", { name: /仅适用于微信和支付宝账单/ })
+  expect(button(/确认导入|导入 CSV/).classList.contains("w-full")).toBe(true)
   expect((await ready(36)).disabled).toBe(false)
   screen.getByText("跳过 0 笔")
   expect(screen.queryAllByRole("switch")).toHaveLength(0)

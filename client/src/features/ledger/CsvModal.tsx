@@ -45,6 +45,12 @@ export function CsvModal({ accounts, month, start, end, close }: {
 
   return (
     <ResponsiveModal title={history !== null ? "导入批次" : receipt ? "导入完成" : "导入与导出"}
+      footer={history === null && !receipt && (
+        <Button className="w-full" variant="primary" size="lg" disabled={!canSubmit} loading={busy} onClick={() => void csv.submit()}
+          aria-describedby={isSky ? skyWarningId : undefined}>
+          <Upload size={15} />{csv.result ? `确认导入 (${csv.result.ready_count ?? 0} 笔)` : "导入 CSV"}
+        </Button>
+      )}
       onClose={() => { if (!locked) close() }} className="w-[min(94vw,560px)]">
       {history !== null && <CsvBatchHistory initialId={history} accounts={active} busy={historyBusy}
         setBusy={setHistoryBusy} onBack={() => setHistory(null)} onChanged={() => change({})} />}
@@ -133,10 +139,6 @@ export function CsvModal({ accounts, month, start, end, close }: {
             <strong className="block">重新导入本账本导出的 CSV 可能重复入账。</strong>
             已匹配的本账本流水或同一来源的外部单号会跳过。缺少交易编号和外部单号时，即使同日同额也不会自动查重。完整恢复账本请使用 JSON 备份。
           </div>}
-          <Button variant="primary" size="lg" disabled={!canSubmit} loading={busy} onClick={() => void csv.submit()}
-            aria-describedby={isSky ? skyWarningId : undefined}>
-            <Upload size={15} />{csv.result ? `确认导入 (${csv.result.ready_count ?? 0} 笔)` : "导入 CSV"}
-          </Button>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--edge)] pt-3">
             <span className="text-xs text-[var(--muted)]">
               {start || end ? `${start || "起"} ~ ${end || "止"}` : month ? `本月 ${month}` : "全部历史"}

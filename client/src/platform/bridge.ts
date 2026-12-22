@@ -1,14 +1,15 @@
 import { App } from "@capacitor/app"
 import { saveDownload } from "./fileExport"
 import { clearPaymentScope, ledgerPlugin as plugin } from "./ledgerNative"
-import { isTauri, invoke } from "@tauri-apps/api/core"
+import { createWidgetSync } from "./widgetBridge"
+import { isTauri } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { buildScope, deleteSnapshot, getSnapshot, putSnapshot, snapshotGeneration } from "./offlineStore"
 import { OfflineCacheMiss, shouldCacheGet } from "./offlineRoutes"
 import { normalizeServerUrl } from "./serverConnect"
 export { normalizeServerUrl, probeServer } from "./serverConnect"
 import {
-  assertSession, forgetPrincipal, isBookMember, isPrimaryBook, legacyPrefix, mobile, native, principalId, server,
+  assertSession, forgetPrincipal, isBookMember, legacyPrefix, mobile, native, principalId, server,
   sessionCurrent, sessionVersion, verifyPrincipal,
 } from "./bookSession"
 import { authenticating, send, written } from "./bookTransport"
@@ -24,6 +25,7 @@ export function clearAuthToken() {
 }
 
 let activeUserId = 0
+export const syncWidgetBundle = createWidgetSync(getActiveSyncUser)
 let preferencesRevision = 0
 let offlineState = false
 const networkListeners = new Set<() => void>()
@@ -122,35 +124,6 @@ export async function connect(value: string) {
   }
   localStorage.setItem("server", origin)
   location.reload()
-}
-
-async function writeWidget(json: string) {
-  try {
-    if (isTauri()) await invoke("sync_widget_bundle", { json })
-    else if (mobile) await plugin.syncWidgetBundle({ json })
-  } catch {
-    /* optional extension */
-  }
-}
-
-let widgetWrite: Promise<void> | undefined
-export async function syncWidgetBundle(bundle: unknown) {
-  const user = activeUserId
-  const version = sessionVersion()
-  const current = () => user > 0 && user === principalId() && user === activeUserId &&
-    sessionCurrent() && sessionVersion() === version && isPrimaryBook()
-  if (bundle && !current()) return
-  const json = bundle ? JSON.stringify(bundle) : ""
-  const previous = widgetWrite
-  // 立即擦除旧快照。在途写入可能更晚完成，等它结束再清一次，新身份的写入排在清理之后。
-  const next: Promise<void> = previous
-    ? Promise.all([previous, json ? undefined : writeWidget("")]).then(() => {
-        if (!json || (widgetWrite === next && current())) return writeWidget(json)
-      })
-    : writeWidget(json)
-  widgetWrite = next
-  await next
-  if (widgetWrite === next) widgetWrite = undefined
 }
 
 // 消费正文或流式导出期间仍可能切换身份或替换账本。

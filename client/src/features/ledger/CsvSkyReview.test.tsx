@@ -144,3 +144,16 @@ it("未选择保留的冲突被标为将入账时，不能直接确认导入", a
   fireEvent.click(submit)
   expect(call).toHaveBeenCalledOnce()
 })
+
+it("移动端导入按钮始终位于滚动正文外的固定底栏", async () => {
+  cleanup()
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  vi.spyOn(bridge, "api").mockResolvedValueOnce(preview("same", existing(2)))
+  render(<CsvModal accounts={[account]} start="" end="" close={vi.fn()} />)
+  const body = screen.getByText("选择账单文件").closest(".overflow-y-auto")
+  const footer = button("导入 CSV").closest("div.shrink-0")
+  expect(footer).toBeTruthy()
+  expect(body?.nextElementSibling).toBe(footer)
+  select()
+  expect(footer?.contains(await ready(0))).toBe(true)
+})

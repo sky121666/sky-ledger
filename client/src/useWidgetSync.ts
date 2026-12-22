@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react"
-import { monthISO, useApiData } from "@/core"
+import { monthISO, notify, useApiData } from "@/core"
 import { isPrimaryBook } from "@/platform/bookSession"
 import { native, syncWidgetBundle } from "@/platform/bridge"
 import type { AuthStatus, WidgetsBundle } from "@/types/api"
@@ -7,6 +7,11 @@ import type { AuthStatus, WidgetsBundle } from "@/types/api"
 export function useWidgetSession(locked: boolean, loading: boolean, status?: AuthStatus) {
   const owner = status?.authenticated && isPrimaryBook() ? status.user?.id : undefined
   const previous = useRef(owner)
+  useLayoutEffect(() => {
+    const warn = () => notify("清除桌面小组件金额失败，请稍后重试或手动移除小组件")
+    window.addEventListener("widget-clear-failed", warn)
+    return () => window.removeEventListener("widget-clear-failed", warn)
+  }, [])
   // 先清除旧身份的快照，再允许新页面的 effect 写入。锁屏时不等待身份查询。
   useLayoutEffect(() => {
     const changed = previous.current && previous.current !== owner

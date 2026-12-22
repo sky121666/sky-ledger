@@ -73,3 +73,38 @@ func validateArchive(b backup) error {
 	}
 	return nil
 }
+
+func validateArchiveRows(q db.Query, b backup) error {
+	for _, t := range tables {
+		fields, err := columns(q, t)
+		if err != nil {
+			return err
+		}
+		for _, row := range b.Data[t] {
+			if err := validate(t, row, fields); err != nil {
+				return err
+			}
+		}
+	}
+	for _, table := range db.BusinessTablesV8() {
+		rows := b.Data[table]
+		if len(rows) == 0 {
+			continue
+		}
+		cols, err := extensionColumns(q, table)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if len(row) != len(cols) {
+				return errs.Invalid()
+			}
+			for _, col := range cols {
+				if _, err := col.value(row[col.Name]); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
+}

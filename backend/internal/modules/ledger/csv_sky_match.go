@@ -17,16 +17,17 @@ func skyOrigin(bookID, revision string, tx Transaction) string {
 	return digest([]any{"sky-csv-v1", bookID, revision, tx.ID, tx.CreatedAt})
 }
 
+func normalizeCSVText(v string) string { return strings.ReplaceAll(v, "\r\n", "\n") }
+
 // Compare precisely the fields carried by the CSV. encoding/csv normalizes
 // CRLF while reading quoted fields. Tags are a JSON cell, including their order.
 func skyContent(in Input) string {
 	if in.Tags == nil {
 		in.Tags = Tags{}
 	}
-	normalize := func(v string) string { return strings.ReplaceAll(v, "\r\n", "\n") }
 	return digest([]any{
 		in.Type, in.OccurredOn, in.AmountCents, in.AccountID, in.ToAccountID, in.CategoryID,
-		normalize(in.Remark), in.Tags, normalize(in.ExternalSource), normalize(in.ExternalRef),
+		normalizeCSVText(in.Remark), in.Tags, normalizeCSVText(in.ExternalSource), normalizeCSVText(in.ExternalRef),
 		in.ExcludeFromStats, in.RefundOfID,
 	})
 }
@@ -173,11 +174,11 @@ func (p *importPlan) skyConflict(r *ImportBatchLine, match *skyCandidate, in Inp
 		Remark: r.Remark, AccountName: r.AccountName, ExistingID: tx.ID, ExistingRemark: tx.Remark,
 		ExistingAccountName: tx.AccountName, Score: 98, Reason: reason,
 	})
+	match.claimed = true
 	if force {
 		r.Reason = "已选择保留"
 		return
 	}
-	match.claimed = true
 	r.Status, r.Reason, r.SkyMatchID = "duplicate", fmt.Sprintf("与流水 #%d 疑似重复，%s", tx.ID, reason), tx.ID
 }
 
@@ -190,8 +191,8 @@ func skyChanges(old, in Input) string {
 		{"日期", old.OccurredOn != in.OccurredOn}, {"类型", old.Type != in.Type},
 		{"金额", old.AmountCents != in.AmountCents}, {"账户", old.AccountID != in.AccountID},
 		{"转入账户", !ptrIntEqual(old.ToAccountID, in.ToAccountID)}, {"分类", !ptrIntEqual(old.CategoryID, in.CategoryID)},
-		{"备注", old.Remark != in.Remark}, {"标签", !slices.Equal(old.Tags, in.Tags)},
-		{"外部订单", old.ExternalSource != in.ExternalSource || old.ExternalRef != in.ExternalRef},
+		{"备注", normalizeCSVText(old.Remark) != normalizeCSVText(in.Remark)}, {"标签", !slices.Equal(old.Tags, in.Tags)},
+		{"外部订单", normalizeCSVText(old.ExternalSource) != normalizeCSVText(in.ExternalSource) || normalizeCSVText(old.ExternalRef) != normalizeCSVText(in.ExternalRef)},
 		{"统计选项", old.ExcludeFromStats != in.ExcludeFromStats}, {"退款关联", !ptrIntEqual(old.RefundOfID, in.RefundOfID)},
 	} {
 		if field.diff {

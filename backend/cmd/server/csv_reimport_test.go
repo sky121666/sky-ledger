@@ -293,3 +293,34 @@ func TestSkyCSVLegacyMultiplicity(t *testing.T) {
 	eq(t, f.request("POST", importPath, req, 200, "")["imported"], 3)
 	eq(t, previewCSV(f, req)["duplicated"], 4)
 }
+
+func TestSkyCSVForceKeepsCandidateClaimed(t *testing.T) {
+	f := setup(t)
+	f.account("cash", 1000)
+	f.create("/transactions", tx("expense", 100, "2026-12-01"))
+	req := object{"csv_content": `occurred_on,type,amount_cents,account_id,remark,tx_id
+2026-12-01,expense,100,1,备注,21
+2026-12-01,expense,100,1,备注,22`}
+	p := previewCSV(f, req)
+	eq(t, csvRow(p, 0)["status"], "duplicate")
+	eq(t, csvRow(p, 1)["status"], "ready")
+	req["force_row_keys"] = []string{"row:2"}
+	forced := previewCSV(f, req)
+	eq(t, forced["ready_count"], 2)
+	eq(t, forced["conflicts"], p["conflicts"])
+	eq(t, f.request("POST", importPath, req, 200, "")["imported"], 2)
+	eq(t, f.get("/transactions")["total"], 3)
+}
+
+func TestSkyCSVChangesIgnoreRemarkCRLF(t *testing.T) {
+	f := setup(t)
+	f.account("cash", 1000)
+	in := tx("expense", 100, "2026-12-01")
+	in["remark"] = "第一行\r\n第二行"
+	f.create("/transactions", in)
+	req := object{"csv_content": skyExport(f, "")}
+	in["amount_cents"] = 200
+	f.request("PUT", "/transactions/1", in, 200, "")
+	p := previewCSV(f, req)
+	eq(t, p["conflicts"].([]any)[0].(object)["reason"], "同一来源的金额已变化")
+}
