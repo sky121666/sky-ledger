@@ -105,6 +105,12 @@ func parseCSVRow(lineNo int, keys, line []string, account int64) (parsedCSVRow, 
 		case "refund_of_tx_id":
 			row.refundOfTxID = strings.TrimSpace(v)
 		case "amount_cents", "account_id", "category_id", "to_account_id":
+			// A zero amount can identify an existing order just like an empty
+			// cell. New transactions still require a positive amount at write.
+			if k == "amount_cents" && v == "0" {
+				row.input.AmountCents = 0
+				continue
+			}
 			n, e := httpx.Positive(v)
 			if e != nil {
 				return parsedCSVRow{}, e
@@ -128,6 +134,9 @@ func importCSV(c *httpx.C) (any, error) {
 	b, e := httpx.Bind[importRequest](c)
 	if e != nil {
 		return nil, e
+	}
+	if b.DefaultAccountID < 0 {
+		return nil, errs.Invalid()
 	}
 	reader := csv.NewReader(strings.NewReader(strings.TrimPrefix(b.CSVContent, "\ufeff")))
 	reader.FieldsPerRecord = -1
@@ -212,6 +221,9 @@ func (p *importPlan) routeSky(c *httpx.C, rows [][]string) (any, error) {
 		}
 		if dup {
 			line.Status, line.Reason = "existing", "同一外部订单已入账"
+			// Deduplication already checked every supplied date and positive
+			// amount. Save the matched values even for in-file duplicates.
+			line.OccurredOn, line.AmountCents = tx.OccurredOn, tx.AmountCents
 			if !created[tx.ID] {
 				line.TransactionID, line.prior.UpdatedAt = tx.ID, tx.UpdatedAt
 			}

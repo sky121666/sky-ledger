@@ -80,9 +80,7 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 				return nil, e
 			}
 			if t == "import_batches" {
-				if e = restoreImportBatch(q, r); e != nil {
-					return nil, e
-				}
+				// Defer inserts until the archive's transaction history is validated.
 				continue
 			}
 			var origRefund, origSuspect json.RawMessage
@@ -132,43 +130,50 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 	if e = restoreExtensions(q, b.Data, counts); e != nil {
 		return nil, e
 	}
-	if b.DuplicateIgnoreRules != nil {
-		for _, r := range b.DuplicateIgnoreRules {
-			r.Remark = strings.ToLower(strings.TrimSpace(r.Remark))
-			if r.ID <= 0 || !httpx.In(r.Type, "expense income transfer") || r.AmountCents <= 0 {
+	pending := skyReversals{}
+	for _, batch := range b.Data["import_batches"] {
+		if e = restoreImportBatch(q, batch, pending); e != nil {
+			return nil, e
+		}
+	}
+	if e = pending.verify(q); e != nil {
+		return nil, e
+	}
+	for _, r := range b.DuplicateIgnoreRules {
+		r.Remark = strings.ToLower(strings.TrimSpace(r.Remark))
+		if r.ID <= 0 || !httpx.In(r.Type, "expense income transfer") || r.AmountCents <= 0 {
+			return nil, errs.Invalid()
+		}
+		if _, err := time.Parse(time.RFC3339, r.CreatedAt); err != nil {
+			return nil, errs.Invalid()
+		}
+		if r.Remark != "" {
+			if r.AccountID != 0 {
 				return nil, errs.Invalid()
 			}
-			if _, err := time.Parse(time.RFC3339, r.CreatedAt); err != nil {
+		} else {
+			if r.AccountID <= 0 {
 				return nil, errs.Invalid()
 			}
-			if r.Remark != "" {
-				if r.AccountID != 0 {
-					return nil, errs.Invalid()
-				}
-			} else {
-				if r.AccountID <= 0 {
-					return nil, errs.Invalid()
-				}
-				var exists bool
-				if err := q.QueryRow("select exists(select 1 from accounts where id=?)", r.AccountID).Scan(&exists); err != nil {
-					return nil, err
-				}
-				if !exists {
-					return nil, errs.Invalid()
-				}
-			}
-			result, err := q.Exec("insert into duplicate_ignore_rules(id,type,account_id,amount_cents,remark,created_at) values(?,?,?,?,?,?) on conflict do nothing", r.ID, r.Type, r.AccountID, r.AmountCents, r.Remark, r.CreatedAt)
-			if err != nil {
+			var exists bool
+			if err := q.QueryRow("select exists(select 1 from accounts where id=?)", r.AccountID).Scan(&exists); err != nil {
 				return nil, err
 			}
-			if n, err := result.RowsAffected(); err != nil {
-				return nil, err
-			} else if n != 1 {
+			if !exists {
 				return nil, errs.Invalid()
 			}
 		}
-		counts["duplicate_ignore_rules"] = len(b.DuplicateIgnoreRules)
+		result, err := q.Exec("insert into duplicate_ignore_rules(id,type,account_id,amount_cents,remark,created_at) values(?,?,?,?,?,?) on conflict do nothing", r.ID, r.Type, r.AccountID, r.AmountCents, r.Remark, r.CreatedAt)
+		if err != nil {
+			return nil, err
+		}
+		if n, err := result.RowsAffected(); err != nil {
+			return nil, err
+		} else if n != 1 {
+			return nil, errs.Invalid()
+		}
 	}
+	counts["duplicate_ignore_rules"] = len(b.DuplicateIgnoreRules)
 	for _, img := range b.Images {
 		data, mime, sum, err := inventory.DecodeImage(img.Data)
 		if err != nil {
@@ -178,6 +183,7 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 			return nil, e
 		}
 	}
+	counts["inventory_images"] = len(b.Images)
 	if b.NotificationChannels != nil {
 		if e = notifications.RestoreBackupChannels(q, b.NotificationChannels); e != nil {
 			return nil, e
@@ -195,5 +201,22 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 	if e = db.ResetBusinessSequences(q, slices.Collect(maps.Keys(counts))); e != nil {
 		return nil, e
 	}
+	if e = countPreservedChannels(q, counts); e != nil {
+		return nil, e
+	}
 	return counts, nil
+}
+
+// Missing channels in legacy backups preserve local rows and their sequence.
+// Read the count under the same business lock as the preview digest or restore.
+func countPreservedChannels(q db.Query, counts map[string]int) error {
+	if _, ok := counts["notification_channels"]; ok {
+		return nil
+	}
+	var n int
+	if err := q.QueryRow("select count(*) from notification_channels").Scan(&n); err != nil {
+		return err
+	}
+	counts["notification_channels"] = n
+	return nil
 }

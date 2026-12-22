@@ -70,7 +70,10 @@ func currentBook(c *httpx.C) string {
 }
 
 func snapshot(c *httpx.C, remaining int) (*backup, error) {
-	b := backup{BookID: archiveBook(currentBook(c)), Format: format, SchemaVersion: 1, ExportedAt: c.Stamp(), Data: dataSet{}}
+	b := backup{
+		BookID: archiveBook(currentBook(c)), Format: format, SchemaVersion: 1,
+		ExportedAt: c.Stamp(), Data: dataSet{}, Images: []backupImage{},
+	}
 	for _, t := range slices.Concat(tables, db.BusinessTablesV8()) {
 		rows, e := dump(c.Q, t)
 		if e != nil {

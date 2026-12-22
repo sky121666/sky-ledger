@@ -179,7 +179,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - `GET /api/v1/transactions/duplicates` -> `{ "items": [{ "transaction": Transaction, "original": Transaction, "reason": string }] }`
 - `POST /api/v1/transactions/:id/resolve-duplicate` -> `200 { "ok": true, "transaction": Transaction, "rule"?: DuplicateIgnoreRule }`。路径中的 `id` 为疑似重复交易 ID。
   - 合并提交 `{ action: "merge", base_updated_at: string, original_updated_at: string }`。两项版本必填，分别取用户核对时的 `transaction.updated_at` 和 `original.updated_at`。任一版本缺失、空白或不匹配，交易已删除或重复关系已变化，均返回 `409`，须刷新后重新确认。
-  - 合并按 ID 升序锁定两笔交易，拼接不同的非空备注（`原 / 新`，最多 200 字符）、合并标签并在原记录为空时回填 `external_ref`，再删除重复记录并回滚余额。
+  - 合并按 ID 升序锁定两笔交易，拼接不同的非空备注（`原 / 新`，最多 200 字符）、合并标签并在原记录为空时回填 `external_ref`，再删除重复记录并回滚余额。原有外部订单号作为别名指向保留的交易。按来源和单号重放时优先使用现存同单流水，其次解析有效别名。手动新增、同步、Webhook 及 CSV 对同一有效目标不重复过账。
   - `{ action: "keep"|"ignore_rule" }` 无需版本。`keep` 仅清除 `suspect_of_id`。`ignore_rule` 清除当前及同类待确认项的 `suspect_of_id` 并写入 `duplicate_ignore_rules`，非空备注按 `type + amount_cents + 小写去空白 remark` 匹配，空备注按 `type + account_id + amount_cents` 匹配。
 - `GET /api/v1/transactions/duplicate-ignore-rules` -> `{ "items": [{ "id": int64, "type": "expense"|"income"|"transfer", "account_id": int64, "account_name": string, "amount_cents": int64, "remark": string, "created_at": string }] }`
 - `DELETE /api/v1/transactions/duplicate-ignore-rules/:id` -> `200 { "ok": true }`
@@ -213,7 +213,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - `CsvAccountBreakdown` 为 `{ account_id: int64, account_name: string, count: int, amount_cents: int64, income_cents: int64, expense_cents: int64 }`。仅统计可入账行，`amount_cents` 为金额绝对值合计。
 - `CsvPreviewRow` 为 `{ row_key: string, line_no: int, occurred_on: string, type: "expense"|"income"|"transfer"|"", amount_cents: int64, remark: string, pay_method: string, account_id: int64, account_name: string, account_match: "auto"|"default"|"manual"|"ambiguous"|"file"|"", category_id?: int64, category_name: string, status: string, reason: string, transaction_id?: int64, original_batch_id?: int64 }`。`status` 取值见下表。未选账户时 `account_id` 为 0，无效或跳过行的日期、类型等可为空。
 - `CsvConflictItem` 为 `{ row_key: string, occurred_on: string, type: "expense"|"income"|"transfer", amount_cents: int64, remark: string, pay_method: string, account_name: string, existing_id: int64, existing_remark: string, existing_account_name: string, score: int, reason: string }`。用服务端返回的 `row_key` 原值关联选择和冲突详情，`conflicts` 包含本次已选保留的疑似重复行。
-- 微信和支付宝要求 `default_account_id > 0`，`auto_match_account` 和 `skip_manual_duplicates` 默认开启。收支行须有有效平台交易单号。空白、`/`、`--`、`无`、`N/A`、`null` 等占位值不作单号，没有可用单号时标为 `invalid`，提示补全或手工记录，不占用手工流水的匹配名额。标准 CSV 无此要求。
+- 微信和支付宝要求 `default_account_id > 0`，`auto_match_account` 和 `skip_manual_duplicates` 默认开启。收支行须有有效平台交易单号。空白、`/`、`--`、`无`、`N/A`、`null` 等占位值不作单号，没有可用单号时标为 `invalid`，提示补全或手工记录，不占用手工流水的匹配名额。标准 CSV 无此要求。标准 CSV 重复行命中同一外部订单后，用已入账交易的日期和金额补全缺项或零金额，不能以零金额新建交易。
 - 微信和支付宝按支付信息匹配未归档账户，银行、卡种或尾号有歧义时须逐行确认。疑似重复按同日、同类型、同额一对一匹配，已抵消的手工流水用 `bill:reconciled:<id>` 标记。保留项释放本次匹配名额，须复核其他行。分类覆盖在去重后应用。AI 分类见第 10 节。
 
 | `status` | 含义与处理 |
@@ -392,13 +392,13 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 
 ## 11. Backup & Restore
 - 本节接口仅限所有者，作用于当前账本。客户端在确认前和提交前检查本机当前服务器、当前用户、当前账本的同步队列。正在同步、有待上传、冲突或失败记录，或无法核对队列时，不提交恢复或清空请求。该检查仅覆盖本机，其他设备需先各自同步，操作期间暂停其他页面记账。
-- `GET /api/v1/backup/export` -> `200 { format: "sky-ledger-v2", schema_version: 1, book_id: string, exported_at: string, data: Record<string, object[]>, images?: [{ item_id, mime_type, data, updated_at }], notification_channels?: object[], duplicate_ignore_rules?: object[] }`。每份仅含一个账本。AI 服务商和通知通道密钥脱敏，用户、会话、账本目录、成员授权、Webhook 令牌、远端配置和预检标识不导出。历史、票据和明细仍属敏感数据。
+- `GET /api/v1/backup/export` -> `200 { format: "sky-ledger-v2", schema_version: 1, book_id: string, exported_at: string, data: Record<string, object[]>, images: [{ item_id, mime_type, data, updated_at }], notification_channels: object[], duplicate_ignore_rules: object[] }`。每份仅含一个账本。AI 服务商和通知通道密钥脱敏，用户、会话、账本目录、成员授权、Webhook 令牌、远端配置和预检标识不导出。历史、票据和明细仍属敏感数据。
   - 按最终序列化字节数限制为 128 MiB，含 Base64 图片和 JSON 字段，等于上限可导出。超限返回 `413`，不发送附件。请使用完整数据库备份。
   - `data` 必含数组 `preferences`（恰好一行）、`accounts`、`categories`、`tags`、`transactions`、`requests`、`account_logs`、`templates`、`recurring`、`budgets`、`plans`、`lendings`、`records`、`inventory_items`、`batches`、`providers`。`data.import_batches` 为 `ImportBatchBackup[]`。V8 另按表名导出 `asset_rates`、`asset_fx`、`asset_events`、`bank_reports`、`bank_links`、`card_settings`、`transaction_files`、`transaction_history`、`budget_rollovers`、`savings_goals`、`savings_entries`、`subscriptions`、`category_rules`、`share_plans`、`share_receipts`、`shopping_receipts`、`transaction_splits` 数组。请原样传递归档字节，保留行内 JSON 文本和 64 位整数。
   - `ImportBatchBackup` 包含第 5 节的 `CsvBatch` 全部字段，另含 `details: string`，即行快照对象数组的 JSON 文本，须原样保留。每行含 `CsvPreviewRow` 字段及可选的 `order_id: string`、`fingerprint: string`、`undone: bool`。批内行号、行键各自唯一，已入账行须有交易 ID 和指纹，历史交易可能已删除。批次各计数须与行快照相符，`duplicated` 合计 `duplicate`、`recoverable` 和 `existing` 三种状态。
 - `POST /api/v1/backup/restore` 接收导出 JSON（请求体上限 128 MiB），在单个事务内替换业务数据，返回 `200 { counts: Record<string, int> }`。保留当前登录密码，按 `(id, base_url)` 回填本机 AI 密钥，仅为相同 `(id, type)` 的通知通道回填本机凭据。备份中敏感字段只能为空字符串或省略。已配置凭据的通道若目标、收件人、账号、协议或私网权限等变化，拒绝复用并返回 `400`。
   - `book_id` 必须与当前账本 ID 完全一致，仅完全不含 V8 扩展表的旧备份可省略此字段并恢复到 `main`。账本不符返回 `400`。恢复不创建账本、不修改成员与登录会话，会清除该账本的 `sync_operations`。
-  - 兼容缺少 `images`、`notification_channels`、`duplicate_ignore_rules`、`data.import_batches` 或 V8 业务扩展数组的旧备份。缺少的批次和扩展表按空数组恢复，覆盖本地同表数据，响应 `counts` 对应值为 0。未知表、表数组显式 `null`、非法批次计数或无效快照格式返回 `400`，整次恢复回滚。PostgreSQL 无法立即取得业务表写锁时返回 `409`。
+  - 新归档总是输出 `images`、`notification_channels`、`duplicate_ignore_rules` 数组，`[]` 清空对应集合，显式 `null` 返回 `400`。旧归档缺少通知通道时保留本地通道，远端预览和恢复计数反映保留数量。旧归档缺少图片或忽略规则时按空数组处理。缺少的批次和扩展表按空数组恢复，覆盖本地同表数据，响应 `counts` 对应值为 0。未知表、表数组显式 `null`、非法批次计数或无效快照格式返回 `400`，整次恢复回滚。PostgreSQL 无法立即取得业务表写锁时返回 `409`。
   - 旧交易缺省补齐 `client_key=""`、`external_source=""`、`external_ref=""`、`suspect_of_id=null`、`refund_of_id=null`、`exclude_from_stats=false`。旧服务商缺省 `allow_data_upload=false`、`allow_private_ip=false`。
 - 初始化与设置中的示例账本仅在客户端本地只读展示。兼容接口 `POST /api/v1/backup/seed-demo` 只允许在空账本写入 12 个月演示数据，返回 `200 { "ok": true, "months": 12, "transactions": int }`。已有业务数据（含归档账户、自定义分类或导入批次）返回 `409`，不清空数据。
 - `POST /api/v1/backup/clear-data` -> 单事务清空当前账本的账务表、导入批次、同步操作及 V8 业务扩展表，保留用户、会话、账本目录、成员授权、偏好、AI 服务商与收支分类，返回 `200 { "ok": true }`。示例写入的空账本检查也覆盖 V8 业务扩展表。

@@ -89,14 +89,6 @@ func resolveDuplicate(c *httpx.C) (any, error) {
 		return nil, errs.Conflict(message)
 	}
 	mergedRemark := mergeRemarks(orig.Remark, dup.Remark)
-	mergedSource := orig.ExternalSource
-	mergedExt := orig.ExternalRef
-	if mergedSource == "" && dup.ExternalSource != "" {
-		mergedSource = dup.ExternalSource
-	}
-	if mergedExt == "" && dup.ExternalRef != "" {
-		mergedExt = dup.ExternalRef
-	}
 	mergedTags := append([]string{}, orig.Tags...)
 	for _, tag := range dup.Tags {
 		if !slices.Contains(mergedTags, tag) {
@@ -108,7 +100,10 @@ func resolveDuplicate(c *httpx.C) (any, error) {
 	}
 	merged := orig.Input
 	merged.Remark, merged.Tags = mergedRemark, mergedTags
-	merged.ExternalSource, merged.ExternalRef = mergedSource, mergedExt
+	// A reference belongs to its source, including the empty source.
+	if merged.ExternalRef == "" && dup.ExternalRef != "" {
+		merged.ExternalSource, merged.ExternalRef = dup.ExternalSource, dup.ExternalRef
+	}
 	updated, err := persist(c, orig.ID, merged, orig.SuspectOfID, orig.UpdatedAt)
 	if err == nil {
 		err = redirectMergedOrders(c.Q, dup, updated)

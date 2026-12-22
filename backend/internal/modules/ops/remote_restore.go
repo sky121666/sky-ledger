@@ -63,6 +63,9 @@ func previewRemote(c *httpx.C, root *db.DB, in remoteInput, file remoteFile, raw
 		if err := lockBusiness(view.Q); err != nil {
 			return err
 		}
+		if err := countPreservedChannels(view.Q, counts); err != nil {
+			return err
+		}
 		local, err := remoteLocalDigest(view)
 		if err != nil {
 			return err

@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"bytes"
 	"encoding/json"
 	"math"
 	"net/url"
@@ -48,15 +49,40 @@ func (id *archiveBook) UnmarshalJSON(raw []byte) error {
 	return nil
 }
 
+// A nil slice means a legacy archive omitted the collection. Reject null and
+// duplicate keys so they cannot be mistaken for an omission or an empty array.
+type archiveRows[T any] []T
+
+func (rows *archiveRows[T]) UnmarshalJSON(raw []byte) error {
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.UseNumber()
+	d.DisallowUnknownFields()
+	start, err := d.Token()
+	if *rows != nil || err != nil || start != json.Delim('[') {
+		return errs.Invalid()
+	}
+	// Decode one row at a time to avoid buffering the entire image array again.
+	*rows = archiveRows[T]{}
+	for d.More() {
+		var row T
+		if err = d.Decode(&row); err != nil {
+			return err
+		}
+		*rows = append(*rows, row)
+	}
+	_, err = d.Token()
+	return err
+}
+
 type backup struct {
-	BookID               archiveBook                   `json:"book_id"`
-	DuplicateIgnoreRules []BackupDuplicateIgnoreRule   `json:"duplicate_ignore_rules,omitempty"`
-	Format               string                        `json:"format"`
-	SchemaVersion        int64                         `json:"schema_version"`
-	ExportedAt           string                        `json:"exported_at"`
-	Data                 dataSet                       `json:"data"`
-	Images               []backupImage                 `json:"images,omitempty"`
-	NotificationChannels []notifications.BackupChannel `json:"notification_channels,omitempty"`
+	BookID               archiveBook                              `json:"book_id"`
+	DuplicateIgnoreRules archiveRows[BackupDuplicateIgnoreRule]   `json:"duplicate_ignore_rules"`
+	Format               string                                   `json:"format"`
+	SchemaVersion        int64                                    `json:"schema_version"`
+	ExportedAt           string                                   `json:"exported_at"`
+	Data                 dataSet                                  `json:"data"`
+	Images               archiveRows[backupImage]                 `json:"images"`
+	NotificationChannels archiveRows[notifications.BackupChannel] `json:"notification_channels"`
 }
 
 type secret struct {

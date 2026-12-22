@@ -26,8 +26,7 @@ func historyClaims(q db.Query, id int64) ([]historyClaim, error) {
 		match = "(response::json->>'id'=? or response::json->>'manual_id'=?)"
 		arg = strconv.FormatInt(id, 10)
 	}
-	rows, err := db.Select[historyClaim](q, `select key,response from requests where key=? or
- ((key like 'bill:wx:%' or key like 'bill:ali:%') and `+match+")", reconciledKey(id), arg, arg)
+	rows, err := db.Select[historyClaim](q, "select key,response from requests where key=? or ("+orderKeyFilter+" and "+match+")", reconciledKey(id), arg, arg)
 	// Stable across database collations after a SQLite/PostgreSQL migration.
 	slices.SortFunc(rows, func(a, b historyClaim) int { return strings.Compare(a.Key, b.Key) })
 	return rows, err
@@ -61,7 +60,13 @@ func restoreHistoryClaims(q db.Query, target Transaction, expected string) error
 			continue
 		}
 		source, order := "wechat", strings.TrimPrefix(row.Key, "bill:wx:")
-		if strings.HasPrefix(row.Key, "bill:ali:") {
+		if strings.HasPrefix(row.Key, mergeKeyPrefix) {
+			var m orderMarker
+			if json.Unmarshal([]byte(row.Response), &m) != nil || mergedOrderKey(m.Source, m.Ref) != row.Key {
+				return historyOrderConflict()
+			}
+			source, order = m.Source, m.Ref
+		} else if strings.HasPrefix(row.Key, "bill:ali:") {
 			source, order = "alipay", strings.TrimPrefix(row.Key, "bill:ali:")
 		}
 		state, err := lookupOrder(q, source, order)

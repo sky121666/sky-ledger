@@ -91,17 +91,12 @@ func FindByDedupKey(q db.Query, clientKey, externalSource, externalRef string) (
 			return Transaction{}, false, err
 		}
 	}
-	if externalRef != "" {
-		tx, err := db.One[Transaction](q, Select+"where t.external_source=? and t.external_ref=?", externalSource, externalRef)
-		if err == nil {
-			return tx, true, nil
-		}
-		var appErr *errs.AppError
-		if !errors.As(err, &appErr) || appErr.Status != 404 {
-			return Transaction{}, false, err
-		}
+	state, err := resolveExternalOrder(q, externalSource, externalRef, false)
+	if err != nil || state.LiveID == 0 {
+		return Transaction{}, false, err
 	}
-	return Transaction{}, false, nil
+	tx, err := get(q, state.LiveID)
+	return tx, err == nil, err
 }
 
 func dedupPayloadConflicts(existing Transaction, incoming Input) bool {

@@ -16,9 +16,9 @@ type importCounts struct {
 	imported, skipped, duplicated, undone int32
 }
 
-// Import counters are INTEGER on PostgreSQL. Preserve the details text verbatim:
+// Import counters are INTEGER on PostgreSQL. Preserve valid details verbatim:
 // historical transaction IDs may refer to rows that have since been deleted.
-func restoreImportBatch(q db.Query, r httpx.Patch) error {
+func restoreImportBatch(q db.Query, r httpx.Patch, pending skyReversals) error {
 	var id int64
 	var source, createdAt, details string
 	if r.Decode("id", &id) != nil || r.Decode("source", &source) != nil || !httpx.In(source, "wechat alipay sky") ||
@@ -37,7 +37,14 @@ func restoreImportBatch(q db.Query, r httpx.Patch) error {
 	if json.Unmarshal([]byte(details), &rows) != nil || rows == nil || !validBatchLines(source, rows, counts) {
 		return errs.Invalid()
 	}
-	_, err := q.Exec(`insert into import_batches(id,source,created_at,imported,skipped,duplicated,undone,details)
+	var err error
+	if source == "sky" {
+		details, err = restoreSkyDetails(q, details, rows, pending)
+		if err != nil {
+			return err
+		}
+	}
+	_, err = q.Exec(`insert into import_batches(id,source,created_at,imported,skipped,duplicated,undone,details)
 		values(?,?,?,?,?,?,?,?)`, id, source, createdAt, counts.imported, counts.skipped, counts.duplicated, counts.undone, details)
 	return err
 }
@@ -85,10 +92,13 @@ func validBatchLines(source string, rows []ledger.ImportBatchLine, want importCo
 		default:
 			return false
 		}
-		if r.AccountID < 0 || r.AmountCents <= 0 || !httpx.In(r.Type, "income expense transfer") {
+		// Old sky duplicates could omit either input. restoreSkyDetails
+		// verifies the original JSON and its matching transaction before insert.
+		legacy := source == "sky" && r.Status == "existing"
+		if r.AccountID < 0 || r.AmountCents < 0 || r.AmountCents == 0 && !legacy || !httpx.In(r.Type, "income expense transfer") {
 			return false
 		}
-		if _, err := httpx.Date(r.OccurredOn, time.DateOnly); err != nil {
+		if _, err := httpx.Date(r.OccurredOn, time.DateOnly); err != nil && !(legacy && strings.TrimSpace(r.OccurredOn) == "") {
 			return false
 		}
 		if source == "sky" {

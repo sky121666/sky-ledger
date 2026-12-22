@@ -95,7 +95,11 @@ func inspectRemote(c *httpx.C, file remoteFile, raw []byte) (map[string]int, err
 	if json.Unmarshal(raw, &b) != nil || string(b.BookID) != currentBook(c) || b.ExportedAt != file.Time || validateArchive(b) != nil {
 		return nil, remoteCorrupt
 	}
-	counts := map[string]int{"inventory_images": len(b.Images), "notification_channels": len(b.NotificationChannels), "duplicate_ignore_rules": len(b.DuplicateIgnoreRules)}
+	counts := map[string]int{"inventory_images": len(b.Images), "duplicate_ignore_rules": len(b.DuplicateIgnoreRules)}
+	// A legacy omission is resolved against local data under the preview lock.
+	if b.NotificationChannels != nil {
+		counts["notification_channels"] = len(b.NotificationChannels)
+	}
 	for table, rows := range b.Data {
 		counts[table] = len(rows)
 	}
