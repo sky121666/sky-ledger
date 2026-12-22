@@ -1,11 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest"
 import { isQuickUrl, normalizeServerUrl, parseQuickUrl, probeServer } from "./platform/bridge"
-import { drainPendingPayments, formatPendingPaymentText, localDateFromISO } from "./platform/nativePayments"
+import { listenPendingPayments, formatPendingPaymentText, localDateFromISO } from "./platform/nativePayments"
 
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
-  vi.doUnmock("./platform/bridge")
+  vi.doUnmock("@capacitor/core")
   vi.doUnmock("@capacitor/app")
   vi.resetModules()
 })
@@ -90,8 +90,10 @@ it.each([[1, "0.01"], [3250, "32.50"], [10000, "100.00"], [Number.MAX_SAFE_INTEG
   },
 )
 
-it("returns an empty queue outside mobile", async () => {
-  await expect(drainPendingPayments()).resolves.toEqual([])
+it("does not start a payment listener outside mobile", () => {
+  const receive = vi.fn()
+  expect(listenPendingPayments(7, receive)).toBeUndefined()
+  expect(receive).not.toHaveBeenCalled()
 })
 
 it("preserves local date from created_at ISO string", () => {
@@ -101,7 +103,7 @@ it("preserves local date from created_at ISO string", () => {
 })
 
 it("persists, deduplicates and removes notifications across reloads on mobile", async () => {
-  const store = new Map<string, string>()
+  const store = new Map<string, string>([["server", "http://host"]])
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => store.get(k) ?? null,
     setItem: (k: string, v: string) => { store.set(k, v) },
@@ -109,16 +111,23 @@ it("persists, deduplicates and removes notifications across reloads on mobile", 
   })
   const payment = { hash: "a", amount_cents: 1, merchant: "咖啡", source: "test", created_at: "2026-12-20T23:00:00Z" }
   const next = { ...payment, hash: "b" }
-  const drain = vi.fn().mockResolvedValueOnce({ items: [payment, payment, null] })
-    .mockResolvedValueOnce({ items: [payment, next] }).mockRejectedValue(new Error("unimplemented"))
+  const scope = "http://host:7"
+  const peek = vi.fn().mockResolvedValueOnce({ scope, items: [payment, payment, null] })
+    .mockResolvedValueOnce({ scope, items: [payment, next] }).mockRejectedValue(new Error("unimplemented"))
+  const ack = vi.fn()
   const remove = vi.fn()
   let change!: (state: { isActive: boolean }) => void
-  vi.doMock("./platform/bridge", () => ({ mobile: true, server: () => "http://host", drainPendingNotifications: drain }))
+  vi.doMock("@capacitor/core", () => ({
+    Capacitor: { isNativePlatform: () => true, getPlatform: () => "android" },
+    registerPlugin: () => ({ setPendingNotificationScope: vi.fn(), peekPendingNotifications: peek, ackPendingNotifications: ack }),
+  }))
   vi.doMock("@capacitor/app", () => ({ App: { addListener: async (_: string, fn: typeof change) => {
     change = fn
     return { remove }
   } } }))
   const mod = await import("./platform/nativePayments")
+  const session = await import("./platform/bookSession")
+  session.verifyPrincipal(7)
   const receive = vi.fn()
   const stop = mod.listenPendingPayments(7, receive)
   await vi.waitFor(() => expect(receive).toHaveBeenLastCalledWith([payment]))
@@ -127,8 +136,11 @@ it("persists, deduplicates and removes notifications across reloads on mobile", 
   change({ isActive: true })
   await vi.waitFor(() => expect(receive).toHaveBeenLastCalledWith([payment, next]))
   expect(mod.removePendingPayment(7, "a")).toEqual([next])
-  expect(drain).toHaveBeenCalledTimes(2)
+  expect(ack).toHaveBeenLastCalledWith({ scope, hashes: ["a", "b"] })
+  change({ isActive: true })
+  await vi.waitFor(() => expect(peek).toHaveBeenCalledTimes(3))
+  expect(mod.loadPendingPayments(7)).toEqual([next])
   stop?.()
-  await expect(mod.drainPendingPayments()).resolves.toEqual([])
+  await Promise.resolve()
   expect(remove).toHaveBeenCalledOnce()
 })

@@ -2,6 +2,7 @@ package com.skyapp.skyledger.notification
 
 import android.app.Notification
 import android.content.Context
+import android.content.SharedPreferences
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONArray
@@ -17,30 +18,61 @@ class PaymentNotificationService : NotificationListenerService() {
             extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
             .joinToString("\n").take(1024)
         val payment = PaymentNotificationParser.parse(sbn.packageName, text, "${sbn.key}:${n.`when`}") ?: return
-        PendingPayments.add(this, payment, sbn.packageName, sbn.postTime)
+        PendingPayments.add(PendingPayments.prefs(this), payment, sbn.packageName, sbn.postTime, n.`when`)
     }
 }
 
 object PendingPayments {
-    private fun prefs(context: Context) = context.getSharedPreferences("ledger_pending_v2", Context.MODE_PRIVATE)
+    fun prefs(context: Context): SharedPreferences =
+        context.getSharedPreferences("ledger_pending_v2", Context.MODE_PRIVATE)
 
-    @Synchronized fun add(context: Context, payment: PaymentNotificationParser.Payment, source: String, time: Long) {
-        val store = prefs(context)
-        val seen = store.getString("seen", "").orEmpty().split(',').filter(String::isNotEmpty)
-        if (payment.hash in seen) return
-        val queue = JSONArray(store.getString("queue", "[]")!!)
-        queue.put(JSONObject().put("hash", payment.hash).put("amount_cents", payment.cents)
-            .put("merchant", payment.merchant).put("source", source)
-            .put("created_at", Instant.ofEpochMilli(time).toString()))
-        if (queue.length() > 100) queue.remove(0)
-        store.edit().putString("queue", queue.toString())
-            .putString("seen", (seen + payment.hash).takeLast(256).joinToString(",")).apply()
+    @Synchronized fun bind(store: SharedPreferences, scope: String) {
+        val edit = store.edit()
+        if (scope.isEmpty()) edit.remove("active_scope").remove("bound_at")
+        else if (scope != store.getString("active_scope", null)) {
+            edit.putString("active_scope", scope).putLong("bound_at", System.currentTimeMillis())
+        }
+        // commit 失败时内存中的作用域也可能已变更，重试仍需提交到磁盘。
+        check(edit.commit())
     }
 
-    @Synchronized fun drain(context: Context): JSONArray {
-        val store = prefs(context)
-        val queue = JSONArray(store.getString("queue", "[]")!!)
-        store.edit().remove("queue").apply()
-        return queue
+    // 旧 queue 与 seen 无采集时身份，永不读取或分配给当前登录人。
+    private fun queue(store: SharedPreferences, scope: String) =
+        JSONArray(store.getString("queue:$scope", "[]")!!)
+
+    @Synchronized fun add(
+        store: SharedPreferences, payment: PaymentNotificationParser.Payment,
+        source: String, time: Long, originalTime: Long
+    ) {
+        val scope = store.getString("active_scope", null) ?: return
+        // 系统可能在切换身份后才投递之前已发布的通知。
+        val since = store.getLong("bound_at", Long.MAX_VALUE)
+        if (scope.isEmpty() || time < since || (originalTime > 0 && originalTime < since)) return
+        val seen = store.getString("seen:$scope", "").orEmpty().split(',').filter(String::isNotEmpty)
+        if (payment.hash in seen) return
+        val items = queue(store, scope)
+        if (items.length() >= 100) return
+        items.put(JSONObject().put("hash", payment.hash).put("amount_cents", payment.cents)
+            .put("merchant", payment.merchant).put("source", source)
+            .put("created_at", Instant.ofEpochMilli(time).toString()))
+        store.edit().putString("queue:$scope", items.toString())
+            .putString("seen:$scope", (seen + payment.hash).takeLast(256).joinToString(",")).apply()
+    }
+
+    @Synchronized fun peek(store: SharedPreferences, scope: String): JSONArray {
+        require(scope.isNotEmpty() && scope == store.getString("active_scope", null))
+        return queue(store, scope)
+    }
+
+    @Synchronized fun ack(store: SharedPreferences, scope: String, hashes: Set<String>) {
+        val items = peek(store, scope)
+        val keep = JSONArray()
+        for (i in 0 until items.length()) {
+            val item = items.getJSONObject(i)
+            if (item.getString("hash") !in hashes) keep.put(item)
+        }
+        if (keep.length() != items.length()) {
+            check(store.edit().putString("queue:$scope", keep.toString()).commit())
+        }
     }
 }

@@ -135,6 +135,15 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 ```
 注：`budget.status` ∈ `unset|normal|near|over`（`>=85%` 为 `near`，`>100%` 为 `over`）；`savings_rate_bps` 为万分比（如 `65.75%` = `6575`）；`monthly_limit_cents == 0` 时 `status: "unset"`。
 
+`recent_transactions[]` 和交易列表中的 `client_key` 为可选字符串。离线叠加时，当前响应已有同一非空键的交易，则不再展示对应的本地负 ID 新增，也不重复累计其金额或笔数。
+
+### Android 支付提醒桥接
+`LedgerWidget` 在主用户解锁主账本后绑定，已绑定的监听可在后台及锁屏期间继续采集。作用域 `scope` 由服务地址和用户 ID 确定。旧版无归属的原生缓存不自动归入当前用户。
+
+- `setPendingNotificationScope({ scope: string })` 绑定采集范围，空串解绑。
+- `peekPendingNotifications({ scope: string })` 返回 `{ scope, items: [{ hash, amount_cents, merchant, source, created_at }] }`，读取不清空。
+- `ackPendingNotifications({ scope: string, hashes: string[] })` 仅在本地存储写入成功后按作用域和哈希确认。重复确认不影响新到记录。每个作用域的原生队列上限为 100 项，满时保留未确认项，拒收的新项不写入去重表。
+
 ## 3. Accounts & Net Worth
 - `Account` 类型枚举：`cash | bank | credit | wallet | investment | loan | other`。负债账户：`credit | loan`（余额 `balance_cents >= 0` 表示欠款，净值计算时计入 `total_liabilities_cents` 并相减！）。
 - `GET /api/v1/accounts?include_archived=false` -> `{ "items": Account[], "net_worth": NetWorthSummary }`
@@ -189,6 +198,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - 单次最多 100 条，批内重复 `op_id` 返回 `400`，逐条用 `SAVEPOINT` 隔离。响应丢失时以相同 `op_id` 和相同内容重试，服务端重放首次结果（包括冲突和错误）。跨请求复用同一 ID 提交不同内容返回单项 `conflict`。
 - 修改或删除发生版本冲突时，若目标仍在，返回 `server_transaction`。用户确认覆盖或继续删除后，客户端生成**新的 `op_id`**，以用户核对过的 `server_transaction.updated_at` 作为 `base_updated_at`，不传 `force`。若期间又有修改，再次返回 `conflict`，须重新核对。目标已删除时，`update` 返回 `conflict` 且不含 `server_transaction`，`delete` 幂等返回 `applied`。
 - 服务端兼容旧调用的 `force: true`，仅跳过 `update` 或 `delete` 的版本检查，关联退款保护仍生效。创建时允许疑似重复使用 `payload.force_duplicate`，仍执行幂等去重。
+- 新增丢失回执后仍有本机修改时，若重放返回 `duplicate_ignored` 且服务端交易与首次提交时的业务字段不一致，客户端保留两份数据进入 `conflict`，不得自动使用回执中的新版本提交后续修改。
 
 ### 批量修改与删除
 - `POST /api/v1/transactions/batch-delete` -> `{ ids: int64[], base_versions: Record<string, string> }` -> `200 { deleted: int, conflicts: BatchConflict[] }`

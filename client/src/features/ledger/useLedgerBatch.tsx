@@ -2,7 +2,6 @@ import { useRef, useState } from "react"
 import { MoneyText } from "@/components/bento"
 import { Button, ResponsiveModal, useConfirm } from "@/components/ui"
 import { notify, txTypeLabels, useApp } from "@/core"
-import { useSyncStatus } from "@/platform/syncQueue"
 import type { Transaction } from "@/types/api"
 import { batchDeleteTransactions, type BatchResult } from "./batchTransactions"
 
@@ -20,7 +19,6 @@ function VersionSummary({ item }: { item: Transaction }) {
 
 export function useLedgerBatch(edit: (t: Transaction) => void) {
   const { user } = useApp()
-  const { items: outbox } = useSyncStatus()
   const confirm = useConfirm()
   const deleting = useRef(false)
   // Store the exact values the user saw. Background refetches can change or
@@ -45,7 +43,7 @@ export function useLedgerBatch(edit: (t: Transaction) => void) {
         confirmLabel: "删除", destructive: true,
       })
       if (!ok) return
-      const result = await batchDeleteTransactions(selectedItems, user, outbox)
+      const result = await batchDeleteTransactions(selectedItems, user)
       if (result) finish(result)
     } finally {
       deleting.current = false

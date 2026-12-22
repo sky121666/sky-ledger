@@ -1,6 +1,7 @@
 import { invalidateDomainQueries, notify } from "@/core"
 import { api, isOffline } from "@/platform/bridge"
-import { enqueueOutboxDelete } from "@/platform/syncQueue"
+import { enqueueOutboxDelete, getSyncStatus } from "@/platform/syncQueue"
+import { createClientKey } from "@/platform/syncTotals"
 import type { OutboxItem, Transaction } from "@/types/api"
 import type { BatchUpdateTransactionsPayload } from "./syncTypes"
 
@@ -15,8 +16,11 @@ export interface BatchResult {
   conflicts: BatchConflict[]
 }
 
-export function pendingChange(items: OutboxItem[], id: number) {
-  return items.some((item) => item.transaction_id === id || item.payload?.refund_of_id === id || item.meta?.prev_tx?.refund_of_id === id)
+export function pendingChange(items: OutboxItem[], id: number, clientKey?: string) {
+  // 回执丢失时已可读到正式 ID，待传新增仍只有本机 ID。此时删除会让补传重新入账。
+  const key = clientKey?.trim()
+  return items.some((item) => item.transaction_id === id || item.payload?.refund_of_id === id ||
+    item.meta?.prev_tx?.refund_of_id === id || (key && item.action === "create" && createClientKey(item) === key))
 }
 
 export function transactionVersions(items: Transaction[]) {
@@ -34,13 +38,13 @@ export async function batchUpdateTransactions(payload: BatchUpdateTransactionsPa
   }
 }
 
-export async function batchDeleteTransactions(items: Transaction[], user: number, outbox: OutboxItem[] = []): Promise<BatchResult | null> {
+export async function batchDeleteTransactions(items: Transaction[], user: number, outbox = getSyncStatus().items): Promise<BatchResult | null> {
   const conflicts: BatchConflict[] = []
   const server: Transaction[] = []
   const local: Transaction[] = []
   const selected = new Set(items.map((t) => t.id))
   for (const t of items) {
-    if (t.id > 0 && (t._pending || pendingChange(outbox, t.id))) {
+    if (t.id > 0 && (t._pending || pendingChange(outbox, t.id, t.client_key))) {
       conflicts.push({ id: t.id, message: "交易或关联退款有待同步变更，请同步后重新选择" })
     } else if ((t.refunded_cents ?? 0) > 0 || (t.refund_of_id && selected.has(t.refund_of_id))) {
       conflicts.push({ id: t.id, message: "请联网单独打开原支出，确认退款或报销的处理方式" })

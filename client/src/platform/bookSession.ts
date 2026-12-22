@@ -1,5 +1,6 @@
 import { Capacitor } from "@capacitor/core"
 import { isTauri } from "@tauri-apps/api/core"
+import { android, clearPaymentScope } from "./ledgerNative"
 
 export type Book = {
   id: string
@@ -58,6 +59,10 @@ export const isPrimaryBook = () => !isBookMember() && book.id === "main"
 export const sessionVersion = () => generation
 export const hasSessionMarker = () => stamp !== null
 
+// 过期和强制退出必须立即使旧会话失效，即使本机通知插件不可用。
+const releaseOnInvalidation = () => clearPaymentScope().catch(() => undefined)
+if (!origin || !principalId() || !isPrimaryBook()) void releaseOnInvalidation()
+
 export function sessionCurrent() {
   return !closed && (!native || origin === (stored("server") || "")) && stored(sessionKey) === stamp
 }
@@ -110,23 +115,36 @@ export function verifyPrincipal(id: number, shared?: Book, login = false) {
     // 即使 Cookie 在别处直接被替换，也不能沿用旧页面、查询缓存和写入队列。
     updateSession(0, false)
     closed = true
-    location.reload()
+    void releaseOnInvalidation().then(() => location.reload())
     throw Error("登录身份已变更，请刷新页面")
   }
-  if (login || !session?.id) updateSession(id, !!shared)
+  if (login || !session?.id) {
+    updateSession(id, !!shared)
+    void releaseOnInvalidation()
+  }
   if (shared) book = shared
 }
 
-export function forgetPrincipal() {
-  if (sessionCurrent() && session?.id) updateSession(0, false)
+export function forgetPrincipal(detached = false) {
+  if (!sessionCurrent()) return
+  if (session?.id) updateSession(0, false)
+  if (!detached) void releaseOnInvalidation()
 }
 
-export function stageBook(next: Book, user: number) {
+export function stageBook(next: Book, user: number, beforeCommit?: () => void) {
   assertSession()
   if (!session?.id || session.id !== user || isBookMember() || !validBook(next) || next.role !== "owner") {
     throw Error("无法确认账本权限，请刷新后重试")
   }
-  sessionStorage.setItem(selectionKey, JSON.stringify({ nonce: session.nonce, book: next }))
-  // 旧页面的延迟回调一律失效。只有新文档可以读取新选择。
-  closed = true
+  const nonce = session.nonce
+  const version = sessionVersion()
+  const commit = () => {
+    assertSession(version)
+    beforeCommit?.()
+    sessionStorage.setItem(selectionKey, JSON.stringify({ nonce, book: next }))
+    // 旧页面的延迟回调一律失效。只有新文档可以读取新选择。
+    closed = true
+  }
+  if (android) return clearPaymentScope().then(commit)
+  commit()
 }

@@ -85,7 +85,7 @@ export async function switchBook(id: string, mounted: () => boolean) {
   await withLedgerReplacement(async () => {
     await checkQueue(server(), user)
     check()
-    stageBook(next, user)
+    await stageBook(next, user, check)
     resetSessionDisplay()
     clearSyncMemory()
     client.clear()

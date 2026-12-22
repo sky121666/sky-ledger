@@ -5,7 +5,7 @@ import type {
   TransactionsResponse,
   WidgetsBundle,
 } from "@/types/api"
-import { flow, monthlyBudget, overlayBalances, overlayTrend, pendingChanges, ratio, statsDelta } from "./syncTotals"
+import { createClientKey, flow, monthlyBudget, overlayBalances, overlayTrend, pendingChanges, pendingOverlayItems, ratio, statsDelta } from "./syncTotals"
 import { computeRefundDeltas, matchesLedgerFilters } from "./syncOverlayHelpers"
 
 function compareTxOrder(a: { occurred_on?: string; id?: number }, b: { occurred_on?: string; id?: number }): number {
@@ -37,7 +37,7 @@ export function syntheticTxFromItem(item: OutboxItem, prevRefundedCents = 0): Tr
     tags: p.tags ?? [],
     occurred_on: p.occurred_on,
     remark: p.remark ?? "",
-    client_key: item.client_key ?? p.client_key,
+    client_key: item.action === "create" ? createClientKey(item) : item.client_key ?? p.client_key,
     external_source: p.external_source,
     external_ref: p.external_ref,
     exclude_from_stats: Boolean(p.exclude_from_stats),
@@ -52,7 +52,8 @@ export function syntheticTxFromItem(item: OutboxItem, prevRefundedCents = 0): Tr
 
 export function applyTransactionsOverlay(path: string, base: TransactionsResponse, items: OutboxItem[]): TransactionsResponse {
   if (!items.length || !base || !Array.isArray(base.items)) return base
-  items = items.filter((item) => item.status === "pending")
+  items = pendingOverlayItems(items, base.items)
+  if (!items.length) return base
   const qs = path.includes("?") ? path.slice(path.indexOf("?") + 1) : ""
   const params = new URLSearchParams(qs)
   const page = Number(params.get("page") || "1")
@@ -104,13 +105,14 @@ export function applyBundleOverlay(path: string, base: WidgetsBundle, items: Out
   if (!items.length || !base?.month) return base
   const targetMonth = new URLSearchParams(path.split("?")[1]).get("month") || base.month
   if (targetMonth !== base.month) return base
+  items = pendingOverlayItems(items, base.recent_transactions ?? [])
+  if (!items.length) return base
   const changes = pendingChanges(items)
   const month = flow(changes, targetMonth)
   const income = base.month_income_cents + month.inc
   const expense = base.month_expense_cents + month.exp
   let recent = [...(base.recent_transactions ?? [])]
   for (const item of items) {
-    if (item.status !== "pending") continue
     if (item.transaction_id) recent = recent.filter((r) => r.id !== item.transaction_id)
     if (item.action === "delete") continue
     const tx = syntheticTxFromItem(item)

@@ -4,7 +4,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import type { OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction } from "@/types/api"
 import { api, isOffline, onNetworkStateChange, server, setActiveSyncUser, setOfflineState, setSnapshotOverlay } from "./bridge"
 import { buildScope, listOutbox, mutateOutbox, OfflineStorageError } from "./offlineStore"
-import { canForceConflict, coalesceCreate, coalesceDelete, coalesceUpdate, makeOpId, migrateLegacyLocalStorage, prepareUploads, reconcileUploads } from "./syncOutbox"
+import { canForceConflict, coalesceCreate, coalesceDelete, coalesceUpdate, migrateLegacyLocalStorage, prepareUploads, reconcileUploads, retryReviewedConflict } from "./syncOutbox"
 import { isReplacingLedger, replaceLedger, writeLedger } from "./syncGate"
 import { clearSnapshots, overlaySnapshot, refreshSnapshots } from "./syncSnapshots"
 
@@ -177,6 +177,7 @@ export function flushOutbox(user: number, onApplied?: () => Promise<unknown> | v
   inFlight = (async () => {
     let applied = 0
     let conflicts = 0
+    let refresh = false
     const attempted = new Set<string>()
     syncing = true
     emit()
@@ -189,14 +190,17 @@ export function flushOutbox(user: number, onApplied?: () => Promise<unknown> | v
         if (gen !== sessionGen) break
         const byOp = new Map(res.results.map((r) => [r.op_id, r]))
         if (operations.some((op) => !byOp.has(op.op_id))) throw Error("同步结果不完整，请重试")
-        await commit(user, (items) => reconcileUploads(items, byOp))
-        for (const { status } of res.results) {
-          if (status === "applied" || status === "duplicate_ignored") applied++
+        const rows = await commit(user, (items) => reconcileUploads(items, byOp))
+        const blocked = new Set(rows.filter((item) => item.status === "conflict").map((item) => item.op_id))
+        for (const { op_id, status } of res.results) {
+          const acknowledged = status === "applied" || status === "duplicate_ignored"
+          refresh ||= acknowledged
+          if (acknowledged && !blocked.has(op_id)) applied++
           else conflicts++
         }
         if (!itemsCache.some((i) => i.status === "pending")) break
       }
-      if (applied > 0 && gen === sessionGen) await onApplied?.()
+      if (refresh && gen === sessionGen) await onApplied?.()
       return { applied, conflicts, failed: false }
     } catch (err) {
       if (gen === sessionGen && err instanceof TypeError) setOfflineState(true)
@@ -219,14 +223,7 @@ export async function resolveOutboxConflict(user: number, opId: string, action: 
     const existing = items.find((i) => i.op_id === opId)
     if (!existing || existing.status === "pending") throw Error("该操作已变更，无法继续处理，请刷新")
     if (action === "discard") return items.filter((cur) => cur !== existing)
-    if (!canForceConflict(existing)) throw Error("无法强制覆盖，请核对服务端记录")
-    // 仅确认用户看过的这一版。再次变更仍须返回冲突，不能无条件覆盖。
-    const reviewed = existing.server_transaction!
-    const next: OutboxItem = {
-      ...existing, op_id: makeOpId(), force: undefined, base_updated_at: reviewed.updated_at,
-      meta: { ...existing.meta, prev_tx: reviewed },
-      status: "pending", message: undefined, server_transaction: undefined,
-    }
+    const next = retryReviewedConflict(existing)
     return items.map((cur) => cur === existing ? next : cur)
   })
   if (gen !== sessionGen) return

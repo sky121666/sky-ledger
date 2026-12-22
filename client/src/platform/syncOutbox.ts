@@ -3,7 +3,7 @@ import type { OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction } fro
 import { mutateOutbox } from "./offlineStore"
 
 // 首次发送前冻结请求。若服务端已提交但响应丢失，必须以相同的 ID 和请求内容重试。
-type Entry = OutboxItem & { upload?: { rev: number; operation: SyncOp } }
+type Entry = OutboxItem & { upload?: { rev: number; operation: SyncOp }; replayConflict?: true }
 
 let seq = 0
 
@@ -29,7 +29,8 @@ export async function migrateLegacyLocalStorage(serverOrigin: string, user: numb
     } catch {
       continue
     }
-    await mutateOutbox(scope, (items) => coalesceCreate(items, key.slice(start.length), payload))
+    // 旧版在 POST 报网络错误后才写入本机，迁移时保留可能已经入账的原始请求。
+    await mutateOutbox(scope, (items) => coalesceCreate(items, key.slice(start.length), payload, undefined, payload))
     localStorage.removeItem(key)
   }
 }
@@ -64,11 +65,27 @@ export function coalesceCreate(items: Entry[], clientKey: string, payload: Outbo
   return existing ? items.map((item) => item === existing ? next : item) : [...items, next]
 }
 
-export function canForceConflict(item: OutboxItem): boolean {
+export function canForceConflict(item: Entry): boolean {
   const tx = item.server_transaction
   if (item.status !== "conflict" || item.force || item.action === "create" || !tx || tx.id !== item.transaction_id) return false
   if (item.action === "delete" && (tx.refunded_cents ?? 0) > 0) return false
+  if (item.replayConflict) {
+    const key = item.client_key?.trim()
+    return Boolean(tx.updated_at?.trim() && key && (tx.client_key ?? key) === key)
+  }
   return Boolean(item.base_updated_at && tx.updated_at && item.base_updated_at !== tx.updated_at)
+}
+
+export function retryReviewedConflict(item: Entry): Entry {
+  if (!canForceConflict(item)) throw Error("无法强制覆盖，请核对服务端记录")
+  // 仅确认用户看过的这一版。再次变更仍须返回冲突，不能无条件覆盖。
+  const reviewed = item.server_transaction!
+  const { replayConflict: _replay, ...existing } = item
+  return {
+    ...existing, op_id: makeOpId(), force: undefined, base_updated_at: reviewed.updated_at,
+    meta: { ...existing.meta, prev_tx: reviewed },
+    status: "pending", message: undefined, server_transaction: undefined,
+  }
 }
 
 export function coalesceUpdate(
@@ -105,6 +122,16 @@ function sameDraft(payload: OutboxPayload | undefined, previous: Transaction): b
     tx.client_key ?? "", tx.external_source ?? "", tx.external_ref ?? "",
   ]
   return JSON.stringify(fields(payload)) === JSON.stringify(fields(previous))
+}
+
+function matchesFrozenCreate(operation: SyncOp, tx: Transaction): boolean {
+  const { payload } = operation
+  if (!payload) return false
+  // 服务端规范化外部单号和来源，旧回执可能省略 client_key。
+  const client_key = (payload.client_key || operation.client_key)?.trim()
+  return sameDraft({
+    ...payload, client_key, external_source: payload.external_source?.trim().toLowerCase(), external_ref: payload.external_ref?.trim(),
+  }, { ...tx, client_key: tx.client_key ?? client_key })
 }
 
 export function coalesceDelete(items: Entry[], targetId: number, baseUpdatedAt?: string, prevTx?: Transaction): Entry[] {
@@ -168,7 +195,18 @@ export function reconcileUploads(items: Entry[], results: Map<string, SyncOpResu
     if (result.status === "applied" || result.status === "duplicate_ignored") {
       if (!changed) continue
       const tx = result.transaction
-      if (upload.operation.action === "create" && !tx?.id) throw Error("无法确认新增交易，请稍后重试")
+      if (upload.operation.action === "create") {
+        if (!tx?.id || tx.id < 0) throw Error("无法确认新增交易，请稍后重试")
+        // 去重可能返回另一台设备修改后的交易，不能拿未核对的版本作为本机编辑的基线。
+        if (!tx.updated_at?.trim() || (result.status === "duplicate_ignored" && !matchesFrozenCreate(upload.operation, tx))) {
+          next.push({
+            ...current, action: "update", transaction_id: tx.id, temp_id: undefined, base_updated_at: undefined,
+            status: "conflict", replayConflict: true, server_transaction: tx,
+            message: "新增已入账，请先核对服务端记录和本机修改",
+          })
+          continue
+        }
+      }
       next.push({
         ...current,
         op_id: makeOpId(),

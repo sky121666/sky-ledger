@@ -1,5 +1,5 @@
 import { App } from "@capacitor/app"
-import { registerPlugin } from "@capacitor/core"
+import { clearPaymentScope, ledgerPlugin as plugin } from "./ledgerNative"
 import { isTauri, invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { buildScope, deleteSnapshot, getSnapshot, putSnapshot, snapshotGeneration } from "./offlineStore"
@@ -16,13 +16,6 @@ import { clearAuthToken as eraseToken, getAuthToken, setAuthToken } from "./toke
 
 export { mobile, native, server, getAuthToken, setAuthToken }
 
-const plugin = registerPlugin<{
-  drainPendingNotifications: () => Promise<{ items: unknown[] }>
-  syncWidgetBundle: (args: { json: string }) => Promise<void>
-  authenticateBiometric: () => Promise<{ authenticated: boolean }>
-}>("LedgerWidget")
-
-export const drainPendingNotifications = () => plugin.drainPendingNotifications()
 export const unlock = async () => (await plugin.authenticateBiometric()).authenticated
 
 export function clearAuthToken() {
@@ -114,11 +107,15 @@ export function clearAuthSnapshot(): void {
   void deleteSnapshot(buildScope(server(), "auth"), "auth/status")
 }
 
-export function connect(value: string) {
+export async function connect(value: string) {
   const origin = normalizeServerUrl(value)
   if (server() !== origin) {
+    const version = sessionVersion()
+    await clearPaymentScope()
+    assertSession(version)
     clearAuthSnapshot()
-    clearAuthToken()
+    eraseToken()
+    forgetPrincipal(true)
     void syncWidgetBundle(null)
     try {
       localStorage.removeItem("sky_auth_v2")

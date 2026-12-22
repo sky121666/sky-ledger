@@ -91,7 +91,7 @@ export async function saveServer(url: string) {
     if (principalId()) await checkQueue(server(), principalId())
     assertSession(version)
     if (document.querySelector('[data-slot="dialog-content"]')) throw Error("请先完成账本草稿，再更换服务器")
-    connect(url)
+    await connect(url)
   })
 }
 

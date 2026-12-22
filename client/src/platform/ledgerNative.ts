@@ -1,0 +1,38 @@
+import { Capacitor, registerPlugin } from "@capacitor/core"
+
+export const android = Capacitor.getPlatform?.() === "android"
+export const ledgerPlugin = registerPlugin<{
+  setPendingNotificationScope: (args: { scope: string }) => Promise<void>
+  peekPendingNotifications: (args: { scope: string }) => Promise<{ scope: string; items: unknown[] }>
+  ackPendingNotifications: (args: { scope: string; hashes: string[] }) => Promise<void>
+  syncWidgetBundle: (args: { json: string }) => Promise<void>
+  authenticateBiometric: () => Promise<{ authenticated: boolean }>
+}>("LedgerWidget")
+
+// 一次只允许一个绑定请求在途。等待期间失效的旧监听不能覆盖新身份。
+let binding = Promise.resolve()
+function enqueue(operation: () => Promise<void>) {
+  const next = binding.then(operation)
+  binding = next.catch(() => undefined)
+  return next
+}
+
+export function bindPaymentScope(scope: string, current: () => boolean) {
+  return enqueue(async () => {
+    if (android && current()) await ledgerPlugin.setPendingNotificationScope({ scope })
+  })
+}
+
+export function clearPaymentScope() {
+  if (!android) return Promise.resolve()
+  return enqueue(async () => {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await ledgerPlugin.setPendingNotificationScope({ scope: "" })
+        return
+      } catch {
+        if (attempt === 1) throw Error("未能解除支付提醒绑定，请稍后重试")
+      }
+    }
+  })
+}

@@ -115,8 +115,9 @@ export function LockCard({
     if (busy || unlocked) return
     setBusy(true)
     try {
-      await onUnlock()
-      setUnlocked(true)
+      setUnlocked((await onUnlock()) === true)
+    } catch {
+      setUnlocked(false)
     } finally {
       setBusy(false)
     }

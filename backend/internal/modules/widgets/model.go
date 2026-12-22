@@ -22,12 +22,13 @@ type category struct {
 }
 
 type recent struct {
-	ID           int64  `json:"id"`
-	Type         string `json:"type"`
-	AmountCents  int64  `json:"amount_cents"`
-	OccurredOn   string `json:"occurred_on"`
-	Remark       string `json:"remark"`
-	CategoryName string `json:"category_name"`
+	ID            int64  `json:"id"`
+	ClientKey     string `json:"client_key,omitempty"`
+	Type          string `json:"type"`
+	AmountCents   int64  `json:"amount_cents"`
+	OccurredOn    string `json:"occurred_on"`
+	Remark        string `json:"remark"`
+	CategoryName  string `json:"category_name"`
 	CategoryIcon  string `json:"category_icon"`
 	AccountName   string `json:"account_name"`
 	ToAccountName string `json:"to_account_name"`

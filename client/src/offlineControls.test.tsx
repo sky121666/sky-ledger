@@ -99,6 +99,28 @@ it("硬重复新增、关联退款删除及无服务端版本不能覆盖，未�
   expect(resolve).not.toHaveBeenCalled()
 })
 
+it("确认覆盖前可同时核对本机和服务端的分类、备注、账户、标签、金额与统计设置", () => {
+  const remark = "已提交报销申请，仍需保留这段很长的备注和最后一张发票编号202612180001"
+  const item: OutboxItem = {
+    ...conflict, payload: { ...tx, tags: ["早餐"] },
+    meta: { category_name: "餐饮", account_name: "储蓄卡" },
+    server_transaction: {
+      ...conflict.server_transaction!, category_id: 3, category_name: "办公", account_id: 4, account_name: "信用卡",
+      remark, tags: ["出差", "报销"], exclude_from_stats: true,
+    },
+  }
+  mount(<SyncConflictList items={[item]} />)
+  const table = screen.getByRole("table", { name: "同步冲突对照" })
+  const rows = [...table.querySelectorAll("tr")].map((row) => [...row.cells].map((cell) => cell.textContent))
+  expect(rows).toEqual(expect.arrayContaining([
+    ["项目", "本机", "服务端"], ["金额", "¥18.50", "¥25.00"], ["分类", "餐饮", "办公"], ["账户", "储蓄卡", "信用卡"],
+    ["备注", "咖啡", remark], ["标签", "早餐", "出差、报销"], ["统计", "计入", "不计入"],
+  ]))
+  expect(table.querySelector(".truncate")).toBeNull()
+  expect(screen.queryByRole("alertdialog")).toBeNull()
+  expect(fetch).not.toHaveBeenCalled()
+})
+
 it("强制覆盖必须确认且不可连续提交", async () => {
   let finish!: () => void
   const resolve = vi.spyOn(queue, "resolveOutboxConflict").mockImplementation(() => new Promise<void>((done) => { finish = done }))

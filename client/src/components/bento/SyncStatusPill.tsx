@@ -1,10 +1,11 @@
-import { useRef, useState } from "react"
+import { useRef, useState, type ReactNode } from "react"
 import { AlertTriangle, CloudUpload, RefreshCw, WifiOff } from "lucide-react"
 import { Button, Popover, PopoverContent, PopoverTrigger, useConfirm } from "@/components/ui"
 import { invalidateDomainQueries, notify, useApp } from "@/core"
-import { cn } from "@/lib/utils"
+import { cn, txTypeLabels } from "@/lib/utils"
+import { syntheticTxFromItem } from "@/platform/syncOverlay"
 import { canForceConflict, flushOutbox, resolveOutboxConflict, useSyncStatus } from "@/platform/syncQueue"
-import type { OutboxItem } from "@/types/api"
+import type { OutboxItem, Transaction } from "@/types/api"
 import { MoneyText } from "./MoneyText"
 
 export function SyncStatusPill({ compact = false }: { compact?: boolean }) {
@@ -80,6 +81,40 @@ export function SyncStatusPill({ compact = false }: { compact?: boolean }) {
   )
 }
 
+function ConflictComparison({ item }: { item: OutboxItem }) {
+  const local = item.action === "delete" ? item.meta?.prev_tx : syntheticTxFromItem(item)
+  const server = item.server_transaction
+  if (!server) return null
+  const row = (label: string, value: (tx: Transaction) => ReactNode) => (
+    <tr className="align-top">
+      <th scope="row" className="font-normal text-[var(--muted)]">{label}</th>
+      <td className="pr-2">{local ? value(local) : "—"}</td>
+      <td>{value(server)}</td>
+    </tr>
+  )
+  return (
+    <table aria-label="同步冲突对照" className="mb-2 w-full table-fixed text-left text-[11.5px] whitespace-pre-wrap text-[var(--ink)] tabular-nums [overflow-wrap:anywhere]">
+      <thead>
+        <tr><th scope="col" className="w-10">项目</th><th scope="col">本机</th><th scope="col">服务端</th></tr>
+      </thead>
+      <tbody>
+        {row("金额", (tx) => <MoneyText value={tx.amount_cents} />)}
+        {row("类型", (tx) => txTypeLabels[tx.type])}
+        {row("日期", (tx) => tx.occurred_on)}
+        {row("账户", (tx) => tx.account_name || `账户 ${tx.account_id}`)}
+        {(local?.to_account_id || server.to_account_id) && row("转入", (tx) => tx.to_account_name || (tx.to_account_id ? `账户 ${tx.to_account_id}` : "—"))}
+        {row("分类", (tx) => tx.category_name || (tx.category_id ? `分类 ${tx.category_id}` : "未分类"))}
+        {row("备注", (tx) => tx.remark || "无")}
+        {row("标签", (tx) => tx.tags?.join("、") || "无")}
+        {(local?.exclude_from_stats || server.exclude_from_stats) && row("统计", (tx) => tx.exclude_from_stats ? "不计入" : "计入")}
+        {(local?.refund_of_id || server.refund_of_id) && row("原支出", (tx) => tx.refund_of_id || "—")}
+        {(local?.external_source || server.external_source) && row("来源", (tx) => tx.external_source || "—")}
+        {(local?.external_ref || server.external_ref) && row("单号", (tx) => tx.external_ref || "—")}
+      </tbody>
+    </table>
+  )
+}
+
 export function SyncConflictList({ items }: { items: OutboxItem[] }) {
   const { user } = useApp()
   const ask = useConfirm()
@@ -115,17 +150,13 @@ export function SyncConflictList({ items }: { items: OutboxItem[] }) {
       {conflicts.map((item) => (
         <div key={item.op_id} className="rounded-xl border border-[var(--edge)] bg-[var(--slot)]/60 p-2.5">
           <div className="flex items-center justify-between gap-2 text-[12.5px]">
-            <span className="truncate font-medium text-[var(--ink)]">
-              {item.action === "delete" ? "删除交易" : item.payload?.remark || (item.action === "create" ? "新增交易" : "修改交易")}
+            <span className="font-medium text-[var(--ink)] [overflow-wrap:anywhere]">
+              {item.action === "delete" ? "删除交易" : (!item.server_transaction && item.payload?.remark) || (item.action === "create" ? "新增交易" : "修改交易")}
             </span>
-            {item.payload && <MoneyText value={item.payload.amount_cents} className="text-[12.5px]" />}
+            {!item.server_transaction && item.payload && <MoneyText value={item.payload.amount_cents} className="text-[12.5px]" />}
           </div>
           <p className="mt-1 mb-1 text-[11.5px] text-[var(--danger)]">{item.message || "与服务端版本冲突"}</p>
-          {item.server_transaction && (
-            <p className="mt-0 mb-2 truncate text-[11.5px] text-[var(--muted)] tabular-nums">
-              服务端：{item.server_transaction.occurred_on} · {item.server_transaction.remark || item.server_transaction.category_name} · <MoneyText value={item.server_transaction.amount_cents} />
-            </p>
-          )}
+          <ConflictComparison item={item} />
           <div className="flex items-center justify-end gap-1.5">
             <Button
               variant="ghost"

@@ -57,7 +57,29 @@ class LedgerNativePlugin : Plugin() {
         }
     }
 
-    @PluginMethod fun drainPendingNotifications(call: PluginCall) {
-        call.resolve(JSObject().apply { put("items", PendingPayments.drain(context)) })
+    @PluginMethod fun setPendingNotificationScope(call: PluginCall) {
+        try {
+            val scope = call.getString("scope") ?: return call.reject("缺少支付提醒归属")
+            PendingPayments.bind(PendingPayments.prefs(context), scope)
+            call.resolve()
+        } catch (e: Exception) { call.reject("无法绑定支付提醒", e) }
+    }
+
+    @PluginMethod fun peekPendingNotifications(call: PluginCall) {
+        try {
+            val scope = call.getString("scope") ?: return call.reject("缺少支付提醒归属")
+            val items = PendingPayments.peek(PendingPayments.prefs(context), scope)
+            call.resolve(JSObject().apply { put("scope", scope); put("items", items) })
+        } catch (e: Exception) { call.reject("无法读取支付提醒", e) }
+    }
+
+    @PluginMethod fun ackPendingNotifications(call: PluginCall) {
+        try {
+            val scope = call.getString("scope") ?: return call.reject("缺少支付提醒归属")
+            val hashes = call.getArray("hashes") ?: return call.reject("缺少支付提醒标识")
+            val ids = (0 until hashes.length()).map { hashes.getString(it) }.toSet()
+            PendingPayments.ack(PendingPayments.prefs(context), scope, ids)
+            call.resolve()
+        } catch (e: Exception) { call.reject("无法确认支付提醒", e) }
     }
 }

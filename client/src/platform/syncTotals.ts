@@ -1,10 +1,30 @@
 import type {
   AccountType, AnalyticsOverview, BudgetStatus, BudgetSummary, BudgetsResponse,
-  NetWorthSummary, OutboxItem, OutboxPayload, TrendPoint,
+  NetWorthSummary, OutboxItem, OutboxPayload, Transaction, TrendPoint,
 } from "@/types/api"
 
 type Change = { tx: OutboxPayload; sign: 1 | -1; categoryId?: number | null }
 type Flow = { inc: number; exp: number; count: number }
+
+// 对齐同步接口：优先使用 payload 里的非空键，其次使用操作键。
+export function createClientKey(item: OutboxItem) {
+  return item.payload?.client_key?.trim() || item.client_key?.trim()
+}
+
+// 仅凭当前响应中的正式交易去重，避免用其他时点的快照抵消尚未入账的新增。
+export function pendingOverlayItems(items: OutboxItem[], remote: Partial<Transaction>[]) {
+  const keys = new Set<string>()
+  for (const row of remote) {
+    const key = row.client_key?.trim()
+    if (key && (row.id ?? 0) > 0 && !row._pending) keys.add(key)
+  }
+  return items.filter((item) => {
+    if (item.status !== "pending") return false
+    if (item.action !== "create" || (item.temp_id ?? -1) >= 0) return true
+    const key = createClientKey(item)
+    return !key || !keys.has(key)
+  })
+}
 
 // 账户按全历史计算，月度/每日统计按交易日期计算。编辑要先撤回原交易，再计入新交易。
 export function pendingChanges(items: OutboxItem[]): Change[] {
