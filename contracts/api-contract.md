@@ -86,6 +86,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - `PUT /api/v1/books/members/:id` -> `{ role: Member.role }` -> `200 Member`。`DELETE /api/v1/books/members/:id` -> `200 { ok: true }`，同时撤销未用邀请或有效会话。路径 ID 使用 `Member.id`。
 - `viewer` 可退出，受保护资源只允许读取以下路径（均相对 `GET /api/v1/`）　`auth/status`、`auth/profile`、`auth/preferences`、`books`、`accounts`、`categories`、`tags`、`transactions`、`templates`、`recurring`、`widgets/bundle`、`net-worth`、`budgets`、`analytics/overview`、`analytics/trend`、`analytics/categories`、`analytics/net-worth-history`。
 - `editor` 另可 `POST /api/v1/transactions` 和 `POST /api/v1/transactions/sync`。同步数组不能为空（`400`），只允许 `create`，混入其他动作整批返回 `403`。成员无权读取账户流水、标签统计，不能修改或删除已有交易、改偏好、管理成员、设备、凭据或备份。越权或指定其他账本返回 `403`，受保护请求会话失效或与身份头不符返回 `401`。所有者指定不存在的业务账本返回 `404`。
+- `editor` 新增普通收支或转账时，服务端在幂等查重后、写入前核对当前家庭账本的账户状态。收支账户或转账任一端已归档时，普通请求返回 `409`，`error.message` 说明账户已归档。同步请求返回 `200`，对应操作为 `status: "conflict"`，`message` 提供相同提示，其他操作独立处理。已成功的交易仍可按原幂等键或同步操作 ID 重放，关联退款及报销沿用原规则。
 
 ## 2. Widgets Bundle (5 端首页 + 双端桌面小组件唯一快照)
 ### `GET /api/v1/widgets/bundle?month=YYYY-MM`
@@ -139,12 +140,28 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 
 `recent_transactions[]` 和交易列表中的 `client_key` 为可选字符串。离线叠加时，当前响应已有同一非空键的交易，则不再展示对应的本地负 ID 新增，也不重复累计其金额或笔数。
 
+### Android 外观与局域网
+
+仅 Android 注册 Capacitor 插件 `LedgerAndroid`。方法均返回 Promise。
+
+- `setAppearance({ dark: boolean, theme: "stone" | "zinc" })` 返回 `void`。按应用实际明暗状态和主题同步系统栏背景与图标。
+- `requestLocalNetwork()` 返回 `{ granted: boolean }`。仅在用户主动检查局域网服务器连接时调用。系统和目标 SDK 均为 API 37 及以上时按需请求 `ACCESS_LOCAL_NETWORK`，其他版本直接返回 `true`。拒绝或取消连接后不发送健康检查请求，授权等待时间不计入 6 秒连接超时。
+
 ### Android 支付提醒桥接
 `LedgerWidget` 在主用户解锁主账本后绑定，已绑定的监听可在后台及锁屏期间继续采集。作用域 `scope` 由服务地址和用户 ID 确定。旧版无归属的原生缓存不自动归入当前用户。
 
 - `setPendingNotificationScope({ scope: string })` 绑定采集范围，空串解绑。
 - `peekPendingNotifications({ scope: string })` 返回 `{ scope, items: [{ hash, amount_cents, merchant, source, created_at }] }`，读取不清空。
 - `ackPendingNotifications({ scope: string, hashes: string[] })` 仅在本地存储写入成功后按作用域和哈希确认。重复确认不影响新到记录。每个作用域的原生队列上限为 100 项，满时保留未确认项，拒收的新项不写入去重表。
+
+### Android 与 iOS 文件导出和打印
+
+Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用失败时拒绝。移动端不将浏览器下载链接的点击视为系统回执。
+
+- `saveFile({ name: string, mimeType: string, base64: string })` 接收无路径的文件名、媒体类型和原始字节的标准 Base64（不含 Data URL 前缀）。单次最多 512 KiB，单文件最多 128 MiB，均按解码后字节数计算。
+- 超过 512 KiB 时每片独立编码，追加 `{ id: string, index: number, final: boolean }`。同一文件的 `id` 为 32 位小写十六进制字符串，文件名、媒体类型和 `id` 保持不变。`index` 从 0 递增，非末片须等到 `{ status: "pending" }` 才发下一片。仅末片传 `final: true` 并打开系统保存界面。中断时用同一 `id`、空 `base64` 和 `abort: true` 请求清理临时文件，返回 `{ status: "cancelled" }`。
+- 单次或末片返回 `{ status: "saved" | "shared" | "cancelled" }`。仅 `saved` 表示系统确认保存，`shared` 仅表示已分享，`cancelled` 表示取消。缺失或不符合阶段的回执视为错误。
+- `printPage({ name: string })` 用指定任务名打印当前 WebView 的年度报告，返回 `{ status: "presented" | "cancelled" }`。回执仅反映系统打印界面已打开或操作已取消，不能据此判断 PDF 是否保存或分享。
 
 ## 3. Accounts & Net Worth
 - `Account` 类型枚举：`cash | bank | credit | wallet | investment | loan | other`。负债账户：`credit | loan`（余额 `balance_cents >= 0` 表示欠款，净值计算时计入 `total_liabilities_cents` 并相减！）。
@@ -234,10 +251,15 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 | `account_required` | 用 `account_overrides` 指定未归档账户后重新预检 |
 | `duplicate` | 本次疑似重复，可用 `force_row_keys` 选择保留 |
 | `recoverable` | 历史误删或误跳过的订单，可用 `restore_row_keys` 显式恢复 |
-| `existing` | 同平台订单已有流水或在文件内重复，不能强制保留或恢复 |
+| `existing` | 已核实的标准 CSV 流水，或已有/文件内重复的外部订单，不能强制保留或恢复 |
 | `skipped` / `invalid` | 不入账或行数据无效，查看 `reason` 与 `errors` |
 
-标准 `sky-ledger.csv` 保留 `exclude_from_stats`、`tx_id`、`refund_of_tx_id` 列，先导入原交易，再按文件内 `tx_id` 还原退款关联。非法布尔值或无法关联的 `refund_of_tx_id` 返回行级错误。
+标准 `sky-ledger.csv` 保留 `exclude_from_stats`、`tx_id`、`refund_of_tx_id` 列，末尾追加可选的 `sky_origin`。该列是每笔流水的来源摘要，绑定账本、当前数据库导入版本、交易编号和创建时间。导出不包含原始导入版本或 `client_key`。若 `tx_id`、`refund_of_tx_id` 或 `sky_origin` 的列名重复，预检和提交均返回 `400`。
+
+- 本账本同来源流水、或本账本曾从该来源导入且当前指纹仍吻合的流水，在日期、类型、整数分金额、转出和转入账户、分类、备注、标签、外部来源和单号、统计选项及退款关联均吻合时标为 `existing`。同一来源保留过多个版本时优先识别完全吻合的版本，包括自动补分类前的原始输入。删除或撤销一个版本后，其余版本继续参与核对。已删除或撤销的目标不能凭历史导入标记直接跳过。有效外部订单仍按既有订单规则校验。
+- 同来源流水发生变化，或带 `tx_id` 的旧文件、其他账本文件、恢复前文件缺少可核实来源但完整内容吻合时，标为 `duplicate` 并返回 `conflicts`。文件未指定分类时，先匹配原始内容，再尝试按当前自动分类规则匹配。按已有流水一对一匹配，不合并文件内编号不同的同额交易。默认跳过，使用 `force_row_keys` 保留时须重新预检并携带匹配的 `preview_token` 确认。标准 CSV 不通过 `skip_manual_duplicates` 绕过此检查。无 `tx_id` 且无外部单号的通用 CSV 可重复导入。
+- 先处理原支出，再根据文件内 `tx_id` 将退款关联到本次新增或已确认的支出。文件内同一非空编号仅首行可参与导入，重复行及引用该编号的退款均为 `invalid`。原支出仅疑似匹配或其外部单号改指其他流水时，新增退款不能自动关联。外部退款订单的实际关联与文件指定支出冲突时，该退款为 `invalid`。
+- 只导出退款时，须能核实来源、原文件的支出编号和当前账本的退款关联。跨账本编号可能不同，缺少原始关联凭据时须一并导入原支出。非法布尔值或无法关联的 `refund_of_tx_id` 返回行级错误。
 
 ### 导入批次
 - `GET /api/v1/transactions/import/batches?page=1&page_size=30` -> `200 { items: CsvBatch[], total: int64, page: int, page_size: int }`，从新到旧。`CsvBatch` 为 `{ id: int64, source: "wechat"|"alipay"|"sky", created_at: string, imported: int, skipped: int, duplicated: int, undone: int }`，`undone` 为累计撤销笔数。

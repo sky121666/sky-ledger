@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"sky-ledger/internal/modules/identity"
+	"sky-ledger/internal/modules/ledger"
 	"sky-ledger/internal/platform/auth"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
@@ -169,6 +170,9 @@ func (h *bookHub) recheckMember(c *httpx.C, raw []byte) error {
 		return errs.Forbidden("成员权限已变化")
 	}
 	c.Set(memberContextKey, m)
+	if m.Book.Role == "editor" {
+		ledger.RequireActivePostingAccounts(c)
+	}
 	if c.FullPath() == "/api/v1/transactions/sync" {
 		var batch struct {
 			Operations []struct {

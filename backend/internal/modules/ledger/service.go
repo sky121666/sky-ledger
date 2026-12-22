@@ -65,6 +65,28 @@ func LockPostingAccounts(q db.Query, b Input, old *Transaction) error {
 	return accounts.LockMany(q, lockIDs...)
 }
 
+const activePostingAccountsKey = "ledger.requireActivePostingAccounts"
+
+// RequireActivePostingAccounts restricts new ordinary entries for this request.
+func RequireActivePostingAccounts(c *httpx.C) {
+	c.Set(activePostingAccountsKey, true)
+}
+
+func checkNewPostingAccounts(c *httpx.C, b Input) error {
+	if b.RefundOfID != nil || c.Context == nil || !c.GetBool(activePostingAccountsKey) {
+		return nil
+	}
+	var archived bool
+	if err := c.Q.QueryRow("select exists(select 1 from accounts where id in (?,?) and is_archived<>0)",
+		b.AccountID, b.ToAccountID).Scan(&archived); err != nil {
+		return err
+	}
+	if archived {
+		return errs.Conflict("所选账户已归档，请刷新后重新选择账户")
+	}
+	return nil
+}
+
 // target is provided only by server-side history replay. id == 0 restores a
 // deleted transaction, using the ordinary creation and balance checks.
 func writeVersion(c *httpx.C, id int64, b Input, baseUpdatedAt string, target *Transaction) (Transaction, error) {
@@ -155,6 +177,12 @@ func writeVersion(c *httpx.C, id int64, b Input, baseUpdatedAt string, target *T
 	}
 	if e := LockPostingAccounts(c.Q, b, old); e != nil {
 		return zero, e
+	}
+	// Replays have already returned. Read both accounts under the posting locks.
+	if id == 0 && target == nil {
+		if e := checkNewPostingAccounts(c, b); e != nil {
+			return zero, e
+		}
 	}
 	if old != nil {
 		if e := effect(c, *old, true); e != nil {

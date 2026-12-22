@@ -63,6 +63,11 @@ func validBatchLines(source string, rows []ledger.ImportBatchLine, want importCo
 		if r.Status != "imported" && (r.Undone || r.Fingerprint != "" || r.Status != "existing" && r.TransactionID != 0) {
 			return false
 		}
+		// Only a skipped sky conflict records the positive candidate ID.
+		// It is historical evidence, never authority to undo or restore.
+		if r.SkyMatchID < 0 || (r.SkyMatchID > 0) != (source == "sky" && r.Status == "duplicate") {
+			return false
+		}
 		switch r.Status {
 		case "imported":
 			if r.TransactionID == 0 || txs[r.TransactionID] || r.AccountID <= 0 || len(r.Fingerprint) != 64 {
@@ -80,7 +85,7 @@ func validBatchLines(source string, rows []ledger.ImportBatchLine, want importCo
 			if r.Status == "duplicate" && r.AccountID <= 0 || r.Status == "recoverable" && r.OrderID == "" {
 				return false
 			}
-			if source == "sky" && r.Status != "existing" {
+			if source == "sky" && r.Status == "recoverable" {
 				return false
 			}
 			got.skipped++

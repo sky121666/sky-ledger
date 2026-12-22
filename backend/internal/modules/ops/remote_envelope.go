@@ -5,7 +5,6 @@ import (
 	"crypto/aes"
 	"crypto/cipher"
 	"crypto/rand"
-	"encoding/json"
 	"strings"
 	"time"
 
@@ -92,7 +91,7 @@ func openRemote(v *crypto.Vault, book string, file remoteFile, data []byte) ([]b
 
 func inspectRemote(c *httpx.C, file remoteFile, raw []byte) (map[string]int, error) {
 	var b backup
-	if json.Unmarshal(raw, &b) != nil || string(b.BookID) != currentBook(c) || b.ExportedAt != file.Time || validateArchive(b) != nil {
+	if decodeArchive(bytes.NewReader(raw), &b) != nil || string(b.BookID) != currentBook(c) || b.ExportedAt != file.Time || validateArchive(b) != nil {
 		return nil, remoteCorrupt
 	}
 	counts := map[string]int{"inventory_images": len(b.Images), "duplicate_ignore_rules": len(b.DuplicateIgnoreRules)}

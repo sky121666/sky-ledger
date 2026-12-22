@@ -43,6 +43,21 @@ func validateArchive(b backup) error {
 		if b.Data[t] == nil {
 			return errs.Invalid()
 		}
+		for _, row := range b.Data[t] {
+			if row == nil {
+				return errs.Invalid()
+			}
+		}
+	}
+	// Provider keys are never insertable columns. Accept the explicit empty
+	// placeholder like an omitted key, then restore only from local state.
+	for _, row := range b.Data["providers"] {
+		if key, ok := row["api_key"]; ok {
+			if string(key) != `""` {
+				return errs.Invalid()
+			}
+			delete(row, "api_key")
+		}
 	}
 	// notifications.RestoreBackupChannels merges local credentials. A backup
 	// is only allowed to contain the empty placeholders emitted by its exporter.

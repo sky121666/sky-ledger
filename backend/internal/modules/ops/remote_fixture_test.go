@@ -3,7 +3,9 @@ package ops
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/x509"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -11,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"os"
 	"strings"
 	"sync"
 	"testing"
@@ -26,6 +29,7 @@ import (
 
 const remoteTestUser = "fixtureUser"
 const remoteTestSecret = "enc:v1:fixtureDummy"
+const remoteTestKey auth.Key = "fixture-only-session-signing-key"
 
 type remoteFixture struct {
 	t        *testing.T
@@ -35,6 +39,7 @@ type remoteFixture struct {
 	settings remoteSettings
 	network  remoteNetwork
 	mu       sync.Mutex
+	childID  string
 	objects  map[string][]byte
 	requests int
 	override func(http.ResponseWriter, *http.Request)
@@ -61,13 +66,54 @@ func remoteTestNetwork(t *testing.T, server *httptest.Server) remoteNetwork {
 	}
 }
 
-func makeRemoteFixture(t *testing.T, kind string) *remoteFixture {
+// A configured PostgreSQL run uses disposable book schemas, never the shared
+// public tables. In SQLite each child is a separate file under its test root.
+func remoteTestStore(t *testing.T, root *db.DB) (*db.DB, string) {
 	t.Helper()
-	d, err := db.Open(":memory:")
+	if root == nil {
+		dsn := os.Getenv("LEDGER_TEST_POSTGRES_DSN")
+		if dsn == "" {
+			d, err := db.Open(":memory:")
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { d.Close() })
+			return d, "main"
+		}
+		var err error
+		root, err = db.OpenPostgresReadOnly(dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer root.Close()
+	}
+	var seed [16]byte
+	if _, err := rand.Read(seed[:]); err != nil {
+		t.Fatal(err)
+	}
+	id := hex.EncodeToString(seed[:])
+	d, err := db.OpenBook(t.Context(), root, id, true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { d.Close() })
+	if d.Driver() == db.DriverPostgres {
+		schema, err := db.BookPostgresSchema(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if _, err := d.RW.Exec("drop schema " + schema + " cascade"); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	return d, id
+}
+
+func makeRemoteFixture(t *testing.T, kind string) *remoteFixture {
+	t.Helper()
+	d, _ := remoteTestStore(t, nil)
 	v, err := crypto.NewVault(strings.Repeat("cd", 32))
 	if err != nil {
 		t.Fatal(err)
@@ -85,9 +131,8 @@ func makeRemoteFixture(t *testing.T, kind string) *remoteFixture {
 	t.Cleanup(ts.Close)
 	f.network = remoteTestNetwork(t, ts)
 	a := httpx.API{RouterGroup: f.router.Group("/api/v1"), DB: d}
-	key := auth.Key(strings.Repeat("mock", 10))
-	identity.Register(a, key, auth.NewLimiter(3, time.Minute))
-	a.Check = key.Valid
+	identity.Register(a, remoteTestKey, auth.NewLimiter(3, time.Minute))
+	a.Check = remoteTestKey.Valid
 	a.Route("GET", "/backup/export", export)
 	a.Route("POST", "/backup/clear-data", clearData)
 	mountRemote(a, f.network)
@@ -137,6 +182,10 @@ func (f *remoteFixture) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	path := r.URL.Path
+	book := "main"
+	if f.childID != "" && (strings.Contains(path, f.childID) || strings.Contains(r.URL.Query().Get("prefix"), f.childID)) {
+		book = f.childID
+	}
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		w.WriteHeader(400)
@@ -157,7 +206,7 @@ func (f *remoteFixture) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, "</D:multistatus>")
 			return
 		}
-		if !strings.HasPrefix(path, "/dav/sky-v1-main-") {
+		if !strings.HasPrefix(path, "/dav/sky-v1-"+book+"-") {
 			w.WriteHeader(404)
 			return
 		}
@@ -167,7 +216,7 @@ func (f *remoteFixture) serve(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(403)
 			return
 		}
-		if path == "/fixture-bucket" && r.Method == "GET" && r.URL.Query().Get("list-type") == "2" && r.URL.Query().Get("prefix") == "path/ledger/sky-v1-main-" {
+		if path == "/fixture-bucket" && r.Method == "GET" && r.URL.Query().Get("list-type") == "2" && r.URL.Query().Get("prefix") == "path/ledger/sky-v1-"+book+"-" {
 			if r.URL.Query().Get("continuation-token") != "x+y/ =?" {
 				fmt.Fprint(w, `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>x+y/ =?</NextContinuationToken></ListBucketResult>`)
 				return
@@ -179,7 +228,7 @@ func (f *remoteFixture) serve(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, "</ListBucketResult>")
 			return
 		}
-		if !strings.HasPrefix(path, "/fixture-bucket/path/ledger/sky-v1-main-") {
+		if !strings.HasPrefix(path, "/fixture-bucket/path/ledger/sky-v1-"+book+"-") {
 			w.WriteHeader(404)
 			return
 		}

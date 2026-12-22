@@ -49,6 +49,9 @@ func (p *importPlan) saveBatch(c *httpx.C) error {
 	if err != nil {
 		return err
 	}
+	if p.out.Source == "sky" {
+		return saveSkyReceipts(c.Q, p.lines)
+	}
 	// Release all corrected claims before saving a replacement, in file order.
 	for _, r := range p.lines {
 		if r.Status != "imported" || r.prior.ManualID == 0 {

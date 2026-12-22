@@ -64,11 +64,14 @@ func (rows *archiveRows[T]) UnmarshalJSON(raw []byte) error {
 	// Decode one row at a time to avoid buffering the entire image array again.
 	*rows = archiveRows[T]{}
 	for d.More() {
-		var row T
+		var row *T
 		if err = d.Decode(&row); err != nil {
 			return err
 		}
-		*rows = append(*rows, row)
+		if row == nil {
+			return errs.Invalid()
+		}
+		*rows = append(*rows, *row)
 	}
 	_, err = d.Token()
 	return err

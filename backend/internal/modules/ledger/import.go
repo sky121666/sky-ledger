@@ -28,7 +28,12 @@ type ImportBatchLine struct {
 	OrderID     string `json:"order_id,omitempty"`
 	Fingerprint string `json:"fingerprint,omitempty"`
 	Undone      bool   `json:"undone,omitempty"`
+	SkyMatchID  int64  `json:"sky_match_id,omitempty"`
 
+	skyKey                string
+	skyPrevious           []skyReceipt
+	skySourceParent       string
+	skySourceContent      string
 	created               Transaction
 	candidate             *manualCandidate
 	prior                 orderState

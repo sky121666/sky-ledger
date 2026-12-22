@@ -1,10 +1,8 @@
 package ledger
 
 import (
-	"database/sql"
 	"encoding/csv"
 	"encoding/json"
-	"errors"
 	"strconv"
 	"strings"
 
@@ -17,6 +15,7 @@ type parsedCSVRow struct {
 	lineNo       int
 	input        Input
 	txID         string
+	origin       string
 	refundOfTxID string
 }
 
@@ -40,9 +39,13 @@ func exportCSV(c *httpx.C) (any, error) {
 	if e != nil {
 		return nil, e
 	}
+	revision, e := db.ImportRevision(c.Q)
+	if e != nil {
+		return nil, e
+	}
 	var s strings.Builder
 	w := csv.NewWriter(&s)
-	if e = w.Write(strings.Fields("occurred_on type amount_cents account_id to_account_id category_id remark tags external_source external_ref exclude_from_stats tx_id refund_of_tx_id")); e != nil {
+	if e = w.Write(strings.Fields("occurred_on type amount_cents account_id to_account_id category_id remark tags external_source external_ref exclude_from_stats tx_id refund_of_tx_id sky_origin")); e != nil {
 		return nil, e
 	}
 	optional := func(v *int64) string {
@@ -56,7 +59,7 @@ func exportCSV(c *httpx.C) (any, error) {
 		if e != nil {
 			return nil, e
 		}
-		if e = w.Write([]string{r.OccurredOn, r.Type, optional(&r.AmountCents), optional(&r.AccountID), optional(r.ToAccountID), optional(r.CategoryID), r.Remark, string(tags), r.ExternalSource, r.ExternalRef, strconv.FormatBool(r.ExcludeFromStats), strconv.FormatInt(r.ID, 10), optional(r.RefundOfID)}); e != nil {
+		if e = w.Write([]string{r.OccurredOn, r.Type, optional(&r.AmountCents), optional(&r.AccountID), optional(r.ToAccountID), optional(r.CategoryID), r.Remark, string(tags), r.ExternalSource, r.ExternalRef, strconv.FormatBool(r.ExcludeFromStats), strconv.FormatInt(r.ID, 10), optional(r.RefundOfID), skyOrigin(c.BookID, revision, r)}); e != nil {
 			return nil, e
 		}
 	}
@@ -100,6 +103,8 @@ func parseCSVRow(lineNo int, keys, line []string, account int64) (parsedCSVRow, 
 				return parsedCSVRow{}, err
 			}
 			row.input.ExcludeFromStats = flag
+		case "sky_origin":
+			row.origin = strings.TrimSpace(v)
 		case "tx_id":
 			row.txID = strings.TrimSpace(v)
 		case "refund_of_tx_id":
@@ -164,8 +169,27 @@ func importCSV(c *httpx.C) (any, error) {
 
 func (p *importPlan) routeSky(c *httpx.C, rows [][]string) (any, error) {
 	var primary, refunds []parsedCSVRow
-	seen := map[string]bool{}
+	txColumn := -1
+	identityColumns := map[string]bool{}
+	for i, name := range rows[0] {
+		switch name {
+		case "tx_id", "refund_of_tx_id", "sky_origin":
+			if identityColumns[name] {
+				return nil, errs.BadRequest("CSV 表头中的 " + name + " 重复")
+			}
+			identityColumns[name] = true
+			if name == "tx_id" {
+				txColumn = i
+			}
+		}
+	}
+	// A malformed row can still make a refund's parent ID ambiguous. Count
+	// the raw column even if an earlier field in that row fails to parse.
+	seen := map[string]int{}
 	for i := 1; i < len(rows); i++ {
+		if txColumn >= 0 && txColumn < len(rows[i]) {
+			seen[strings.TrimSpace(rows[i][txColumn])]++
+		}
 		row, err := parseCSVRow(i+1, rows[0], rows[i], p.req.DefaultAccountID)
 		in := row.input
 		if !httpx.In(in.Type, "expense income transfer") {
@@ -178,14 +202,13 @@ func (p *importPlan) routeSky(c *httpx.C, rows [][]string) (any, error) {
 			Remark: in.Remark, CategoryID: in.CategoryID, CategoryName: categoryName(p.cats, in.CategoryID),
 		}}
 		switch {
-		case err != nil || row.txID != "" && seen[row.txID]:
+		case err != nil || row.txID != "" && seen[row.txID] > 1:
 			r.Status, r.Reason = "invalid", "无效字段或交易编号重复"
 		case row.refundOfTxID != "":
 			refunds = append(refunds, row)
 		default:
 			primary = append(primary, row)
 		}
-		seen[row.txID] = true
 		p.lines = append(p.lines, r)
 	}
 	rowC := c
@@ -197,43 +220,19 @@ func (p *importPlan) routeSky(c *httpx.C, rows [][]string) (any, error) {
 		tmp.DB = nil
 		rowC = &tmp
 	}
-	ids := map[string]int64{}
-	created := map[int64]bool{}
-	for _, row := range append(primary, refunds...) {
-		in := row.input
-		line := &p.lines[row.lineNo-2]
-		if row.refundOfTxID != "" {
-			orig, ok := ids[row.refundOfTxID]
-			if !ok || in.Type != "income" {
-				line.Status, line.Reason = "invalid", "退款关联无效"
-				continue
-			}
-			in.RefundOfID = &orig
-		}
-		tx, dup, err := CreateWithDedup(rowC, in, "")
-		if err != nil {
-			var app *errs.AppError
-			if !errors.As(err, &app) && !errors.Is(err, sql.ErrNoRows) && !isUniqueViolation(err) {
-				return nil, err
-			}
-			line.Status, line.Reason = "invalid", "请检查交易、账户、分类和退款关联"
+	ordered := append(primary, refunds...)
+	matcher, err := p.newSkyMatcher(c, ordered)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range ordered {
+		if parent := row.refundOfTxID; parent != "" && seen[parent] > 0 && (seen[parent] > 1 || matcher.parents[parent].id == 0) {
+			line := &p.lines[row.lineNo-2]
+			line.Status, line.Reason = "invalid", "原支出编号重复或无法确认，不能关联退款"
 			continue
 		}
-		if dup {
-			line.Status, line.Reason = "existing", "同一外部订单已入账"
-			// Deduplication already checked every supplied date and positive
-			// amount. Save the matched values even for in-file duplicates.
-			line.OccurredOn, line.AmountCents = tx.OccurredOn, tx.AmountCents
-			if !created[tx.ID] {
-				line.TransactionID, line.prior.UpdatedAt = tx.ID, tx.UpdatedAt
-			}
-		} else {
-			created[tx.ID] = true
-			line.Status, line.created = "ready", tx
-		}
-		line.AccountName, line.CategoryID, line.CategoryName = tx.AccountName, tx.CategoryID, tx.CategoryName
-		if row.refundOfTxID == "" && row.txID != "" {
-			ids[row.txID] = tx.ID
+		if err := p.routeSkyRow(rowC, matcher, row); err != nil {
+			return nil, err
 		}
 	}
 	if p.req.DryRun {

@@ -127,15 +127,23 @@ func restoreArchive(c *httpx.C, raw []byte) (map[string]int, error) {
 	return readArchive(c, bytes.NewReader(raw))
 }
 
-// Local requests are size-limited by httpx before the write transaction starts.
-// Remote restores use the same decoder, validation and transaction boundaries.
-func readArchive(c *httpx.C, in io.Reader) (map[string]int, error) {
+// Preview and restore must agree on the document shape before issuing a token.
+func decodeArchive(in io.Reader, b *backup) error {
 	d := json.NewDecoder(in)
 	d.UseNumber()
 	d.DisallowUnknownFields()
+	if d.Decode(b) != nil || d.Decode(new(any)) != io.EOF {
+		return errs.Invalid()
+	}
+	return nil
+}
+
+// Local requests are size-limited by httpx before the write transaction starts.
+// Remote restores use the same decoder, validation and transaction boundaries.
+func readArchive(c *httpx.C, in io.Reader) (map[string]int, error) {
 	var b backup
-	if d.Decode(&b) != nil || d.Decode(new(any)) != io.EOF {
-		return nil, errs.Invalid()
+	if err := decodeArchive(in, &b); err != nil {
+		return nil, err
 	}
 	if b.BookID == "" {
 		// The last unscoped backup predates all V8 business tables.
