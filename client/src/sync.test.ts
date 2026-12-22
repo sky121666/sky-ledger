@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { clearAuthToken, getAuthToken, setAuthToken } from "./platform/bridge"
+import { stubOfflineDatabase } from "./test/offlineDatabase"
 import { resetMemoryOfflineStore } from "./platform/offlineStore"
 import { applyAccountsOverlay, applyBundleOverlay, applyTransactionsOverlay } from "./platform/syncOverlay"
 import {
@@ -14,7 +15,10 @@ import {
 } from "./platform/syncQueue"
 import type { AccountsResponse, Transaction, TransactionsResponse, WidgetsBundle } from "./types/api"
 
+beforeEach(() => { stubOfflineDatabase() })
+
 afterEach(() => {
+  clearSyncMemory()
   localStorage.clear()
   sessionStorage.clear()
   resetMemoryOfflineStore()
@@ -88,7 +92,7 @@ it("离线编辑与删除合并保留初始 base_updated_at", async () => {
   expect(items[0].base_updated_at).toBe("2026-12-21T01:00:00Z")
 })
 
-it("冲突处理支持强制覆盖与放弃本地修改", async () => {
+it("仅覆盖已核对的服务端版本，禁止放弃待同步操作", async () => {
   await hydrateOutbox(1)
   await enqueueOutboxUpdate(1, 9, {
     type: "expense",
@@ -104,7 +108,7 @@ it("冲突处理支持强制覆盖与放弃本地修改", async () => {
   const firstOpId = (await hydrateOutbox(1))[0].op_id
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(Response.json({
-      results: [{ op_id: firstOpId, status: "conflict", message: "已被修改" }],
+      results: [{ op_id: firstOpId, status: "conflict", message: "已被修改", server_transaction: { id: 9, updated_at: "2026-12-22T00:00:00Z" } }],
     }))
     .mockImplementationOnce(async (input: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body)) as { operations: [{ op_id: string }] }
@@ -119,13 +123,18 @@ it("冲突处理支持强制覆盖与放弃本地修改", async () => {
 
   await resolveOutboxConflict(1, items[0].op_id, "force")
   const sentBody = JSON.parse(String(fetchMock.mock.calls[1][1].body))
-  expect(sentBody.operations[0].force).toBe(true)
+  expect(sentBody.operations[0].force).toBeUndefined()
+  expect(sentBody.operations[0].op_id).not.toBe(firstOpId)
+  expect(sentBody.operations[0].base_updated_at).toBe("2026-12-22T00:00:00Z")
   expect(await hydrateOutbox(1)).toHaveLength(0)
 
   await enqueueOutboxUpdate(1, 10, {
     type: "expense", amount_cents: 100, account_id: 1, to_account_id: null, category_id: null, tags: [], occurred_on: "2026-12-21", remark: "丢弃测试",
   }, "2026-12-21T00:00:00Z")
   items = await hydrateOutbox(1)
+  await expect(resolveOutboxConflict(1, items[0].op_id, "discard")).rejects.toThrow("无法继续处理")
+  fetchMock.mockResolvedValueOnce(Response.json({ results: [{ op_id: items[0].op_id, status: "error", message: "交易无效" }] }))
+  expect((await flushOutbox(1)).conflicts).toBe(1)
   await resolveOutboxConflict(1, items[0].op_id, "discard")
   expect(await hydrateOutbox(1)).toHaveLength(0)
 })
@@ -167,7 +176,7 @@ it("连续离线编辑及改后删除保留原始 prev_tx，登出 clearSyncMemo
   let items = await hydrateOutbox(1)
   expect(items[0].meta?.prev_tx?.amount_cents).toBe(1000)
 
-  await enqueueOutboxDelete(1, 77, origTx.updated_at, { ...origTx, amount_cents: 4000 })
+  await enqueueOutboxDelete(1, 77, origTx.updated_at, { ...origTx, amount_cents: 4000, remark: "改2", _pending: true })
   items = await hydrateOutbox(1)
   expect(items[0].action).toBe("delete")
   expect(items[0].meta?.prev_tx?.amount_cents).toBe(1000)

@@ -1,7 +1,6 @@
 package ledger
 
 import (
-	"encoding/json"
 	"slices"
 	"strings"
 
@@ -22,6 +21,9 @@ func resolveDuplicate(c *httpx.C) (any, error) {
 	}
 	preview, err := get(c.Q, c.ID)
 	if err != nil {
+		if req.Action == "merge" && missingTransaction(err) {
+			return nil, errs.Conflict("待合并交易已不存在，请刷新后重试")
+		}
 		return nil, err
 	}
 	if req.Action == "ignore_rule" {
@@ -39,6 +41,9 @@ func resolveDuplicate(c *httpx.C) (any, error) {
 		return ignoreDuplicate(c, preview)
 	}
 	if preview.SuspectOfID == nil || *preview.SuspectOfID == preview.ID {
+		if req.Action == "merge" {
+			return nil, errs.Conflict("重复关系已变化，请刷新后重试")
+		}
 		return nil, errs.BadRequest("该记录不是疑似重复项")
 	}
 	if req.Action == "keep" {
@@ -49,10 +54,7 @@ func resolveDuplicate(c *httpx.C) (any, error) {
 		if dup.SuspectOfID == nil {
 			return nil, errs.BadRequest("该记录不是疑似重复项")
 		}
-		if _, err = c.Q.Exec("update transactions set suspect_of_id=null,updated_at=? where id=?", nextUpdatedAt(dup.UpdatedAt, c.Stamp()), dup.ID); err != nil {
-			return nil, err
-		}
-		tx, err := get(c.Q, dup.ID)
+		tx, err := persist(c, dup.ID, dup.Input, nil, dup.UpdatedAt)
 		return gin.H{"ok": true, "transaction": tx}, err
 	}
 	origID := *preview.SuspectOfID
@@ -61,11 +63,13 @@ func resolveDuplicate(c *httpx.C) (any, error) {
 	if secondID < firstID {
 		firstID, secondID = secondID, firstID
 	}
-	if _, err = getForUpdate(c.Q, firstID); err != nil {
-		return nil, err
-	}
-	if _, err = getForUpdate(c.Q, secondID); err != nil {
-		return nil, err
+	for _, id := range []int64{firstID, secondID} {
+		if _, err = getForUpdate(c.Q, id); err != nil {
+			if missingTransaction(err) {
+				return nil, errs.Conflict("待合并交易已不存在，请刷新后重试")
+			}
+			return nil, err
+		}
 	}
 	dup, err := get(c.Q, c.ID)
 	if err != nil {
@@ -77,6 +81,12 @@ func resolveDuplicate(c *httpx.C) (any, error) {
 	}
 	if dup.SuspectOfID == nil || *dup.SuspectOfID != orig.ID {
 		return nil, errs.Conflict("记录状态已变更，请刷新后重试")
+	}
+	if message := selectionConflict("待合并交易", req.BaseUpdatedAt, dup.UpdatedAt); message != "" {
+		return nil, errs.Conflict(message)
+	}
+	if message := selectionConflict("原交易", req.OriginalUpdatedAt, orig.UpdatedAt); message != "" {
+		return nil, errs.Conflict(message)
 	}
 	mergedRemark := mergeRemarks(orig.Remark, dup.Remark)
 	mergedSource := orig.ExternalSource
@@ -93,17 +103,16 @@ func resolveDuplicate(c *httpx.C) (any, error) {
 			mergedTags = append(mergedTags, tag)
 		}
 	}
-	if err = erase(c, []int64{dup.ID}); err != nil {
+	if err = eraseWithHistory(c, []Transaction{dup}, "merge"); err != nil {
 		return nil, err
 	}
-	rawTags, err := json.Marshal(mergedTags)
-	if err != nil {
-		return nil, err
+	merged := orig.Input
+	merged.Remark, merged.Tags = mergedRemark, mergedTags
+	merged.ExternalSource, merged.ExternalRef = mergedSource, mergedExt
+	updated, err := persist(c, orig.ID, merged, orig.SuspectOfID, orig.UpdatedAt)
+	if err == nil {
+		err = redirectMergedOrders(c.Q, dup, updated)
 	}
-	if _, err = c.Q.Exec("update transactions set remark=?,tags=?,external_source=?,external_ref=?,updated_at=? where id=?", mergedRemark, string(rawTags), mergedSource, mergedExt, nextUpdatedAt(orig.UpdatedAt, c.Stamp()), orig.ID); err != nil {
-		return nil, err
-	}
-	updated, err := get(c.Q, orig.ID)
 	return gin.H{"ok": true, "transaction": updated}, err
 }
 
@@ -186,7 +195,11 @@ func ignoreDuplicate(c *httpx.C, preview Transaction) (any, error) {
 		if a, r := ignoreRuleKey(v.AccountID, v.Remark); a != account || r != remark {
 			continue
 		}
-		if _, err = c.Q.Exec("update transactions set suspect_of_id=null,updated_at=? where id=?", nextUpdatedAt(v.UpdatedAt, stamp), v.ID); err != nil {
+		old, err := get(c.Q, v.ID)
+		if err != nil {
+			return nil, err
+		}
+		if _, err = persist(c, v.ID, old.Input, nil, v.UpdatedAt); err != nil {
 			return nil, err
 		}
 	}

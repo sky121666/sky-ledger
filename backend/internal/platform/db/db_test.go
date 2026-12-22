@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
 )
 
@@ -125,7 +126,7 @@ func TestWALPools(t *testing.T) {
 	if d.RW.Stats().MaxOpenConnections != 1 || d.RO.Stats().MaxOpenConnections != 4 {
 		t.Fatal("pool limits")
 	}
-	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": "6"} {
+	for k, want := range map[string]string{"journal_mode": "wal", "query_only": "1", "busy_timeout": "5000", "foreign_keys": "1", "user_version": strconv.Itoa(CurrentSchemaVersion)} {
 		var got string
 		if e = d.RO.QueryRow("pragma " + k).Scan(&got); e != nil || got != want {
 			t.Fatalf("%s: %s %v", k, got, e)
@@ -296,5 +297,24 @@ PRAGMA user_version=2;`); err != nil {
 	}
 	if _, err = d.RW.Exec("insert into transactions(type,amount_cents,account_id,tags,occurred_on,remark,client_key,external_ref,created_at,updated_at) values('expense',10,1,'[]','2026-12-01','e2','','ext-1','2026-12-01T00:00:00Z','2026-12-01T00:00:00Z')"); err == nil {
 		t.Fatal("expected SQLite tx_external_ref unique index violation")
+	}
+}
+
+func TestSQLiteV6PreservesExistingImportKeys(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v6.db")
+	createLegacySQLite(t, path, 6)
+	d, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	var ok bool
+	err = d.RO.QueryRow(`select (select count(*) from import_batches)=0 and
+ (select balance_cents from accounts where name='旧账户')=1850 and
+ (select response from requests where key='bill:wx:old')='{"dedup":"manual"}' and
+ (select count(*) from schema_migrations where version in (7,8,9))=3 and
+ (select user_version from pragma_user_version)=9`).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("v6 upgrade lost data: ok=%v err=%v", ok, err)
 	}
 }

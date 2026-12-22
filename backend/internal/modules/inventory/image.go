@@ -121,7 +121,7 @@ func serveImage(c *httpx.C) (any, error) {
 	}
 	etag := `"` + sum + `"`
 	c.Header("X-Content-Type-Options", "nosniff")
-	c.Header("Cache-Control", "private, max-age=31536000, immutable")
+	c.Header("Cache-Control", "private, no-store")
 	c.Header("ETag", etag)
 	if strings.TrimSpace(c.GetHeader("If-None-Match")) == etag {
 		c.Status(http.StatusNotModified)

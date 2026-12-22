@@ -36,7 +36,7 @@ func Register(a httpx.API) {
 			errMsg = sanitizeError(sendErr.Error(), cfg)
 			msg = errMsg
 		}
-		if err = a.DB.WithTx(c.Request.Context(), func(tx *db.Tx) error {
+		if err = c.DB.WithTx(c.Request.Context(), func(tx *db.Tx) error {
 			return recordDelivery(tx, ch, "test", title, status, errMsg, ms, c.Stamp())
 		}); err != nil {
 			return nil, err
@@ -57,7 +57,7 @@ func Register(a httpx.API) {
 	})
 
 	a.ReadOnly().Route("POST", "/notifications/dispatch", func(c *httpx.C) (any, error) {
-		return dispatchDue(c.Request.Context(), a.DB, c.Now, true)
+		return dispatchDue(c.Request.Context(), c.DB, c.Now, true)
 	})
 }
 

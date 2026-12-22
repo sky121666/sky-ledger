@@ -8,6 +8,7 @@ import (
 )
 
 func Register(a httpx.API) {
+	registerAssetReads(a)
 	a.Route("GET", "/accounts/logs", logs)
 	a.Route("GET", "/net-worth", func(c *httpx.C) (any, error) { return Net(c.Q, true) })
 	a.Route("GET", "/accounts", func(c *httpx.C) (any, error) {
@@ -21,6 +22,9 @@ func Register(a httpx.API) {
 	a.Writes("/accounts", save)
 	a.Route("DELETE", "/accounts/:id", func(c *httpx.C) (any, error) {
 		if e := protect(c); e != nil {
+			return nil, e
+		}
+		if e := retireAccountReceipt(c.Q, c.ID); e != nil {
 			return nil, e
 		}
 		return c.Remove("accounts")

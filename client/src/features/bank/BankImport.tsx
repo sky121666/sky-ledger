@@ -1,0 +1,125 @@
+import { useState } from "react"
+import { Download, FileUp } from "lucide-react"
+import { Button, Card, CardTitle, DatePicker, Field, Input, Select } from "@/components/ui"
+import { cents, month, today } from "@/core"
+import type { Account } from "@/types/api"
+import { encodeFile, inspect, preview, type Inspection, type Mapping, type Plan } from "./api"
+import { MappingFields } from "./MappingFields"
+import bankTemplate from "./templates/bank.csv?url"
+import creditTemplate from "./templates/credit.xlsx?url"
+
+type Props = { accounts: Account[], initial: number, onPlan: (plan: Plan) => void }
+
+export function BankImport({ accounts, initial, onPlan }: Props) {
+  const [id, setId] = useState(initial)
+  const account = accounts.find((a) => a.id === id)
+  const debt = account?.type === "credit" || account?.type === "loan"
+  const [start, setStart] = useState(month() + "-01")
+  const [end, setEnd] = useState(today())
+  const [closing, setClosing] = useState("")
+  const [positive, setPositive] = useState(debt)
+  const [content, setContent] = useState("")
+  const [name, setName] = useState("")
+  const [header, setHeader] = useState("")
+  const [sheet, setSheet] = useState<Inspection>()
+  const [columns, setColumns] = useState<Mapping>({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+
+  async function load(file?: File) {
+    setError("")
+    setBusy(true)
+    setSheet(undefined)
+    if (file) {
+      setName(file.name)
+      setHeader("")
+      setContent("")
+    }
+    try {
+      const data = file ? await encodeFile(file) : content
+      setContent(data)
+      const info = await inspect(data, file ? 0 : Number(header))
+      setSheet(info)
+      setHeader(String(info.header_row))
+      setColumns(info.columns)
+      if (info.start_on && info.end_on) {
+        setStart(info.start_on)
+        setEnd(info.end_on)
+      }
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function check() {
+    if (!sheet || !account) return
+    setBusy(true)
+    setError("")
+    try {
+      if (!columns.date || !(columns.amount || columns.expense || columns.income)) throw Error("请选择日期和金额对应的列")
+      if (!closing.trim()) throw Error("请填写银行账单的期末余额或欠款")
+      onPlan(await preview({ account_id: account.id, content, header_row: sheet.header_row, columns,
+        start_on: start, end_on: end, positive_expense: positive, closing_cents: cents(closing) }))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <Card className="gap-4">
+    <CardTitle>导入银行或信用卡账单</CardTitle>
+    <div className="grid gap-3 md:grid-cols-2">
+      <Field label="对账账户">
+        <Select ariaLabel="对账账户" value={account ? String(account.id) : ""} disabled={busy}
+          options={accounts.map((a) => ({ value: String(a.id), label: `${a.name} · #${a.id}` }))}
+          onValueChange={(v) => {
+            const type = accounts.find((a) => a.id === Number(v))?.type
+            setId(Number(v))
+            setClosing("")
+            setPositive(type === "credit" || type === "loan")
+          }} />
+      </Field>
+      <Field label={debt ? "期末欠款（元，填正数或零）" : "银行期末余额（元）"}>
+        <Input disabled={busy} inputMode="decimal" value={closing} placeholder="请按账单填写" onChange={(e) => setClosing(e.target.value)} />
+      </Field>
+    </div>
+    <div className="rounded-2xl bg-[var(--slot)] p-4">
+      <label className="flex min-w-0 cursor-pointer items-center gap-3 rounded-xl focus-within:ring-2 focus-within:ring-[var(--accent)]">
+        <FileUp size={21} className="shrink-0 text-[var(--accent-ink)]" />
+        <span className="grid min-w-0 gap-1">
+          <strong className="truncate">{name || "选择 CSV 或 XLSX 文件"}</strong>
+          <span className="text-xs leading-relaxed text-[var(--muted)]">UTF-8、GBK 或 Excel 第一张表 · 4 MiB 以内 · 最多 3000 行。文件仅发到账本服务器解析，确认前不入账。</span>
+        </span>
+        <input className="sr-only" type="file" aria-label="选择银行账单" accept=".csv,.xlsx" disabled={busy}
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            e.target.value = ""
+            if (file) void load(file)
+          }} />
+      </label>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+        <span className="text-[var(--muted)]">下载模板，使用前替换示例行</span>
+        <a className="flex items-center gap-1 text-[var(--accent-ink)]" href={bankTemplate} download="银行卡收支模板.csv"><Download size={14} />银行卡 CSV</a>
+        <a className="flex items-center gap-1 text-[var(--accent-ink)]" href={creditTemplate} download="信用卡模板.xlsx"><Download size={14} />信用卡 XLSX</a>
+      </div>
+    </div>
+    {!!content && <div className="flex flex-wrap items-center gap-2">
+      <span>{sheet?.format} 表头行号</span>
+      <Input aria-label="表头行号" className="w-24" min={1} type="number" disabled={busy} value={header} onChange={(e) => setHeader(e.target.value)} />
+      <Button size="sm" disabled={busy} onClick={() => void load()}>重新识别</Button>
+    </div>}
+    <div className="grid grid-cols-2 gap-3">
+      <Field label="起始日期"><DatePicker ariaLabel="起始日期" value={start} onChange={setStart} /></Field>
+      <Field label="截止日期"><DatePicker ariaLabel="截止日期" value={end} onChange={setEnd} /></Field>
+    </div>
+    {sheet && <MappingFields {...{ sheet, columns, positive, setPositive }} onChange={setColumns} />}
+    {error && <span role="alert" className="text-[var(--danger)]">{error}</span>}
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <span className="text-xs leading-relaxed text-[var(--muted)]">核对起止日和映射。仅对比所选期间内同一账户的账本流水。</span>
+      <Button loading={busy} variant="primary" disabled={!sheet || !account || Number(header) !== sheet.header_row} onClick={() => void check()}>开始核对</Button>
+    </div>
+  </Card>
+}

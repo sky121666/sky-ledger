@@ -27,20 +27,16 @@ func Register(a httpx.API) {
 		return httpx.OK()
 	})
 	a.Route("POST", "/transactions/batch-update", batchUpdate)
-	a.Route("POST", "/transactions/batch-delete", func(c *httpx.C) (any, error) {
-		b, e := httpx.Bind[batch](c)
-		if e != nil {
-			return nil, e
-		}
-		if b.IDs == nil {
-			return nil, errs.Invalid()
-		}
-		return gin.H{"deleted": len(b.IDs)}, erase(c, b.IDs)
-	})
+	a.Route("POST", "/transactions/batch-delete", batchDelete)
+	a.Route("GET", "/transactions/:id/delete-preview", previewDelete)
+	a.Route("POST", "/transactions/:id/delete-with-refunds", deleteWithRefunds)
 	a.Route("GET", "/transactions/export/csv", exportCSV)
-	a.WithLimit(16<<20).Route("POST", "/transactions/import/csv", importCSV)
+	a.WithLimit(16<<20).SnapshotWhen(importPreview).Route("POST", "/transactions/import/csv", importCSV)
+	registerImportRoutes(a)
+	a.Route("GET", "/recurring/:id/resume-preview", previewRecurringResume)
+	a.Route("POST", "/recurring/:id/resume", resumeRecurring)
 	a.ReadOnly().Route("POST", "/recurring/run-due", func(c *httpx.C) (any, error) {
-		n, e := RunDueRecurring(c.Request.Context(), a.DB, c.Now)
+		n, e := RunDueRecurring(c.Request.Context(), c.DB, c.Now)
 		return gin.H{"executed": n}, e
 	})
 	for table, action := range map[string]string{"templates": "apply", "recurring": "execute"} {
@@ -66,14 +62,19 @@ func Register(a httpx.API) {
 			if e != nil {
 				return nil, e
 			}
+			wasPaused := false
 			if c.ID > 0 {
-				old, e := db.One[stored](c.Q, "select * from "+table+" where id=?", c.ID)
+				old, e := libraryForUpdate(c.Q, table, c.ID)
 				if e != nil {
 					return nil, e
 				}
 				var merged httpx.Patch
 				if json.Unmarshal([]byte(old.Body), &merged) != nil || merged == nil {
 					return nil, errs.Invalid()
+				}
+				if table == "recurring" {
+					wasPaused = !patchBoolDefault(merged, "auto_enabled", true)
+					protectRecurringCursor(merged, b, c.Today())
 				}
 				maps.Copy(merged, b)
 				b = merged
@@ -82,7 +83,7 @@ func Register(a httpx.API) {
 				return nil, e
 			}
 			if table == "recurring" {
-				if e = prepareRecurring(b, c.Today()); e != nil {
+				if e = prepareRecurring(b, c.Today(), wasPaused); e != nil {
 					return nil, e
 				}
 			}
@@ -102,7 +103,7 @@ func Register(a httpx.API) {
 			return b, e
 		})
 		a.Route("POST", path+"/:id/"+action, func(c *httpx.C) (any, error) {
-			r, e := db.One[stored](c.Q, "select * from "+table+" where id=?", c.ID)
+			r, e := libraryForUpdate(c.Q, table, c.ID)
 			if e != nil {
 				return nil, e
 			}
@@ -110,6 +111,7 @@ func Register(a httpx.API) {
 			if json.Unmarshal([]byte(r.Body), &b) != nil || b == nil {
 				return nil, errs.Invalid()
 			}
+			rule := maps.Clone(b)
 			if e = b.Set("occurred_on", c.Today()); e != nil {
 				return nil, e
 			}
@@ -132,12 +134,15 @@ func Register(a httpx.API) {
 				return nil, e
 			}
 			if table == "recurring" {
-				if e = advanceRuleIfDue(c.Q, c.ID, b, c.Today()); e != nil {
+				if e = advanceRuleIfDue(c.Q, c.ID, rule, c.Today()); e != nil {
 					return nil, e
 				}
 			}
 			return tx, nil
 		})
 		a.DeleteRow(path, table)
+	}
+	for _, register := range featureRoutes {
+		register(a)
 	}
 }

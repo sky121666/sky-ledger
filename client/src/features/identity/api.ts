@@ -8,26 +8,47 @@ import {
   writeBootPrefs,
   writeLastUsername,
 } from "@/lib/bootCache"
-import { api, connect, native, server, setActiveSyncUser, setAuthToken } from "@/platform/bridge"
+import { api, connect, server } from "@/platform/bridge"
 import type { AuthSession, AuthStatus, Preferences } from "@/types/api"
+import { resetSessionDisplay } from "@/features/books"
+import { checkQueue } from "@/platform/ledgerGuard"
+import { withLedgerReplacement } from "@/platform/syncQueue"
+import { isPrimaryBook, principalId, sessionVersion, assertSession } from "@/platform/bookSession"
+import { clearProgress } from "./setupProgress"
 
 export { normalizeServerUrl, probeServer } from "@/platform/bridge"
 export { readLastUsername, writeLastUsername }
 
-const SETUP_STEP_KEY = "sky_setup_step"
+const SETUP_STEP_KEY = "sky_setup_step" + server()
+const NEEDS_ACCOUNT_KEY = "sky_setup_needs_account" + server()
 export type SetupStep = "starter" | "done" | null
 
 export function readSetupStep(): SetupStep {
-  if (typeof sessionStorage === "undefined") return null
+  if (!isPrimaryBook() || typeof sessionStorage === "undefined") return null
   const v = sessionStorage.getItem(SETUP_STEP_KEY)
   return v === "starter" || v === "done" ? v : null
 }
 
 export function writeSetupStep(step: SetupStep): void {
   if (typeof sessionStorage === "undefined") return
+  if (step === null) clearProgress()
+  if (step !== "done") sessionStorage.removeItem(NEEDS_ACCOUNT_KEY)
   if (step) sessionStorage.setItem(SETUP_STEP_KEY, step)
   else sessionStorage.removeItem(SETUP_STEP_KEY)
   if (typeof window !== "undefined") window.dispatchEvent(new Event("sky-setup-step"))
+}
+
+export function readNeedsAccount(): boolean {
+  return typeof sessionStorage !== "undefined" && sessionStorage.getItem(NEEDS_ACCOUNT_KEY) === "1"
+}
+
+export function writeNeedsAccount(value: boolean) {
+  try {
+    if (value) sessionStorage.setItem(NEEDS_ACCOUNT_KEY, "1")
+    else sessionStorage.removeItem(NEEDS_ACCOUNT_KEY)
+  } catch {
+    // The optional completion hint must never block skipping setup.
+  }
 }
 
 export function readBrandTitle(): string {
@@ -64,8 +85,14 @@ export function getSavedServer() {
   return server()
 }
 
-export function saveServer(url: string) {
-  connect(url)
+export async function saveServer(url: string) {
+  const version = sessionVersion()
+  return withLedgerReplacement(async () => {
+    if (principalId()) await checkQueue(server(), principalId())
+    assertSession(version)
+    if (document.querySelector('[data-slot="dialog-content"]')) throw Error("请先完成账本草稿，再更换服务器")
+    connect(url)
+  })
 }
 
 export async function submitAuth(
@@ -75,12 +102,16 @@ export async function submitAuth(
 ) {
   const path = initialized ? "auth/login" : "auth/init"
   const result = (await api(path, "POST", payload)) as AuthSession
-  if (native && result?.token) {
-    setAuthToken(result.token)
-  }
-  if (result?.user?.id) setActiveSyncUser(result.user.id)
+  resetSessionDisplay()
+  const version = sessionVersion()
+  await client.cancelQueries()
+  client.removeQueries({ predicate: q => q.queryKey[0] !== "status" })
+  assertSession(version)
   writeLastUsername(result?.user?.username || payload.username)
-  if (!initialized) writeSetupStep("starter")
+  if (!initialized) {
+    clearProgress()
+    writeSetupStep("starter")
+  }
   onVerified?.()
   const prevStatus = client.getQueryData<AuthStatus>(["status"])
   const nextStatus: AuthStatus = {
@@ -102,6 +133,7 @@ export async function submitAuth(
     client.fetchQuery({ queryKey: [`widgets/bundle?month=${ym}`], queryFn: () => api(`widgets/bundle?month=${ym}`) }),
     pause,
   ])
+  assertSession(version)
   if (prefRes.status === "fulfilled" && prefRes.value) {
     const p = prefRes.value
     writeBootPrefs(p)

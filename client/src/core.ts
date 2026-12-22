@@ -2,7 +2,7 @@ import { createContext, useContext } from "react"
 import { QueryCache, QueryClient, useQuery } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { api } from "./platform/bridge"
-import type { ListResponse, Preferences } from "@/types/api"
+import type { ListResponse, Preferences, Transaction } from "@/types/api"
 import { defaultPreferences } from "@/lib/utils"
 
 export * from "@/lib/utils"
@@ -22,14 +22,23 @@ export const client = new QueryClient({
 })
 
 const AUTH_KEYS = new Set(["status", "preferences"])
-const TX_PREFIXES = ["transactions", "accounts", "widgets/", "analytics/", "budgets"]
+const TX_PREFIXES = ["transactions", "accounts", "widgets/", "analytics/", "budgets", "splits", "insights", "assets", "rules/preview", "inventory/shopping"]
 const LIB_PREFIXES = ["templates", "recurring", ...TX_PREFIXES]
-const LIABILITY_PREFIXES = ["liabilities", "accounts", "transactions", "widgets/", "analytics/"]
+const LIABILITY_PREFIXES = ["liabilities", ...TX_PREFIXES]
+
+const keyStarts = (k: unknown, prefixes: string[]) =>
+  typeof k === "string" && prefixes.some((p) => k.startsWith(p))
+
+export function invalidateTransactions(cache = client) {
+  const prefixes = [...TX_PREFIXES, "tags"]
+  const predicate = (q: { queryKey: readonly unknown[] }) => keyStarts(q.queryKey[0], prefixes)
+  // 旧的预取若在失效后才返回，可能把旧余额或空明细重新标为新鲜。
+  void cache.cancelQueries({ type: "inactive", fetchStatus: "fetching", predicate })
+  return cache.invalidateQueries({ predicate })
+}
 
 export function invalidateDomainQueries(hint?: string) {
   const clean = (hint || "").replace(/^\/+/, "")
-  const keyStarts = (k: unknown, prefixes: string[]) =>
-    typeof k === "string" && prefixes.some((p) => k === p || k.startsWith(p))
 
   if (clean.startsWith("auth/profile")) {
     return client.invalidateQueries({ queryKey: ["status"] })
@@ -68,13 +77,11 @@ export function invalidateDomainQueries(hint?: string) {
     })
   }
   if (clean.startsWith("transactions") && !clean.startsWith("transactions/import")) {
-    return client.invalidateQueries({
-      predicate: (q) => keyStarts(q.queryKey[0], [...TX_PREFIXES, "tags"]),
-    })
+    return invalidateTransactions()
   }
   if (clean.startsWith("budgets")) {
     return client.invalidateQueries({
-      predicate: (q) => keyStarts(q.queryKey[0], ["budgets", "widgets/"]),
+      predicate: (q) => keyStarts(q.queryKey[0], ["budgets", "widgets/", "insights", "analytics/insights", "analytics/cash-flow"]),
     })
   }
   if (clean.startsWith("liabilities")) {
@@ -127,6 +134,7 @@ export interface AppContextValue {
   update: (patch: Partial<Preferences>) => void
   user: number
   quick: (prefillText?: string) => void
+  editTransaction?: (tx: Transaction) => void
 }
 
 export const AppContext = createContext<AppContextValue>({

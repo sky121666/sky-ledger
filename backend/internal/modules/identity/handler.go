@@ -14,6 +14,7 @@ import (
 )
 
 func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
+	a.Use(auth.TrackActivity(a.DB))
 	a.Route("GET", "/health", func(c *httpx.C) (any, error) {
 		ok, e := initialized(c.Q)
 		if e != nil {
@@ -71,8 +72,11 @@ func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 			return login(c, k, true)
 		})
 	}
-	a.ReadOnly().Route("POST", "/auth/logout", func(c *httpx.C) (any, error) { auth.Set(c.Context, "", -1); return httpx.OK() })
+	a.Route("POST", "/auth/logout", func(c *httpx.C) (any, error) { return logout(c, k) })
 	a.Check = k.Valid
+	a.Route("GET", "/auth/devices", listDevices)
+	a.Route("DELETE", "/auth/devices/:id", revokeDevice)
+	a.Route("POST", "/auth/devices/logout-others", revokeOthers)
 	a.Route("GET", "/auth/profile", profile)
 	a.Route("PUT", "/auth/profile", func(c *httpx.C) (any, error) {
 		b, e := httpx.Bind[struct {

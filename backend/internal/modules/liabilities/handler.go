@@ -1,17 +1,18 @@
 package liabilities
 
 import (
-	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/httpx"
 )
 
 func Register(a httpx.API) {
+	a.Route("GET", "/liabilities/cards/:id", getCard)
+	a.Route("PUT", "/liabilities/cards/:id", putCard)
 	a.Route("GET", "/liabilities/overview", overview)
 	for t, action := range map[string]string{"plans": "pay", "lendings": "repay"} {
 		path := "/liabilities/" + t
 		a.Route("GET", path, func(c *httpx.C) (any, error) {
 			if t == "plans" {
-				return httpx.Items(db.Select[Plan](c.Q, plans+"order by p.id desc"))
+				return httpx.Items(listPlans(c.Q))
 			}
 			return httpx.Items(lendings(c.Q, 0))
 		})

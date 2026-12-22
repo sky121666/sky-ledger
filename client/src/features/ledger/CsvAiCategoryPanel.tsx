@@ -1,55 +1,55 @@
 import { Sparkles } from "lucide-react"
 import { Button } from "@/components/ui"
-import type { CsvCategorySuggestion } from "@/types/csv"
+import type { CsvImportResult } from "@/types/csv"
+import { useCsvAiCategoryAssist } from "./useCsvAiCategoryAssist"
 
-export function CsvAiCategoryPanel({
-  unknownCount,
-  loading,
-  suggestions,
-  appliedCount,
-  message,
-  onRun,
-  onApply,
-}: {
-  unknownCount: number
-  loading: boolean
-  suggestions: CsvCategorySuggestion[]
-  appliedCount: number
-  message: string
-  onRun: () => void
-  onApply: () => void
+export function CsvAiCategoryPanel({ preview, applied, enabled, onChange }: {
+  preview: CsvImportResult
+  applied: Record<string, number>
+  enabled: boolean
+  onChange: (selection: Record<string, number>) => void
 }) {
-  if (unknownCount === 0 && suggestions.length === 0) return null
+  const { suggestions, remaining, progress, message, run } = useCsvAiCategoryAssist(preview, applied, enabled)
+  if (!remaining && !suggestions.length) return null
+  const appliedCount = suggestions.filter((s) => s.applied).length
   return (
-    <div className="grid gap-2 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/45 p-3">
+    <section className="grid gap-2 rounded-2xl border border-[var(--edge)] p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="grid gap-0.5">
-          <span className="text-[12px] font-semibold text-[var(--ink)]">AI 辅助补全分类</span>
-          <span className="text-[11px] text-[var(--muted)]">只生成分类建议，不参与重复判断，也不会自动写入账单</span>
-        </div>
-        <Button variant="soft" size="sm" disabled={loading} loading={loading} onClick={onRun}>
-          <Sparkles size={14} />
-          <span>{suggestions.length ? "重新分析" : `分析 ${unknownCount} 笔`}</span>
-        </Button>
+        <span className="font-semibold">AI 辅助分类</span>
+        <span className="text-[var(--muted)]" role="status">
+          {progress || `已采纳 ${appliedCount} 笔 · 待确认 ${suggestions.length - appliedCount} 笔 · 剩余 ${remaining} 笔未获建议`}
+        </span>
       </div>
-      {message && <p className="m-0 text-[11.5px] text-[var(--muted)]">{message}</p>}
+      {remaining > 0 && <>
+        <p className="m-0 leading-relaxed text-[var(--muted)]">
+          确认后，仅分析待入账且未分类的记录。系统会向已授权的默认 AI 服务商分批发送商户和商品描述、收支类型、分类清单与临时行号。描述可能含个人信息。建议需逐项采纳。
+        </p>
+        <Button size="md" variant="soft" disabled={!enabled} loading={!!progress} onClick={() => void run()}>
+          <Sparkles size={15} /> 确认范围并分析 {remaining} 笔
+        </Button>
+      </>}
+      {message && <span role="status" className="text-[var(--muted)]">{message}</span>}
       {suggestions.length > 0 && (
-        <>
-          <div className="grid max-h-[150px] gap-1.5 overflow-y-auto border-t border-[var(--edge)] pt-2">
-            {suggestions.map((item) => (
-              <div key={item.row_key} className="flex items-center justify-between gap-2 text-[11.5px]">
-                <span className="min-w-0 truncate text-[var(--ink-secondary)]" title={item.row_key}>{item.text || item.row_key}</span>
-                <span className="shrink-0 rounded-full bg-[var(--accent-soft)] px-2 py-0.5 font-medium text-[var(--accent-ink)]">
-                  {item.category_name} · {Math.round(item.confidence * 100)}%
-                </span>
+        <div className="grid max-h-60 gap-2 overflow-y-auto">
+          {suggestions.map(({ row, item, applied: selected }) => (
+            <div key={row.row_key} className="flex items-center justify-between gap-2 border-t border-[var(--edge)] pt-2">
+              <div className="min-w-0 break-words">
+                第 {row.line_no} 行 · {row.remark || "无描述"}
+                <div className="mt-1 text-[var(--accent-ink)]">{item.category_name}</div>
               </div>
-            ))}
-          </div>
-          <Button variant="secondary" size="sm" onClick={onApply} disabled={appliedCount === suggestions.length}>
-            {appliedCount === suggestions.length ? `已应用 ${appliedCount} 条建议` : `应用 ${suggestions.length} 条分类建议`}
-          </Button>
-        </>
+              <Button variant={selected ? "ghost" : "accent"} size="sm" disabled={!enabled || !!progress}
+                aria-label={`${selected ? "取消采纳" : "采纳"}第 ${row.line_no} 行分类${item.category_name}`}
+                onClick={() => {
+                  const next = { ...applied, [row.row_key]: item.category_id }
+                  if (selected) delete next[row.row_key]
+                  onChange(next)
+                }}>
+                {selected ? "取消采纳" : "采纳"}
+              </Button>
+            </div>
+          ))}
+        </div>
       )}
-    </div>
+    </section>
   )
 }

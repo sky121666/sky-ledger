@@ -23,8 +23,8 @@ type Engine struct {
 }
 
 var (
-	activeMu     sync.RWMutex
-	activeEngine *Engine
+	activeMu      sync.RWMutex
+	activeEngines = make(map[*db.DB]*Engine)
 )
 
 func NewEngine(d *db.DB, async bool) *Engine {
@@ -36,9 +36,12 @@ func NewEngine(d *db.DB, async bool) *Engine {
 			e.runAsync()
 		}()
 	}
-	activeMu.Lock()
-	activeEngine = e
-	activeMu.Unlock()
+	// Synchronous dispatch already runs inline without a worker.
+	if async {
+		activeMu.Lock()
+		activeEngines[d] = e
+		activeMu.Unlock()
+	}
 	return e
 }
 
@@ -108,20 +111,17 @@ func (e *Engine) Close() {
 	}
 	e.wg.Wait()
 	activeMu.Lock()
-	if activeEngine == e {
-		activeEngine = nil
+	if activeEngines[e.db] == e {
+		delete(activeEngines, e.db)
 	}
 	activeMu.Unlock()
 }
 
 func getEngineFor(d *db.DB) *Engine {
 	activeMu.RLock()
-	e := activeEngine
+	e := activeEngines[d]
 	activeMu.RUnlock()
-	if e != nil && e.db == d {
-		return e
-	}
-	return nil
+	return e
 }
 
 func sendRealtime(ctx context.Context, d *db.DB, now time.Time, matchEvents []string, eventKey, title, body string) {
@@ -168,10 +168,9 @@ func TriggerBudgetOver(d *db.DB, now time.Time, occurredOn string, categoryID *i
 		return
 	}
 	month := occurredOn[:7]
-	var catCopy *int64
+	var ids []int64
 	if categoryID != nil {
-		v := *categoryID
-		catCopy = &v
+		ids = []int64{*categoryID}
 	}
 	run := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -193,27 +192,49 @@ func TriggerBudgetOver(d *db.DB, now time.Time, occurredOn string, categoryID *i
 				)
 			}
 		}
-		if catCopy != nil {
-			var name string
-			var catLimit, catSpent int64
-			err := d.RO.QueryRowContext(ctx, `select c.name, b.limit_cents, coalesce((select sum(case when t.type='expense' then t.amount_cents else -t.amount_cents end) from transactions t left join transactions orig on orig.id=t.refund_of_id where t.exclude_from_stats=0 and substr(t.occurred_on,1,7)=? and ((t.type='expense' and t.category_id=b.category_id) or (t.type='income' and t.refund_of_id is not null and orig.category_id=b.category_id))),0)
-				from budgets b join categories c on c.id=b.category_id where b.month=? and b.category_id=? and b.limit_cents>0`, month, month, *catCopy).Scan(&name, &catLimit, &catSpent)
-			if err == nil && catLimit > 0 && catSpent > catLimit {
-				pct := catSpent * 100 / catLimit
-				queueRealtime(
-					d, now, []string{"budget_alert"},
-					fmt.Sprintf("realtime_budget:cat:%d:%s", *catCopy, month),
-					"分类预算超支 · "+name,
-					fmt.Sprintf("%s分类本月已超支（%d%%）\n已花 %s / 限额 %s", name, pct, moneyStr(catSpent), moneyStr(catLimit)),
-				)
-			}
-		}
+		checkCategoryAlerts(d, now, month, ids)
 	}
 	if e := getEngineFor(d); e != nil {
 		e.submit(run)
 		return
 	}
 	run()
+}
+
+// TriggerCategoryAlerts checks all affected categories in a single pass.
+func TriggerCategoryAlerts(d *db.DB, now time.Time, occurredOn string, ids []int64) {
+	if d == nil || len(occurredOn) < 7 || len(ids) == 0 {
+		return
+	}
+	ids = slices.Clone(ids)
+	run := func() { checkCategoryAlerts(d, now, occurredOn[:7], ids) }
+	if e := getEngineFor(d); e != nil {
+		e.submit(run)
+		return
+	}
+	run()
+}
+
+func checkCategoryAlerts(d *db.DB, now time.Time, month string, ids []int64) {
+	if len(ids) == 0 {
+		return
+	}
+	selected := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		selected[id] = true
+	}
+	alerts, err := categoryAlerts(d.RO, month, selected)
+	if err != nil {
+		return
+	}
+	for _, a := range alerts {
+		if a.spent <= a.Limit {
+			continue
+		}
+		queueRealtime(d, now, []string{"budget_alert"}, fmt.Sprintf("realtime_budget:cat:%d:%s", a.ID, month),
+			"分类预算超支 · "+a.Name,
+			fmt.Sprintf("%s分类本月已超支（%d%%）\n已花 %s / 限额 %s", a.Name, a.percent, moneyStr(a.spent), moneyStr(a.Limit)))
+	}
 }
 
 func TriggerStockZero(d *db.DB, now time.Time, itemID int64, itemName string) {

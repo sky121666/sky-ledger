@@ -2,9 +2,11 @@ import { useRef, useState, type ClipboardEvent, type DragEvent } from "react"
 import { ImagePlus, Trash2, Upload } from "lucide-react"
 import { Badge, Button } from "@/components/ui"
 import { cn } from "@/lib/utils"
-import { compressInventoryImage, formatByteSize, resolveItemImageSrc, type CompressedImage } from "./imageUtils"
+import { compressInventoryImage, formatByteSize, type CompressedImage } from "./imageUtils"
+import { useItemImage } from "./useItemImage"
 
 export function InventoryImagePicker({
+  itemId,
   existingUrl,
   pending,
   removed,
@@ -13,6 +15,7 @@ export function InventoryImagePicker({
   onRemove,
   onError,
 }: {
+  itemId?: number
   existingUrl?: string
   pending: CompressedImage | null
   removed: boolean
@@ -24,7 +27,9 @@ export function InventoryImagePicker({
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const [loading, setLoading] = useState(false)
-  const previewSrc = pending?.previewUrl || (!removed ? resolveItemImageSrc(existingUrl) : "")
+  const existing = useItemImage(itemId, !pending && !removed ? existingUrl : undefined)
+  const previewSrc = pending?.previewUrl || existing
+  const hasImage = !!pending || (!removed && !!existingUrl)
 
   async function handleFile(file?: File | null) {
     if (!file || disabled) return
@@ -83,7 +88,7 @@ export function InventoryImagePicker({
         type="button"
         disabled={disabled || loading}
         onClick={() => inputRef.current?.click()}
-        aria-label={previewSrc ? "更换图片" : "上传图片"}
+        aria-label={hasImage ? "更换图片" : "上传图片"}
         className="relative grid h-16 w-16 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-[14px] border border-[var(--edge)] bg-[var(--card)] text-[var(--muted)] transition-colors hover:border-[var(--accent)] hover:text-[var(--ink)]"
       >
         {previewSrc ? (
@@ -107,9 +112,9 @@ export function InventoryImagePicker({
       <div className="flex shrink-0 items-center gap-1.5">
         <Button size="sm" variant="soft" loading={loading} disabled={disabled} onClick={() => inputRef.current?.click()}>
           <Upload size={13} />
-          <span>{previewSrc ? "更换" : "上传"}</span>
+          <span>{hasImage ? "更换" : "上传"}</span>
         </Button>
-        {previewSrc && (
+        {hasImage && (
           <Button size="icon-sm" variant="ghost" aria-label="清除图片" disabled={disabled || loading} onClick={onRemove}>
             <Trash2 size={14} className="text-[var(--danger)]" />
           </Button>

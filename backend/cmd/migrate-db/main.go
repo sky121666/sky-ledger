@@ -18,6 +18,7 @@ type migrationReport struct {
 	SourceTxTotal   int64
 	SourceLogDeltas int64
 	DryRun          bool
+	Books           []bookReport
 }
 
 func main() {
@@ -62,10 +63,11 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	for _, table := range db.AllTables {
-		fmt.Printf("%-24s %d rows\n", table, report.Counts[table])
+	printReport(report)
+	for _, book := range report.Books {
+		fmt.Printf("book %s\n", book.id)
+		printReport(book.report)
 	}
-	fmt.Printf("totals: account_balance=%d tx_amount=%d log_delta=%d\n", report.SourceBalances, report.SourceTxTotal, report.SourceLogDeltas)
 	if report.DryRun {
 		fmt.Println("dry-run completed (no rows written to PostgreSQL)")
 		return
@@ -73,80 +75,11 @@ func main() {
 	fmt.Println("SQLite to PostgreSQL migration completed and verified")
 }
 
-func runMigration(ctx context.Context, src, dst *db.DB, dryRun bool) (migrationReport, error) {
-	report := migrationReport{Counts: make(map[string]int64, len(db.AllTables)), DryRun: dryRun}
-	srcTables, err := existingSQLiteTables(src.RO)
-	if err != nil {
-		return report, err
-	}
+func printReport(report migrationReport) {
 	for _, table := range db.AllTables {
-		if !srcTables[table] {
-			report.Counts[table] = 0
-			continue
-		}
-		n, err := tableCount(src.RO, table)
-		if err != nil {
-			return report, fmt.Errorf("count source %s: %w", table, err)
-		}
-		report.Counts[table] = n
+		fmt.Printf("%-24s %d rows\n", table, report.Counts[table])
 	}
-	if err = checkBalances(src.RO); err != nil {
-		return report, fmt.Errorf("source integrity check failed: %w", err)
-	}
-	if report.SourceBalances, report.SourceTxTotal, report.SourceLogDeltas, err = sumTotals(src.RO); err != nil {
-		return report, err
-	}
-	if dst != nil {
-		if err = ensureTargetEmpty(dst.RO); err != nil {
-			return report, err
-		}
-	}
-	if dryRun {
-		return report, nil
-	}
-	if dst == nil {
-		return report, fmt.Errorf("target PostgreSQL database is required")
-	}
-
-	err = dst.WithTx(ctx, func(tx *db.Tx) error {
-		for _, table := range db.AllTables {
-			if !srcTables[table] || report.Counts[table] == 0 {
-				continue
-			}
-			copied, err := copyTable(tx, src, table)
-			if err != nil {
-				return fmt.Errorf("copy %s: %w", table, err)
-			}
-			if copied != report.Counts[table] {
-				return fmt.Errorf("copy count mismatch for %s: copied=%d source=%d", table, copied, report.Counts[table])
-			}
-		}
-		if err := db.ResetPostgresSequences(tx); err != nil {
-			return err
-		}
-		for _, table := range db.AllTables {
-			dstCount, err := tableCount(tx, table)
-			if err != nil {
-				return fmt.Errorf("verify count %s: %w", table, err)
-			}
-			if dstCount != report.Counts[table] {
-				return fmt.Errorf("post-copy count mismatch for %s: dst=%d src=%d", table, dstCount, report.Counts[table])
-			}
-		}
-		if err := checkBalances(tx); err != nil {
-			return fmt.Errorf("target integrity check failed: %w", err)
-		}
-		dstBal, dstTx, dstLog, err := sumTotals(tx)
-		if err != nil {
-			return err
-		}
-		if dstBal != report.SourceBalances || dstTx != report.SourceTxTotal || dstLog != report.SourceLogDeltas {
-			return fmt.Errorf("post-copy totals mismatch: dst=(%d,%d,%d) src=(%d,%d,%d)",
-				dstBal, dstTx, dstLog, report.SourceBalances, report.SourceTxTotal, report.SourceLogDeltas)
-		}
-		return verifySequences(tx)
-	})
-	return report, err
+	fmt.Printf("totals: account_balance=%d tx_amount=%d log_delta=%d\n", report.SourceBalances, report.SourceTxTotal, report.SourceLogDeltas)
 }
 
 func existingSQLiteTables(q db.Query) (map[string]bool, error) {
@@ -216,58 +149,6 @@ func checkBalances(q db.Query) error {
 		return fmt.Errorf("account balance or transaction category mismatch detected")
 	}
 	return nil
-}
-
-func verifySequences(tx *db.Tx) error {
-	for _, table := range db.SerialTables {
-		var maxID, lastVal int64
-		if err := tx.QueryRow("select coalesce(max(id),0) from " + table).Scan(&maxID); err != nil {
-			return err
-		}
-		if maxID == 0 {
-			continue
-		}
-		if err := tx.QueryRow(fmt.Sprintf("select last_value from %s_id_seq", table)).Scan(&lastVal); err != nil {
-			return fmt.Errorf("verify sequence %s: %w", table, err)
-		}
-		if lastVal < maxID {
-			return fmt.Errorf("sequence %s_id_seq last_value=%d < max(id)=%d", table, lastVal, maxID)
-		}
-	}
-	return nil
-}
-
-func copyTable(tx *db.Tx, src *db.DB, table string) (int64, error) {
-	rows, err := src.RO.Query("select * from " + table)
-	if err != nil {
-		return 0, err
-	}
-	defer rows.Close()
-	cols, err := rows.Columns()
-	if err != nil {
-		return 0, err
-	}
-	placeholders := make([]string, len(cols))
-	for i := range placeholders {
-		placeholders[i] = "?"
-	}
-	stmt := fmt.Sprintf("insert into %s(%s) values(%s)", table, strings.Join(cols, ","), strings.Join(placeholders, ","))
-	var count int64
-	for rows.Next() {
-		values := make([]any, len(cols))
-		dest := make([]any, len(cols))
-		for i := range values {
-			dest[i] = &values[i]
-		}
-		if err := rows.Scan(dest...); err != nil {
-			return 0, err
-		}
-		if _, err := tx.Exec(stmt, values...); err != nil {
-			return 0, err
-		}
-		count++
-	}
-	return count, rows.Err()
 }
 
 func init() {

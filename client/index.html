@@ -24,25 +24,6 @@
       html[data-dark="true"] { background: #0b0c0e; color: #f5f7fa; }
       html[data-dark="true"][data-theme="zinc"] { background: #08090c; color: #f8fafc; }
     </style>
-    <script>
-      (() => {
-        try {
-          const prefs = JSON.parse(localStorage.getItem("sky_prefs_v2") || "{}")
-          const root = document.documentElement
-          const mode = prefs.color_mode
-          const dark = mode === "dark" || (mode === "system" && matchMedia("(prefers-color-scheme: dark)").matches)
-          root.dataset.theme = prefs.theme === "zinc" ? "zinc" : "stone"
-          root.dataset.accent = ["emerald", "indigo", "mono"].includes(prefs.accent) ? prefs.accent : "emerald"
-          root.dataset.dark = String(dark)
-          root.style.colorScheme = dark ? "dark" : "light"
-          if (typeof prefs.brand_title === "string" && prefs.brand_title.trim()) document.title = prefs.brand_title
-          if (typeof prefs.brand_icon === "string" && /^data:image\/(png|webp|jpeg);base64,/.test(prefs.brand_icon)) {
-            const link = document.querySelector('link[rel="icon"]')
-            if (link) { link.type = prefs.brand_icon.slice(5, prefs.brand_icon.indexOf(";")); link.href = prefs.brand_icon }
-          }
-        } catch {}
-      })()
-    </script>
   </head>
   <body>
     <div id="root"></div>

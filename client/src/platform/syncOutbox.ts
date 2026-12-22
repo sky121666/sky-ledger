@@ -1,191 +1,191 @@
-import type { OutboxItem, OutboxPayload, SyncOpResult, Transaction } from "@/types/api"
-import { deleteOutboxItem, putOutboxItem } from "./offlineStore"
+import { legacyPrefix } from "./bookSession"
+import type { OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction } from "@/types/api"
+import { mutateOutbox } from "./offlineStore"
+
+// 首次发送前冻结请求。若服务端已提交但响应丢失，必须以相同的 ID 和请求内容重试。
+type Entry = OutboxItem & { upload?: { rev: number; operation: SyncOp } }
 
 let seq = 0
 
 export function makeOpId(): string {
-  seq += 1
-  return `op_${Date.now()}_${seq}_${Math.random().toString(36).slice(2, 7)}`
+  return `op_${Date.now()}_${++seq}_${Math.random().toString(36).slice(2, 7)}`
 }
 
-export function nextTempId(): number {
-  seq += 1
-  return -(Date.now() * 100 + (seq % 100))
+function nextTempId(items: Entry[]): number {
+  let id = -(Date.now() * 100 + (++seq % 100))
+  while (items.some((item) => item.temp_id === id)) id--
+  return id
 }
 
 export async function migrateLegacyLocalStorage(serverOrigin: string, user: number, scope: string): Promise<void> {
-  const start = `ledger:${serverOrigin}:${user}:`
+  const start = legacyPrefix(serverOrigin, user)
   const keys = Object.keys(localStorage).filter((k) => k.startsWith(start))
   for (const key of keys) {
     const raw = localStorage.getItem(key)
-    if (!raw) {
-      localStorage.removeItem(key)
-      continue
-    }
+    if (!raw) continue
     let payload: OutboxPayload
     try {
       payload = JSON.parse(raw) as OutboxPayload
     } catch {
-      localStorage.removeItem(key)
       continue
     }
-    await putOutboxItem(scope, {
-      op_id: makeOpId(),
-      rev: 1,
-      action: "create",
-      temp_id: nextTempId(),
-      client_key: key.slice(start.length),
-      payload,
-      status: "pending",
-      created_at: new Date().toISOString(),
-    })
+    await mutateOutbox(scope, (items) => coalesceCreate(items, key.slice(start.length), payload))
     localStorage.removeItem(key)
   }
 }
 
-export async function coalesceCreate(
-  scope: string,
-  items: OutboxItem[],
-  clientKey: string,
-  payload: OutboxPayload,
-  meta?: OutboxItem["meta"],
-): Promise<OutboxItem[]> {
-  const item: OutboxItem = {
+export function coalesceCreate(items: Entry[], clientKey: string, payload: OutboxPayload, meta?: Entry["meta"], submitted?: OutboxPayload): Entry[] {
+  const existing = items.find((i) => i.client_key === clientKey)
+  const body = { ...payload, client_key: clientKey }
+  if (existing) {
+    if (existing.status !== "pending" || JSON.stringify(existing.payload) !== JSON.stringify(body)) {
+      throw Error("本机已保存同一笔记录，无法重复提交。请在流水中核对")
+    }
+    if (!submitted || existing.upload) return items
+  }
+  const entry: Entry = existing ?? {
     op_id: makeOpId(),
     rev: 1,
     action: "create",
-    temp_id: nextTempId(),
+    temp_id: nextTempId(items),
     client_key: clientKey,
-    payload: { ...payload, client_key: clientKey },
+    payload: body,
     meta,
     status: "pending",
     created_at: new Date().toISOString(),
   }
-  await putOutboxItem(scope, item)
-  return [...items, item]
+  // 在线请求丢失响应时，服务端可能已入账。后续修改只能在用原始幂等键核对后发送。
+  let next = entry
+  if (submitted) {
+    const sent = { ...submitted, client_key: clientKey }
+    const upload = freezeUpload({ ...entry, payload: sent })
+    next = { ...entry, upload, rev: upload.rev + Number(JSON.stringify(sent) !== JSON.stringify(body)) }
+  }
+  return existing ? items.map((item) => item === existing ? next : item) : [...items, next]
 }
 
-export async function coalesceUpdate(
-  scope: string,
-  items: OutboxItem[],
-  targetId: number,
-  payload: OutboxPayload,
-  baseUpdatedAt?: string,
-  meta?: OutboxItem["meta"],
-): Promise<{ next: OutboxItem[]; message: string }> {
-  if (targetId < 0) {
-    const existing = items.find((i) => i.action === "create" && i.temp_id === targetId)
-    if (existing) {
-      const updated: OutboxItem = {
-        ...existing,
-        op_id: existing.status === "pending" ? existing.op_id : makeOpId(),
-        rev: (existing.rev ?? 0) + 1,
-        payload: { ...payload, client_key: existing.client_key },
-        meta: { ...existing.meta, ...meta, prev_tx: existing.meta?.prev_tx },
-        status: "pending",
-        message: undefined,
-      }
-      await putOutboxItem(scope, updated)
-      return { next: items.map((c) => (c.op_id === existing.op_id ? updated : c)), message: "已更新待同步记录" }
-    }
-  }
-  const existing = items.find((i) => i.action === "update" && i.transaction_id === targetId)
-  if (existing) {
-    const base = existing.status === "conflict" && existing.server_transaction?.updated_at
-      ? existing.server_transaction.updated_at
-      : existing.base_updated_at || baseUpdatedAt
-    const updated: OutboxItem = {
-      ...existing,
-      op_id: existing.status === "pending" ? existing.op_id : makeOpId(),
-      rev: (existing.rev ?? 0) + 1,
-      payload,
-      base_updated_at: base,
-      force: false,
-      meta: { ...existing.meta, ...meta, prev_tx: existing.meta?.prev_tx ?? meta?.prev_tx },
-      status: "pending",
-      message: undefined,
-      server_transaction: undefined,
-    }
-    await putOutboxItem(scope, updated)
-    return { next: items.map((c) => (c.op_id === existing.op_id ? updated : c)), message: "已更新待同步修改" }
-  }
-  const item: OutboxItem = {
-    op_id: makeOpId(),
-    rev: 1,
-    action: "update",
-    transaction_id: targetId,
-    base_updated_at: baseUpdatedAt,
-    payload,
-    meta,
+export function canForceConflict(item: OutboxItem): boolean {
+  const tx = item.server_transaction
+  if (item.status !== "conflict" || item.force || item.action === "create" || !tx || tx.id !== item.transaction_id) return false
+  if (item.action === "delete" && (tx.refunded_cents ?? 0) > 0) return false
+  return Boolean(item.base_updated_at && tx.updated_at && item.base_updated_at !== tx.updated_at)
+}
+
+export function coalesceUpdate(
+  items: Entry[], targetId: number, payload: OutboxPayload, baseUpdatedAt?: string, meta?: Entry["meta"],
+): Entry[] {
+  const existing = items.find((i) => targetId < 0 ? i.temp_id === targetId : i.transaction_id === targetId)
+  if (existing?.status === "conflict") throw Error("本机修改与服务端冲突，请先在同步状态中核对")
+  if (targetId < 0 && !existing) throw Error("本机记录已同步或不存在，请刷新后重试")
+  if (existing?.action === "delete") throw Error("该记录已标记删除，无法继续修改")
+  const temp = targetId < 0
+  const updated: Entry = {
+    ...existing,
+    op_id: existing?.status === "pending" ? existing.op_id : makeOpId(),
+    rev: (existing?.rev ?? 0) + 1,
+    action: temp ? "create" : "update",
+    transaction_id: temp ? undefined : targetId,
+    payload: temp ? { ...payload, client_key: existing?.client_key } : payload,
+    base_updated_at: temp ? undefined : existing?.base_updated_at || baseUpdatedAt,
+    force: false,
+    meta: { ...existing?.meta, ...meta, prev_tx: temp ? undefined : existing?.meta?.prev_tx ?? meta?.prev_tx },
     status: "pending",
-    created_at: new Date().toISOString(),
+    message: undefined,
+    server_transaction: undefined,
+    created_at: existing?.created_at ?? new Date().toISOString(),
   }
-  await putOutboxItem(scope, item)
-  return { next: [...items, item], message: "已离线暂存修改，联网后同步" }
+  return existing ? items.map((i) => i === existing ? updated : i) : [...items, updated]
 }
 
-export async function coalesceDelete(
-  scope: string,
-  items: OutboxItem[],
-  targetId: number,
-  baseUpdatedAt?: string,
-  prevTx?: Transaction,
-): Promise<{ next: OutboxItem[]; message: string }> {
-  if (targetId < 0) {
-    const existing = items.find((i) => i.action === "create" && i.temp_id === targetId)
-    if (existing) {
-      await deleteOutboxItem(scope, existing.op_id)
-      return { next: items.filter((c) => c.op_id !== existing.op_id), message: "已取消待同步记录" }
+function sameDraft(payload: OutboxPayload | undefined, previous: Transaction): boolean {
+  if (!payload) return false
+  const fields = (tx: OutboxPayload) => [
+    tx.type, tx.amount_cents, tx.account_id, tx.to_account_id ?? null, tx.category_id ?? null,
+    tx.occurred_on, tx.remark ?? "", tx.tags ?? [], Boolean(tx.exclude_from_stats), tx.refund_of_id ?? null,
+    tx.client_key ?? "", tx.external_source ?? "", tx.external_ref ?? "",
+  ]
+  return JSON.stringify(fields(payload)) === JSON.stringify(fields(previous))
+}
+
+export function coalesceDelete(items: Entry[], targetId: number, baseUpdatedAt?: string, prevTx?: Transaction): Entry[] {
+  const existing = items.find((i) => targetId < 0 ? i.temp_id === targetId : i.transaction_id === targetId)
+  if (existing && existing.status !== "pending") throw Error("此笔操作存在同步冲突，请先在同步状态中核对")
+  if (prevTx && existing?.action !== "delete" && (existing || prevTx._pending)) {
+    if (prevTx.id !== targetId || (targetId > 0 && !prevTx._pending) || !sameDraft(existing?.payload, prevTx)) {
+      throw Error("本机记录已修改，删除冲突。请刷新后重新选择")
     }
-    return { next: items, message: "已取消待同步记录" }
   }
-  const pendingUpd = items.find((i) => i.action === "update" && i.transaction_id === targetId)
-  const keptBase = pendingUpd?.base_updated_at || baseUpdatedAt
-  const origPrevTx = pendingUpd?.meta?.prev_tx ?? prevTx
-  let next = items
-  if (pendingUpd) {
-    await deleteOutboxItem(scope, pendingUpd.op_id)
-    next = next.filter((c) => c.op_id !== pendingUpd.op_id)
+  if (targetId < 0) {
+    if (!existing) throw Error("本机记录已同步或不存在，请刷新后重试")
+    if (existing.upload) throw Error("该记录已开始上传，暂时无法取消。请同步完成后再删除")
+    return items.filter((i) => i !== existing)
   }
-  if (next.some((i) => i.action === "delete" && i.transaction_id === targetId)) {
-    return { next, message: "已标记待删除" }
-  }
-  const item: OutboxItem = {
-    op_id: makeOpId(),
-    rev: 1,
+  if (existing?.action === "delete") return items
+  const original = existing?.meta?.prev_tx ?? prevTx
+  const next: Entry = {
+    op_id: existing?.upload ? existing.op_id : makeOpId(),
+    rev: (existing?.rev ?? 0) + 1,
+    upload: existing?.upload,
     action: "delete",
     transaction_id: targetId,
-    base_updated_at: keptBase,
-    meta: origPrevTx ? { prev_tx: origPrevTx } : undefined,
+    base_updated_at: existing?.base_updated_at || baseUpdatedAt,
+    meta: original ? { prev_tx: original } : undefined,
     status: "pending",
     created_at: new Date().toISOString(),
   }
-  await putOutboxItem(scope, item)
-  return { next: [...next, item], message: "已离线标记删除，联网后同步" }
+  return [...items.filter((i) => i !== existing), next]
 }
 
-export function reconcileAppliedItem(sent: OutboxItem, current: OutboxItem, result: SyncOpResult): OutboxItem | null {
-  if ((current.rev ?? 0) === (sent.rev ?? 0)) return null
-  if (sent.action === "create" && result.transaction?.id) {
-    return {
-      ...current,
-      action: "update",
-      temp_id: undefined,
-      transaction_id: result.transaction.id,
-      base_updated_at: result.transaction.updated_at,
-      meta: { ...current.meta, prev_tx: result.transaction },
-      status: "pending",
-      message: undefined,
+function freezeUpload(item: Entry) {
+  const { op_id, action, transaction_id, client_key, base_updated_at, payload } = item
+  const operation = { op_id, action, transaction_id, client_key, base_updated_at, payload }
+  return { rev: item.rev ?? 0, operation }
+}
+
+export function prepareUploads(items: Entry[], batch: SyncOp[], attempted: Set<string>): Entry[] {
+  return items.map((item) => {
+    if (item.status !== "pending" || batch.length >= 100 || attempted.has(item.op_id)) return item
+    if (item.force || item.upload?.operation.force) {
+      return { ...item, status: "conflict", message: "旧版覆盖请求已暂停，请重新核对服务端记录" }
+    }
+    const upload = item.upload ?? freezeUpload(item)
+    batch.push(upload.operation)
+    attempted.add(item.op_id)
+    return item.upload ? item : { ...item, upload }
+  })
+}
+
+export function reconcileUploads(items: Entry[], results: Map<string, SyncOpResult>): Entry[] {
+  const next: Entry[] = []
+  for (const item of items) {
+    const result = results.get(item.op_id)
+    if (!item.upload || !result) {
+      next.push(item)
+      continue
+    }
+    const { upload, ...current } = item
+    const changed = upload.rev !== (current.rev ?? 0)
+    if (result.status === "applied" || result.status === "duplicate_ignored") {
+      if (!changed) continue
+      const tx = result.transaction
+      if (upload.operation.action === "create" && !tx?.id) throw Error("无法确认新增交易，请稍后重试")
+      next.push({
+        ...current,
+        op_id: makeOpId(),
+        action: current.action === "delete" ? "delete" : "update",
+        temp_id: undefined,
+        transaction_id: tx?.id ?? current.transaction_id,
+        base_updated_at: tx?.updated_at ?? current.base_updated_at,
+        meta: tx ? { ...current.meta, prev_tx: tx } : current.meta,
+      })
+    } else if (changed && result.status !== "conflict") {
+      next.push({ ...current, op_id: makeOpId() })
+    } else {
+      next.push({
+        ...current, status: result.status === "conflict" ? "conflict" : "error",
+        message: result.message || "同步冲突", server_transaction: result.server_transaction,
+      })
     }
   }
-  if (sent.action === "update") {
-    return {
-      ...current,
-      base_updated_at: result.transaction?.updated_at ?? current.base_updated_at,
-      meta: result.transaction ? { ...current.meta, prev_tx: result.transaction } : current.meta,
-      status: "pending",
-      message: undefined,
-    }
-  }
-  return current
+  return next
 }

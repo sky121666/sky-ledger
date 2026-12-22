@@ -2,6 +2,7 @@ import { useState } from "react"
 import { Plus } from "lucide-react"
 import { BentoGrid, PageTopBar } from "@/components/bento"
 import { Button, SegmentedControl } from "@/components/ui"
+import { ToolShortcuts } from "@/tools/Shortcuts"
 import { tabs, type Tab, type Entry } from "./api"
 import { LiabilityHero } from "./LiabilityHero"
 import { PlanGrid } from "./PlanGrid"
@@ -15,6 +16,7 @@ export function Liabilities() {
   return (
     <>
       <PageTopBar title="负债与借贷">
+        <ToolShortcuts items={["cards"]} />
         <SegmentedControl value={tab} onChange={setTab} items={tabs} />
         <Button variant="primary" onClick={() => open()}>
           <Plus size={15} />

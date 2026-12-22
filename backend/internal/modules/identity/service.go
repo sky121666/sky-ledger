@@ -41,6 +41,10 @@ func login(c *httpx.C, k auth.Key, init bool) (any, error) {
 		return nil, e
 	}
 	b.Username = strings.TrimSpace(b.Username)
+	name, platform, e := deviceInfo(b, c.Request.UserAgent())
+	if e != nil {
+		return nil, e
+	}
 	var epoch int64
 	if init {
 		e = seed(c, b)
@@ -55,13 +59,33 @@ func login(c *httpx.C, k auth.Key, init bool) (any, error) {
 	if e != nil {
 		return nil, e
 	}
-	token, e := k.Issue(c.Context, epoch)
+	var token string
+	if init {
+		token, e = issue(c, k, c.Q, epoch, name, platform)
+	} else {
+		// Login verifies bcrypt without reserving the only SQLite writer.
+		// Recheck the epoch under the owner lock before opening a session.
+		e = c.DB.WithTx(c.Request.Context(), func(tx *db.Tx) error {
+			version, err := lockOwner(tx)
+			if err != nil {
+				return err
+			}
+			if version != epoch {
+				return errs.Unauthorized("登录信息错误")
+			}
+			token, err = issue(c, k, tx, epoch, name, platform)
+			return err
+		})
+	}
 	return gin.H{"user": u, "token": token}, e
 }
 
 func change(c *httpx.C, k auth.Key) (any, error) {
 	b, e := httpx.Bind[passwordChange](c)
 	if e != nil {
+		return nil, e
+	}
+	if e = activeOwner(c); e != nil {
 		return nil, e
 	}
 	epoch, e := verify(c.Q, nil, b.CurrentPassword)
@@ -75,9 +99,19 @@ func change(c *httpx.C, k auth.Key) (any, error) {
 	if _, e = c.Q.Exec("update users set password=?,epoch=epoch+1", h); e != nil {
 		return nil, e
 	}
-	token, e := k.Issue(c.Context, epoch+1)
+	var name, platform string
+	e = c.Q.QueryRow("select device_name,platform from auth_sessions where id=?", auth.SessionID(c.Context)).Scan(&name, &platform)
+	if e != nil {
+		return nil, e
+	}
+	token, e := issue(c, k, c.Q, epoch+1, name, platform)
 	if e != nil {
 		return nil, e
 	}
 	return gin.H{"ok": true, "token": token}, nil
+}
+
+func issue(c *httpx.C, k auth.Key, q db.Query, epoch int64, name, platform string) (string, error) {
+	auth.BindSessionWriter(c.Context, q, name, platform, c.OnCommit)
+	return k.Issue(c.Context, epoch)
 }

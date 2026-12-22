@@ -1,17 +1,12 @@
 package ledger
 
 import (
-	"database/sql"
-	"encoding/json"
 	"strconv"
 	"strings"
 	"time"
 
-	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
-
-	"github.com/gin-gonic/gin"
 )
 
 type catChoice struct {
@@ -153,167 +148,79 @@ func matchBillCategory(cats []catChoice, typ, text string) *int64 {
 	return bestID
 }
 
-func importThirdPartyBill(c *httpx.C, source string, rows [][]string, headerIdx int, req csvRequest) (any, error) {
-	if req.DefaultAccountID <= 0 {
-		return nil, errs.Invalid()
-	}
-	autoMatch := req.AutoMatchAccount == nil || *req.AutoMatchAccount
-	skipManualDup := req.SkipManualDuplicates == nil || *req.SkipManualDuplicates
-	forced := map[string]bool{}
-	for _, k := range req.ForceRowKeys {
-		forced[strings.TrimSpace(k)] = true
-	}
-	cols := headerIndexMap(rows[headerIdx])
-	cell := func(row []string, names ...string) string {
-		for _, n := range names {
-			if idx, ok := cols[n]; ok && idx < len(row) {
-				if v := cleanCell(row[idx]); v != "" {
-					return v
+func billReader(header []string, cats []catChoice) func(int, []string) ImportBatchLine {
+	cols := headerIndexMap(header)
+	return func(lineNo int, row []string) ImportBatchLine {
+		cell := func(names ...string) string {
+			for _, n := range names {
+				if i, ok := cols[n]; ok && i < len(row) {
+					if v := cleanCell(row[i]); v != "" {
+						return v
+					}
 				}
 			}
+			return ""
 		}
-		return ""
-	}
-	cats, err := db.Select[catChoice](c.Q, "select id,name,type from categories order by sort_order,id")
-	if err != nil {
-		return nil, err
-	}
-	accs, err := loadBillAccounts(c.Q)
-	if err != nil {
-		return nil, err
-	}
-	accNames := map[int64]string{}
-	for _, a := range accs {
-		accNames[a.ID] = a.Name
-	}
-	var buckets map[string][]*manualCandidate
-	if skipManualDup {
-		if buckets, err = loadManualBuckets(c.Q); err != nil {
-			return nil, err
+		r := ImportBatchLine{BillPreviewRow: BillPreviewRow{LineNo: lineNo, AccountMatch: "default"}}
+		for _, column := range []string{"交易单号", "交易订单号", "交易号"} {
+			value := cell(column)
+			if strings.Trim(value, " /／-—–") != "" && value != "无" && !strings.EqualFold(value, "N/A") && !strings.EqualFold(value, "null") {
+				r.OrderID = value
+				break
+			}
 		}
+		r.RowKey = r.OrderID
+		r.PayMethod = cell("支付方式", "收/付款方式")
+		r.Type = map[string]string{"支出": "expense", "收入": "income"}[cell("收/支")]
+		peer, goods, cat := cell("交易对方"), cell("商品", "商品说明"), cell("交易分类", "交易类型")
+		r.merchant, r.description = peer, goods
+		if peer == "" && goods == "" {
+			r.description = cat
+		}
+		r.Remark = strings.Trim(strings.Join([]string{peer, goods}, " · "), " ·")
+		if r.Remark == "" {
+			r.Remark = cat
+		}
+		if s := []rune(r.Remark); len(s) > 120 {
+			r.Remark = string(s[:120])
+		}
+		status := cell("当前状态", "交易状态")
+		var dateErr, amountErr error
+		r.OccurredOn, dateErr = extractBillDate(cell("交易时间", "交易创建时间"))
+		r.AmountCents, amountErr = parseYuanCents(cell("金额(元)", "金额"))
+		_, orderErr := validateSyncKey(r.OrderID)
+		switch {
+		case r.Type == "":
+			r.Status, r.Reason = "skipped", "非收支交易"
+		case shouldSkipBillRow(r.Type, status):
+			r.Status, r.Reason = "skipped", "交易状态为"+status
+		case r.OrderID == "":
+			r.Status, r.Reason = "invalid", "缺少交易单号，无法防重，请补全单号或手工记录"
+		case dateErr != nil:
+			r.Status, r.Reason = "invalid", "无效日期"
+		case amountErr != nil:
+			r.Status, r.Reason = "invalid", "无效金额"
+		case orderErr != nil:
+			r.Status, r.Reason = "invalid", "交易单号过长"
+		default:
+			r.CategoryID = matchBillCategory(cats, r.Type, cat+" "+peer+" "+goods)
+			r.CategoryName = categoryName(cats, r.CategoryID)
+		}
+		return r
 	}
-	prefix := map[string]string{"wechat": "bill:wx:", "alipay": "bill:ali:"}[source]
-	sourceTag := map[string]string{"wechat": "微信账单", "alipay": "支付宝账单"}[source]
-	imported, readyCount, skipped, duplicated, matchedAccounts := 0, 0, 0, 0, 0
-	failures := []string{}
-	conflicts := []BillConflict{}
-	previewRows := []BillPreviewRow{}
-	routeStats := map[int64]*AccountRouteStat{}
+}
 
-	for i := headerIdx + 1; i < len(rows); i++ {
-		row := rows[i]
-		txType := map[string]string{"支出": "expense", "收入": "income"}[cell(row, "收/支")]
-		if shouldSkipBillRow(txType, cell(row, "当前状态", "交易状态")) {
-			skipped++
-			continue
+func readBillRows(rows [][]string, header int, cats []catChoice) []ImportBatchLine {
+	parse := billReader(rows[header], cats)
+	lines := make([]ImportBatchLine, 0, len(rows)-header-1)
+	seen := map[string]bool{}
+	for i := header + 1; i < len(rows); i++ {
+		r := parse(i+1, rows[i])
+		if r.RowKey == "" || seen[r.RowKey] || strings.HasPrefix(r.RowKey, "row:") {
+			r.RowKey = "row:" + strconv.Itoa(i+1)
 		}
-		dateStr, err := extractBillDate(cell(row, "交易时间", "交易创建时间"))
-		if err != nil {
-			skipped++
-			continue
-		}
-		amtCents, err := parseYuanCents(cell(row, "金额(元)", "金额"))
-		if err != nil {
-			failures = append(failures, "无效金额行 "+strconv.Itoa(i+1))
-			skipped++
-			continue
-		}
-		orderID := cell(row, "交易单号", "交易订单号", "交易号")
-		rowKey := orderID
-		if rowKey == "" {
-			rowKey = "row:" + strconv.Itoa(i+1)
-		}
-		idempKey := ""
-		if orderID != "" {
-			idempKey = prefix + orderID
-			var exists bool
-			if err := c.Q.QueryRow("select exists(select 1 from requests where key=?)", idempKey).Scan(&exists); err == nil && exists {
-				duplicated++
-				skipped++
-				continue
-			}
-		}
-		payMethod := cell(row, "支付方式", "收/付款方式")
-		accountID := req.DefaultAccountID
-		if autoMatch {
-			var matched bool
-			accountID, matched = resolveBillAccount(accs, source, payMethod, req.DefaultAccountID)
-			if matched {
-				matchedAccounts++
-			}
-		}
-		peer, goods, catText := cell(row, "交易对方"), cell(row, "商品", "商品说明"), cell(row, "交易分类", "交易类型")
-		remark := strings.Trim(strings.Join([]string{peer, goods}, " · "), " ·")
-		if remark == "" {
-			remark = catText
-		}
-		if r := []rune(remark); len(r) > 120 {
-			remark = string(r[:120])
-		}
-		catID := matchBillCategory(cats, txType, catText+" "+peer+" "+goods)
-		localCatID := catID
-		if req.DryRun {
-			previewRows = append(previewRows, billPreviewRow(rowKey, dateStr, txType, amtCents, remark, payMethod, accNames[accountID], cats, catID))
-		}
-		if skipManualDup {
-			if cand, score, reason := matchManualCandidate(buckets, dateStr, txType, amtCents, accountID, localCatID, remark, source, !forced[rowKey]); cand != nil {
-				conflicts = append(conflicts, BillConflict{
-					RowKey: rowKey, OccurredOn: dateStr, Type: txType, AmountCents: amtCents,
-					Remark: remark, PayMethod: payMethod, AccountName: accNames[accountID],
-					ExistingID: cand.ID, ExistingRemark: cand.Remark, ExistingAccountName: cand.AccountName,
-					Score: score, Reason: reason,
-				})
-				if !forced[rowKey] {
-					if !req.DryRun {
-						recordDuplicateKeys(c.Q, cand, idempKey)
-					}
-					duplicated++
-					skipped++
-					continue
-				}
-			}
-		}
-		if overrideID, ok := req.CategoryOverrides[rowKey]; ok {
-			catID = applyCategoryOverride(cats, txType, catID, overrideID)
-		}
-		if req.DryRun {
-			readyCount++
-			addRouteStat(routeStats, accountID, accNames[accountID], amtCents)
-			continue
-		}
-		in := Input{Type: txType, AmountCents: amtCents, AccountID: accountID, CategoryID: catID, Tags: Tags{sourceTag}, OccurredOn: dateStr, Remark: remark, ExternalSource: source, ExternalRef: orderID, ForceDuplicate: !skipManualDup || forced[rowKey]}
-		if _, err = c.Q.Exec("savepoint bill_line"); err != nil {
-			return nil, err
-		}
-		tx, hardDuplicate, werr := CreateWithDedup(c, in, "")
-		if werr != nil {
-			_, _ = c.Q.Exec("rollback to bill_line")
-			failures = append(failures, "无效行 "+strconv.Itoa(i+1))
-			skipped++
-		} else if hardDuplicate {
-			duplicated++
-			skipped++
-		} else {
-			if idempKey != "" {
-				if raw, e := json.Marshal(tx); e == nil {
-					if _, e = c.Q.Exec("insert into requests(key,response) values(?,?)", idempKey, string(raw)); e != nil && e != sql.ErrNoRows {
-						_, _ = c.Q.Exec("rollback to bill_line")
-						duplicated++
-						skipped++
-						_, _ = c.Q.Exec("release bill_line")
-						continue
-					}
-				}
-			}
-			imported++
-			addRouteStat(routeStats, accountID, accNames[accountID], amtCents)
-		}
-		_, _ = c.Q.Exec("release bill_line")
+		seen[r.RowKey] = true
+		lines = append(lines, r)
 	}
-	return gin.H{
-		"dry_run": req.DryRun, "ready_count": readyCount, "imported": imported,
-		"skipped": skipped, "duplicated": duplicated, "matched_accounts": matchedAccounts,
-		"source": source, "account_breakdown": sortedRouteStats(routeStats),
-		"conflicts": conflicts, "preview_rows": previewRows, "errors": failures,
-	}, nil
+	return lines
 }

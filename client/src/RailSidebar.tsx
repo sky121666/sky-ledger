@@ -4,6 +4,7 @@ import {
   Eye,
   EyeOff,
   LayoutDashboard,
+  LayoutGrid,
   LineChart,
   Moon,
   Package,
@@ -21,6 +22,7 @@ import { BrandMark, SyncStatusPill } from "@/components/bento"
 import { Button, Tip } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
+import { hub, tools } from "@/tools/catalog"
 
 const RAIL_GROUPS = [
   {
@@ -38,6 +40,7 @@ const RAIL_GROUPS = [
     items: [
       { path: "/liabilities", label: "负债借贷", Icon: CreditCard },
       { path: "/inventory", label: "物品药箱", Icon: Package },
+      ...(tools.length ? [{ ...hub, Icon: LayoutGrid }] : []),
       { path: "/settings", label: "设置外观", Icon: Settings },
     ],
   },

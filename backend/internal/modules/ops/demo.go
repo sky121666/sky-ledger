@@ -3,15 +3,17 @@ package ops
 import (
 	"encoding/json"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"time"
 
 	"sky-ledger/internal/modules/catalog"
 	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
 )
 
-var clearOrder = strings.Fields("duplicate_ignore_rules sync_operations batches inventory_items records lendings plans budgets recurring templates account_logs requests transactions tags accounts")
+var clearOrder = strings.Fields("duplicate_ignore_rules sync_operations import_batches batches inventory_items records lendings plans budgets recurring templates account_logs requests transactions tags accounts")
 
 type demoAcc struct {
 	name, typ, icon, note string
@@ -20,6 +22,12 @@ type demoAcc struct {
 }
 
 func clearBusiness(q db.Query) error {
+	if err := lockBusiness(q); err != nil {
+		return err
+	}
+	if err := clearExtensions(q); err != nil {
+		return err
+	}
 	for _, t := range clearOrder {
 		if _, e := q.Exec("delete from " + t); e != nil {
 			return e
@@ -124,9 +132,27 @@ func addDemoTx(q db.Query, accs []*demoAcc, catIDs map[string]int64, catIcons ma
 	return nil
 }
 
+func requireEmptyLedger(q db.Query) error {
+	if err := lockBusiness(q); err != nil {
+		return err
+	}
+	tests := []string{"exists(select 1 from categories where is_default=0)"}
+	for _, table := range slices.Concat(clearOrder, db.BusinessTablesV8()) {
+		tests = append(tests, "exists(select 1 from "+table+")")
+	}
+	var used bool
+	if err := q.QueryRow("select " + strings.Join(tests, " or ")).Scan(&used); err != nil {
+		return err
+	}
+	if used {
+		return errs.Conflict("当前账本已有数据，请在设置中浏览独立示例账本")
+	}
+	return nil
+}
+
 func seedDemoData(c *httpx.C) (int, error) {
 	q, now, stamp := c.Q, c.Now, c.Stamp()
-	if e := clearBusiness(q); e != nil {
+	if e := requireEmptyLedger(q); e != nil {
 		return 0, e
 	}
 	catIDs, catIcons, e := ensureDemoCategories(q)

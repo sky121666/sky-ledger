@@ -221,9 +221,15 @@ func TestAICategoryClassificationWhitelist(t *testing.T) {
 		if !strings.Contains(string(body), "餐饮") {
 			t.Fatalf("category whitelist missing from prompt: %s", body)
 		}
+		prompt := string(body)
+		if strings.Contains(prompt, "wx-1") || strings.Contains(prompt, "wx-2") ||
+			!strings.Contains(prompt, "row-1") || !strings.Contains(prompt, "row-2") ||
+			!strings.Contains(prompt, "瑞幸咖啡 美式") {
+			t.Fatal("expected anonymized row keys with merchant descriptions")
+		}
 		content := JSON([]object{
-			{"row_key": "wx-1", "category_id": 1, "confidence": 0.91},
-			{"row_key": "wx-2", "category_id": 999999, "confidence": 0.99},
+			{"row_key": "row-1", "category_id": 1, "confidence": 0.91},
+			{"row_key": "row-2", "category_id": 999999, "confidence": 0.99},
 			{"row_key": "outside", "category_id": 1, "confidence": 0.99},
 		})
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(JSON(object{"choices": []object{{"message": object{"content": content}}}})))}, nil
@@ -246,7 +252,7 @@ func TestAICategoryClassificationWhitelist(t *testing.T) {
 		t.Fatal("expected non-empty error message on upstream failure")
 	}
 	http.DefaultTransport = transport(func(*http.Request) (*http.Response, error) {
-		content := "<think>[{\"row_key\":\"wx-1\",\"category_id\":999}]</think>\n分类结果：\n```json\n[{\"row_key\":\"wx-1\",\"category_id\":1,\"confidence\":0.95}]\n```\n完成"
+		content := "<think>[{\"row_key\":\"row-1\",\"category_id\":999}]</think>\n分类结果：\n```json\n[{\"row_key\":\"row-1\",\"category_id\":1,\"confidence\":0.95}]\n```\n完成"
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(JSON(object{"choices": []object{{"message": object{"content": content}}}})))}, nil
 	})
 	wrapped := f.request("POST", "/ai/classify-categories", object{"type": "expense", "items": items}, 200, "")
@@ -573,6 +579,7 @@ func TestInventoryImageLifecycleAndBackup(t *testing.T) {
 	eq(t, w.Code, 200)
 	eq(t, w.Header().Get("Content-Type"), "image/png")
 	eq(t, w.Header().Get("X-Content-Type-Options"), "nosniff")
+	eq(t, w.Header().Get("Cache-Control"), "private, no-store")
 	etag := w.Header().Get("ETag")
 	if etag == "" {
 		t.Fatal("missing ETag")
@@ -584,6 +591,9 @@ func TestInventoryImageLifecycleAndBackup(t *testing.T) {
 	w304 := httptest.NewRecorder()
 	f.r.ServeHTTP(w304, req304)
 	eq(t, w304.Code, 304)
+	eq(t, w304.Header().Get("Cache-Control"), "private, no-store")
+	eq(t, w304.Header().Get("ETag"), etag)
+	eq(t, w304.Body.Len(), 0)
 
 	// Reject non-image SVG payload
 	svgB64 := "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjwvc3ZnPg=="

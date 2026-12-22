@@ -55,6 +55,7 @@ async function setup(response: unknown = { source: "ai", draft }, hidden = false
   const fetch = vi.fn(async (url: string, _init: RequestInit) => {
     if (url.endsWith("quick-entry")) return Response.json(response)
     if (url.endsWith("transactions")) return Response.json({ id: 12 })
+    if (url.endsWith("ai/providers")) return Response.json({ items: [] })
     if (url.includes("tags")) return Response.json({ items: [] })
     const account = url.includes("accounts")
     return Response.json({ items: [
@@ -132,12 +133,12 @@ it("拖入小票后遵守隐藏金额偏好，支持手动查看，移除图片�
   expect(screen.queryByAltText("小票预览")).toBeNull()
 })
 
-it("再记一笔后重置 AI 小票图片与识别状态", async () => {
+it("保存并继续后重置 AI 小票图片与识别状态", async () => {
   const { input, close } = await setup()
   await paste(input)
   fireEvent.click(screen.getByText("识别"))
   fireEvent.click(await screen.findByText("回填"))
-  fireEvent.click(screen.getByText("再记一笔"))
+  fireEvent.click(screen.getByText("保存并继续"))
   await waitFor(() => expect(screen.queryByAltText("小票预览")).toBeNull())
   expect(screen.queryByText("回填")).toBeNull()
   expect(close).not.toHaveBeenCalled()
@@ -151,9 +152,13 @@ it("选择图片后零金额响应显示诊断与配置入口", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("请设置视觉模型")
   expect(screen.queryByText("回填")).toBeNull()
   const link = screen.getByText("前往配置")
-  expect(link.getAttribute("href")).toBe("/settings")
+  expect(link.getAttribute("href")).toBe("/settings?tab=ai")
   fireEvent.click(link)
-  expect(close).toHaveBeenCalledOnce()
+  expect(await screen.findByRole("dialog", { name: "AI 快记 · 服务商" })).toBeTruthy()
+  fireEvent.click(screen.getByText("返回记账"))
+  expect(screen.getByAltText("小票预览")).toBeTruthy()
+  expect(screen.getByText("确认识别")).toBeTruthy()
+  expect(close).not.toHaveBeenCalled()
 })
 
 it("转账回填推荐转出账户后，转入账户保持不同", async () => {

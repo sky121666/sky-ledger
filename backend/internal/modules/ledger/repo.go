@@ -121,26 +121,61 @@ func nextUpdatedAt(prev, nowStamp string) string {
 }
 
 func persist(c *httpx.C, id int64, b Input, suspectOfID *int64, oldUpdatedAt string) (Transaction, error) {
+	old, err := get(c.Q, id)
+	if err != nil {
+		return Transaction{}, err
+	}
+	if old.UpdatedAt != oldUpdatedAt {
+		return Transaction{}, errs.Conflict("交易已变化，请刷新后再试")
+	}
+	return persistVersion(c, &old, b, suspectOfID, nil)
+}
+
+func persistVersion(c *httpx.C, old *Transaction, b Input, suspectOfID *int64, target *Transaction) (Transaction, error) {
+	if old != nil {
+		if e := guardLedgerChange(c, *old, &b); e != nil {
+			return Transaction{}, e
+		}
+	}
 	tags, e := json.Marshal(b.Tags)
 	if e != nil {
 		return Transaction{}, e
 	}
 	stamp := c.Stamp()
-	if id != 0 {
-		stamp = nextUpdatedAt(oldUpdatedAt, stamp)
+	var id int64
+	action := "create"
+	if old != nil {
+		id, action = old.ID, "update"
+		stamp = nextUpdatedAt(old.UpdatedAt, stamp)
+		if target != nil {
+			action = "rollback"
+		}
+	} else if target != nil {
+		id, action = target.ID, "restore"
+		stamp = nextUpdatedAt(target.UpdatedAt, stamp)
 	}
 	excl := int64(0)
 	if b.ExcludeFromStats {
 		excl = 1
 	}
 	args := []any{b.Type, b.AmountCents, b.AccountID, b.ToAccountID, b.CategoryID, string(tags), b.OccurredOn, b.Remark, b.ClientKey, b.ExternalSource, b.ExternalRef, excl, b.RefundOfID, suspectOfID, stamp}
+	const insert = "insert into transactions(type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,client_key,external_source,external_ref,exclude_from_stats,refund_of_id,suspect_of_id,updated_at,created_at"
 	if id == 0 {
-		id, e = db.Insert(c.Q, "insert into transactions(type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,client_key,external_source,external_ref,exclude_from_stats,refund_of_id,suspect_of_id,updated_at,created_at) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", append(args, stamp)...)
+		id, e = db.Insert(c.Q, insert+") values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", append(args, stamp)...)
+	} else if old == nil {
+		_, e = c.Q.Exec(insert+",id) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", append(args, target.CreatedAt, id)...)
 	} else {
 		_, e = c.Q.Exec("update transactions set type=?,amount_cents=?,account_id=?,to_account_id=?,category_id=?,tags=?,occurred_on=?,remark=?,client_key=?,external_source=?,external_ref=?,exclude_from_stats=?,refund_of_id=?,suspect_of_id=?,updated_at=? where id=?", append(args, id)...)
 	}
 	if e != nil {
 		return Transaction{}, e
 	}
-	return get(c.Q, id)
+	next, e := get(c.Q, id)
+	if e != nil {
+		return Transaction{}, e
+	}
+	if e = sweepHistory(c); e != nil {
+		return Transaction{}, e
+	}
+	return next, ledgerWritten(c, old, next, action)
 }

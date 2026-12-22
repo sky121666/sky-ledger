@@ -2,6 +2,8 @@ import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { monthISO } from "@/core"
+import { ToolShortcuts } from "@/tools/Shortcuts"
+import { PlanNotice } from "@/tools/ToolContent"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { useBudgets, useExpenseCategories } from "./api"
@@ -32,12 +34,14 @@ export function Budgets() {
   return (
     <>
       <PageTopBar title="预算">
+        <ToolShortcuts items={["plans"]} month={monthValue} />
         <MonthPicker value={monthValue} onChange={setMonthValue} />
         <Button variant="primary" onClick={() => setTarget({ kind: "category" })}>
           <Plus size={15} />
           添加分类预算
         </Button>
       </PageTopBar>
+      <PlanNotice />
 
       {showSkeleton ? (
         <BentoSkeleton />

@@ -1,10 +1,8 @@
 import { Badge, Button, ResponsiveModal } from "@/components/ui"
 import type { InventoryItem } from "@/types/api"
 import { ExpiryBadge } from "./BatchList"
-import { resolveItemImageSrc } from "./imageUtils"
 
-export function InventoryLightbox({ item, onClose }: { item: InventoryItem; onClose: () => void }) {
-  const src = resolveItemImageSrc(item.image_url)
+export function InventoryLightbox({ item, src, onClose }: { item: InventoryItem; src: string; onClose: () => void }) {
   const meta = [item.category, `${item.total_quantity} ${item.unit}`, item.earliest_expiry ? `${item.earliest_expiry} 到期` : ""]
     .filter(Boolean)
     .join(" · ")

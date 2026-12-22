@@ -2,6 +2,8 @@ package ai
 
 import (
 	"encoding/json"
+	"regexp"
+	"strconv"
 	"strings"
 
 	"sky-ledger/internal/platform/db"
@@ -12,6 +14,27 @@ import (
 )
 
 const maxCategoryItems = 64
+
+// Older clients appended payment details to the description, and used order
+// numbers as keys. Keep the provider's identifiers local to this one request.
+var categoryPrivateText = regexp.MustCompile(
+	`(?i)(?:订单号?|交易单号|交易号|流水号|支付方式|收/付款方式|尾号)\s*[:：#]?\s*[^·，,\s]*` +
+		`|[^·，,\s]*(?:银行|储蓄卡|借记卡|信用卡|卡[(（]|花呗|零钱|余额|白条|微信支付|支付宝|银联|财付通)[^·，,\s]*` +
+		`|[a-z0-9._%+-]+@[a-z0-9.-]+|[a-z0-9_-]*\p{N}[a-z0-9_-]*`,
+)
+
+func providerItems(items []categoryItem) []categoryItem {
+	out := make([]categoryItem, len(items))
+	for i, item := range items {
+		text := strings.ReplaceAll(item.Text, item.RowKey, " ")
+		text = strings.Trim(categoryPrivateText.ReplaceAllString(text, " "), " ·，,\t\n")
+		if text == "" {
+			text = "无描述"
+		}
+		out[i] = categoryItem{RowKey: "row-" + strconv.Itoa(i+1), Text: text}
+	}
+	return out
+}
 
 type categoryItem struct {
 	RowKey string `json:"row_key"`
@@ -108,12 +131,14 @@ func classifyCategories(c *httpx.C) (any, error) {
 	if err != nil || !httpx.In(b.Type, "expense income") || len(b.Items) == 0 || len(b.Items) > maxCategoryItems {
 		return nil, errs.Invalid()
 	}
+	seen := map[string]bool{}
 	for i := range b.Items {
 		b.Items[i].RowKey = strings.TrimSpace(b.Items[i].RowKey)
 		b.Items[i].Text = strings.TrimSpace(b.Items[i].Text)
-		if b.Items[i].RowKey == "" || b.Items[i].Text == "" || len([]rune(b.Items[i].Text)) > 512 {
+		if b.Items[i].RowKey == "" || seen[b.Items[i].RowKey] || b.Items[i].Text == "" || len([]rune(b.Items[i].Text)) > 512 {
 			return nil, errs.Invalid()
 		}
+		seen[b.Items[i].RowKey] = true
 	}
 	cats, err := db.Select[choice](c.Q, "select id,name from categories where type=? order by sort_order,id", b.Type)
 	if err != nil {
@@ -135,9 +160,18 @@ func classifyCategories(c *httpx.C) (any, error) {
 	if err = decryptProvider(c.Q, &rows[0]); err != nil {
 		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": "AI 服务商密钥无法解密，请检查 LEDGER_ENCRYPTION_KEY"}, nil
 	}
-	raw, errMsg, ok := callWithTimeout(c, rows[0], quick{}, categoryPrompt(b.Type, b.Items, cats), classifyTimeout)
+	items := providerItems(b.Items)
+	raw, errMsg, ok := callWithTimeout(c, rows[0], quick{}, categoryPrompt(b.Type, items, cats), classifyTimeout)
 	if !ok {
 		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": errMsg}, nil
 	}
-	return gin.H{"available": true, "suggestions": parseCategorySuggestions(raw, b.Items, cats)}, nil
+	keys := make(map[string]string, len(items))
+	for i, item := range items {
+		keys[item.RowKey] = b.Items[i].RowKey
+	}
+	suggestions := parseCategorySuggestions(raw, items, cats)
+	for i := range suggestions {
+		suggestions[i].RowKey = keys[suggestions[i].RowKey]
+	}
+	return gin.H{"available": true, "suggestions": suggestions}, nil
 }

@@ -1,7 +1,10 @@
 import { Check, Pencil } from "lucide-react"
 import { CleanRow, EntityIcon, MoneyText } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
-import { cn } from "@/lib/utils"
+import { cn, formatMoney, txTypeLabels } from "@/lib/utils"
+import { useApp } from "@/core"
+import { TransactionMenu } from "@/tools/Shortcuts"
+import { transactionTools } from "@/tools/context"
 import type { Transaction } from "@/types/api"
 
 export function LedgerRow({
@@ -24,6 +27,9 @@ export function LedgerRow({
   const amount = isTransfer ? t.amount_cents : isIncome ? t.amount_cents : -t.amount_cents
   const accountText = isTransfer ? `${t.account_name} → ${t.to_account_name}` : t.account_name
   const showBox = checked || selectionMode
+  const hidden = useApp().prefs.hide_amounts
+  const links = selectionMode ? [] : transactionTools(t)
+  const entry = [t.occurred_on, t.remark || t.category_name, accountText, txTypeLabels[t.type], !hidden && formatMoney(t.amount_cents), t.id > 0 ? `编号 ${t.id}` : "待同步"].filter(Boolean).join(" ")
 
   return (
     <CleanRow
@@ -41,7 +47,7 @@ export function LedgerRow({
             type="button"
             role="checkbox"
             aria-checked={checked}
-            aria-label="选择交易"
+            aria-label={`选择交易 ${entry}`}
             onClick={(e) => {
               e.stopPropagation()
               onToggle(t.id)
@@ -109,9 +115,9 @@ export function LedgerRow({
       <Button
         variant="icon"
         size="icon-sm"
-        aria-label="编辑"
+        aria-label={`编辑 ${entry}`}
         title="编辑"
-        className="md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:focus-visible:opacity-100"
+        className={cn("md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:focus-visible:opacity-100", links.length > 0 && "max-md:hidden")}
         onClick={(e) => {
           e.stopPropagation()
           onEdit(t)
@@ -119,6 +125,7 @@ export function LedgerRow({
       >
         <Pencil size={14} />
       </Button>
+      <TransactionMenu id={t.id} links={links} />
     </CleanRow>
   )
 }

@@ -4,8 +4,10 @@ import { CleanRow, EntityIcon, MoneyText } from "@/components/bento"
 import { Badge, Button, EmptyState, ResponsiveModal, Switch, useConfirm } from "@/components/ui"
 import { txTypeLabels } from "@/core"
 import type { RecurringItem } from "@/types/api"
-import { applyLibraryItem, deleteLibraryItem, toggleRecurringAuto, useLedgerRefs, useLibraryItems } from "./api"
+import { applyLibraryItem, deleteLibraryItem, useLedgerRefs, useLibraryItems } from "./api"
 import { Quick } from "./QuickEntryModal"
+import { pauseRecurring } from "./recurringResume"
+import { RecurringResumeModal } from "./RecurringResumeModal"
 
 const freqLabel: Record<string, string> = {
   monthly: "每月",
@@ -26,9 +28,25 @@ export function TemplatesModal({
   const confirm = useConfirm()
   const [creating, setCreating] = useState(false)
   const [applyingId, setApplyingId] = useState<number | null>(null)
+  const [pausingId, setPausingId] = useState<number | null>(null)
+  const [resumingId, setResumingId] = useState<number | null>(null)
 
   const accountById = new Map(accounts.map((a) => [a.id, a.name]))
   const categoryById = new Map([...expenseCats, ...incomeCats].map((c) => [c.id, c]))
+
+  if (resumingId !== null) {
+    return <RecurringResumeModal id={resumingId} accounts={accountById} close={() => setResumingId(null)} />
+  }
+
+  const handleToggle = async (id: number, enabled: boolean) => {
+    if (enabled) return setResumingId(id)
+    setPausingId(id)
+    try {
+      await pauseRecurring(id)
+    } finally {
+      setPausingId(null)
+    }
+  }
 
   const handleApply = async (id: number) => {
     setApplyingId(id)
@@ -104,7 +122,8 @@ export function TemplatesModal({
                     <Switch
                       aria-label={`自动执行${item.name}`}
                       checked={autoEnabled}
-                      onCheckedChange={(checked) => void toggleRecurringAuto(recurring, checked)}
+                      disabled={pausingId !== null || applyingId === item.id}
+                      onCheckedChange={(checked) => void handleToggle(recurring.id, checked)}
                     />
                   )}
                   <MoneyText

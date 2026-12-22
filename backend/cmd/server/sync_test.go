@@ -77,7 +77,9 @@ func TestOfflineSyncHardAndSoftDeduplication(t *testing.T) {
 	}
 
 	// Merge the other suspect into original; tags unioned, distinct remarks joined, balance rolled back once.
-	mergeRes := f.request("POST", fmt.Sprintf("/transactions/%v/resolve-duplicate", dupSame["id"]), object{"action": "merge"}, 200, "")
+	mergeRes := f.request("POST", fmt.Sprintf("/transactions/%v/resolve-duplicate", dupSame["id"]), object{
+		"action": "merge", "base_updated_at": dupSame["updated_at"], "original_updated_at": t1["updated_at"],
+	}, 200, "")
 	mergedTx := mergeRes["transaction"].(object)
 	eq(t, mergedTx["id"], t1["id"])
 	eq(t, mergedTx["tags"], []string{"手机记账"})
@@ -193,6 +195,8 @@ func TestLegacyV1BackupRestoresOntoV3Schema(t *testing.T) {
 		"occurred_on": "2026-12-20", "remark": "旧备份账单", "client_key": "legacy-test",
 	})
 	exp := f.get("/backup/export")
+	// A genuine legacy backup has neither book scope nor V8 history snapshots.
+	removeV8ArchiveFields(exp)
 	// Strip v3 columns to simulate a historical schema_version=1 backup JSON.
 	data := exp["data"].(object)
 	txRows := data["transactions"].([]any)
@@ -217,4 +221,65 @@ func TestLegacyV1BackupRestoresOntoV3Schema(t *testing.T) {
 	txs := rows(f.get("/transactions?month=2026-12"))
 	eq(t, len(txs), 1)
 	eq(t, txs[0].(object)["remark"], "旧备份账单")
+	eq(t, txs[0].(object)["client_key"], "")
+	eq(t, txs[0].(object)["external_ref"], "")
+	eq(t, txs[0].(object)["suspect_of_id"], nil)
+}
+
+func TestMergeRequiresBothPreviewVersions(t *testing.T) {
+	for _, changed := range []string{"transaction", "original"} {
+		t.Run(changed, func(t *testing.T) {
+			f := setup(t)
+			f.account("bank", 50000)
+			for range 2 {
+				f.create("/transactions", tx("expense", 10000, "2026-12-01"))
+			}
+			preview := rows(f.get("/transactions/duplicates"))[0].(object)
+			dup, orig := preview["transaction"].(object), preview["original"].(object)
+			path := fmt.Sprintf("/transactions/%d/resolve-duplicate", objID(dup))
+			stale := object{"action": "merge", "base_updated_at": dup["updated_at"], "original_updated_at": orig["updated_at"]}
+			update := tx("expense", 20000, "2026-12-01")
+			update["remark"] = "另一台设备修改"
+			f.request("PUT", fmt.Sprintf("/transactions/%d", objID(preview[changed].(object))), update, 200, "")
+			latest := rows(f.get("/transactions/duplicates"))[0].(object)
+			current := latest["transaction"].(object)["updated_at"]
+			original := latest["original"].(object)["updated_at"]
+			before := f.get("/transactions")
+			logs := f.get("/accounts/logs")
+			for _, req := range []object{
+				{"action": "merge"},
+				stale,
+				{"action": "merge", "original_updated_at": original},
+				{"action": "merge", "base_updated_at": current},
+				{"action": "merge", "base_updated_at": current, "original_updated_at": " "},
+				{"action": "merge", "base_updated_at": " ", "original_updated_at": original},
+			} {
+				f.request("POST", path, req, 409, "")
+				eq(t, f.get("/transactions"), before)
+				eq(t, f.get("/accounts/logs"), logs)
+				eq(t, rows(f.get("/accounts"))[0].(object)["balance_cents"], 20000)
+			}
+			reviewed := object{"action": "merge", "base_updated_at": current, "original_updated_at": original}
+			f.request("POST", path, reviewed, 200, "")
+			eq(t, f.get("/transactions")["total"], 1)
+			retained := latest["original"].(object)
+			eq(t, rows(f.get("/transactions"))[0].(object)["amount_cents"], retained["amount_cents"])
+			f.request("POST", path, reviewed, 409, "")
+			eq(t, f.get("/transactions")["total"], 1)
+		})
+	}
+}
+
+func TestMergeRejectsRemovedOriginal(t *testing.T) {
+	f := setup(t)
+	f.account("bank", 50000)
+	orig := f.create("/transactions", tx("expense", 10000, "2026-12-01"))
+	dup := f.create("/transactions", tx("expense", 10000, "2026-12-01"))
+	f.request("DELETE", "/transactions/1", nil, 200, "")
+	before := f.get("/transactions")
+	f.request("POST", "/transactions/2/resolve-duplicate", object{
+		"action": "merge", "base_updated_at": dup["updated_at"], "original_updated_at": orig["updated_at"],
+	}, 409, "")
+	eq(t, f.get("/transactions"), before)
+	eq(t, rows(f.get("/accounts"))[0].(object)["balance_cents"], 40000)
 }

@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react"
+import { MoneyText } from "@/components/bento"
 import { Button, DatePicker, Field, Input, ResponsiveModal, Select, useConfirm } from "@/components/ui"
 import { decimal, save, todayISO, useApiList } from "@/core"
 import type { Account } from "@/types/api"
-import { amount, endpoint, type Tab, type Entry } from "./api"
+import { amount, currentDueCents, endpoint, type Tab, type Entry } from "./api"
 
 export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entry; pay: boolean; close: () => void }) {
   const plans = tab === "plans"
@@ -70,10 +71,8 @@ export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entr
     }
   }
 
-  const initial =
-    pay && row
-      ? Math.min(row.remaining_cents, plan?.installment_cents ?? row.remaining_cents)
-      : (plan?.total_cents ?? loan?.principal_cents)
+  const due = pay && plan ? currentDueCents(plan) : undefined
+  const initial = pay ? (due ?? loan?.remaining_cents) : (plan?.total_cents ?? loan?.principal_cents)
 
   return (
     <ResponsiveModal title={pay ? "登记" + action : plans ? "分期计划" : "借贷记录"} onClose={close}>
@@ -98,6 +97,12 @@ export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entr
         <Field label={pay ? action + "金额" : plans ? "总额" : "本金"}>
           <Input required name="amount" inputMode="decimal" defaultValue={initial != null ? decimal(initial) : ""} />
         </Field>
+        {due != null && plan && (
+          <p className="m-0 text-[12px] text-[var(--muted)]">
+            本期应还 <MoneyText value={due} />。未还满时到期日不变。
+            {due < plan.remaining_cents && "超出部分抵扣后续分期。"}
+          </p>
+        )}
         {plans && !pay && (
           <>
             <Field label="每期金额">

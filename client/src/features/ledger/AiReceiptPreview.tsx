@@ -54,7 +54,11 @@ export function AiReceiptPreview({ receipt, result, disabled, onRemove, onApply,
         <div role="alert" className="mt-2 rounded-xl bg-[var(--warn-soft)] px-3 py-2 text-xs leading-5 text-[var(--warn)]">
           {diagnostic}
           {/设置|服务商|上传|视觉模型|配置/.test(diagnostic) && (
-            <Link className="ml-2 whitespace-nowrap underline" to="/settings" onClick={onSettings}>前往配置</Link>
+            <Link className="ml-2 whitespace-nowrap underline" to="/settings?tab=ai" onClick={(event) => {
+              if (!onSettings || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+              event.preventDefault()
+              if (!disabled) onSettings()
+            }}>前往配置</Link>
           )}
         </div>
       )}

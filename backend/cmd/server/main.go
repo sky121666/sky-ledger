@@ -65,7 +65,7 @@ func cors(origins []string) gin.HandlerFunc {
 		c.Header("Vary", "Origin")
 		c.Header("Access-Control-Allow-Origin", o)
 		c.Header("Access-Control-Allow-Credentials", "true")
-		c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, If-Unmodified-Since")
+		c.Header("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key, If-Unmodified-Since, X-Book-ID, X-Expected-User")
 		c.Header("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 		if c.Request.Method == "OPTIONS" {
 			c.AbortWithStatus(204)
@@ -101,16 +101,22 @@ func setupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 		log.Printf("WARNING: invalid LEDGER_TRUSTED_PROXIES: %v", err)
 	}
 	r.Use(securityHeaders(cfg.RequireHTTPS), cors(cfg.Origins), httpx.Compress())
-	engine := notifications.NewEngine(d, cfg.Mode != "test")
+	key := auth.Key(cfg.Secret)
+	books := newBookHub(d, key, cfg.Mode != "test")
 	loginLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookSuccessLim := auth.NewLimiter(60, time.Minute)
-	a := httpx.API{RouterGroup: r.Group("/api/v1"), DB: d}
-	key := auth.Key(cfg.Secret)
+	a := httpx.API{RouterGroup: r.Group("/api/v1", books.guard), DB: d, Scope: books.identity}
 	identity.Register(a, key, loginLim)
+	books.register(a)
+	a.Scope = books.selectStore
 	webhooks.RegisterPublic(a, webhookLim, webhookSuccessLim)
-	a.Check = key.Valid
-	for _, register := range []func(httpx.API){accounts.Register, ledger.Register, catalog.Register, inventory.Register, ai.Register, liabilities.Register, analytics.Register, budgets.Register, notifications.Register, webhooks.Register, ops.Register, widgets.Register} {
+	a.Scope = books.business
+	for _, register := range []func(httpx.API){
+		accounts.Register, ledger.Register, catalog.Register, inventory.Register, registerShopping,
+		ai.Register, liabilities.Register, analytics.Register, budgets.Register, notifications.Register,
+		webhooks.Register, ops.Register, widgets.Register,
+	} {
 		register(a)
 	}
 	r.NoRoute(func(c *gin.Context) {
@@ -151,7 +157,7 @@ func setupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 		}
 		http.ServeContent(c.Writer, c.Request, name, info.ModTime(), f)
 	})
-	return r, engine.Close
+	return r, books.close
 }
 
 func router(d *db.DB, cfg config.Config) *gin.Engine {
@@ -205,9 +211,6 @@ func main() {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	go notifications.StartScheduler(ctx, d, func(c context.Context, dbx *db.DB, now time.Time) {
-		_, _ = ledger.RunDueRecurring(c, dbx, now)
-	})
 	go func() {
 		var e error
 		if cfg.TLSCertFile != "" {

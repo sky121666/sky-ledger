@@ -1,7 +1,8 @@
-import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Bell, Database, LayoutGrid, Palette, ShieldCheck, Sparkles, Tags, Webhook } from "lucide-react"
 import { BentoCard, PageTopBar, ScrollFadeRow } from "@/components/bento"
 import { cn } from "@/lib/utils"
+import { ToolShortcuts } from "@/tools/Shortcuts"
 import { WidgetLayoutList } from "@/features/workspace"
 import { AccountSecurityCard } from "./AccountSecurityCard"
 import { AiProviderCard } from "./AiProviderCard"
@@ -11,6 +12,8 @@ import { DuplicateIgnoreRulesCard } from "./DuplicateIgnoreRulesCard"
 import { DataBackupCard } from "./DataBackupCard"
 import { NotificationCenterCard } from "./NotificationCenterCard"
 import { WebhookTokenCard } from "./WebhookTokenCard"
+
+export { AiProviderCard }
 
 type SettingsTab = "appearance" | "home" | "catalog" | "ai" | "notifications" | "webhooks" | "data" | "account"
 
@@ -46,10 +49,19 @@ const NAV_GROUPS: Array<{
 const ALL_ITEMS = NAV_GROUPS.flatMap((g) => g.items)
 
 export function Settings() {
-  const [tab, setTab] = useState<SettingsTab>("appearance")
+  const [params, setParams] = useSearchParams()
+  const tab = ALL_ITEMS.find(({ id }) => id === params.get("tab"))?.id ?? "appearance"
+  const setTab = (next: SettingsTab) => {
+    const search = new URLSearchParams(params)
+    if (next === "appearance") search.delete("tab")
+    else search.set("tab", next)
+    setParams(search, { replace: true })
+  }
   return (
     <>
-      <PageTopBar title="设置" />
+      <PageTopBar title="设置">
+        <ToolShortcuts items={["books", "devices", "remote"]} />
+      </PageTopBar>
 
       <div className="mb-4 md:hidden">
         <ScrollFadeRow>

@@ -1,10 +1,17 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { api } from "@/platform/bridge"
+import { bookScope, hasSessionMarker, isBookMember, principalId, server, sessionCurrent, sessionVersion } from "@/platform/bookSession"
 import type { AuthStatus, Preferences } from "@/types/api"
 
 const PREFS = "sky_prefs_v2"
 const AUTH = "sky_auth_v2"
 const LAST_USER = "sky_last_user_v2"
+function scoped(key: string) {
+  if (!server() && !hasSessionMarker()) return key
+  return key + ":" + bookScope(server(), key === AUTH ? "auth" : principalId())
+}
+const lastUser = () => server() ? LAST_USER + ":" + server() : LAST_USER
+
 const widgets = new Set([
   "monthly_flow", "budget", "spending", "recent", "net_worth", "accounts", "inventory_alerts", "liabilities_due",
 ])
@@ -85,16 +92,16 @@ function write<T>(key: string, value: T, parse: (value: T) => T | undefined): vo
 }
 
 export function readBootPrefs(): Preferences | undefined {
-  return read(PREFS, preferences)
+  return isBookMember() || !sessionCurrent() ? undefined : read(scoped(PREFS), preferences)
 }
 
 export function writeBootPrefs(prefs: Preferences): void {
-  write(PREFS, prefs, preferences)
+  if (!isBookMember() && sessionCurrent()) write(scoped(PREFS), prefs, preferences)
 }
 
 export function readLastUsername(): string {
   try {
-    const trimmed = (localStorage.getItem(LAST_USER) ?? "").trim()
+    const trimmed = (localStorage.getItem(lastUser()) ?? "").trim()
     return trimmed.length >= 1 && trimmed.length <= 32 ? trimmed : ""
   } catch {
     return ""
@@ -104,19 +111,24 @@ export function readLastUsername(): string {
 export function writeLastUsername(username: string): void {
   try {
     const trimmed = username.trim()
-    if (!trimmed) localStorage.removeItem(LAST_USER)
-    else if (trimmed.length <= 32) localStorage.setItem(LAST_USER, trimmed)
+    if (!trimmed) localStorage.removeItem(lastUser())
+    else if (trimmed.length <= 32) localStorage.setItem(lastUser(), trimmed)
   } catch {
     // Storage can be unavailable in private browsing.
   }
 }
 
 export function readBootAuth(): AuthStatus | undefined {
-  return read(AUTH, auth)
+  if (isBookMember() || !sessionCurrent()) return
+  const cached = read(scoped(AUTH), auth)
+  if (cached?.authenticated && hasSessionMarker() && cached.user?.id !== principalId()) return
+  return cached
 }
 
 export function writeBootAuth(status: AuthStatus): void {
-  write(AUTH, status, auth)
+  if (isBookMember() || !sessionCurrent()) return
+  if (status.authenticated && hasSessionMarker() && status.user?.id !== principalId()) return
+  write(scoped(AUTH), status, auth)
   if (status.authenticated && status.user?.username) {
     writeLastUsername(status.user.username)
   }
@@ -132,6 +144,11 @@ export function readBrandIcon(): string {
 
 let switchRaf = 0
 let defaultFaviconHref = ""
+const defaultFavicon = "data:image/svg+xml," + encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="6" fill="#1c1917"/>' +
+  '<rect x="5.5" y="5.75" width="13" height="12.5" rx="3.75" stroke="#fff" stroke-width="1.5" fill="none"/>' +
+  '<path d="M10.25 5.75v12.5M10.25 12h8.25" stroke="#fff" stroke-width="1.5"/><circle cx="14.4" cy="8.9" r="1.05" fill="#34d399"/></svg>',
+)
 
 export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boolean; title?: string; icon?: string }): void {
   if (typeof document === "undefined") return
@@ -164,7 +181,7 @@ export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boo
   if (opts.icon !== undefined) {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
     if (link) {
-      if (!defaultFaviconHref) defaultFaviconHref = link.href
+      if (!defaultFaviconHref) defaultFaviconHref = link.href.startsWith("data:image/") && !link.href.startsWith("data:image/svg+xml") ? defaultFavicon : link.href
       if (opts.icon.startsWith("data:image/")) {
         const mime = opts.icon.slice(5, opts.icon.indexOf(";"))
         if (link.href !== opts.icon) {
@@ -180,6 +197,7 @@ export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boo
 }
 
 export function prefetchPrimaryRoutes(queryClient: QueryClient, ym: string): () => void {
+  const version = sessionVersion()
   const paths = [
     `widgets/bundle?month=${ym}`,
     `transactions?month=${ym}&page=1&page_size=30`,
@@ -199,7 +217,7 @@ export function prefetchPrimaryRoutes(queryClient: QueryClient, ym: string): () 
   const runWaves = async () => {
     const missing = paths.filter((path) => queryClient.getQueryData([path]) === undefined)
     for (let i = 0; i < missing.length; i += 3) {
-      if (cancelled) return
+      if (cancelled || version !== sessionVersion() || !sessionCurrent() || isBookMember()) return
       const batch = missing.slice(i, i + 3)
       await Promise.allSettled(
         batch.map((path) => queryClient.prefetchQuery({ queryKey: [path], queryFn: () => api(path) })),

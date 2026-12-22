@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"sky-ledger/internal/platform/auth"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 
@@ -21,6 +22,8 @@ type C struct {
 	*gin.Context
 	Q           db.Query
 	DB          *db.DB
+	BookID      string
+	BeforeRun   func(*C, []byte) error
 	Now         time.Time
 	ID          int64
 	StatusCode  int
@@ -37,10 +40,12 @@ func (c *C) OnCommit(fn func()) {
 type Handler func(*C) (any, error)
 type API struct {
 	*gin.RouterGroup
-	DB       *db.DB
-	Check    func(*gin.Context, db.Query) error
-	limit    int64
-	readOnly bool
+	DB           *db.DB
+	Check        func(*gin.Context, db.Query) error
+	Scope        func(*C) error
+	limit        int64
+	readOnly     bool
+	snapshotWhen func([]byte) bool
 }
 
 func BindJSON[T any](c *gin.Context, maxBytes int64) (T, error) {
@@ -89,11 +94,25 @@ func WriteError(c *gin.Context, e error) {
 
 func (a API) ReadOnly() API         { a.readOnly = true; return a }
 func (a API) WithLimit(n int64) API { a.limit = n; return a }
+
+// SnapshotWhen selects isolation at BEGIN, before session or membership queries.
+// Previews that simulate writes in a savepoint still need a writable transaction.
+func (a API) SnapshotWhen(fn func([]byte) bool) API {
+	a.snapshotWhen = fn
+	return a
+}
+
 func (a API) Route(method, path string, h Handler) {
 	a.Handle(method, path, func(g *gin.Context) {
-		c := &C{Context: g, DB: a.DB, Now: time.Now(), StatusCode: 200, Limit: 1 << 20}
+		c := &C{Context: g, DB: a.DB, BookID: "main", Now: time.Now(), StatusCode: 200, Limit: 1 << 20}
 		if a.Check != nil {
 			if e := a.Check(g, a.DB.RO); e != nil {
+				WriteError(g, e)
+				return
+			}
+		}
+		if a.Scope != nil {
+			if e := a.Scope(c); e != nil {
 				WriteError(g, e)
 				return
 			}
@@ -114,8 +133,10 @@ func (a API) Route(method, path string, h Handler) {
 			return
 		}
 		// Read the bounded body before acquiring the sole writer connection.
+		var raw []byte
 		if method != "GET" && g.Request.ContentLength != 0 {
-			raw, err := io.ReadAll(http.MaxBytesReader(g.Writer, g.Request.Body, c.Limit))
+			var err error
+			raw, err = io.ReadAll(http.MaxBytesReader(g.Writer, g.Request.Body, c.Limit))
 			if err != nil {
 				var tooLarge *http.MaxBytesError
 				if errors.As(err, &tooLarge) {
@@ -130,25 +151,47 @@ func (a API) Route(method, path string, h Handler) {
 		}
 		var out any
 		var e error
-		run := func(tx *db.Tx) error { c.Q = tx; var err error; out, err = h(c); return err }
+		run := func(q db.Query) error {
+			c.Q = q
+			// Identity always lives in the original database. Revalidate after
+			// reading the body and waiting for the selected book's writer.
+			identity := q
+			if c.DB != a.DB {
+				identity = a.DB.RO
+			}
+			if err := auth.Recheck(g, identity); err != nil {
+				return err
+			}
+			if c.BeforeRun != nil {
+				if err := c.BeforeRun(c, raw); err != nil {
+					return err
+				}
+			}
+			var err error
+			out, err = h(c)
+			return err
+		}
 		ctx := g.Request.Context()
 		switch {
 		case method == "GET":
 			var tx *db.Tx
 			opts := &sql.TxOptions{ReadOnly: true}
-			if a.DB.Driver() == db.DriverPostgres {
+			if c.DB.Driver() == db.DriverPostgres {
 				opts.Isolation = sql.LevelRepeatableRead
 			}
-			tx, e = a.DB.RO.BeginTx(ctx, opts)
+			tx, e = c.DB.RO.BeginTx(ctx, opts)
 			if e == nil {
 				defer tx.Rollback()
 				e = run(tx)
 			}
 		case a.readOnly:
-			c.Q = a.DB.RO
-			out, e = h(c)
+			e = run(c.DB.RO)
 		default:
-			e = a.DB.WithTx(ctx, run)
+			var opts *sql.TxOptions
+			if c.DB.Driver() == db.DriverPostgres && a.snapshotWhen != nil && a.snapshotWhen(raw) {
+				opts = &sql.TxOptions{Isolation: sql.LevelRepeatableRead}
+			}
+			e = c.DB.WithTxOptions(ctx, opts, func(tx *db.Tx) error { return run(tx) })
 		}
 		if e != nil {
 			WriteError(g, e)

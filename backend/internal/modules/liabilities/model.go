@@ -1,26 +1,15 @@
 package liabilities
 
-import (
-	"time"
-
-	"sky-ledger/internal/platform/errs"
-	"sky-ledger/internal/platform/httpx"
-)
+import "sky-ledger/internal/platform/installment"
 
 type Plan struct {
-	ID               int64  `json:"id"`
-	Name             string `json:"name"`
-	AccountID        *int64 `json:"account_id"`
-	AccountName      string `json:"account_name"`
-	TotalCents       int64  `json:"total_cents"`
-	RemainingCents   int64  `json:"remaining_cents"`
-	InstallmentCents int64  `json:"installment_cents"`
-	TotalPeriods     int64  `json:"total_periods"`
-	PaidPeriods      int64  `json:"paid_periods"`
-	DueDay           int64  `json:"due_day"`
-	NextDueDate      string `json:"next_due_date"`
-	Status           string `json:"status"`
-	Note             string `json:"note"`
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	AccountID   *int64 `json:"account_id"`
+	AccountName string `json:"account_name"`
+	installment.Schedule
+	Status string `json:"status"`
+	Note   string `json:"note"`
 }
 
 type Record struct {
@@ -63,14 +52,4 @@ type Overview struct {
 	MonthlyDueCents         int64 `json:"monthly_due_cents"`
 	ReceivableCents         int64 `json:"receivable_cents"`
 	PayableCents            int64 `json:"payable_cents"`
-}
-
-func nextDate(s string, day int64) (string, error) {
-	t, e := httpx.Date(s, time.DateOnly)
-	if e != nil || day < 1 || day > 31 {
-		return "", errs.Invalid()
-	}
-	first := t.AddDate(0, 1, 1-t.Day())
-	d := min(int(day), first.AddDate(0, 1, -1).Day())
-	return first.AddDate(0, 0, d-1).Format(time.DateOnly), nil
 }

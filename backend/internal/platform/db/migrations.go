@@ -7,7 +7,7 @@ import (
 )
 
 // CurrentSchemaVersion is the database schema version served by /api/v1/health.
-const CurrentSchemaVersion = 6
+const CurrentSchemaVersion = 9
 
 const postgresAdvisoryLockID = 7283910451
 
@@ -25,6 +25,9 @@ var schemaMigrations = []migration{
 	{version: 4, name: "sync_operation_idempotency_and_external_source", sqlite: applySQLiteV4, pg: applyPostgresV4},
 	{version: 5, name: "refund_offset_and_exclude_from_stats", sqlite: applySQLiteV5, pg: applyPostgresV5},
 	{version: 6, name: "duplicate_ignore_rules", sqlite: applySQLiteV6, pg: applyPostgresV6},
+	{version: 7, name: "import_batches", sqlite: applySQLiteV7, pg: applyPostgresV7},
+	{version: 8, name: "ledger_extensions", sqlite: applyV8, pg: applyV8},
+	{version: 9, name: "import_revision", sqlite: applyV9, pg: applyV9},
 }
 
 // SchemaVersion reads the live database schema version without exposing dialect specifics to modules.
@@ -40,6 +43,9 @@ func SchemaVersion(q Query) (int, error) {
 }
 
 func migrateSQLite(tx *Tx) error {
+	if registrationErrV8 != nil {
+		return registrationErrV8
+	}
 	var version int
 	if err := tx.QueryRow("pragma user_version").Scan(&version); err != nil {
 		return err
@@ -50,11 +56,8 @@ func migrateSQLite(tx *Tx) error {
 	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL) STRICT;`); err != nil {
 		return err
 	}
-	// Backfill historical v1 databases before running incremental migrations.
-	if version == 1 {
-		if err := recordMigration(tx, 1, "initial_schema"); err != nil {
-			return err
-		}
+	if err := backfillMigrationHistory(tx, version); err != nil {
+		return err
 	}
 	for _, m := range schemaMigrations {
 		if version >= m.version {
@@ -75,6 +78,9 @@ func migrateSQLite(tx *Tx) error {
 }
 
 func migratePostgres(tx *Tx) error {
+	if registrationErrV8 != nil {
+		return registrationErrV8
+	}
 	// Serialize concurrent startups before any DDL so PostgreSQL never races on pg_type creation.
 	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(?)`, postgresAdvisoryLockID); err != nil {
 		return err
@@ -96,19 +102,14 @@ func migratePostgres(tx *Tx) error {
 			if err := tx.QueryRow(`SELECT COALESCE(MAX(version),0) FROM ledger_schema_meta`).Scan(&metaVersion); err != nil {
 				return err
 			}
-			if metaVersion > CurrentSchemaVersion {
-				return fmt.Errorf("unsupported PostgreSQL schema version %d (max %d)", metaVersion, CurrentSchemaVersion)
-			}
-			if metaVersion >= 1 {
-				if err := recordMigration(tx, 1, "initial_schema"); err != nil {
-					return err
-				}
-				version = metaVersion
-			}
+			version = metaVersion
 		}
 	}
 	if version > CurrentSchemaVersion {
 		return fmt.Errorf("unsupported PostgreSQL schema version %d (max %d)", version, CurrentSchemaVersion)
+	}
+	if err := backfillMigrationHistory(tx, version); err != nil {
+		return err
 	}
 	for _, m := range schemaMigrations {
 		if version >= m.version {
@@ -139,6 +140,30 @@ func migratePostgres(tx *Tx) error {
 	}
 	_, err := tx.Exec(`INSERT INTO ledger_schema_meta(version) VALUES(?)`, CurrentSchemaVersion)
 	return err
+}
+
+// Legacy stores may only have user_version or ledger_schema_meta. Keep any
+// existing migration timestamps and backfill the missing history just once.
+func backfillMigrationHistory(tx *Tx, version int) error {
+	if version == 0 {
+		return nil
+	}
+	var recorded int
+	if err := tx.QueryRow("select count(*) from schema_migrations where version between 1 and ?", version).Scan(&recorded); err != nil {
+		return err
+	}
+	if recorded == version {
+		return nil
+	}
+	for _, m := range schemaMigrations {
+		if m.version > version {
+			break
+		}
+		if err := recordMigration(tx, m.version, m.name); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func recordMigration(tx *Tx, version int, name string) error {

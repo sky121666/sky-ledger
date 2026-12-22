@@ -37,6 +37,7 @@ export interface UserProfile {
 }
 
 export interface AuthStatus {
+  book?: import("@/platform/bookSession").Book
   initialized: boolean
   authenticated: boolean
   user: UserProfile | null

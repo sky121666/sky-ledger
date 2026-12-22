@@ -13,38 +13,6 @@ import (
 	"sky-ledger/internal/platform/httpx"
 )
 
-func daysInMonth(year int, month time.Month) int {
-	return time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day()
-}
-
-// AdvanceDate moves a YYYY-MM-DD date forward by frequency while preserving monthly anchorDay.
-func AdvanceDate(dateStr, freq string, anchorDay int) string {
-	t, err := time.Parse(time.DateOnly, dateStr)
-	if err != nil {
-		return ""
-	}
-	switch freq {
-	case "daily":
-		return t.AddDate(0, 0, 1).Format(time.DateOnly)
-	case "weekly":
-		return t.AddDate(0, 0, 7).Format(time.DateOnly)
-	default:
-		if anchorDay < 1 || anchorDay > 31 {
-			anchorDay = t.Day()
-		}
-		y, m := t.Year(), t.Month()+1
-		if m > 12 {
-			y++
-			m = 1
-		}
-		d := anchorDay
-		if maxD := daysInMonth(y, m); d > maxD {
-			d = maxD
-		}
-		return fmt.Sprintf("%04d-%02d-%02d", y, m, d)
-	}
-}
-
 func patchStr(b httpx.Patch, key string) string {
 	var s string
 	if b.Decode(key, &s) == nil {
@@ -72,7 +40,29 @@ func patchBoolDefault(b httpx.Patch, key string, fallback bool) bool {
 	return fallback
 }
 
-func prepareRecurring(b httpx.Patch, today string) error {
+// Both the scheduler and user edits must serialize on the same rule.
+// SQLite's BEGIN IMMEDIATE already holds the writer lock.
+func libraryForUpdate(q db.Query, table string, id int64) (stored, error) {
+	stmt := "select * from " + table + " where id=?"
+	if table == "recurring" && db.IsPostgres(q) {
+		stmt += " for update"
+	}
+	return db.One[stored](q, stmt, id)
+}
+
+// Legacy switches send the entire cached rule. Never let a stale switch
+// rewind a cursor that the scheduler or a previous resume has advanced.
+func protectRecurringCursor(old, change httpx.Patch, today string) {
+	if _, toggle := change["auto_enabled"]; !toggle {
+		return
+	}
+	if next := patchStr(change, "next_run_on"); next <= today && next < patchStr(old, "next_run_on") {
+		delete(change, "next_run_on")
+	}
+	delete(change, "last_run_on")
+}
+
+func prepareRecurring(b httpx.Patch, today string, wasPaused bool) error {
 	freq := patchStr(b, "frequency")
 	if freq == "" {
 		freq = "monthly"
@@ -87,7 +77,11 @@ func prepareRecurring(b httpx.Patch, today string) error {
 	if err := b.Set("auto_enabled", auto); err != nil {
 		return err
 	}
+	next := patchStr(b, "next_run_on")
 	occ := patchStr(b, "occurred_on")
+	if occ == "" {
+		occ = next
+	}
 	if occ == "" {
 		occ = today
 	}
@@ -102,50 +96,46 @@ func prepareRecurring(b httpx.Patch, today string) error {
 	if err := b.Set("anchor_day", anchor); err != nil {
 		return err
 	}
-	next := patchStr(b, "next_run_on")
-	if next == "" {
-		next = occ
-		if next <= today {
-			for i := 0; i < 64 && next <= today; i++ {
-				next = AdvanceDate(next, freq, anchor)
-			}
+	if next == "" || (wasPaused && auto) {
+		if next == "" {
+			next = occ
 		}
+		s, err := newRecurringSchedule(next, freq, anchor)
+		if err != nil {
+			return err
+		}
+		next = s.at(s.through(today))
 	} else if _, err := httpx.Date(next, time.DateOnly); err != nil {
 		return err
 	}
 	return b.Set("next_run_on", next)
 }
 
-func advanceRuleIfDue(q db.Query, id int64, b httpx.Patch, today string) error {
-	next := patchStr(b, "next_run_on")
-	if next == "" || next > today {
-		return nil
-	}
-	freq := patchStr(b, "frequency")
-	if freq == "" {
-		freq = "monthly"
-	}
-	anchor := patchInt(b, "anchor_day")
-	if anchor < 1 || anchor > 31 {
-		if t, err := time.Parse(time.DateOnly, next); err == nil {
-			anchor = t.Day()
-		}
-	}
-	for i := 0; i < 64 && next <= today; i++ {
-		next = AdvanceDate(next, freq, anchor)
-	}
-	if err := b.Set("next_run_on", next); err != nil {
-		return err
-	}
-	if err := b.Set("last_run_on", today); err != nil {
-		return err
-	}
+func storeRecurring(q db.Query, id int64, b httpx.Patch) error {
 	raw, err := json.Marshal(b)
 	if err != nil {
 		return err
 	}
 	_, err = q.Exec("update recurring set body=? where id=?", string(raw), id)
 	return err
+}
+
+func advanceRuleIfDue(q db.Query, id int64, b httpx.Patch, today string) error {
+	next := patchStr(b, "next_run_on")
+	if !patchBoolDefault(b, "auto_enabled", true) || next == "" || next > today {
+		return nil
+	}
+	s, err := newRecurringSchedule(next, patchStr(b, "frequency"), patchInt(b, "anchor_day"))
+	if err != nil {
+		return err
+	}
+	if err := b.Set("next_run_on", s.at(s.through(today))); err != nil {
+		return err
+	}
+	if err := b.Set("last_run_on", today); err != nil {
+		return err
+	}
+	return storeRecurring(q, id, b)
 }
 
 // RunDueRecurring executes all enabled recurring rules due on or before now.
@@ -193,6 +183,9 @@ func RunDueRecurring(ctx context.Context, d *db.DB, now time.Time) (int, error) 
 				break
 			}
 			nextDate := AdvanceDate(due, freq, anchor)
+			if nextDate == "" || nextDate <= due {
+				break
+			}
 			if err := b.Set("next_run_on", nextDate); err != nil {
 				break
 			}
@@ -205,19 +198,24 @@ func RunDueRecurring(ctx context.Context, d *db.DB, now time.Time) (int, error) 
 			}
 			var created Transaction
 			txErr := d.WithTx(ctx, func(tx *db.Tx) error {
-				c := &httpx.C{Q: tx, DB: d, Now: now}
-				var e error
-				v.ForceDuplicate = true
-				created, e = write(c, 0, v)
+				// Claim exactly the state read above. A pause, edit, deletion or
+				// another worker advancing this rule invalidates the claim.
+				result, e := tx.Exec("update recurring set body=? where id=? and body=?", string(raw), row.ID, row.Body)
 				if e != nil {
 					return e
 				}
-				_, e = tx.Exec("update recurring set body=? where id=?", string(raw), row.ID)
+				if n, e := result.RowsAffected(); e != nil || n == 0 {
+					return e
+				}
+				c := &httpx.C{Q: tx, DB: d, Now: now}
+				v.ForceDuplicate = true
+				created, e = write(c, 0, v)
 				return e
 			})
-			if txErr != nil {
+			if txErr != nil || created.ID == 0 {
 				break
 			}
+			row.Body = string(raw)
 			executed++
 			name := patchStr(b, "name")
 			if name == "" {

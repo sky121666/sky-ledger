@@ -9,6 +9,11 @@ import (
 	"sky-ledger/internal/platform/db"
 )
 
+const (
+	batchDetails = `[{"line_no":1,"transaction_id":1,"amount_cents":100,"status":"imported","remark":"午饭"}]`
+	syncResult   = `{"op_id":"fixture-op","status":"applied","transaction":{"id":1,"amount_cents":100}}`
+)
+
 func seedSQLiteFixture(t *testing.T) (string, []byte) {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "source.db")
@@ -25,6 +30,8 @@ func seedSQLiteFixture(t *testing.T) (string, []byte) {
 		`INSERT INTO transactions(id,type,amount_cents,account_id,to_account_id,category_id,tags,occurred_on,remark,created_at,updated_at) VALUES(1,'expense',100,1,NULL,1,'[]','2026-12-21','午饭','` + stamp + `','` + stamp + `')`,
 		`INSERT INTO account_logs(id,account_id,transaction_id,type,delta_cents,occurred_on,remark,category_name,category_icon,created_at) VALUES(1,1,1,'expense',-100,'2026-12-21','午饭','餐饮','utensils','` + stamp + `')`,
 		`INSERT INTO requests(id,key,response) VALUES(5,'idemp-5','{"id":1}')`,
+		`INSERT INTO import_batches(id,source,created_at,imported,skipped,duplicated,undone,details) VALUES(17,'wechat','` + stamp + `',1,0,0,0,'` + batchDetails + `')`,
+		`INSERT INTO sync_operations(op_id,request_hash,result,created_at) VALUES('fixture-op','fixture-hash','` + syncResult + `','` + stamp + `')`,
 		`INSERT INTO providers(id,name,base_url,model,api_key,is_default,allow_data_upload,allow_private_ip) VALUES(3,'p','https://example.invalid/v1','m','k',1,0,0)`,
 		`INSERT INTO notification_channels(id,type,name,enabled,events,schedule_hour,config,created_at,updated_at) VALUES(4,'webhook','w',1,'["budget_alert"]',-1,'{"webhook_url":"https://example.invalid"}','` + stamp + `','` + stamp + `')`,
 	}
@@ -42,6 +49,22 @@ func seedSQLiteFixture(t *testing.T) (string, []byte) {
 	return p, raw
 }
 
+func checkMigrationHistory(t *testing.T, q db.Query, rep migrationReport) {
+	t.Helper()
+	if rep.Counts["import_batches"] != 1 || rep.Counts["sync_operations"] != 1 {
+		t.Fatalf("migration report missing import or sync history: %+v", rep.Counts)
+	}
+	var details, result string
+	if err := q.QueryRow(`select details from import_batches where id=17 and source='wechat' and imported=1
+		and skipped=0 and duplicated=0 and undone=0 and created_at='2026-12-21T00:00:00Z'`).Scan(&details); err != nil || details != batchDetails {
+		t.Fatalf("import batch mismatch: details=%q err=%v", details, err)
+	}
+	if err := q.QueryRow(`select result from sync_operations where op_id='fixture-op' and request_hash='fixture-hash'
+		and created_at='2026-12-21T00:00:00Z'`).Scan(&result); err != nil || result != syncResult {
+		t.Fatalf("sync operation mismatch: result=%q err=%v", result, err)
+	}
+}
+
 func TestDryRunLeavesSourceUntouched(t *testing.T) {
 	p, before := seedSQLiteFixture(t)
 	src, err := db.OpenSQLiteReadOnly(p)
@@ -56,6 +79,7 @@ func TestDryRunLeavesSourceUntouched(t *testing.T) {
 	if rep.Counts["transactions"] != 1 || rep.Counts["requests"] != 1 || rep.SourceBalances != 900 || rep.SourceLogDeltas != -100 {
 		t.Fatalf("unexpected dry-run report: %+v", rep)
 	}
+	checkMigrationHistory(t, src.RO, rep)
 	after, err := os.ReadFile(p)
 	if err != nil || string(after) != string(before) {
 		t.Fatal("read-only dry-run modified source SQLite file")
@@ -97,6 +121,7 @@ func TestMigrateSQLiteToPostgresWhenConfigured(t *testing.T) {
 	if rep.Counts["requests"] != 1 || rep.Counts["transactions"] != 1 {
 		t.Fatalf("unexpected report: %+v", rep)
 	}
+	checkMigrationHistory(t, dst.RO, rep)
 
 	// Non-empty target must be rejected even if only requests has a row.
 	if _, err = runMigration(context.Background(), src, dst, false); err == nil {
@@ -111,5 +136,10 @@ func TestMigrateSQLiteToPostgresWhenConfigured(t *testing.T) {
 	var newProvID int64
 	if err = dst.RW.QueryRow("insert into providers(name,base_url,model) values('p2','https://example.invalid','m2') returning id").Scan(&newProvID); err != nil || newProvID <= 3 {
 		t.Fatalf("providers sequence not reset properly: id=%d err=%v", newProvID, err)
+	}
+	var newBatchID int64
+	if err = dst.RW.QueryRow(`insert into import_batches(source,created_at,imported,skipped,duplicated,details)
+		values('sky','2026-12-22T00:00:00Z',0,0,0,'[]') returning id`).Scan(&newBatchID); err != nil || newBatchID <= 17 {
+		t.Fatalf("import_batches sequence not reset properly: id=%d err=%v", newBatchID, err)
 	}
 }

@@ -12,10 +12,12 @@ import {
   deleteWebhookToken,
   patchWebhookToken,
   useWebhookTokens,
+  webhookBookId,
   webhookEndpoint,
 } from "./webhookApi"
 
 export function WebhookTokenCard() {
+  const bookId = webhookBookId()
   const tokens = useWebhookTokens()
   const accounts = useApiList<Account>("accounts")
   const confirm = useConfirm()
@@ -91,9 +93,15 @@ export function WebhookTokenCard() {
             </Field>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <code className="max-w-full truncate rounded-lg bg-[var(--slot)] px-2.5 py-1.5 text-[11.5px] text-[var(--muted)]">
-              POST {webhookEndpoint()}
-            </code>
+            <div className="grid min-w-0 max-w-full gap-1.5 text-[11.5px] text-[var(--muted)]">
+              <code className="truncate rounded-lg bg-[var(--slot)] px-2.5 py-1.5">POST {webhookEndpoint()}</code>
+              {bookId && (
+                <div>
+                  当前账本需添加请求头
+                  <code className="block select-all break-all text-[var(--ink)]">X-Book-ID: {bookId}</code>
+                </div>
+              )}
+            </div>
             <Button variant="primary" type="submit" loading={creating}>
               <Plus size={14} />
               <span>生成 Token</span>

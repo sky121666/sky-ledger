@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
+import { ToolShortcuts } from "@/tools/Shortcuts"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { MonthPicker, SegmentedControl, Select, useDelayedFlag } from "@/components/ui"
 import { AnalyticsSummaryRow } from "./AnalyticsSummaryRow"
@@ -46,6 +47,7 @@ export function Analytics() {
   return (
     <>
       <PageTopBar title="统计">
+        <ToolShortcuts items={["insights", "yearly"]} month={monthValue} />
         <SegmentedControl value={period} onChange={setPeriod} items={PERIOD_ITEMS} />
         {period === "year" ? (
           <Select

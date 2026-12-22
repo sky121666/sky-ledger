@@ -217,7 +217,7 @@ func TestPaidCreditEdit(t *testing.T) {
 	f.request("PUT", "/transactions/1", b, 200, "")
 	eq(t, f.get("/net-worth")["total_liabilities_cents"], 0)
 	f.request("DELETE", "/transactions/1", nil, 400, "")
-	f.request("POST", "/transactions/batch-delete", object{"ids": []int{1, 2}}, 200, "")
+	f.request("POST", "/transactions/batch-delete", object{"ids": []int{1, 2}, "base_versions": transactionVersions(f)}, 200, "")
 }
 
 func TestPayments(t *testing.T) {
@@ -334,7 +334,7 @@ func TestProtectionAndLibraries(t *testing.T) {
 	}
 	f.request("DELETE", "/tags/1", nil, 409, "")
 	f.request("DELETE", "/categories/1", nil, 409, "")
-	f.request("POST", "/transactions/batch-delete", object{"ids": []int{1, 2}}, 200, "")
+	f.request("POST", "/transactions/batch-delete", object{"ids": []int{1, 2}, "base_versions": transactionVersions(f)}, 200, "")
 	f.request("DELETE", "/accounts/1", nil, 409, "")
 	f.request("PUT", "/accounts/1", object{"type": "credit"}, 409, "")
 }

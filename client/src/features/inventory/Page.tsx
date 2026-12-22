@@ -3,6 +3,7 @@ import { Plus } from "lucide-react"
 import { BentoCard, BentoGrid, PageTopBar, SearchPillInput, StatTile } from "@/components/bento"
 import { Button, EmptyState, Skeleton, useDebouncedValue, useDelayedFlag } from "@/components/ui"
 import { cn } from "@/core"
+import { ToolShortcuts } from "@/tools/Shortcuts"
 import { tabs, useInventory, type EditorState } from "./api"
 import { InventoryItemCard } from "./InventoryItemCard"
 import { InventoryModals } from "./InventoryModals"
@@ -55,6 +56,7 @@ export function Inventory() {
     <>
       <PageTopBar title="物品">
         <SearchPillInput placeholder="搜索名称或条码" value={q} onChange={search} />
+        <ToolShortcuts items={["shopping"]} />
         <Button variant="primary" onClick={() => open({ mode: "新增物品" })}>
           <Plus size={15} />
           新增物品

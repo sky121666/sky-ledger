@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { ArrowRight, CheckCircle2, Settings2 } from "lucide-react"
+import { ArrowRight, CheckCircle2, FileSpreadsheet, Plus, Wallet } from "lucide-react"
 import { Badge, Button } from "@/components/ui"
-import { readBrandTitle } from "./api"
+import { readBrandTitle, readNeedsAccount, writeNeedsAccount } from "./api"
 import { AuthTray, LedgerMark } from "./AuthChrome"
 import { SetupStarterStep } from "./SetupStarterStep"
 
@@ -20,7 +20,15 @@ export function SetupWizard({
 }) {
   const [brandTitle] = useState(() => readBrandTitle())
   const [summary, setSummary] = useState<string[]>([])
+  const [needsAccount, setNeedsAccount] = useState(() => step === "done" && readNeedsAccount())
   const activeIndex = step === "starter" ? 2 : 3
+
+  function complete(lines: string[], needsFirstAccount = false) {
+    setNeedsAccount(needsFirstAccount)
+    writeNeedsAccount(needsFirstAccount)
+    setSummary(lines)
+    onStepChange("done")
+  }
 
   return (
     <AuthTray split={false} brandTitle={brandTitle}>
@@ -36,7 +44,7 @@ export function SetupWizard({
           {step === "starter" ? "初始化账本" : "安装完成"}
         </h1>
         <p className="m-0 mt-1 text-[12.5px] text-[var(--muted)]">
-          {step === "starter" ? "创建首个账户、导入备份或体验演示数据" : "现在可以开始日常记账"}
+          {step === "starter" ? "创建首个账户、恢复备份或浏览独立示例账本" : needsAccount ? "记账或导入账单前，先添加资金账户" : "现在可以开始日常记账"}
         </p>
         <ol aria-label="安装步骤" className="mt-4 flex w-full items-center gap-2 text-[11.5px] font-medium">
           {[
@@ -64,14 +72,9 @@ export function SetupWizard({
       <div className="mt-5">
         {step === "starter" ? (
           <SetupStarterStep
-            onComplete={(lines) => {
-              setSummary(lines)
-              onStepChange("done")
-            }}
-            onSkip={() => {
-              setSummary(["已跳过初始数据配置，可随时在账本中添加账户"])
-              onStepChange("done")
-            }}
+            onReview={() => onFinish("#/accounts")}
+            onComplete={complete}
+            onSkip={() => complete(["已跳过初始数据配置，可随时在账本中添加账户"], true)}
           />
         ) : (
           <div className="grid gap-4">
@@ -85,13 +88,23 @@ export function SetupWizard({
               ))}
             </div>
             <div className="grid gap-2">
-              <Button variant="primary" size="lg" className="w-full" onClick={() => onFinish("#/")}>
+              {needsAccount ? (
+                <Button variant="primary" size="lg" onClick={() => onStepChange("starter")}>
+                  <Wallet size={15} />创建首个账户
+                </Button>
+              ) : (
+                <>
+                  <Button variant="primary" size="lg" onClick={() => onFinish("#/ledger?action=quick")}>
+                    <Plus size={16} />记一笔
+                  </Button>
+                  <Button variant="soft" onClick={() => onFinish("#/ledger?action=import")}>
+                    <FileSpreadsheet size={15} />导入我的账单
+                  </Button>
+                </>
+              )}
+              <Button variant="ghost" onClick={() => onFinish("#/")}>
                 <span>进入工作台</span>
                 <ArrowRight size={15} />
-              </Button>
-              <Button variant="soft" size="md" className="w-full" onClick={() => onFinish("#/settings")}>
-                <Settings2 size={15} />
-                <span>前往设置（AI / 通知 / Webhook）</span>
               </Button>
             </div>
           </div>

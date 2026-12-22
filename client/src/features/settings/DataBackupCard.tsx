@@ -1,67 +1,61 @@
 import { useRef, useState } from "react"
-import { run } from "@/core"
+import { notify } from "@/core"
+import { DemoLedger, useLedgerReplacement } from "@/features/identity"
 import { BentoCard, CleanRow } from "@/components/bento"
-import { Button, useConfirm } from "@/components/ui"
-import { api, download } from "@/platform/bridge"
+import { Button } from "@/components/ui"
+import { download } from "@/platform/bridge"
 
 export function DataBackupCard() {
   const picker = useRef<HTMLInputElement>(null)
-  const ask = useConfirm()
-  const [busy, setBusy] = useState<"export" | "restore" | "demo" | "reset">()
+  const replaceLedger = useLedgerReplacement()
+  const [error, setError] = useState("")
+  const [reloadNotice, setReloadNotice] = useState("")
+  const [demo, setDemo] = useState(false)
+  const [busy, setBusy] = useState<"export" | "restore" | "reset">()
 
-  function exportBackup() {
+  async function exportBackup() {
+    if (busy) return
     setBusy("export")
-    void run(() => download("backup/export", "sky-ledger.json")).finally(() => setBusy(undefined))
+    setError("")
+    try {
+      await download("backup/export", "sky-ledger.json")
+      notify("已开始下载备份")
+    } catch (e) {
+      setError("导出备份失败，" + (e instanceof TypeError ? "请检查网络连接" : e instanceof Error ? e.message : String(e)))
+    } finally {
+      setBusy(undefined)
+    }
   }
 
-  async function restore(file: File) {
-    setBusy("restore")
-    await run(async () => {
-      const data = JSON.parse(await file.text())
-      if (data?.format !== "sky-ledger-v2" || data.schema_version !== 1) throw Error("无效的备份格式或版本")
-      const ok = await ask({
-        title: "恢复备份？",
-        description: "将原子替换全部账务数据与物品图片，此操作不可撤销。",
-        confirmLabel: "替换并恢复",
-        destructive: true,
-      })
-      if (!ok) return "已取消"
-      await api("backup/restore", "POST", file)
-      location.reload()
-    })
-    setBusy(undefined)
+  async function replace(file?: File) {
+    if (busy) return
+    setBusy(file ? "restore" : "reset")
+    setError("")
+    try {
+      const result = await replaceLedger(file ? { action: "restore", file } : { action: "clear" })
+      if (!result) return
+      if (result.warning) setReloadNotice(result.warning)
+      else location.reload()
+    } catch (e) {
+      if (e instanceof TypeError) setReloadNotice("未收到服务器确认，请联网后刷新核对账本，勿重复提交。")
+      else setError(e instanceof Error ? e.message : String(e))
+    } finally {
+      setBusy(undefined)
+    }
   }
 
-  async function fillDemo() {
-    const ok = await ask({
-      title: "填充 1 年演示数据？",
-      description: "将重置当前账务表并生成过去 12 个月的演示流水、预算、分期与药箱。",
-      confirmLabel: "立即填充",
-    })
-    if (!ok) return
-    setBusy("demo")
-    await run(async () => {
-      const res = await api("backup/seed-demo", "POST", {})
-      return `已生成 ${res.months} 个月 · ${res.transactions} 笔演示交易`
-    })
-    setBusy(undefined)
-  }
-
-  async function resetLedger() {
-    const ok = await ask({
-      title: "清空账务数据？",
-      description: "仅保留账号、外观偏好、AI 服务商与默认分类。",
-      confirmLabel: "确认清空",
-      destructive: true,
-    })
-    if (!ok) return
-    setBusy("reset")
-    await run(() => api("backup/clear-data", "POST", {}))
-    setBusy(undefined)
+  if (reloadNotice) {
+    return (
+      <BentoCard title="备份与恢复">
+        <p role="alert" className="text-sm">{reloadNotice}</p>
+        <Button onClick={() => location.reload()}>刷新账本</Button>
+      </BentoCard>
+    )
   }
 
   return (
     <>
+      {error && <div role="alert" className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[13px] text-[var(--danger)]">{error}</div>}
       <BentoCard title="备份与恢复">
         <div className="flex flex-col">
           <CleanRow title="全量备份" sub="导出 JSON 文件，包含账务、设置与物品图片">
@@ -80,7 +74,7 @@ export function DataBackupCard() {
               onChange={(e) => {
                 const file = e.currentTarget.files?.[0]
                 e.currentTarget.value = ""
-                if (file) void restore(file)
+                if (file) void replace(file)
               }}
             />
             <Button size="sm" variant="soft" loading={busy === "restore"} disabled={!!busy} onClick={() => picker.current?.click()}>
@@ -90,15 +84,16 @@ export function DataBackupCard() {
         </div>
       </BentoCard>
 
+      {demo && <DemoLedger onClose={() => setDemo(false)} />}
       <BentoCard title="演示与重置">
         <div className="flex flex-col">
-          <CleanRow title="演示数据" sub="覆盖当前账务并生成近 12 个月完整示例数据">
-            <Button size="sm" variant="secondary" loading={busy === "demo"} disabled={!!busy} onClick={() => void fillDemo()}>
-              填充 1 年数据
+          <CleanRow title="示例账本" sub="独立只读，不影响当前账本">
+            <Button size="sm" variant="secondary" aria-haspopup="dialog" disabled={!!busy} onClick={() => setDemo(true)}>
+              浏览示例
             </Button>
           </CleanRow>
           <CleanRow title="清空账务" sub="不可撤销，保留账号、偏好与分类">
-            <Button size="sm" variant="danger" loading={busy === "reset"} disabled={!!busy} onClick={() => void resetLedger()}>
+            <Button size="sm" variant="danger" loading={busy === "reset"} disabled={!!busy} onClick={() => void replace()}>
               清空账务
             </Button>
           </CleanRow>

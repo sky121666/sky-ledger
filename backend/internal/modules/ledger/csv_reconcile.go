@@ -19,6 +19,7 @@ type manualCandidate struct {
 	CategoryName string
 	Remark       string
 	Source       string
+	UpdatedAt    string
 	claimed      bool
 }
 
@@ -38,34 +39,43 @@ type BillConflict struct {
 }
 
 type AccountRouteStat struct {
-	AccountID   int64  `json:"account_id"`
-	AccountName string `json:"account_name"`
-	Count       int    `json:"count"`
-	AmountCents int64  `json:"amount_cents"`
+	AccountID    int64  `json:"account_id"`
+	AccountName  string `json:"account_name"`
+	Count        int    `json:"count"`
+	AmountCents  int64  `json:"amount_cents"`
+	IncomeCents  int64  `json:"income_cents"`
+	ExpenseCents int64  `json:"expense_cents"`
 }
 
 type BillPreviewRow struct {
-	RowKey       string `json:"row_key"`
-	OccurredOn   string `json:"occurred_on"`
-	Type         string `json:"type"`
-	AmountCents  int64  `json:"amount_cents"`
-	Remark       string `json:"remark"`
-	PayMethod    string `json:"pay_method"`
-	AccountName  string `json:"account_name"`
-	CategoryID   *int64 `json:"category_id,omitempty"`
-	CategoryName string `json:"category_name"`
+	LineNo          int    `json:"line_no"`
+	AccountID       int64  `json:"account_id"`
+	AccountMatch    string `json:"account_match"`
+	Status          string `json:"status"`
+	Reason          string `json:"reason"`
+	TransactionID   int64  `json:"transaction_id,omitempty"`
+	OriginalBatchID int64  `json:"original_batch_id,omitempty"`
+	RowKey          string `json:"row_key"`
+	OccurredOn      string `json:"occurred_on"`
+	Type            string `json:"type"`
+	AmountCents     int64  `json:"amount_cents"`
+	Remark          string `json:"remark"`
+	PayMethod       string `json:"pay_method"`
+	AccountName     string `json:"account_name"`
+	CategoryID      *int64 `json:"category_id,omitempty"`
+	CategoryName    string `json:"category_name"`
 }
 
 func reconcileBucketKey(dateStr, txType string, amountCents int64) string {
 	return dateStr + "|" + txType + "|" + strconv.FormatInt(amountCents, 10)
 }
 
-func loadManualBuckets(q db.Query) (map[string][]*manualCandidate, error) {
-	rows, err := q.Query(`select t.id,t.occurred_on,t.type,t.amount_cents,t.account_id,a.name,t.category_id,coalesce(c.name,''),t.remark,t.external_source,t.tags
+func loadManualBuckets(q db.Query, released map[int64]string) (map[string][]*manualCandidate, error) {
+	rows, err := q.Query(`select t.id,t.occurred_on,t.type,t.amount_cents,t.account_id,a.name,t.category_id,coalesce(c.name,''),t.remark,t.external_source,t.updated_at,t.tags,coalesce(r.response,'')
 		from transactions t
 		join accounts a on a.id=t.account_id
 		left join categories c on c.id=t.category_id
-		where not exists(select 1 from requests r where r.key='bill:reconciled:' || cast(t.id as text))
+		left join requests r on r.key='bill:reconciled:' || cast(t.id as text)
 		order by t.id`)
 	if err != nil {
 		return nil, err
@@ -74,10 +84,13 @@ func loadManualBuckets(q db.Query) (map[string][]*manualCandidate, error) {
 	buckets := map[string][]*manualCandidate{}
 	for rows.Next() {
 		var cand manualCandidate
-		var dateStr, txType, tagsRaw string
+		var dateStr, txType, tagsRaw, reservation string
 		var amount int64
-		if err = rows.Scan(&cand.ID, &dateStr, &txType, &amount, &cand.AccountID, &cand.AccountName, &cand.CategoryID, &cand.CategoryName, &cand.Remark, &cand.Source, &tagsRaw); err != nil {
+		if err = rows.Scan(&cand.ID, &dateStr, &txType, &amount, &cand.AccountID, &cand.AccountName, &cand.CategoryID, &cand.CategoryName, &cand.Remark, &cand.Source, &cand.UpdatedAt, &tagsRaw, &reservation); err != nil {
 			return nil, err
+		}
+		if reservation != "" && released[cand.ID] != reservation {
+			continue
 		}
 		var tags []string
 		_ = json.Unmarshal([]byte(tagsRaw), &tags)
@@ -203,25 +216,6 @@ func matchManualCandidate(
 	return best, bestScore, bestReason
 }
 
-func recordDuplicateKeys(q db.Query, cand *manualCandidate, idempKey string) {
-	if idempKey != "" {
-		_, _ = q.Exec("insert into requests(key,response) values(?,?) on conflict (key) do nothing", idempKey, `{"dedup":"manual"}`)
-	}
-	if cand.Source == "" {
-		_, _ = q.Exec("insert into requests(key,response) values(?,?) on conflict (key) do nothing", "bill:reconciled:"+strconv.FormatInt(cand.ID, 10), `{"dedup":"reconciled"}`)
-	}
-}
-
-func addRouteStat(stats map[int64]*AccountRouteStat, id int64, name string, amountCents int64) {
-	st := stats[id]
-	if st == nil {
-		st = &AccountRouteStat{AccountID: id, AccountName: name}
-		stats[id] = st
-	}
-	st.Count++
-	st.AmountCents += amountCents
-}
-
 func sortedRouteStats(stats map[int64]*AccountRouteStat) []AccountRouteStat {
 	out := make([]AccountRouteStat, 0, len(stats))
 	for _, st := range stats {
@@ -256,12 +250,4 @@ func applyCategoryOverride(cats []catChoice, txType string, current *int64, over
 		}
 	}
 	return current
-}
-
-func billPreviewRow(rowKey, dateStr, txType string, amount int64, remark, payMethod, accountName string, cats []catChoice, catID *int64) BillPreviewRow {
-	return BillPreviewRow{
-		RowKey: rowKey, OccurredOn: dateStr, Type: txType, AmountCents: amount,
-		Remark: remark, PayMethod: payMethod, AccountName: accountName,
-		CategoryID: catID, CategoryName: categoryName(cats, catID),
-	}
 }

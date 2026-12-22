@@ -14,7 +14,7 @@ export function AuthShowcase({ title }: { title: string }) {
     <aside className="hidden flex-col gap-6 lg:col-span-7 lg:flex" aria-hidden="true">
       <div className="flex flex-col gap-4">
         <div className="flex items-center gap-3.5">
-          <LedgerMark />
+          <LedgerMark icon="bento" />
           <div className="min-w-0">
             <div className="truncate text-[28px] leading-tight font-bold tracking-[-0.04em] text-[var(--ink)]">
               {title}

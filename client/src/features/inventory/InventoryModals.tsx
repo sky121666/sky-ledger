@@ -90,6 +90,7 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
         {(mode === "新增物品" || item) && (
           <>
             <InventoryImagePicker
+              itemId={item?.id}
               existingUrl={item?.image_url}
               pending={pendingImage}
               removed={removeImage}

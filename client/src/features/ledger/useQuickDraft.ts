@@ -1,0 +1,97 @@
+import { useEffect, useMemo, useState } from "react"
+import { decimal, makeIdempotencyKey, todayISO } from "@/core"
+import { useCategorySuggestion } from "@/features/rules"
+import type { QuickEntryDraft, RecurringItem, TemplateItem, Transaction, TxType } from "@/types/api"
+import { useLedgerRefs } from "./api"
+import { withArchivedAccounts } from "./QuickEntryRefundBanner"
+
+export type InitialQuick = Partial<Transaction & { name: string; frequency: RecurringItem["frequency"]; refund_source: Transaction }>
+
+function newDraft(initial: InitialQuick, first: boolean) {
+  const refund = Boolean(initial.refund_source || initial.refund_of_id)
+  return {
+    first,
+    idempotencyKey: makeIdempotencyKey(),
+    name: initial.name || "",
+    frequency: initial.frequency ?? "monthly",
+    type: refund ? "income" as const : initial.type ?? "expense",
+    amountRaw: initial.amount_cents && initial.amount_cents > 0 ? decimal(initial.amount_cents) : "",
+    accountId: initial.account_id ?? null,
+    toAccountId: initial.to_account_id ?? null,
+    categoryId: refund ? null : initial.category_id ?? null,
+    categoryChosen: first && initial.category_id != null,
+    tags: initial.tags ?? [],
+    occurredOn: initial.occurred_on || todayISO(),
+    remark: initial.remark ?? "",
+    excludeFromStats: Boolean(initial.exclude_from_stats),
+  }
+}
+
+export function useQuickDraft(initial: InitialQuick, transaction = true) {
+  const { accounts: raw, expenseCats, incomeCats, tags: existingTags } = useLedgerRefs()
+  const accounts = useMemo(
+    () => withArchivedAccounts(raw, initial.account_id, initial.account_name, initial.to_account_id, initial.to_account_name),
+    [raw, initial.account_id, initial.account_name, initial.to_account_id, initial.to_account_name],
+  )
+  const [draft, setDraft] = useState(() => newDraft(initial, true))
+  const [formError, setFormError] = useState("")
+  const isRefund = Boolean(initial.refund_source || initial.refund_of_id)
+  const { type } = draft
+  const categories = type === "income" ? incomeCats : expenseCats
+  const accountId = draft.accountId ?? accounts[0]?.id ?? null
+  const toAccountId = type !== "transfer" ? null : draft.toAccountId && draft.toAccountId !== accountId
+    ? draft.toAccountId : accounts.find((item) => item.id !== accountId)?.id ?? null
+  // 编辑中的 null 表示原交易未分类，选择默认项会在仅改备注时改变报表。
+  const fallbackId = type === "transfer" || isRefund ? null
+    : draft.categoryId ?? (initial.id ? null : categories[0]?.id ?? null)
+  const useRules = transaction && !initial.id && !isRefund && type !== "transfer" && !draft.categoryChosen && !!draft.remark.trim()
+  const match = useCategorySuggestion(useRules, type, draft.remark.trim(), !draft.first || draft.remark !== initial.remark)
+  const suggestion = match && categories.some((cat) => cat.id === match.category_id) ? match : undefined
+  const categoryId = suggestion?.category_id ?? fallbackId
+
+  // 首次取得列表后固定默认选择，后台刷新顺序变化不应改变正在录入的草稿。
+  useEffect(() => {
+    if (draft.accountId === accountId && draft.toAccountId === toAccountId && draft.categoryId === fallbackId) return
+    setDraft((current) => ({ ...current, accountId, toAccountId, categoryId: fallbackId }))
+  }, [accountId, toAccountId, fallbackId, draft.accountId, draft.toAccountId, draft.categoryId])
+
+  function update(patch: Partial<typeof draft>) {
+    setFormError("")
+    setDraft((current) => ({ ...current, ...patch }))
+  }
+  function changeType(next: TxType) {
+    if (!isRefund && type !== next) update({ type: next, categoryId: null, categoryChosen: false, toAccountId: null })
+  }
+  function applyAI(result: QuickEntryDraft) {
+    const keepChosen = draft.categoryChosen && type === result.type
+    update({
+      type: result.type, amountRaw: decimal(result.amount_cents),
+      occurredOn: result.occurred_on, remark: result.remark,
+      tags: Array.from(new Set([...draft.tags, ...(result.suggested_tags ?? [])])),
+      accountId: result.suggested_account_id ?? accountId,
+      categoryChosen: keepChosen,
+      categoryId: keepChosen ? fallbackId : result.suggested_category_id ?? (type === result.type ? fallbackId : null),
+      toAccountId: result.type === "transfer" ? toAccountId : null,
+    })
+  }
+  function applyTemplate(item: TemplateItem) {
+    const ids = [item.account_id, item.to_account_id].filter(Boolean)
+    if (ids.some((id) => !accounts.some((a) => a.id === id && !a.is_archived))) {
+      setFormError("模板账户不可用，请在明细中检查模板")
+      return
+    }
+    update({
+      type: item.type, amountRaw: decimal(item.amount_cents), accountId: item.account_id,
+      toAccountId: item.to_account_id ?? null, categoryId: item.category_id ?? null,
+      categoryChosen: item.category_id != null,
+      remark: item.remark ?? "", tags: item.tags ?? [],
+    })
+  }
+  function startNext() {
+    setDraft(newDraft({ type, account_id: accountId ?? undefined, to_account_id: toAccountId, category_id: categoryId }, false))
+  }
+  return {
+    ...draft, isRefund, accounts, categories, existingTags, accountId, toAccountId, categoryId, useRules, suggestion,
+    update, changeType, applyAI, applyTemplate, startNext, formError, setFormError,
+  }
+}

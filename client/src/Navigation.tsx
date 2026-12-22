@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { Link, NavLink, useLocation } from "react-router-dom"
 import {
   ChevronDown, CreditCard, Eye, EyeOff,
-  LineChart,
+  LayoutGrid, LineChart,
   Moon, Package, Plus,
   Search,
   Settings,
@@ -26,6 +26,7 @@ import { useApp } from "@/core"
 import { useIsMobile, useIsRailViewport, useScrollFold } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
 import { RailSidebar } from "./RailSidebar"
+import { hub, tools } from "@/tools/catalog"
 
 const primaryLinks = [
   { path: "/", label: "首页" },
@@ -38,13 +39,12 @@ const primaryLinks = [
 const moreLinks = [
   { path: "/analytics", label: "统计", Icon: LineChart, mobileOnly: true },
   { path: "/budgets", label: "预算", Icon: Target, mobileOnly: true },
+  ...(tools.length ? [{ ...hub, Icon: LayoutGrid, mobileOnly: false }] : []),
   { path: "/liabilities", label: "负债借贷", Icon: CreditCard, mobileOnly: false },
   { path: "/inventory", label: "物品药箱", Icon: Package, mobileOnly: false },
   { path: "/settings", label: "设置外观", Icon: Settings, mobileOnly: true },
 ]
 
-const desktopMorePaths = new Set(["/liabilities", "/inventory"])
-const mobileMorePaths = new Set(["/analytics", "/budgets", "/liabilities", "/inventory", "/settings"])
 const moreLabels: Record<string, string> = {
   "/liabilities": "负债",
   "/inventory": "物品",
@@ -64,8 +64,9 @@ export function Navigation({
   const isRail = useIsRailViewport() && prefs.nav_mode === "rail"
   const { folded, unfold } = useScrollFold(isMobile)
   const compact = isMobile && folded
-  const active = [...primaryLinks, ...moreLinks].find(({ path }) => path === pathname)
-  const isMoreActive = (isMobile ? mobileMorePaths : desktopMorePaths).has(pathname)
+  const activePath = pathname.startsWith(`${hub.path}/`) ? hub.path : pathname
+  const active = [...primaryLinks, ...moreLinks].find(({ path }) => path === activePath)
+  const isMoreActive = moreLinks.some(({ path, mobileOnly }) => path === activePath && (isMobile || !mobileOnly))
   const pill = useSlidingPill(navRef, `${pathname}:${isRail}:${isMobile}:${compact}`)
 
   if (isRail) return <RailSidebar dark={dark} onOpenCommand={onOpenCommand} />
@@ -124,18 +125,18 @@ export function Navigation({
             )}
             <ChevronDown size={14} className="opacity-70" />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={10}>
-            {moreLinks.map(({ path, label, Icon, mobileOnly }) => (
+          <DropdownMenuContent align="end" sideOffset={10} className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
+            {moreLinks.filter(({ mobileOnly }) => isMobile || !mobileOnly).map(({ path, label, Icon }) => (
               <DropdownMenuItem
                 key={path}
                 asChild
-                className={cn(mobileOnly && "sky-mobile-only")}
+                className="max-md:min-h-11"
               >
                 <Link
                   to={path}
                   className={cn(
                     "no-underline",
-                    pathname === path && "bg-[var(--slot)] text-[var(--accent-ink)]",
+                    activePath === path && "bg-[var(--slot)] text-[var(--accent-ink)]",
                   )}
                 >
                   <Icon size={15} className="opacity-75" />

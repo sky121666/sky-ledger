@@ -31,7 +31,7 @@ export function ConnectionForm() {
       const info = await probeServer(origin, controller.signal)
       if (controller.signal.aborted) return
       probing = false
-      saveServer(info.origin)
+      await saveServer(info.origin)
     } catch (err) {
       if (controller.signal.aborted) return
       setCanForce(probing)
@@ -87,8 +87,8 @@ export function ConnectionForm() {
         {busy ? "正在检查连接…" : "连接服务器"}
       </Button>
       {canForce && (
-        <Button type="button" variant="ghost" onClick={() => {
-          try { saveServer(normalizeServerUrl(url)) } catch { setError("无法保存服务器地址") }
+        <Button type="button" variant="ghost" onClick={async () => {
+          try { await saveServer(normalizeServerUrl(url)) } catch (e) { setError(e instanceof Error ? e.message : "无法保存服务器地址") }
         }}>
           仍强制保存此地址
         </Button>

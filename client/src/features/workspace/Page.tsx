@@ -1,12 +1,16 @@
 import { useState, type ReactNode } from "react"
-import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
+import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar, WorkspaceSyncNotice } from "@/components/bento"
 import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { formatMonthHeading, monthISO, useApp } from "@/core"
+import { HubShortcut } from "@/tools/Shortcuts"
+import type { PendingPaymentsProps } from "@/features/ledger"
 import type { WidgetId, WidgetsBundle } from "@/types/api"
 import { getWidgetHref, getWidgetSpan, useWorkspaceBundle, WIDGET_TITLES } from "./api"
 import { Layout } from "./LayoutDrawer"
 import { BudgetCard, MonthlyFlowCard, RecentCard, SpendingCard } from "./PrimaryBentoCards"
 import { AccountsCard, InventoryAlertsCard, LiabilitiesDueCard, NetWorthCard } from "./SecondaryBentoCards"
+import { WorkspaceOverview } from "./WorkspaceOverview"
+import { WorkspaceTasks } from "./WorkspaceTasks"
 
 export { Layout }
 
@@ -31,11 +35,14 @@ function renderWidget(id: WidgetId, data: WidgetsBundle): ReactNode {
   }
 }
 
-export function Workspace() {
+export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
   const { prefs } = useApp()
   const currentYm = monthISO()
   const [ym, setYm] = useState(currentYm)
-  const { data, isLoading, isError, refetch } = useWorkspaceBundle(ym)
+  const query = useWorkspaceBundle(ym)
+  const { refetch } = query
+  const data = query.data?.month === ym ? query.data : undefined
+  const isLoading = query.isLoading || query.isPlaceholderData
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
   return (
@@ -48,12 +55,16 @@ export function Workspace() {
           </Button>
         )}
         <Layout />
+        <HubShortcut />
       </PageTopBar>
+      {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
+      {data && ym === currentYm && <WorkspaceOverview data={data} />}
+      <WorkspaceTasks payments={payments} />
       {showSkeleton ? (
         <BentoSkeleton />
       ) : isLoading && !data ? (
         <div className="min-h-[360px]" />
-      ) : isError || !data ? (
+      ) : !data ? (
         <BentoGrid>
           <BentoCard span={12}>
             <div className="flex flex-col items-center justify-center gap-3 py-10">

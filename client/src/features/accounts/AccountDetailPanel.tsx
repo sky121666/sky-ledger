@@ -5,6 +5,7 @@ import { BentoCard, EntityIcon, MoneyText } from "@/components/bento"
 import { Badge, Button, EmptyState, useConfirm } from "@/components/ui"
 import { deleteAccount, isLiabilityType, toAccountUpdatePayload, updateAccount } from "./api"
 import { AccountLogs } from "./AccountLogs"
+import { AccountShortcuts } from "@/tools/Shortcuts"
 
 export function AccountDetailPanel({
   account,
@@ -117,6 +118,7 @@ export function AccountDetailPanel({
           <Trash2 size={14} />
           删除
         </Button>
+        <AccountShortcuts account={account} />
       </div>
 
       <AccountLogs account={account} />

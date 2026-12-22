@@ -1,0 +1,167 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { MemoryRouter } from "react-router-dom"
+import { QueryClientProvider } from "@tanstack/react-query"
+import { ConfirmProvider, TipProvider } from "./components/ui"
+import { AppContext, client, defaults, monthISO, todayISO } from "./core"
+import { Workspace } from "./features/workspace"
+import * as bridge from "./platform/bridge"
+import * as sync from "./platform/syncQueue"
+import type { BudgetSummary, OutboxItem, Transaction, WidgetId } from "./types/api"
+
+const month = monthISO()
+const tx: Transaction = {
+  id: 64, type: "expense", occurred_on: todayISO(), amount_cents: 8900, remark: "午餐", tags: [], account_id: 1,
+  account_name: "招行", to_account_id: null, to_account_name: "", category_id: 3, category_name: "餐饮",
+  category_icon: "tag", created_at: "2025-03-20T01:00:00Z", updated_at: "2025-03-20T02:00:00Z",
+}
+const budget: BudgetSummary = {
+  status: "normal", monthly_limit_cents: 100000, spent_cents: 65432, remaining_cents: 34568,
+  usage_percent: 65, month_progress_percent: 60, days_remaining: 8, daily_available_cents: 4321,
+}
+const payment = { hash: "tea", merchant: "茶馆", amount_cents: 680, source: "wechat", created_at: todayISO() }
+const pending: OutboxItem = { op_id: "pending", action: "create", status: "pending", payload: tx, created_at: tx.created_at }
+const conflict: OutboxItem = {
+  ...pending, action: "update", transaction_id: tx.id, op_id: "conflicted", status: "conflict",
+  message: "此笔已在其他设备上修改", server_transaction: { ...tx, amount_cents: 19200 },
+}
+
+function mount(opts: {
+  hidden?: boolean
+  budget?: BudgetSummary
+  widgets?: WidgetId[]
+  payments?: typeof payment[]
+  outbox?: OutboxItem[]
+  duplicate?: boolean
+} = {}) {
+  const bundle = {
+    month, today_expense_cents: 1234, budget: opts.budget ?? budget, recent_transactions: [tx], updated_at: tx.updated_at,
+  }
+  client.setQueryData([`widgets/bundle?month=${month}`], bundle)
+  let duplicate = opts.duplicate
+  const api = vi.spyOn(bridge, "api").mockImplementation(async (path, method) => {
+    if (path === "transactions/65/resolve-duplicate" && method === "POST") {
+      duplicate = false
+      return { ok: true }
+    }
+    if (path === "transactions/duplicates") return {
+      items: duplicate ? [{ transaction: { ...tx, id: 65 }, original: tx, reason: "同日 · 同额" }] : [],
+    }
+    if (path.startsWith("widgets/bundle?")) return { ...bundle, month: path.split("=")[1] }
+    if (path.startsWith("transactions?")) return { items: [tx] }
+    throw Error(`未知请求 ${path}`)
+  })
+  const items = opts.outbox ?? []
+  vi.spyOn(sync, "useSyncStatus").mockReturnValue({
+    syncing: false, pendingCount: items.filter((item) => item.status === "pending").length,
+    conflictCount: items.filter((item) => item.status !== "pending").length, offline: false, items,
+  })
+  const onConfirm = vi.fn()
+  const onDismiss = vi.fn()
+  const prefs = { ...defaults, hide_amounts: opts.hidden ?? false, bento_widgets: opts.widgets ?? [] }
+  const view = render(
+    <QueryClientProvider client={client}>
+      <AppContext.Provider value={{ user: 7, prefs, update: vi.fn(), quick: vi.fn() }}>
+        <MemoryRouter>
+          <ConfirmProvider><TipProvider>
+            <Workspace payments={{ items: opts.payments ?? [], onConfirm, onDismiss }} />
+          </TipProvider></ConfirmProvider>
+        </MemoryRouter>
+      </AppContext.Provider>
+    </QueryClientProvider>,
+  )
+  return { ...view, api, onConfirm, onDismiss }
+}
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+})
+afterEach(() => {
+  cleanup()
+  client.clear()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it("当天和月预算链接按日期下钻，按用户顺序展示卡片，普通待同步不算待办", async () => {
+  const { container } = mount({ widgets: ["recent", "budget"], outbox: [pending] })
+  const summary = within(screen.getByRole("region", { name: "今日概览" }))
+  const day = summary.getByRole("link", { name: /今天花费/ })
+  const remaining = summary.getByRole("link", { name: /本月剩余预算/ })
+  expect(day.textContent).toContain("¥12.34")
+  expect(day.getAttribute("href")).toBe(`/ledger?start=${todayISO()}&end=${todayISO()}`)
+  expect(remaining.textContent).toContain("¥345.68")
+  expect(remaining.getAttribute("href")).toBe(`/budgets?month=${month}`)
+  expect(container.textContent?.match(/345\.68/g)).toHaveLength(1)
+  expect(screen.getAllByRole("heading", { level: 2 }).map((node) => node.textContent)).toEqual(["最近交易", "本月预算"])
+  expect(screen.getByText(/分类排行和提醒沿用/)).toBeTruthy()
+  await waitFor(() => expect(client.getQueryState(["transactions/duplicates"])?.status).toBe("success"))
+  expect(screen.queryByRole("region", { name: "待处理" })).toBeNull()
+})
+
+it.each([
+  ["unset", 0, "尚未设置"],
+  ["over", -1022, "本月已超支¥10.22"],
+  ["normal", 0, "本月剩余预算¥0.00"],
+] as const)("区分预算状态 %s", (status, remaining_cents, expected) => {
+  mount({ budget: { ...budget, status, remaining_cents } })
+  expect(screen.getByRole("region", { name: "今日概览" }).textContent?.replace(/\s/g, "")).toContain(expected)
+})
+
+it("统一计数，分别处理指定支付通知、疑似重复和同步冲突", async () => {
+  const resolve = vi.spyOn(sync, "resolveOutboxConflict").mockResolvedValue(undefined)
+  const second = { ...payment, hash: "lunch", merchant: "餐馆" }
+  const { api, onConfirm, onDismiss } = mount({ payments: [payment, second], duplicate: true, outbox: [pending, conflict] })
+  expect(await screen.findByText("待处理 4 项")).toBeTruthy()
+  expect(screen.getAllByRole("region", { name: "待处理" })).toHaveLength(1)
+  expect(screen.queryByRole("button", { name: "确认记账" })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "支付通知 2" }))
+  fireEvent.click(screen.getAllByRole("button", { name: "确认记账" })[1])
+  fireEvent.click(screen.getAllByRole("button", { name: "忽略支付通知" })[0])
+  expect(onConfirm).toHaveBeenCalledWith(second)
+  expect(onDismiss).toHaveBeenCalledWith("tea")
+  fireEvent.click(screen.getByRole("button", { name: "疑似重复 1" }))
+  expect(screen.getByRole("button", { name: "支付通知 2" }).getAttribute("aria-expanded")).toBe("false")
+  fireEvent.click(screen.getByRole("button", { name: "保留两笔" }))
+  expect(api).toHaveBeenCalledWith("transactions/65/resolve-duplicate", "POST", { action: "keep" })
+  expect(await screen.findByText("待处理 3 项")).toBeTruthy()
+  expect(screen.queryByText("疑似重复 1")).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "同步冲突 1" }))
+  fireEvent.click(screen.getByRole("button", { name: "放弃本地修改" }))
+  expect(resolve).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "确认放弃" }))
+  await waitFor(() => expect(resolve).toHaveBeenCalledWith(7, "conflicted", "discard", expect.any(Function)))
+})
+
+it("隐藏金额时遮盖今日、预算、重复项、冲突双方和支付商户", async () => {
+  const { container } = mount({ hidden: true, payments: [payment], duplicate: true, outbox: [conflict] })
+  expect(await screen.findByText("待处理 3 项")).toBeTruthy()
+  for (const name of ["支付通知 1", "疑似重复 1", "同步冲突 1"]) {
+    fireEvent.click(screen.getByRole("button", { name }))
+    expect(container.textContent).not.toMatch(/茶馆|6\.80|12\.34|345\.68|89\.00|192\.00|¥/)
+  }
+})
+
+it("切换到其他月份，查看最近交易并关闭后仍停在选择的月份", async () => {
+  const { api } = mount({ widgets: ["recent"] })
+  const [, current] = month.split("-")
+  const target = current === "01" ? "02" : "01"
+  const year = month.slice(0, 4)
+  fireEvent.click(screen.getByText(`${year} / ${current}`))
+  fireEvent.click(await screen.findByRole("button", { name: `${Number(target)} 月` }))
+  fireEvent.click(await screen.findByText("午餐"))
+  expect(await screen.findByRole("dialog", { name: "交易详情" })).toBeTruthy()
+  expect(api).toHaveBeenCalledWith(`transactions?month=${year}-${target}&page=1&page_size=30`)
+  fireEvent.click(screen.getByRole("button", { name: "关闭" }))
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`${year} 年 ${Number(target)} 月`)
+  expect(screen.queryByText("今天花费")).toBeNull()
+})
+
+it("处理最后一项后整个入口消失", async () => {
+  mount({ duplicate: true })
+  fireEvent.click(await screen.findByRole("button", { name: "疑似重复 1" }))
+  fireEvent.click(screen.getByRole("button", { name: "保留两笔" }))
+  await waitFor(() => expect(screen.queryByRole("region", { name: "待处理" })).toBeNull())
+})

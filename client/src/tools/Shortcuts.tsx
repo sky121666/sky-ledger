@@ -1,0 +1,88 @@
+import { Link, useInRouterContext, useLocation } from "react-router-dom"
+import { Ellipsis, LayoutGrid } from "lucide-react"
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, buttonVariants } from "@/components/ui"
+import type { Account } from "@/types/api"
+import { hub, selectTools, tools, type ToolEntry, type ToolKey } from "./catalog"
+import { accountTools, toolOrigin } from "./context"
+
+export function HubShortcut() {
+  if (!tools.length) return null
+  return (
+    <Link aria-label={hub.label} title={hub.label} to={hub.path}
+      className={buttonVariants({ variant: "soft", size: "sm", className: "no-underline max-md:size-10 max-md:p-0" })}>
+      <LayoutGrid aria-hidden size={15} /><span className="max-md:hidden">{hub.label}</span>
+    </Link>
+  )
+}
+
+export function ToolShortcuts({ items, month }: { items: readonly ToolKey[]; month?: string }) {
+  const links = selectTools(items).map((tool) => {
+    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      if (tool.key === "plans") return { ...tool, path: `${tool.path}?month=${month}` }
+      if (tool.key === "yearly") return { ...tool, path: `${tool.path}?year=${month.slice(0, 4)}` }
+    }
+    return tool
+  })
+  const routed = useInRouterContext()
+  return routed && links.length ? <ShortcutRow links={links} /> : null
+}
+
+export function AccountShortcuts({ account }: { account: Account }) {
+  const links = accountTools(account)
+  return links.length ? <ShortcutRow links={links} account={account.id} /> : null
+}
+
+function ShortcutRow({ links, account }: { links: ToolEntry[]; account?: number }) {
+  const { pathname, search } = useLocation()
+  const origin = toolOrigin({ pathname, search: account ? `?account_id=${account}` : search })
+  return (
+    <nav aria-label="相关功能" className="flex min-w-0 flex-wrap items-center gap-2 max-md:order-last">
+      {links.map(({ Icon, key, label, path }) => (
+        <Link key={key} to={path} state={origin}
+          className={buttonVariants({ variant: "soft", size: "sm", className: "no-underline max-md:h-11" })}>
+          <Icon aria-hidden size={15} />{label}
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+function ToolMenuItems({ links }: { links: ToolEntry[] }) {
+  const origin = toolOrigin(useLocation())
+  return links.map(({ key, path, Icon, label }) => (
+    <DropdownMenuItem key={key} asChild className="max-md:min-h-11">
+      <Link to={path} state={origin} className="no-underline">
+        <Icon size={15} aria-hidden className="opacity-75" />{label}
+      </Link>
+    </DropdownMenuItem>
+  ))
+}
+
+export function LedgerMenuItems() {
+  const links = selectTools(["bank", "history", "shopping", "rules"])
+  if (!links.length) return null
+  return (
+    <>
+      <div role="separator" className="my-1 border-t border-[var(--edge)]" />
+      <ToolMenuItems links={links} />
+    </>
+  )
+}
+
+export function TransactionMenu({ id, links }: { id: number; links: ToolEntry[] }) {
+  if (!links.length) return null
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="icon" size="icon-sm" aria-label={`交易操作 编号 ${id}`} title="交易操作"
+          className="max-md:size-11" onClick={(event) => event.stopPropagation()}>
+          <Ellipsis size={17} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto"
+        onClick={(event) => event.stopPropagation()}>
+        <ToolMenuItems links={links} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

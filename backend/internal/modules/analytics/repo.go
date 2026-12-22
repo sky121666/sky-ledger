@@ -1,7 +1,13 @@
 package analytics
 
 import (
+	"cmp"
+	"maps"
+	"slices"
+
+	"sky-ledger/internal/modules/ledger"
 	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/money"
 )
 
 const sums = "coalesce(sum(amount_cents) filter(where type='income' and exclude_from_stats=0 and refund_of_id is null),0) income_cents,coalesce(sum(case when type='expense' and exclude_from_stats=0 then amount_cents when type='income' and refund_of_id is not null and exclude_from_stats=0 then -amount_cents else 0 end),0) expense_cents"
@@ -15,8 +21,39 @@ func grouped(q db.Query, start, end string, width int) ([]Point, error) {
 }
 
 func categories(q db.Query, v, typ string) ([]Category, error) {
-	if typ == "income" {
-		return db.Select[Category](q, `select category_id,coalesce(name,'未分类') name,coalesce(icon,'circle') icon,sum(amount_cents) amount_cents,count(*) tx_count from transactions t left join categories k on k.id=t.category_id where t.type='income' and t.exclude_from_stats=0 and t.refund_of_id is null and t.occurred_on between ? and ? group by category_id,k.name,k.icon order by amount_cents desc,category_id`, v, v+"-99")
+	entries, err := ledger.CategoryAllocations(q, v, v+"-99")
+	if err != nil {
+		return nil, err
 	}
-	return db.Select[Category](q, `select coalesce(k.id,ok.id) category_id,coalesce(k.name,ok.name,'未分类') name,coalesce(k.icon,ok.icon,'circle') icon,sum(case when t.type='expense' then t.amount_cents else -t.amount_cents end) amount_cents,count(*) filter(where t.type='expense') tx_count from transactions t left join transactions orig on orig.id=t.refund_of_id left join categories k on k.id=t.category_id left join categories ok on ok.id=orig.category_id where t.exclude_from_stats=0 and (t.type='expense' or (t.type='income' and t.refund_of_id is not null)) and t.occurred_on between ? and ? group by coalesce(k.id,ok.id),coalesce(k.name,ok.name,'未分类'),coalesce(k.icon,ok.icon,'circle') having sum(case when t.type='expense' then t.amount_cents else -t.amount_cents end)<>0 order by amount_cents desc,category_id`, v, v+"-99")
+	byID := map[int64]Category{}
+	for _, entry := range entries {
+		if entry.Type != typ {
+			continue
+		}
+		var id int64
+		if entry.CategoryID != nil {
+			id = *entry.CategoryID
+		}
+		c, ok := byID[id]
+		if !ok {
+			c = Category{CategoryID: entry.CategoryID, Name: entry.CategoryName, Icon: entry.CategoryIcon}
+		}
+		if entry.RefundOfID == nil {
+			c.TxCount++
+		}
+		c.AmountCents, err = money.Add(c.AmountCents, entry.AmountCents)
+		if err != nil {
+			return nil, err
+		}
+		byID[id] = c
+	}
+	ids := slices.Sorted(maps.Keys(byID))
+	out := make([]Category, 0, len(ids))
+	for _, id := range ids {
+		if c := byID[id]; c.AmountCents != 0 {
+			out = append(out, c)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b Category) int { return cmp.Compare(b.AmountCents, a.AmountCents) })
+	return out, nil
 }

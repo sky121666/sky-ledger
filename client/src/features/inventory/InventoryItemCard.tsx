@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react"
+import { useRef, useState, type CSSProperties } from "react"
 import { Clock } from "lucide-react"
 import { BentoCard, EntityIcon } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
@@ -6,7 +6,7 @@ import { cn, save, useApp } from "@/core"
 import type { InventoryItem } from "@/types/api"
 import { items, markRestock, type EditorState } from "./api"
 import { BatchList, ExpiryBadge } from "./BatchList"
-import { resolveItemImageSrc } from "./imageUtils"
+import { useItemImage } from "./useItemImage"
 import { InventoryLightbox } from "./InventoryLightbox"
 
 function resolveInventoryIcon(item: InventoryItem): string {
@@ -17,10 +17,11 @@ function resolveInventoryIcon(item: InventoryItem): string {
 
 export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (state: EditorState) => void }) {
   const { prefs } = useApp()
-  const [zoomOpen, setZoomOpen] = useState(false)
+  const [zoom, setZoom] = useState("")
+  const card = useRef<HTMLDivElement>(null)
   const style = prefs.inventory_card_style || "ambient"
   const bgOpacity = Math.min(34, Math.max(8, prefs.inventory_bg_opacity || 20)) / 100
-  const imgSrc = resolveItemImageSrc(item.image_url)
+  const imgSrc = useItemImage(item.id, item.image_url, card)
   const hasPhoto = Boolean(imgSrc)
   const showAmbient = hasPhoto && style === "ambient"
   const showCover = hasPhoto && style === "cover"
@@ -48,7 +49,7 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
         {showCover && (
           <button
             type="button"
-            onClick={() => setZoomOpen(true)}
+            onClick={() => setZoom(imgSrc)}
             aria-label={`查看${item.name}大图`}
             className="relative z-[1] -mx-5 -mt-5 mb-4 h-[108px] cursor-zoom-in overflow-hidden border-b border-[var(--edge)] bg-[var(--slot)] p-0 max-md:-mx-4 max-md:-mt-4 max-md:mb-3.5"
           >
@@ -56,13 +57,13 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
           </button>
         )}
 
-        <div className="relative z-[1] flex flex-1 flex-col">
+        <div ref={card} className="relative z-[1] flex flex-1 flex-col">
           <div className="mb-3 flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2.5">
               {showThumb ? (
                 <button
                   type="button"
-                  onClick={() => setZoomOpen(true)}
+                  onClick={() => setZoom(imgSrc)}
                   aria-label={`查看${item.name}大图`}
                   className={cn(
                     "shrink-0 cursor-zoom-in overflow-hidden border border-[var(--edge-strong)] bg-[var(--slot)] p-0 shadow-[0_2px_6px_rgba(0,0,0,0.06)] transition-transform duration-150 hover:scale-105",
@@ -123,7 +124,7 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
         </div>
       </BentoCard>
 
-      {zoomOpen && hasPhoto && <InventoryLightbox item={item} onClose={() => setZoomOpen(false)} />}
+      {hasPhoto && zoom === imgSrc && <InventoryLightbox item={item} src={imgSrc} onClose={() => setZoom("")} />}
     </>
   )
 }

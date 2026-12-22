@@ -124,8 +124,12 @@ func TestRefundOffsetAndExcludeFromStats(t *testing.T) {
 	}
 	f.request("POST", "/transactions/import/csv", object{"csv_content": csvRes, "default_account_id": bank, "dry_run": true}, 200, "")
 
-	// Deleting original unbinds refund_of_id cleanly.
-	f.request("DELETE", fmt.Sprintf("/transactions/%d", origID), nil, 200, "")
+	// Keeping a refund as income requires an explicit, versioned choice.
+	f.request("DELETE", fmt.Sprintf("/transactions/%d", origID), nil, 409, "")
+	f.request("POST", fmt.Sprintf("/transactions/%d/delete-with-refunds", origID), object{
+		"action": "keep_income", "base_updated_at": orig["updated_at"],
+		"refund_versions": object{fmt.Sprint(refID): ref["updated_at"]},
+	}, 200, "")
 	afterDel := rows(f.get("/transactions?month=2026-12"))
 	for _, raw := range afterDel {
 		tx := raw.(object)
@@ -180,11 +184,12 @@ func TestBatchUpdateAndAllHistoryAmountFilter(t *testing.T) {
 	tInc := objID(f.create("/transactions", object{"type": "income", "amount_cents": 50000, "account_id": a1, "occurred_on": "2026-12-11", "remark": "奖金"}))
 
 	// Mixed type category update must reject and roll back cleanly.
-	f.request("POST", "/transactions/batch-update", object{"ids": []int64{t1, tInc}, "category_id": c2}, 400, "")
+	f.request("POST", "/transactions/batch-update", object{"ids": []int64{t1, tInc}, "base_versions": transactionVersions(f), "category_id": c2}, 400, "")
 
 	// Valid batch update: move account, switch category, add/remove tags, exclude from stats.
 	res := f.request("POST", "/transactions/batch-update", object{
 		"ids":                []int64{t1, t2},
+		"base_versions":      transactionVersions(f),
 		"account_id":         a2,
 		"category_id":        c2,
 		"add_tags":           []string{"整理", "数码"},
@@ -213,7 +218,7 @@ func TestBatchUpdateAndAllHistoryAmountFilter(t *testing.T) {
 	eq(t, old[0].(object)["tags"], []any{"整理", "数码"})
 
 	// Mixed type clear_category must be rejected.
-	f.request("POST", "/transactions/batch-update", object{"ids": []int64{t1, tInc}, "clear_category": true}, 400, "")
+	f.request("POST", "/transactions/batch-update", object{"ids": []int64{t1, tInc}, "base_versions": transactionVersions(f), "clear_category": true}, 400, "")
 }
 
 func TestRefundEdgeCasesBackupAndCrossMonthCategories(t *testing.T) {

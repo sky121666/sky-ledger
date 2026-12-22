@@ -57,6 +57,25 @@ func (l *Limiter) Check(ip string, now time.Time) (int, bool) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.checkLocked(ip, now)
+}
+
+// Take checks the sliding window and consumes one slot atomically. Rejected
+// calls never extend the window or consume additional capacity.
+func (l *Limiter) Take(key string, now time.Time) (wait int, blocked bool) {
+	if l == nil {
+		return 0, false
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if wait, blocked = l.checkLocked(key, now); blocked {
+		return wait, true
+	}
+	l.recordLocked(key, now)
+	return 0, false
+}
+
+func (l *Limiter) checkLocked(ip string, now time.Time) (int, bool) {
 	b := l.buckets[ip]
 	if b == nil {
 		return 0, false
@@ -89,7 +108,11 @@ func (l *Limiter) RecordFailure(ip string, now time.Time) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if len(l.buckets) >= maxBuckets {
+	l.recordLocked(ip, now)
+}
+
+func (l *Limiter) recordLocked(ip string, now time.Time) {
+	if l.buckets[ip] == nil && len(l.buckets) >= maxBuckets {
 		l.pruneLocked(now)
 		if len(l.buckets) >= maxBuckets {
 			for k := range l.buckets {

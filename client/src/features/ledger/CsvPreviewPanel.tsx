@@ -1,129 +1,112 @@
-import { Check, Loader2 } from "lucide-react"
-import { Badge } from "@/components/ui"
-import { decimal } from "@/core"
-import type { CsvImportResult } from "@/types/api"
+import { useState } from "react"
+import { MoneyText } from "@/components/bento"
+import { Badge, Button } from "@/components/ui"
+import type { Account } from "@/types/api"
+import type { CsvChoices, CsvImportResult } from "@/types/csv"
+import { CsvAccountSelect, CsvRows, csvSources } from "./CsvRow"
 
-const SOURCE_LABELS = {
-  wechat: "微信支付账单",
-  alipay: "支付宝交易明细",
-  sky: "标准 CSV",
-} as const
+function toggle(list: string[], key: string) {
+  return list.includes(key) ? list.filter((value) => value !== key) : [...list, key]
+}
 
-export function CsvPreviewPanel({
-  loading,
-  error,
-  preview,
-  forceRowKeys,
-  onToggleForce,
-}: {
-  loading: boolean
-  error: string
-  preview: CsvImportResult | null
-  forceRowKeys: string[]
-  onToggleForce: (rowKey: string) => void
-}) {
-  if (loading) {
-    return (
-      <div className="flex items-center justify-center gap-2 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/50 px-3 py-4 text-[12.5px] text-[var(--muted)]">
-        <Loader2 size={14} className="animate-spin" />
-        <span>正在本地秒级预检分流与撞车项…</span>
-      </div>
-    )
-  }
-  if (error) {
-    return (
-      <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[12.5px] text-rose-600 dark:text-rose-400">
-        预检失败：{error}
-      </div>
-    )
-  }
-  if (!preview) return null
-
-  const sourceLabel = SOURCE_LABELS[preview.source || "sky"]
-  const breakdown = preview.account_breakdown ?? []
-  const conflicts = preview.conflicts ?? []
-  const effectiveReady = (preview.ready_count ?? 0) + forceRowKeys.length
-  const effectiveSkipped = Math.max(0, preview.skipped - forceRowKeys.length)
-
+export function CsvSummary({ preview }: { preview: CsvImportResult }) {
   return (
-    <div className="grid gap-3 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/55 p-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Badge tone="neutral">{sourceLabel}</Badge>
-          <span className="text-[12.5px] font-medium text-[var(--ink)] tabular-nums">
-            预计入账 {effectiveReady} 笔
-          </span>
-        </div>
-        <span className="text-[12px] text-[var(--muted)] tabular-nums">
-          自动过滤 {effectiveSkipped} 笔
-        </span>
+    <div className="grid gap-2 text-xs">
+      <div role="status" className="flex flex-wrap items-center gap-2 font-semibold">
+        <Badge tone="neutral">{csvSources[preview.source || "sky"]}</Badge>
+        <span>预计入账 {preview.ready_count ?? 0} 笔</span>
+        <span>跳过 {preview.skipped} 笔</span>
+        {!!preview.unresolved_count && <span className="text-[var(--warn)]">待确认账户 {preview.unresolved_count} 笔</span>}
       </div>
-
-      {breakdown.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {breakdown.map((item) => (
-            <span
-              key={item.account_id}
-              className="inline-flex items-center gap-1 rounded-full border border-[var(--edge)] bg-[var(--card)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] tabular-nums"
-            >
-              <span>{item.account_name}</span>
-              <span className="text-[var(--muted)]">{item.count} 笔</span>
-            </span>
-          ))}
-        </div>
-      )}
-
-      {conflicts.length > 0 && (
-        <div className="grid gap-2 border-t border-[var(--edge)] pt-2.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-semibold text-[var(--ink)]">
-              发现 {conflicts.length} 笔疑似与已有账单撞车
-            </span>
-            <span className="text-[11px] text-[var(--muted)]">默认跳过，点击可保留</span>
+      {preview.account_breakdown?.map((item) => (
+        <div className="grid gap-1 rounded-xl bg-[var(--slot)] p-2.5" key={item.account_id}>
+          <div className="flex flex-wrap justify-between gap-1 font-medium">
+            <span className="[overflow-wrap:anywhere]">{item.account_name} #{item.account_id} · {item.count} 笔</span>
+            <span>合计 <MoneyText value={item.amount_cents} /></span>
           </div>
-          <div className="grid max-h-[210px] gap-2 overflow-y-auto pr-0.5">
-            {conflicts.map((c) => {
-              const kept = forceRowKeys.includes(c.row_key)
-              return (
-                <div
-                  key={c.row_key}
-                  className="flex items-start justify-between gap-2.5 rounded-xl border border-[var(--edge)] bg-[var(--card)] p-2.5"
-                >
-                  <div className="min-w-0 flex-1 grid gap-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge tone={c.score >= 85 ? "danger" : "neutral"} className="tabular-nums">
-                        {c.score >= 85 ? `高疑似 ${c.score}%` : `同日同额 ${c.score}%`}
-                      </Badge>
-                      <span className="text-[11.5px] text-[var(--muted)] tabular-nums">
-                        {c.occurred_on} · ¥{decimal(c.amount_cents)}
-                      </span>
-                      <span className="truncate text-[11px] text-[var(--muted)]">{c.reason}</span>
-                    </div>
-                    <div className="truncate text-[12px] text-[var(--ink)]">
-                      账单：{c.remark || "无备注"}（{c.account_name}）
-                    </div>
-                    <div className="truncate text-[11.5px] text-[var(--muted)]">
-                      已有：{c.existing_remark || "无备注"}（{c.existing_account_name}）
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onToggleForce(c.row_key)}
-                    className={
-                      kept
-                        ? "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[var(--accent)]/45 bg-[var(--accent-soft)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--accent-ink)]"
-                        : "inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full border border-[var(--edge-strong)] bg-[var(--slot)] px-2.5 py-1 text-[11.5px] font-medium text-[var(--ink-secondary)] hover:text-[var(--ink)]"
-                    }
-                  >
-                    {kept && <Check size={12} />}
-                    <span>{kept ? "保留导入" : "跳过"}</span>
-                  </button>
-                </div>
-              )
-            })}
+          <div className="flex flex-wrap gap-x-3 text-[var(--muted)]">
+            <span>收入 <MoneyText value={item.income_cents} /></span>
+            <span>支出 <MoneyText value={item.expense_cents} /></span>
+            {item.amount_cents > item.income_cents + item.expense_cents &&
+              <span>转账 <MoneyText value={item.amount_cents - item.income_cents - item.expense_cents} /></span>}
           </div>
         </div>
-      )}
+      ))}
     </div>
+  )
+}
+
+export function CsvPreviewPanel({ preview, accounts, choices, disabled, onChange }: {
+  preview: CsvImportResult
+  accounts: Account[]
+  choices: CsvChoices
+  disabled: boolean
+  onChange: (patch: Partial<CsvChoices>) => void
+}) {
+  const [filter, setFilter] = useState("all")
+  const [editing, setEditing] = useState("")
+  const rows = preview.preview_rows ?? []
+  const conflicts = new Map((preview.conflicts ?? []).map((item) => [item.row_key, item]))
+  const filtered = filter === "accounts" ? rows.filter((row) => row.status === "account_required")
+    : filter === "duplicates" ? rows.filter((row) => row.status === "duplicate" || conflicts.has(row.row_key))
+    : filter === "restore" ? rows.filter((row) => row.status === "recoverable" || choices.restore_row_keys.includes(row.row_key))
+    : rows
+  const tabs = [
+    ["all", `全部 ${rows.length}`], ["accounts", `待选账户 ${preview.unresolved_count}`],
+    ["duplicates", `疑似重复 ${conflicts.size}`], ["restore", "恢复记录"],
+  ]
+  return (
+    <section className="grid min-w-0 gap-2 rounded-2xl border border-[var(--edge)] p-3">
+      <CsvSummary preview={preview} />
+      {preview.source !== "sky" && <div className="flex flex-wrap gap-1">
+        {tabs.map(([id, label]) => (
+          <Button size="sm" key={id} aria-pressed={filter === id} variant={filter === id ? "accent" : "ghost"}
+            onClick={() => setFilter(id)}>{label}</Button>
+        ))}
+      </div>}
+      {conflicts.size > 0 && <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">
+        匹配分按同日、同额、同账户等规则计算，分数越高越相似。保留一笔后，其他行会重新匹配。
+      </p>}
+      {!filtered.length && <span className="text-xs text-[var(--muted)]">此处没有记录</span>}
+      <CsvRows key={filter} rows={filtered} renderRow={(row) => {
+        const key = row.row_key
+        const conflict = conflicts.get(key)
+        const kept = choices.force_row_keys.includes(key)
+        const restore = choices.restore_row_keys.includes(key)
+        const manual = Object.hasOwn(choices.account_overrides, key)
+        const showAccount = manual || row.status === "account_required" || editing === key
+        const canAssign = preview.source !== "sky" && ["ready", "account_required", "duplicate"].includes(row.status)
+        return <>
+          {conflict && <div className="rounded-lg bg-[var(--slot)] p-2">
+            <div className="font-medium text-[var(--ink)]">匹配分 {conflict.score} · {conflict.reason}</div>
+            已有流水 #{conflict.existing_id} · {conflict.existing_remark || "无备注"} · {conflict.existing_account_name}
+          </div>}
+          {(canAssign || manual) && showAccount && <CsvAccountSelect
+            label={`第 ${row.line_no} 行入账账户`} accounts={accounts} disabled={disabled}
+            value={manual ? choices.account_overrides[key] : row.account_id} resetLabel={manual ? "取消指定，重新匹配" : undefined}
+            onChange={(id) => {
+              const overrides = { ...choices.account_overrides, [key]: id }
+              if (!id) delete overrides[key]
+              setEditing("")
+              onChange({ account_overrides: overrides })
+            }}
+          />}
+          <div className="flex flex-wrap gap-2">
+            {canAssign && !showAccount && <Button variant="soft" size="sm" disabled={disabled}
+              aria-label={`更改第 ${row.line_no} 行账户`} onClick={() => setEditing(key)}>更改账户</Button>}
+            {(row.status === "duplicate" || kept) && <Button variant={kept ? "soft" : "accent"} size="sm"
+              disabled={disabled} aria-pressed={kept} aria-label={`${kept ? "取消保留" : "保留"}第 ${row.line_no} 行`}
+              onClick={() => onChange({ force_row_keys: toggle(choices.force_row_keys, key) })}>
+              {kept ? "取消保留" : "保留导入"}
+            </Button>}
+            {(row.status === "recoverable" || restore) && <Button variant={restore ? "soft" : "accent"} size="sm"
+              disabled={disabled} aria-pressed={restore} aria-label={`${restore ? "取消恢复" : "恢复"}第 ${row.line_no} 行`}
+              onClick={() => onChange({ restore_row_keys: toggle(choices.restore_row_keys, key) })}>
+              {restore ? "取消恢复" : "恢复导入"}
+            </Button>}
+          </div>
+        </>
+      }} />
+    </section>
   )
 }

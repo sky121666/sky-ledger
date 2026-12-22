@@ -1,0 +1,59 @@
+import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
+import { ArrowLeft, RefreshCw } from "lucide-react"
+import { MoneyText, PageTopBar } from "@/components/bento"
+import { Button, Card, CardTitle } from "@/components/ui"
+import { sharePath, useShareWrite, useSharingQuery, type Detail } from "./api"
+import { ShareEditor } from "./ShareEditor"
+import { ShareProgress } from "./ShareProgress"
+import { SharingLists } from "./SharingLists"
+
+function Workspace({ detail, refresh }: { detail: Detail; refresh: () => void }) {
+  const { transaction: tx, plan } = detail
+  const writer = useShareWrite(tx)
+  const [editing, setEditing] = useState(false)
+  const toggle = (open: boolean) => { setEditing(open); writer.clear() }
+  const exact = [tx.amount_cents, detail.basis_cents, detail.self_cents].every(Number.isSafeInteger)
+  return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+    <Card className="gap-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <CardTitle>原支出 #{tx.id}</CardTitle>
+        <Button disabled={writer.busy} variant="ghost" size="sm" onClick={refresh}><RefreshCw size={14} />刷新</Button>
+      </div>
+      <div className="break-all text-base font-semibold">{tx.remark || tx.category_name || "未分类"}</div>
+      <div className="break-all text-xs text-[var(--muted)]">{tx.occurred_on} · {tx.account_name}{tx.exclude_from_stats && " · 不计统计"}</div>
+      <div className="flex flex-wrap justify-between gap-2">支出金额 <MoneyText value={tx.amount_cents} /></div>
+      <div className="flex flex-wrap justify-between gap-2">其他退款及报销 <MoneyText value={detail.other_refunded_cents} /></div>
+      <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--edge)] pt-3">
+        可分摊金额 <MoneyText value={detail.basis_cents} />
+      </div>
+      {plan && <div className="flex flex-wrap justify-between gap-2">本人承担 <MoneyText value={detail.self_cents} /></div>}
+    </Card>
+    {!exact ? <Card role="alert">金额超出安全显示范围，无法操作。</Card>
+      : !detail.basis_cents ? <Card>原支出已全部退回，没有可分摊金额。</Card>
+        : !plan || editing ? <ShareEditor detail={detail} writer={writer} close={() => toggle(false)} />
+          : <ShareProgress plan={plan} writer={writer} excluded={!!tx.exclude_from_stats} edit={() => toggle(true)} refresh={refresh} />}
+  </div>
+}
+
+export function SharingPage() {
+  const [params, setParams] = useSearchParams()
+  const raw = params.get("tx")
+  const id = Number(raw)
+  const valid = /^[1-9]\d*$/.test(raw ?? "") && Number.isSafeInteger(id)
+  const query = useSharingQuery<Detail>(valid ? sharePath(id) : "")
+  const data = query.data
+  return <>
+    <PageTopBar title="报销、垫付与 AA 分摊">
+      {raw !== null && <Button variant="soft" onClick={() => setParams({})}><ArrowLeft size={15} />返回支出列表</Button>}
+    </PageTopBar>
+    {raw === null ? <SharingLists />
+      : !valid ? <Card role="alert">支出编号无效，请返回列表选择支出。</Card>
+        : query.isError ? <Card className="items-start gap-2" role="alert">{query.error.message}
+          <Button onClick={() => query.refetch()}>重新加载</Button></Card>
+          : !data ? <Card>正在读取支出…</Card>
+            : data.transaction.id !== id || data.transaction.type !== "expense" ? <Card role="alert">请选择一笔普通支出</Card>
+              : <Workspace key={`${id}:${data.transaction.updated_at}:${data.transaction.refunded_cents}`}
+                detail={data} refresh={() => query.refetch()} />}
+  </>
+}

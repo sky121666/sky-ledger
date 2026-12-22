@@ -1,0 +1,12 @@
+/* 通知层默认允许点击穿透，只有真正可见的纠错按钮参与命中。 */
+.sky-quick-receipt[data-mounted="true"][data-removed="false"][data-visible="true"] button:enabled {
+  pointer-events: auto;
+}
+
+/* Sonner 收起堆栈时只把后排内容变透明，按钮仍可响应点击和键盘。 */
+.sky-quick-receipt[data-front="false"][data-expanded="false"],
+.sky-quick-receipt[data-visible="false"],
+.sky-quick-receipt[data-removed="true"],
+body:has([data-slot="dialog-content"], [role="dialog"], [role="alertdialog"], input:focus, textarea:focus, [contenteditable="true"]:focus) .sky-quick-receipt {
+  visibility: hidden;
+}

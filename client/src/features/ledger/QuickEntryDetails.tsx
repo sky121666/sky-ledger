@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { Switch } from "@/components/ui"
 import { cn } from "@/lib/utils"
@@ -28,6 +28,7 @@ export function QuickEntryDetails({
   onExcludeChange?: (value: boolean) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  const remarkRef = useRef<HTMLInputElement>(null)
   const [mobile, setMobile] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches === true)
   useEffect(() => {
     const query = window.matchMedia("(max-width: 767px)")
@@ -36,6 +37,21 @@ export function QuickEntryDetails({
     query.addEventListener("change", onChange)
     return () => query.removeEventListener("change", onChange)
   }, [])
+  useEffect(() => {
+    if (!mobile || !expanded) return
+    // 抽屉正文高度已扣除固定底栏与键盘。只挪动该容器，不滚动背景页面或主动唤起键盘。
+    const frame = window.requestAnimationFrame(() => {
+      const field = remarkRef.current
+      const body = field?.closest<HTMLElement>('[data-slot="dialog-content"] > .overflow-y-auto')
+      if (!field || !body) return
+      const visible = body.getBoundingClientRect()
+      const target = field.getBoundingClientRect()
+      const padding = Math.min(12, Math.max(0, (visible.height - target.height) / 2))
+      const delta = target.bottom + padding - visible.bottom
+      if (delta > 0) body.scrollTop += delta
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [expanded, mobile])
   const today = todayISO()
   const summary = [
     occurredOn === today ? "今天" : occurredOn,
@@ -45,7 +61,7 @@ export function QuickEntryDetails({
   ].join(" · ")
   const fields = (
     <div className="grid gap-3">
-      <QuickDateRow value={occurredOn} onChange={onDateChange} remark={remark} onRemarkChange={onRemarkChange} />
+      <QuickDateRow value={occurredOn} onChange={onDateChange} remark={remark} remarkRef={remarkRef} onRemarkChange={onRemarkChange} />
       <TagChipPicker existingTags={existingTags} selected={tags} onChange={onTagsChange} />
       {onExcludeChange && (
         <label className="flex items-center justify-between gap-3 rounded-xl bg-[var(--slot)]/70 px-3 py-2 text-[12.5px]">

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
 import { Camera, ChevronDown, Sparkles } from "lucide-react"
+import { AiProviderSettingsDialog } from "./AiProviderSettingsDialog"
 import { AiReceiptPreview } from "./AiReceiptPreview"
 import { compressReceiptImage, extractClipboardImage, type CompressedReceipt } from "./receiptImage"
 import { Button, Input } from "@/components/ui"
@@ -13,11 +14,9 @@ export function AiRecognizeBar({
   initialText = "",
   initialExpanded = false,
   onApply,
-  onSettings,
 }: {
   initialText?: string
   initialExpanded?: boolean
-  onSettings?: () => void
   onApply: (draft: QuickEntryDraft) => void
 }) {
   const [expanded, setExpanded] = useState(initialExpanded || Boolean(initialText))
@@ -25,6 +24,8 @@ export function AiRecognizeBar({
   const [text, setText] = useState(initialText)
   const [file, setFile] = useState<CompressedReceipt | null>(null)
   const [busy, setBusy] = useState(false)
+  const [settings, setSettings] = useState(false)
+  const [confirmSend, setConfirmSend] = useState(false)
   const [result, setResult] = useState<QuickEntryRecognizeResult | null>(null)
   const [dragging, setDragging] = useState(false)
   const [compressing, setCompressing] = useState(false)
@@ -58,6 +59,7 @@ export function AiRecognizeBar({
     }
     setHaloSeq((seq) => seq + 1)
     setBusy(true)
+    setConfirmSend(false)
     setResult(null)
     try {
       const parsed = await recognizeQuickEntry(text, file)
@@ -92,7 +94,8 @@ export function AiRecognizeBar({
         void selectImage(e.dataTransfer.files[0])
       }}
       className={cn(
-        "relative mb-3 overflow-hidden rounded-2xl border transition-colors duration-200",
+        "relative min-w-0 overflow-hidden rounded-2xl border transition-colors duration-200",
+        (initialExpanded || initialText) && "order-first",
         expanded
           ? "border-[var(--edge)] bg-[var(--slot)]/75"
           : "border-transparent bg-[var(--slot)] hover:bg-[var(--slot-hover)]",
@@ -100,6 +103,11 @@ export function AiRecognizeBar({
       )}
     >
       <AiHalo trigger={haloSeq} />
+      {settings && <AiProviderSettingsDialog onReturn={() => {
+        setSettings(false)
+        setConfirmSend(true)
+        setResult((previous) => previous?.draft ? { ...previous, message: undefined } : null)
+      }} />}
 
       <button
         type="button"
@@ -138,7 +146,7 @@ export function AiRecognizeBar({
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                     e.preventDefault()
-                    void handleRecognize()
+                    if (!confirmSend) void handleRecognize()
                   }
                 }}
                 placeholder="例如：昨天午饭 28 元"
@@ -173,7 +181,7 @@ export function AiRecognizeBar({
                 onClick={() => void handleRecognize()}
                 className="h-8 px-3 text-[12px]"
               >
-                识别
+                {confirmSend ? "确认识别" : "识别"}
               </Button>
             </div>
 
@@ -188,14 +196,17 @@ export function AiRecognizeBar({
               </div>
             )}
 
-            {!file && !locked && !result && (
+            {confirmSend && (
+              <p role="status" className="mt-2 px-1 text-xs text-[var(--muted)]">草稿已保留。确认后将发送{file ? "小票图片和文字" : "文字"}给默认服务商。</p>
+            )}
+            {!confirmSend && !file && !locked && !result && (
               <p className="mt-2 px-1 text-xs text-[var(--muted)]">粘贴或拖入截图，也可点击相机拍照选图</p>
             )}
             <AiReceiptPreview
               receipt={file}
               result={result}
               disabled={locked}
-              onSettings={onSettings}
+              onSettings={() => setSettings(true)}
               onRemove={() => { setFile(null); setResult(null) }}
               onApply={(draft) => { onApply(draft); setResult(null) }}
             />

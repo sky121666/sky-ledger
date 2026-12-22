@@ -33,6 +33,7 @@ type Input struct {
 	RefundOfID       *int64 `json:"refund_of_id"`
 	BaseUpdatedAt    string `json:"base_updated_at,omitempty"`
 	ForceDuplicate   bool   `json:"force_duplicate,omitempty"`
+	UseCategoryRules bool   `json:"use_category_rules,omitempty"`
 }
 
 type Transaction struct {

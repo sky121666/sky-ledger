@@ -2,6 +2,8 @@ package ops
 
 import (
 	"encoding/json"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,8 +32,17 @@ func parseOptionalID(raw json.RawMessage) (*int64, error) {
 }
 
 func replace(q db.Query, b backup) (map[string]int, error) {
-	if b.Format != format || b.SchemaVersion != 1 || len(b.Data) != len(tables) || len(b.Data["preferences"]) != 1 {
-		return nil, errs.Invalid()
+	if err := validateArchive(b); err != nil {
+		return nil, err
+	}
+	if err := lockBusiness(q); err != nil {
+		return nil, err
+	}
+	if err := validateChannelTargets(q, b.NotificationChannels); err != nil {
+		return nil, err
+	}
+	if err := clearExtensions(q); err != nil {
+		return nil, err
 	}
 	keys, e := db.Select[secret](q, "select id,base_url,api_key from providers")
 	if e != nil {
@@ -67,6 +78,12 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 		for _, r := range rows {
 			if e = validate(t, r, fields); e != nil {
 				return nil, e
+			}
+			if t == "import_batches" {
+				if e = restoreImportBatch(q, r); e != nil {
+					return nil, e
+				}
+				continue
 			}
 			var origRefund, origSuspect json.RawMessage
 			if t == "transactions" {
@@ -109,6 +126,11 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 			}
 		}
 		counts[t] = len(rows)
+	}
+	// Restore history only after all transactions and their references are
+	// present. Direct SQL bypasses the ledger's create/update/delete hooks.
+	if e = restoreExtensions(q, b.Data, counts); e != nil {
+		return nil, e
 	}
 	if b.DuplicateIgnoreRules != nil {
 		for _, r := range b.DuplicateIgnoreRules {
@@ -167,8 +189,11 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 			return nil, e
 		}
 	}
-	if e = db.ResetPostgresSequences(q); e != nil {
+	if e = checkBalances(q); e != nil {
 		return nil, e
 	}
-	return counts, checkBalances(q)
+	if e = db.ResetBusinessSequences(q, slices.Collect(maps.Keys(counts))); e != nil {
+		return nil, e
+	}
+	return counts, nil
 }

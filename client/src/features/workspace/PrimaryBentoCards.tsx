@@ -12,7 +12,9 @@ import {
   StatTile,
 } from "@/components/bento"
 import { Badge } from "@/components/ui"
-import type { TrendPoint, WidgetsBundle } from "@/types/api"
+import { monthISO } from "@/core"
+import { RecentTransactionDetail } from "@/features/ledger"
+import type { Transaction, TrendPoint, WidgetsBundle } from "@/types/api"
 
 export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
   const [hovered, setHovered] = useState<TrendPoint | null>(null)
@@ -47,12 +49,8 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
           <span className="tabular-nums">
             {hovered ? `${hovered.date || hovered.label} 支出` : "近 7 日支出"}
           </span>
-          {hovered ? (
+          {hovered && (
             <MoneyText value={hovered.expense_cents} className="font-semibold text-[var(--chart-expense)]" />
-          ) : (
-            <span className="tabular-nums">
-              今日 <MoneyText value={data.today_expense_cents} className="font-semibold text-[var(--ink-secondary)]" />
-            </span>
           )}
         </div>
         <SmoothAreaChart rows={data.sparkline_7d} field="expense_cents" height={124} color="var(--chart-expense)" onHoverPoint={setHovered} />
@@ -80,6 +78,7 @@ export function BudgetCard({ data }: { data: WidgetsBundle }) {
   }
   const meta = budgetStatusMeta[budget.status] ?? budgetStatusMeta.unset
   const over = budget.remaining_cents < 0
+  const current = data.month === monthISO()
   const tone = budget.status === "over" ? "danger" : budget.status === "near" ? "warn" : "accent"
   return (
     <div className="flex flex-1 flex-col justify-between gap-4">
@@ -95,16 +94,16 @@ export function BudgetCard({ data }: { data: WidgetsBundle }) {
         />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[12px] font-medium text-[var(--muted)]">{over ? "已超支" : "剩余可用"}</span>
+            <span className="text-[12px] font-medium text-[var(--muted)]">{current ? "总预算" : over ? "已超支" : "剩余可用"}</span>
             <Badge tone={meta.tone}>{meta.label}</Badge>
           </div>
-          <MoneyText value={Math.abs(budget.remaining_cents)} big className={over ? "mt-1 text-[var(--danger)]" : "mt-1"} />
+          <MoneyText value={current ? limit : Math.abs(budget.remaining_cents)} big className={over && !current ? "mt-1 text-[var(--danger)]" : "mt-1"} />
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
         <StatTile label="已花" value={<MoneyText value={budget.spent_cents} />} />
-        <StatTile label="总预算" value={<MoneyText value={limit} />} />
-        <StatTile label="日均可用" value={<MoneyText value={budget.daily_available_cents} />} hint={`剩 ${budget.days_remaining} 天`} />
+        {current ? <StatTile label="剩余天数" value={`${budget.days_remaining} 天`} /> : <StatTile label="总预算" value={<MoneyText value={limit} />} />}
+        <StatTile label="日均可用" value={<MoneyText value={budget.daily_available_cents} />} />
       </div>
     </div>
   )
@@ -126,18 +125,16 @@ export function SpendingCard({ data }: { data: WidgetsBundle }) {
 }
 
 export function RecentCard({ data }: { data: WidgetsBundle }) {
-  const nav = useNavigate()
+  const [selected, setSelected] = useState<Partial<Transaction>>()
   const rows = data.recent_transactions || []
-  if (!rows.length) {
-    return <p className="py-8 text-center text-[13px] text-[var(--muted)]">暂无交易</p>
-  }
   return (
     <div className="flex flex-col">
+      {!rows.length && <p className="py-8 text-center text-[13px] text-[var(--muted)]">暂无交易</p>}
       {rows.map((t, idx) => {
         const isTransfer = t.type === "transfer"
         const isIncome = t.type === "income"
-        const displayAmount = isTransfer ? t.amount_cents : isIncome ? t.amount_cents : -(t.amount_cents ?? 0)
-        const title = t.remark || t.category_name || (isTransfer ? `${t.account_name} → ${t.to_account_name || "转入账户"}` : "未命名")
+        const displayAmount = t.type === "expense" && t.amount_cents != null ? -t.amount_cents : t.amount_cents
+        const title = t.remark || t.category_name || (isTransfer ? `${t.account_name || "转出账户"} → ${t.to_account_name || "转入账户"}` : "未命名")
         const sub = [t.occurred_on, t.account_name].filter(Boolean).join(" · ")
         return (
           <CleanRow
@@ -145,7 +142,7 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
             icon={<EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />}
             title={title}
             sub={sub}
-            onClick={() => nav(`/ledger?month=${encodeURIComponent(data.month)}`)}
+            onClick={() => setSelected(t)}
           >
             <MoneyText
               value={displayAmount}
@@ -155,6 +152,7 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
           </CleanRow>
         )
       })}
+      {selected && <RecentTransactionDetail month={data.month} preview={selected} close={() => setSelected(undefined)} />}
     </div>
   )
 }

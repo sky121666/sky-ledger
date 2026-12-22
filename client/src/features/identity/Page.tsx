@@ -1,8 +1,8 @@
 import { useState } from "react"
 import { RefreshCw } from "lucide-react"
 import { Badge, Button } from "@/components/ui"
-import { client } from "@/core"
-import { readBrandTitle } from "./api"
+import { JoinFamily } from "@/features/books"
+import { client, defaultPreferences } from "@/core"
 import { AuthCardForm } from "./AuthCard"
 import { AuthTray, LedgerMark } from "./AuthChrome"
 import { ConnectionForm, LockCard } from "./LockCard"
@@ -18,7 +18,7 @@ export function LockScreen({
   onUnlock: () => Promise<unknown>
   onFallback: () => void
 }) {
-  const [brandTitle] = useState(() => readBrandTitle())
+  const brandTitle = defaultPreferences.brand_title
 
   return (
     <AuthTray split={false} brandTitle={brandTitle}>
@@ -36,7 +36,7 @@ export function Identity({
   dbDriver?: "sqlite" | "postgres"
   encryptionEnabled?: boolean
 }) {
-  const [brandTitle] = useState(() => readBrandTitle())
+  const brandTitle = defaultPreferences.brand_title
   const [retrying, setRetrying] = useState(false)
   const dbLabel = dbDriver === "postgres" ? "PostgreSQL" : "SQLite"
   const initDesc =
@@ -53,7 +53,7 @@ export function Identity({
   return (
     <AuthTray split brandTitle={brandTitle}>
       <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-        <LedgerMark />
+        <LedgerMark icon={defaultPreferences.brand_icon} />
         <h1 className="mt-3.5 text-[22px] font-bold tracking-[-0.03em] text-[var(--ink)]">
           {brandTitle}
         </h1>
@@ -103,6 +103,7 @@ export function Identity({
           <RefreshCw aria-hidden size={15} />
         </Button>
       )}
+      {initialized && <JoinFamily />}
       <Connection />
     </AuthTray>
   )

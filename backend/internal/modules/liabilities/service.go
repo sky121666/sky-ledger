@@ -1,6 +1,7 @@
 package liabilities
 
 import (
+	"math"
 	"time"
 
 	"sky-ledger/internal/modules/accounts"
@@ -17,6 +18,11 @@ func save(c *httpx.C, t string) (any, error) {
 	if t == "plans" {
 		fields = "name account_id total_cents remaining_cents installment_cents total_periods paid_periods due_day next_due_date status note"
 		total, date = "total_cents", "next_due_date"
+		if c.ID != 0 {
+			if e = preparePlanEdit(c, b); e != nil {
+				return nil, e
+			}
+		}
 	}
 	if b[date] != nil {
 		var s string
@@ -50,7 +56,11 @@ func save(c *httpx.C, t string) (any, error) {
 		if p.TotalCents <= 0 || p.InstallmentCents <= 0 || p.DueDay < 1 || p.DueDay > 31 || !httpx.In(p.Status, "active paid") {
 			return nil, errs.Invalid()
 		}
-		return p, nil
+		p.Schedule = p.Recount()
+		if p.RemainingCents == 0 {
+			p.Status = "paid"
+		}
+		return persistProgress(c, p)
 	}
 	l, e := lending(c.Q, id)
 	if e != nil {
@@ -62,14 +72,57 @@ func save(c *httpx.C, t string) (any, error) {
 	return l, nil
 }
 
+// An edit to the original principal must not create a fictitious repayment.
+// Preserve the corrected date unless the editor explicitly replaced it.
+func preparePlanEdit(c *httpx.C, b httpx.Patch) error {
+	old, e := planForUpdate(c.Q, c.ID)
+	if e != nil {
+		return e
+	}
+	if b["total_cents"] != nil && b["remaining_cents"] == nil {
+		var total int64
+		paid := old.TotalCents - old.RemainingCents
+		if b.Decode("total_cents", &total) != nil || total <= 0 || total < paid {
+			return errs.Invalid()
+		}
+		if e = b.Set("remaining_cents", total-paid); e != nil {
+			return e
+		}
+		if old.RemainingCents == 0 && total > paid && b["status"] == nil {
+			if e = b.Set("status", "active"); e != nil {
+				return e
+			}
+		}
+	}
+	if b["next_due_date"] == nil {
+		if date := old.Current().NextDueDate; date != old.NextDueDate {
+			return b.Set("next_due_date", date)
+		}
+	}
+	return nil
+}
+
+func persistProgress(c *httpx.C, p Plan) (Plan, error) {
+	if p.TotalPeriods > math.MaxInt32 {
+		return Plan{}, errs.Invalid()
+	}
+	_, e := c.Q.Exec(`update plans set total_periods=?,paid_periods=?,remaining_cents=?,status=?,next_due_date=? where id=?`,
+		p.TotalPeriods, p.PaidPeriods, p.RemainingCents, p.Status, p.NextDueDate, p.ID)
+	return p, e
+}
+
 func pay(c *httpx.C, b Payment) (any, error) {
 	p, e := planForUpdate(c.Q, c.ID)
 	if e != nil {
 		return nil, e
 	}
 	n := b.AmountCents
-	if n <= 0 || n > p.RemainingCents {
+	if p.Status != "active" {
 		return nil, errs.Invalid()
+	}
+	p.Schedule, e = p.Pay(n)
+	if e != nil {
+		return nil, e
 	}
 	lockIDs := []int64{b.FromAccountID}
 	if p.AccountID != nil {
@@ -96,20 +149,10 @@ func pay(c *httpx.C, b Payment) (any, error) {
 			}
 		}
 	}
-	p.RemainingCents -= n
 	if p.RemainingCents == 0 {
 		p.Status = "paid"
-	} else if p.NextDueDate != "" {
-		p.NextDueDate, e = nextDate(p.NextDueDate, p.DueDay)
-		if e != nil {
-			return nil, e
-		}
 	}
-	_, e = c.Q.Exec("update plans set paid_periods=paid_periods+1,remaining_cents=?,status=?,next_due_date=? where id=?", p.RemainingCents, p.Status, p.NextDueDate, p.ID)
-	if e != nil {
-		return nil, e
-	}
-	return plan(c.Q, p.ID)
+	return persistProgress(c, p)
 }
 
 func repay(c *httpx.C, b Payment) (any, error) {

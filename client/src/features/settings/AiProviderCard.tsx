@@ -47,7 +47,7 @@ function Probe({ id }: { id: number }) {
   )
 }
 
-export function AiProviderCard() {
+export function AiProviderCard({ onConfigured }: { onConfigured?: () => void } = {}) {
   const rows = useApiList<AIProvider>(providers)
   const [editor, show] = useState<Partial<AIProvider>>()
   const [primary, setPrimary] = useState(false)
@@ -93,12 +93,15 @@ export function AiProviderCard() {
     }
     if (saving) return
     setSaving(true)
-    void save(target, body, editor?.id ? "PUT" : "POST", close).finally(() => setSaving(false))
+    void save(target, body, editor?.id ? "PUT" : "POST", () => {
+      close()
+      if (primary && allowDataUpload) onConfigured?.()
+    }).finally(() => setSaving(false))
   }
 
   return (
     <>
-      <BentoCard title="内置引擎">
+      {!onConfigured && <BentoCard title="内置引擎">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
@@ -114,7 +117,7 @@ export function AiProviderCard() {
           </div>
           <Badge tone="neutral">外部失败自动回退</Badge>
         </div>
-      </BentoCard>
+      </BentoCard>}
       <BentoCard
         title="外部模型"
         action={

@@ -1,6 +1,6 @@
 import { BentoCard, MoneyText, StatTile, StepCapsules } from "@/components/bento"
 import { Badge, Button, EmptyState, Skeleton, useDelayedFlag } from "@/components/ui"
-import { useInstallmentPlans, type OpenEditor } from "./api"
+import { currentDueCents, useInstallmentPlans, type OpenEditor } from "./api"
 
 export function PlanGrid({ open }: { open: OpenEditor }) {
   const { data, isLoading } = useInstallmentPlans()
@@ -32,7 +32,7 @@ export function PlanGrid({ open }: { open: OpenEditor }) {
     )
   }
   return rows.map((row) => {
-    const settled = row.remaining_cents <= 0
+    const settled = row.status === "paid" || row.remaining_cents <= 0
     return (
       <BentoCard
         key={row.id}
@@ -68,9 +68,9 @@ export function PlanGrid({ open }: { open: OpenEditor }) {
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <StatTile label="每期应还" value={<MoneyText value={row.installment_cents} />} />
+          <StatTile label="本期应还" value={<MoneyText value={currentDueCents(row)} />} />
           <StatTile
-            label="下期还款日"
+            label="本期还款日"
             value={settled ? "已结清" : row.next_due_date || `每月 ${row.due_day} 日`}
           />
         </div>

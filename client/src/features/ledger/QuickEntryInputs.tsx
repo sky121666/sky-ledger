@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react"
+import { useMemo, useRef, useState, type Ref } from "react"
 import { Plus, X } from "lucide-react"
 import { Button, DatePicker, Input } from "@/components/ui"
 import { evalMoneyCents, formatMoney, hasArithmeticOp, todayISO } from "@/core"
@@ -17,11 +17,13 @@ export function QuickDateRow({
   value,
   onChange,
   remark,
+  remarkRef,
   onRemarkChange,
 }: {
   value: string
   onChange: (iso: string) => void
   remark: string
+  remarkRef?: Ref<HTMLInputElement>
   onRemarkChange: (v: string) => void
 }) {
   const today = todayISO()
@@ -48,6 +50,7 @@ export function QuickDateRow({
         </button>
       ))}
       <Input
+        ref={remarkRef}
         value={remark}
         onChange={(e) => onRemarkChange(e.target.value)}
         placeholder="备注（选填）"
@@ -149,6 +152,7 @@ export function TagChipPicker({
       {selected.map((name) => (
         <Button
           key={name}
+          aria-pressed={true}
           variant="accent"
           size="sm"
           onClick={() => toggle(name)}
@@ -161,6 +165,7 @@ export function TagChipPicker({
       {suggestions.map((tag) => (
         <Button
           key={tag.id}
+          aria-pressed={false}
           variant="soft"
           size="sm"
           onClick={() => toggle(tag.name)}
@@ -178,7 +183,7 @@ export function TagChipPicker({
             else setDraft(v)
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && draft.trim()) {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing && draft.trim()) {
               e.preventDefault()
               addDraft(draft)
             }

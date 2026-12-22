@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useLocation, useNavigate } from "react-router-dom"
 import { Command } from "cmdk"
 import * as Dialog from "@radix-ui/react-dialog"
 import {
@@ -7,6 +7,7 @@ import {
   Eye,
   EyeOff,
   Home,
+  LayoutGrid,
   LineChart,
   ListOrdered,
   Moon,
@@ -22,6 +23,8 @@ import {
 import { formatMoney, useApiList, useApp } from "@/core"
 import type { Account, Category } from "@/types/api"
 import { EntityIcon } from "./EntityIcon"
+import { hub, searchTarget, tools } from "@/tools/catalog"
+import { toolOrigin } from "@/tools/context"
 
 const NAV_ITEMS = [
   ["/", "首页", Home],
@@ -46,6 +49,7 @@ export function CommandPalette({
   dark: boolean
 }) {
   const nav = useNavigate()
+  const location = useLocation()
   const { prefs, update } = useApp()
   const [query, setQuery] = useState("")
   const accounts = useApiList<Account>(open ? "accounts" : "")
@@ -55,7 +59,7 @@ export function CommandPalette({
   const go = (path: string) => {
     onOpenChange(false)
     setQuery("")
-    nav(path)
+    nav(path, { state: path.startsWith("/tools/") ? toolOrigin(location) : undefined })
   }
 
   const quick = (text?: string) => {
@@ -65,7 +69,7 @@ export function CommandPalette({
   }
 
   const q = query.trim()
-  const hasAmountHint = /\d/.test(q)
+  const hasAmountHint = /\d/.test(q) && !/^s3$/i.test(q)
   const categories = q ? [...expenseCats, ...incomeCats] : []
 
   return (
@@ -169,7 +173,23 @@ export function CommandPalette({
                     <span>{label}</span>
                   </Command.Item>
                 ))}
+                {tools.length > 0 && (
+                  <Command.Item onSelect={() => go(hub.path)} keywords={["工具", "全部功能"]}>
+                    <LayoutGrid size={16} className="text-[var(--muted)]" />
+                    <span>{hub.label}</span>
+                  </Command.Item>
+                )}
               </Command.Group>
+              {q && tools.length > 0 && (
+                <Command.Group heading={hub.label}>
+                  {tools.map((item) => (
+                    <Command.Item key={item.key} value={item.label} keywords={[item.key, item.group, item.hint, ...item.aliases.split(" ")]} onSelect={() => go(searchTarget(item, q))}>
+                      <item.Icon size={16} className="text-[var(--muted)]" />
+                      <span>{item.label}</span>
+                    </Command.Item>
+                  ))}
+                </Command.Group>
+              )}
             </Command.List>
           </Command>
         </Dialog.Content>

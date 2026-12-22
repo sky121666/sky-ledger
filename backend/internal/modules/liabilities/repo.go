@@ -4,17 +4,48 @@ import (
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
+	"sky-ledger/internal/platform/installment"
+	"sky-ledger/internal/platform/money"
 )
 
 const plans = "select p.*,coalesce(a.name,'') account_name from plans p left join accounts a on p.account_id=a.id "
 
+func listPlans(q db.Query) ([]Plan, error) {
+	rows, err := db.Select[Plan](q, plans+"order by p.id desc")
+	for i := range rows {
+		rows[i].Schedule = rows[i].Current()
+	}
+	return rows, err
+}
+
+func activeSchedules(q db.Query) ([]installment.Schedule, error) {
+	return db.Select[installment.Schedule](q, `select total_cents,remaining_cents,installment_cents,total_periods,paid_periods,due_day,next_due_date
+		from plans where status='active' and remaining_cents>0`)
+}
+
 func Upcoming(c *httpx.C) (Due, error) {
-	return db.One[Due](c.Q, "select count(*) upcoming_bills_count,coalesce(sum(case when installment_cents<remaining_cents then installment_cents else remaining_cents end),0) upcoming_bills_cents from plans where status='active' and next_due_date between ? and ?", c.Today(), c.Today()[:7]+"-31")
+	rows, e := activeSchedules(c.Q)
+	if e != nil {
+		return Due{}, e
+	}
+	count, cents, e := installment.DueBetween(rows, c.Today(), c.Today()[:7]+"-31")
+	return Due{UpcomingBillsCount: count, UpcomingBillsCents: cents}, e
 }
 
 func overview(c *httpx.C) (any, error) {
-	var m Overview
-	e := c.Q.QueryRow(`select count(*),coalesce(sum(remaining_cents),0),coalesce(sum(case when installment_cents<remaining_cents then installment_cents else remaining_cents end) filter(where next_due_date between ? and ?),0) from plans where status='active'`, c.Today()[:7], c.Today()[:7]+"-31").Scan(&m.ActivePlansCount, &m.TotalRemainingDebtCents, &m.MonthlyDueCents)
+	rows, e := activeSchedules(c.Q)
+	if e != nil {
+		return nil, e
+	}
+	m := Overview{ActivePlansCount: int64(len(rows))}
+	for _, row := range rows {
+		m.TotalRemainingDebtCents, e = money.Add(m.TotalRemainingDebtCents, row.RemainingCents)
+		if e != nil {
+			return nil, e
+		}
+	}
+	month := c.Today()[:7]
+	_, m.MonthlyDueCents, e = installment.DueBetween(rows, month, month+"-31")
 	if e != nil {
 		return nil, e
 	}

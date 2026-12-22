@@ -8,6 +8,7 @@ export interface SaveTransactionPayload {
   account_id: number
   to_account_id?: number | null
   category_id?: number | null
+  use_category_rules?: boolean
   tags: string[]
   occurred_on: string
   remark: string
@@ -24,6 +25,7 @@ export interface SaveTransactionPayload {
 
 export interface BatchUpdateTransactionsPayload {
   ids: number[]
+  base_versions: Record<string, string>
   account_id?: number
   category_id?: number
   clear_category?: boolean

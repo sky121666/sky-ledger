@@ -20,7 +20,16 @@ func parsePeriod(c *httpx.C) (period, error) {
 	return p, e
 }
 
+var extraRoutes []func(httpx.API)
+
+func addAnalyticsRoutes(fn func(httpx.API)) {
+	extraRoutes = append(extraRoutes, fn)
+}
+
 func Register(a httpx.API) {
+	for _, register := range extraRoutes {
+		register(a)
+	}
 	for _, op := range []string{"overview", "categories", "trend", "net-worth-history", "tags"} {
 		a.Route("GET", "/analytics/"+op, func(c *httpx.C) (any, error) {
 			p, e := parsePeriod(c)

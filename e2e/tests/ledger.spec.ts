@@ -1,25 +1,9 @@
-import { spawn, type ChildProcess } from "node:child_process"
 import fs from "node:fs"
 import http from "node:http"
-import net from "node:net"
-import os from "node:os"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 import zlib from "node:zlib"
-import { expect, test, type BrowserContext, type Page } from "@playwright/test"
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const repoRoot = path.resolve(__dirname, "..", "..")
-const backendDir = path.join(repoRoot, "backend")
-const webDist = path.join(repoRoot, "client", "dist")
-
-function resolveGoBin(): string {
-  if (process.env.GO_BIN) return process.env.GO_BIN
-  for (const candidate of ["/opt/homebrew/bin/go", "/usr/local/go/bin/go", "/usr/bin/go"]) {
-    if (fs.existsSync(candidate)) return candidate
-  }
-  return "go"
-}
+import { expect, type BrowserContext, type Page } from "@playwright/test"
+import { startLedger, test, todayLocalISO } from "./ledgerServer"
 
 function crc32(buf: Buffer): number {
   let c = 0xffffffff
@@ -66,64 +50,24 @@ function makeHighResPNG(width: number, height: number): Buffer {
   ])
 }
 
-function todayLocalISO(): string {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, "0")
-  const d = String(now.getDate()).padStart(2, "0")
-  return `${y}-${m}-${d}`
-}
-
-async function getFreePort(): Promise<number> {
-  return await new Promise((resolve, reject) => {
-    const s = net.createServer()
-    s.listen(0, "127.0.0.1", () => {
-      const addr = s.address()
-      const port = typeof addr === "object" && addr ? addr.port : 0
-      s.close((err) => (err ? reject(err) : resolve(port)))
-    })
-    s.on("error", reject)
-  })
-}
-
-async function waitForHealth(baseUrl: string, timeoutMs = 15_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    try {
-      const res = await fetch(`${baseUrl}/api/v1/health`)
-      if (res.ok) return
-    } catch {
-      // retry until ready
-    }
-    await new Promise((r) => setTimeout(r, 150))
-  }
-  throw new Error(`server did not become healthy at ${baseUrl}`)
-}
-
 test.describe.serial("sky账本 V2 核心端到端流程", () => {
   let tmpDir = ""
   let baseUrl = ""
   let mockAIUrl = ""
   let dbDriver = "sqlite"
-  let serverProc: ChildProcess | undefined
+  let stopServer: (() => Promise<void>) | undefined
   let mockAIServer: http.Server | undefined
   let context: BrowserContext | undefined
   let page: Page
   let backupPath = ""
   let lastVisionImage: { mime: string; bytes: number } | null = null
 
-  test.beforeAll(async ({ browser }) => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "sky-ledger-e2e-"))
-    const serverBin = path.join(tmpDir, "sky-ledger-server")
-    const buildProc = spawn(resolveGoBin(), ["build", "-o", serverBin, "./cmd/server"], {
-      cwd: backendDir,
-      stdio: "inherit",
-    })
-    await new Promise<void>((resolve, reject) => {
-      buildProc.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`go build failed: ${code}`))))
-      buildProc.on("error", reject)
-    })
+  function ledgerRow(remark: string) {
+    return page.getByRole("main").getByRole("button").filter({ has: page.getByText(remark, { exact: true }) })
+  }
 
+  test.beforeAll(async ({ browser, serverDir }) => {
+    tmpDir = serverDir
     // Local mock OpenAI-compatible AI server (no external network access).
     mockAIServer = http.createServer((req, res) => {
       res.setHeader("Content-Type", "application/json")
@@ -163,55 +107,32 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     mockAIUrl = `http://127.0.0.1:${aiPort}/v1`
 
     const pgDsn = process.env.LEDGER_E2E_POSTGRES_DSN?.trim() || ""
-    dbDriver = pgDsn ? "postgres" : "sqlite"
-    const port = await getFreePort()
-    baseUrl = `http://127.0.0.1:${port}`
-    serverProc = spawn(serverBin, [], {
-      env: {
-        ...process.env,
-        LEDGER_PORT: String(port),
-        LEDGER_MODE: "release",
-        LEDGER_DB_DRIVER: dbDriver,
-        ...(pgDsn
-          ? { LEDGER_DB_DSN: pgDsn }
-          : { LEDGER_DB_PATH: path.join(tmpDir, "e2e.db") }),
-        LEDGER_WEB_DIST: webDist,
-        LEDGER_JWT_SECRET: "e2e-fixed-secret-0123456789abcdef0123456789abcdef",
-        LEDGER_ENCRYPTION_KEY: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-        LEDGER_REQUIRE_PRODUCTION_SECURITY: "true",
-      },
-      stdio: "pipe",
-    })
-    await waitForHealth(baseUrl)
+    const server = await startLedger(serverDir, pgDsn)
+    baseUrl = server.baseUrl
+    dbDriver = server.dbDriver
+    stopServer = server.stop
     context = await browser.newContext({ acceptDownloads: true, viewport: { width: 1440, height: 900 } })
     page = await context.newPage()
   })
 
   test.afterAll(async () => {
     if (context) await context.close()
-    if (serverProc && serverProc.exitCode === null) {
-      serverProc.kill("SIGTERM")
-      await new Promise<void>((resolve) => {
-        serverProc!.once("exit", () => resolve())
-        setTimeout(() => { serverProc?.kill("SIGKILL"); resolve() }, 3000)
-      })
-    }
+    await stopServer?.()
     if (mockAIServer) await new Promise<void>((resolve) => mockAIServer!.close(() => resolve()))
-    if (tmpDir) fs.rmSync(tmpDir, { recursive: true, force: true })
   })
 
   test("1. 首次安装 3 步引导向导", async () => {
     const healthRes = await page.request.get(`${baseUrl}/api/v1/health`)
     const health = (await healthRes.json()) as { db_driver: string; schema_version: number; encryption_enabled: boolean }
     expect(health.db_driver).toBe(dbDriver)
-    expect(health.schema_version).toBe(6)
+    expect(health.schema_version).toBe(9)
     expect(health.encryption_enabled).toBe(true)
 
     await page.goto(baseUrl)
     await expect(page.getByText(dbDriver === "postgres" ? "PostgreSQL" : "SQLite").filter({ visible: true }).first()).toBeVisible()
-    await page.getByLabel("用户名").fill("Sky")
+    await page.getByLabel("用户名", { exact: true }).fill("Sky")
     await page.getByLabel("密码", { exact: true }).fill("Secret12345")
-    await page.getByLabel("确认密码").fill("Secret12345")
+    await page.getByLabel("确认密码", { exact: true }).fill("Secret12345")
     await page.getByRole("button", { name: "创建账本" }).click()
 
     await expect(page.getByRole("heading", { name: "初始化账本" })).toBeVisible()
@@ -223,9 +144,11 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
 
     await expect(page.getByRole("heading", { name: "安装完成" })).toBeVisible()
     await expect(page.getByText("已创建账户「招行储蓄卡」")).toBeVisible()
+    await expect(page.getByRole("button", { name: "记一笔", exact: true })).toBeVisible()
+    await expect(page.getByRole("button", { name: "导入我的账单" })).toBeVisible()
     await page.getByRole("button", { name: "进入工作台" }).click()
 
-    await expect(page.getByText("招行储蓄卡").first()).toBeVisible()
+    await expect(page.getByRole("main").getByText("招行储蓄卡").first()).toBeVisible()
     await expect(page.getByText("¥1,000.00").first()).toBeVisible()
     await page.reload()
     await expect(page.getByText("¥1,000.00").first()).toBeVisible()
@@ -235,46 +158,58 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await page.goto(`${baseUrl}/#/settings`)
     await page.getByRole("button", { name: "账号与安全" }).click()
     await expect(page.getByText("已加密")).toBeVisible()
-    await page.getByRole("button", { name: "退出登录" }).click()
-
-    await expect(page.getByRole("button", { name: "登录" })).toBeVisible()
+    const [logout] = await Promise.all([
+      page.waitForResponse("**/api/v1/auth/logout"),
+      page.getByRole("button", { name: "退出登录", exact: true }).click(),
+    ])
+    expect(logout.status()).toBe(200)
+    const login = page.getByRole("button", { name: "登录", exact: true })
+    await expect(login).toBeVisible()
+    await expect(page.getByLabel("用户名", { exact: true })).toHaveValue("Sky")
     await page.getByLabel("密码", { exact: true }).fill("wrong-pass")
-    await page.getByRole("button", { name: "登录" }).click()
-    await expect(page.getByRole("alert")).toBeVisible()
+    const [denied] = await Promise.all([page.waitForResponse("**/api/v1/auth/login"), login.click()])
+    expect(denied.status()).toBe(401)
+    await expect(page.getByRole("alert")).toContainText((await denied.json()).error.message)
 
     await page.getByLabel("密码", { exact: true }).fill("Secret12345")
-    await page.getByRole("button", { name: "登录" }).click()
-    await expect(page.getByRole("heading", { name: "设置" })).toBeVisible()
+    const [accepted] = await Promise.all([page.waitForResponse("**/api/v1/auth/login"), login.click()])
+    expect(accepted.status()).toBe(200)
+    await expect(page.getByRole("heading", { name: "设置", exact: true })).toBeVisible()
     await page.goto(`${baseUrl}/#/`)
-    await expect(page.getByText("招行储蓄卡").first()).toBeVisible()
+    await expect(page.getByRole("main").getByText("招行储蓄卡").first()).toBeVisible()
   })
 
   test("3. 核心记账、预算超支、编辑与删除回滚", async () => {
     await page.goto(`${baseUrl}/#/ledger`)
+    await expect(page.getByRole("heading", { name: "明细", exact: true })).toBeVisible()
     await page.keyboard.press("n")
     await expect(page.getByRole("heading", { name: "记一笔" })).toBeVisible()
     await page.getByLabel("金额（元）").fill("600")
-    await page.getByLabel("备注").fill("大额测试")
-    await page.getByRole("button", { name: "保存" }).click()
+    await page.getByLabel("备注", { exact: true }).fill("大额测试")
+    await page.getByRole("button", { name: "保存", exact: true }).click()
 
-    await expect(page.getByText("大额测试")).toBeVisible()
+    const entry = ledgerRow("大额测试")
+    await expect(entry).toBeVisible()
     await page.goto(`${baseUrl}/#/`)
     await expect(page.getByText("¥400.00").first()).toBeVisible()
     await expect(page.getByText(/超支|120%/).first()).toBeVisible()
 
     await page.goto(`${baseUrl}/#/ledger`)
-    await page.getByText("大额测试").click()
+    await expect(page.getByRole("heading", { name: "明细", exact: true })).toBeVisible()
+    await entry.getByText("大额测试", { exact: true }).click()
     await expect(page.getByRole("heading", { name: "编辑交易" })).toBeVisible()
     await page.getByLabel("金额（元）").fill("300")
-    await page.getByRole("button", { name: "保存" }).click()
+    await page.getByRole("button", { name: "保存", exact: true }).click()
+    await expect(page.getByRole("dialog", { name: "编辑交易" })).toBeHidden()
 
     await page.goto(`${baseUrl}/#/`)
     await expect(page.getByText("¥700.00").first()).toBeVisible()
 
     await page.goto(`${baseUrl}/#/ledger`)
-    await page.getByText("大额测试").click()
+    await expect(page.getByRole("heading", { name: "明细", exact: true })).toBeVisible()
+    await entry.getByText("大额测试", { exact: true }).click()
     await page.getByRole("button", { name: "删除交易" }).click()
-    await page.getByRole("alertdialog").getByRole("button", { name: "删除" }).click()
+    await page.getByRole("alertdialog", { name: "删除这笔交易？" }).getByRole("button", { name: "删除", exact: true }).click()
 
     await expect(page.getByText("大额测试")).toHaveCount(0)
     await page.goto(`${baseUrl}/#/`)
@@ -282,33 +217,71 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
   })
 
   test("3a. 手机端记一笔主路径保持紧凑", async () => {
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.goto(`${baseUrl}/#/ledger`)
-    await page.getByRole("button", { name: "记一笔" }).locator(":visible").click()
-    await expect(page.getByRole("heading", { name: "记一笔" })).toBeVisible()
-    const amount = page.getByLabel("金额（元）")
-    await expect(amount).toHaveAttribute("inputmode", "decimal")
-    await expect(amount).not.toBeFocused()
-    await amount.fill("12")
-    await page.getByRole("button", { name: "输入算式" }).click()
-    await page.getByRole("button", { name: "插入加号" }).click()
-    await expect(amount).toHaveValue("12+")
-    await expect(page.getByRole("button", { name: "更多设置" })).toBeVisible()
-    await page.getByRole("button", { name: "更多设置" }).click()
-    await expect(page.getByLabel("备注")).toBeVisible()
-    await page.getByRole("button", { name: "关闭" }).click()
-
-    await page.goto(`${baseUrl}/#/accounts`)
-    await page.getByRole("button", { name: "新增账户" }).locator(":visible").click()
-    await expect(page.getByRole("heading", { name: "新增账户" })).toBeVisible()
-    await expect(page.getByLabel("名称")).not.toBeFocused()
-    await page.getByRole("button", { name: "关闭" }).click()
-    await page.setViewportSize({ width: 1440, height: 900 })
+    // 延续上一条删除交易后的桌面页面，切换视口时保留回执、滚动位置和焦点。
+    const mobile = page
+    try {
+      await mobile.setViewportSize({ width: 390, height: 844 })
+      await mobile.goto(`${baseUrl}/#/ledger`)
+      const form = mobile.getByRole("dialog", { name: "记一笔", exact: true })
+      const amount = form.getByLabel("金额（元）")
+      await test.step("从手机主导航打开记账，金额框不抢焦点", async () => {
+        await mobile.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "记一笔", exact: true }).click()
+        await expect(form).toBeVisible()
+        await expect(amount).toHaveAttribute("inputmode", "decimal")
+        await expect(amount).not.toBeFocused()
+        await expect(form.getByRole("group", { name: "付款账户" }).getByRole("button", { name: "招行储蓄卡", pressed: true })).toBeVisible()
+        await expect(form.getByRole("group", { name: "分类" }).getByRole("button", { pressed: true })).toHaveCount(1)
+      })
+      await test.step("输入算式，展开备注后关闭记账抽屉", async () => {
+        await amount.fill("12")
+        await form.getByRole("button", { name: "输入算式" }).click()
+        await form.getByRole("button", { name: "插入加号" }).click()
+        await expect(amount).toHaveValue("12+")
+        await form.getByRole("button", { name: /更多设置/, expanded: false }).click()
+        await expect(form.getByLabel("备注", { exact: true })).toBeVisible()
+        await form.getByRole("button", { name: "关闭", exact: true }).click()
+        await expect(form).toBeHidden()
+      })
+      const account = mobile.getByRole("dialog", { name: "新增账户", exact: true })
+      await test.step("检查账户页顶栏按钮可见且中心未被遮挡，点击新增账户", async () => {
+        await mobile.goto(`${baseUrl}/#/accounts`)
+        const header = mobile.getByRole("main").locator("header")
+        await expect(header.getByRole("heading", { name: "账户", exact: true })).toBeVisible()
+        const add = header.getByRole("button", { name: "新增账户", exact: true })
+        await expect(add).toBeVisible()
+        await expect(add).toBeEnabled()
+        const deadline = Date.now() + 1500
+        await expect.poll(() => add.evaluate((button) => {
+          const { left, top, width, height } = button.getBoundingClientRect()
+          const x = left + width / 2
+          const y = top + height / 2
+          const hit = document.elementFromPoint(x, y)
+          if (button.contains(hit)) return "新增账户"
+          const blocker = !hit ? "视口外"
+            : hit.closest("[data-sonner-toast], [data-sonner-toaster]") ? "toast"
+            : hit.closest("[data-vaul-overlay], [data-vaul-drawer], [data-slot='dialog-content']") ? "drawer"
+            : hit.closest(".sky-header-wrap, header") ? "header"
+            : hit === document.body || hit === document.documentElement ? "body" : "其他"
+          const selector = hit && [hit.localName, ...Array.from(hit.classList).slice(0, 3).map((c) => CSS.escape(c))].join(".")
+          return { blocker, x, y, hit: hit && `<${hit.localName}>`, selector }
+        }), { timeout: 1500, intervals: [50, 100, 150] }).toBe("新增账户")
+        await add.click({ timeout: Math.max(1, deadline - Date.now()) })
+      })
+      await test.step("新增账户抽屉显示名称框且不抢焦点，可在抽屉内关闭", async () => {
+        await expect(account).toBeVisible()
+        const name = account.getByRole("textbox", { name: "名称", exact: true })
+        await expect(name).toBeVisible()
+        await expect(name).not.toBeFocused()
+        await account.getByRole("button", { name: "关闭", exact: true }).click()
+        await expect(account).toBeHidden()
+      })
+    } finally {
+      await mobile.setViewportSize({ width: 1440, height: 900 })
+    }
   })
 
   test("4. 账单 CSV 预检与导入", async () => {
-    const today = new Date()
-    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+    const iso = todayLocalISO()
     const csvPath = path.join(tmpDir, "import.csv")
     fs.writeFileSync(
       csvPath,
@@ -318,32 +291,37 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await page.goto(`${baseUrl}/#/ledger`)
     await page.getByRole("button", { name: "工具" }).click()
     await page.getByRole("menuitem", { name: "导入 / 导出 CSV" }).click()
-    await expect(page.getByRole("heading", { name: "导入与导出" })).toBeVisible()
-    await page.locator('input[type="file"]').setInputFiles(csvPath)
-    const confirmBtn = page.getByRole("button", { name: /确认导入 \(2 笔\)/ })
+    const dialog = page.getByRole("dialog", { name: "导入与导出" })
+    await expect(dialog).toBeVisible()
+    await dialog.locator('input[type="file"][accept*="csv"]').setInputFiles(csvPath)
+    const confirmBtn = dialog.getByRole("button", { name: /确认导入.*2\s*笔/ })
     await expect(confirmBtn).toBeEnabled()
     await confirmBtn.click()
-    await expect(page.getByText("CSV午餐")).toBeVisible()
-    await expect(page.getByText("CSV咖啡")).toBeVisible()
+    const receipt = page.getByRole("dialog", { name: "导入完成" })
+    await expect(receipt.getByRole("status")).toContainText(/已导入\s*2\s*笔.*跳过\s*0\s*笔/)
+    await receipt.getByRole("button", { name: "完成", exact: true }).click()
+    await expect(receipt).toBeHidden()
+    await expect(page.getByRole("main").getByText("CSV午餐")).toBeVisible()
+    await expect(page.getByRole("main").getByText("CSV咖啡")).toBeVisible()
   })
 
   test("5. AI 服务商获取模型、保存与探测", async () => {
     await page.goto(`${baseUrl}/#/settings`)
     await page.getByRole("button", { name: "AI 快记" }).click()
-    await page.getByRole("button", { name: "新增" }).click()
-    await expect(page.getByRole("heading", { name: "新增服务商" })).toBeVisible()
+    await page.getByRole("button", { name: "新增", exact: true }).click()
+    const provider = page.getByRole("dialog", { name: "新增服务商" })
+    await provider.getByLabel("名称", { exact: true }).fill("MockAI")
+    await provider.getByLabel("服务地址").fill(mockAIUrl)
+    await provider.getByLabel("密钥", { exact: true }).fill("sk-e2e-mock-1234")
+    await provider.getByRole("switch", { name: "默认服务商" }).click()
+    await provider.getByRole("switch", { name: "允许发送账单内容" }).click()
+    await provider.getByRole("switch", { name: "允许访问本机或内网地址" }).click()
+    await provider.getByRole("button", { name: "获取", exact: true }).click()
 
-    await page.getByLabel("名称").fill("MockAI")
-    await page.getByLabel("服务地址").fill(mockAIUrl)
-    await page.getByLabel("密钥").fill("sk-e2e-mock-1234")
-    await page.getByRole("switch", { name: "默认服务商" }).click()
-    await page.getByRole("switch", { name: "允许发送账单内容" }).click()
-    await page.getByRole("switch", { name: "允许访问本机或内网地址" }).click()
-    await page.getByRole("button", { name: "获取" }).click()
-
-    await expect(page.getByText("服务商返回 1 个文本模型")).toBeVisible()
-    await expect(page.locator('input[name="model"]')).toHaveValue("mock-chat-v1")
-    await page.getByRole("button", { name: "保存" }).click()
+    await expect(provider.getByText("服务商返回 1 个文本模型")).toBeVisible()
+    await expect(provider.locator('input[name="model"]')).toHaveValue("mock-chat-v1")
+    await provider.getByRole("button", { name: "保存", exact: true }).click()
+    await expect(provider).toBeHidden()
 
     await expect(page.getByText("MockAI")).toBeVisible()
     await page.getByRole("button", { name: "探测" }).click()
@@ -355,32 +333,40 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     expect(highResPng.length).toBeGreaterThan(200 * 1024)
     lastVisionImage = null
     await page.goto(`${baseUrl}/#/ledger`)
+    await expect(page.getByRole("heading", { name: "明细", exact: true })).toBeVisible()
     await page.keyboard.press("n")
-    await page.getByRole("button", { name: "AI 一句话 / 小票识别" }).click()
-    await page.getByLabel("上传小票", { exact: true }).setInputFiles({
+    const form = page.getByRole("dialog", { name: "记一笔" })
+    await form.getByRole("button", { name: "AI 一句话 / 小票识别", expanded: false }).click()
+    await form.getByLabel("上传小票", { exact: true }).setInputFiles({
       name: "receipt.png",
       mimeType: "image/png",
       buffer: highResPng,
     })
-    await expect(page.locator('img[alt="小票预览"]')).toBeVisible()
-    await expect(page.getByText("receipt.png")).toBeVisible()
-    await page.getByRole("button", { name: "识别", exact: true }).click()
+    await expect(form.getByRole("img", { name: "小票预览" })).toBeVisible()
+    await expect(form.getByText("receipt.png")).toBeVisible()
+    await form.getByRole("button", { name: "识别", exact: true }).click()
 
-    await expect(page.getByText("AI 视觉")).toBeVisible()
+    await expect(form.getByText("AI 视觉")).toBeVisible()
     expect(lastVisionImage).not.toBeNull()
     expect(lastVisionImage!.mime).toBe("image/jpeg")
     expect(lastVisionImage!.bytes).toBeGreaterThan(1000)
     expect(lastVisionImage!.bytes).toBeLessThanOrEqual(1536 * 1024)
     expect(lastVisionImage!.bytes).toBeLessThan(highResPng.length)
-    await expect(page.getByText("山姆会员店 · 牛肉卷")).toBeVisible()
-    await expect(page.getByText("¥45.80")).toBeVisible()
-    await expect(page.getByText(`餐饮 · ${todayLocalISO()}`)).toBeVisible()
-    await expect(page.getByText("#小票识别")).toBeVisible()
+    await expect(form.getByText("山姆会员店 · 牛肉卷")).toBeVisible()
+    await expect(form.getByText("¥45.80")).toBeVisible()
+    await expect(form.getByText(`餐饮 · ${todayLocalISO()}`)).toBeVisible()
+    await expect(form.getByText("#小票识别")).toBeVisible()
 
-    await page.getByRole("button", { name: "回填" }).click()
-    await page.getByRole("button", { name: "保存" }).click()
-    await expect(page.getByText("山姆会员店 · 牛肉卷")).toBeVisible()
-    await expect(page.getByText("#小票识别")).toBeVisible()
+    await form.getByRole("button", { name: "回填" }).click()
+    await expect(form.getByLabel("金额（元）")).toHaveValue("45.80")
+    await expect(form.getByLabel("备注", { exact: true })).toHaveValue("山姆会员店 · 牛肉卷")
+    await expect(form.getByRole("group", { name: "分类" }).getByRole("button", { name: "餐饮", pressed: true })).toBeVisible()
+    await expect(form.getByRole("button", { name: "#小票识别", pressed: true })).toBeVisible()
+    await form.getByRole("button", { name: "保存", exact: true }).click()
+    await expect(form).toBeHidden()
+    const entry = ledgerRow("山姆会员店 · 牛肉卷")
+    await expect(entry).toBeVisible()
+    await expect(entry.getByText("#小票识别")).toBeVisible()
   })
 
   test("6. 数据备份导出、清空与恢复后可继续记账", async () => {
@@ -393,33 +379,43 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     backupPath = path.join(tmpDir, "backup.json")
     await download.saveAs(backupPath)
     expect(fs.statSync(backupPath).size).toBeGreaterThan(200)
+    expect(JSON.parse(fs.readFileSync(backupPath, "utf8")).schema_version).toBe(1)
+
+    async function confirmReplacement(action: "clear-data" | "restore") {
+      const restore = action === "restore"
+      const dialog = page.getByRole("alertdialog", { name: restore ? "恢复备份？" : "清空账务数据？" })
+      await expect(dialog).toBeVisible()
+      const [response] = await Promise.all([
+        page.waitForResponse(`**/api/v1/backup/${action}`),
+        page.waitForEvent("load"),
+        dialog.getByRole("button", { name: restore ? "替换并恢复" : "确认清空", exact: true }).click(),
+      ])
+      expect(response.status()).toBe(200)
+      await expect(page.getByRole("heading", { name: "设置", exact: true })).toBeVisible()
+    }
 
     await page.getByRole("button", { name: "清空账务" }).click()
-    await page.getByRole("alertdialog").getByRole("button", { name: "确认清空" }).click()
+    await confirmReplacement("clear-data")
     await page.goto(`${baseUrl}/#/ledger`)
     await expect(page.getByText("本月还没有记账")).toBeVisible()
 
     await page.goto(`${baseUrl}/#/settings`)
     await page.getByRole("button", { name: "数据与备份" }).click()
-    await page.getByLabel("选择备份").setInputFiles(backupPath)
-    await Promise.all([
-      page.waitForEvent("load"),
-      page.getByRole("alertdialog").getByRole("button", { name: "替换并恢复" }).click(),
-    ])
-    await expect(page.getByRole("heading", { name: "设置" })).toBeVisible()
+    await page.getByLabel("选择备份", { exact: true }).setInputFiles(backupPath)
+    await confirmReplacement("restore")
 
     await page.goto(`${baseUrl}/#/ledger`)
     await expect(page.getByText("CSV午餐")).toBeVisible()
     await page.keyboard.press("n")
     await page.getByLabel("金额（元）").fill("10")
-    await page.getByLabel("备注").fill("恢复后记账")
-    await page.getByRole("button", { name: "保存" }).click()
+    await page.getByLabel("备注", { exact: true }).fill("恢复后记账")
+    await page.getByRole("button", { name: "保存", exact: true }).click()
     await expect(page.getByText("恢复后记账")).toBeVisible()
   })
 
   test("7. 后端断联冷启动缓存、离线暂存待同步与恢复自动同步", async () => {
     await page.goto(`${baseUrl}/#/`)
-    await expect(page.getByText("招行储蓄卡").first()).toBeVisible()
+    await expect(page.getByRole("main").getByText("招行储蓄卡").first()).toBeVisible()
     await page.goto(`${baseUrl}/#/ledger`)
     await expect(page.getByText("恢复后记账")).toBeVisible()
 
@@ -432,44 +428,94 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await page.keyboard.press("n")
     await expect(page.getByRole("heading", { name: "记一笔" })).toBeVisible()
     await page.getByLabel("金额（元）").fill("33")
-    await page.getByLabel("备注").fill("离线咖啡")
-    await page.getByRole("button", { name: "保存" }).click()
+    await page.getByLabel("备注", { exact: true }).fill("离线咖啡")
+    await page.getByRole("button", { name: "保存", exact: true }).click()
 
-    await expect(page.getByText("离线咖啡")).toBeVisible()
-    await expect(page.getByText("待同步")).toBeVisible()
+    const row = ledgerRow("离线咖啡")
+    await expect(row).toBeVisible()
+    await expect(row).toContainText("待同步")
     await expect(page.getByRole("button", { name: /同步状态/ })).toBeVisible()
 
     await page.unroute("**/api/v1/**", blockApi)
-    await page.evaluate(() => window.dispatchEvent(new Event("online")))
-    await expect(page.getByText("待同步")).toHaveCount(0)
+    const [sync] = await Promise.all([
+      page.waitForResponse("**/api/v1/transactions/sync"),
+      page.evaluate(() => window.dispatchEvent(new Event("online"))),
+    ])
+    expect(sync.status()).toBe(200)
+    expect(sync.request().postDataJSON().operations).toMatchObject([
+      { action: "create", payload: { amount_cents: 3300, remark: "离线咖啡" } },
+    ])
+    await expect(row).not.toContainText("待同步")
     await page.reload()
-    await expect(page.getByText("离线咖啡")).toBeVisible()
+    await expect(row).toBeVisible()
+    await expect(row).not.toContainText("待同步")
   })
 
   test("8. 跨端疑似重复检测与合并去重", async () => {
-    const today = new Date()
-    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+    const iso = todayLocalISO()
     const accRes = await page.request.get(`${baseUrl}/api/v1/accounts`)
     const accData = (await accRes.json()) as { items: Array<{ id: number; balance_cents: number }> }
     const accId = accData.items[0].id
     const beforeBalance = accData.items[0].balance_cents
 
-    const r1 = await page.request.post(`${baseUrl}/api/v1/transactions`, {
-      data: { type: "expense", amount_cents: 4200, account_id: accId, tags: [], occurred_on: iso, remark: "跨端重复晚餐", client_key: "e2e-dup-1" },
-    })
+    const dinner = { type: "expense", amount_cents: 4200, account_id: accId, tags: [], occurred_on: iso, remark: "跨端重复晚餐" }
+    const r1 = await page.request.post(`${baseUrl}/api/v1/transactions`, { data: { ...dinner, client_key: "e2e-dup-1" } })
     expect(r1.status()).toBe(201)
-    const r2 = await page.request.post(`${baseUrl}/api/v1/transactions`, {
-      data: { type: "expense", amount_cents: 4200, account_id: accId, tags: ["手机补记"], occurred_on: iso, remark: "跨端重复晚餐", client_key: "e2e-dup-2" },
-    })
+    const original = await r1.json()
+    const r2 = await page.request.post(`${baseUrl}/api/v1/transactions`, { data: { ...dinner, client_key: "e2e-dup-2" } })
     expect(r2.status()).toBe(201)
-    const dupTx = (await r2.json()) as { suspect_of_id: number | null }
-    expect(dupTx.suspect_of_id).toBeTruthy()
+    const duplicate = await r2.json()
+    expect(duplicate.suspect_of_id).toBe(original.id)
+
+    // 同秒创建的两笔可能版本相同，给新交易补标签后才能检出版本传反。
+    const duplicateUrl = `${baseUrl}/api/v1/transactions/${duplicate.id}`
+    const amended = await page.request.put(duplicateUrl, {
+      data: { ...dinner, tags: ["手机补记"], base_updated_at: duplicate.updated_at },
+    })
+    expect(amended.status()).toBe(200)
+    const current = await amended.json()
+    expect(current.suspect_of_id).toBe(original.id)
+    expect(current.updated_at).not.toBe(original.updated_at)
+    expect(current.updated_at).not.toBe(duplicate.updated_at)
+    const resolveUrl = `${duplicateUrl}/resolve-duplicate`
+    const merge = { action: "merge", base_updated_at: current.updated_at, original_updated_at: original.updated_at }
+    for (const data of [
+      { action: "merge", base_updated_at: current.updated_at },
+      { action: "merge", original_updated_at: original.updated_at },
+      { ...merge, base_updated_at: duplicate.updated_at },
+      { ...merge, original_updated_at: current.updated_at },
+    ]) {
+      const rejected = await page.request.post(resolveUrl, { data })
+      expect(rejected.status(), JSON.stringify(data)).toBe(409)
+    }
 
     await page.goto(`${baseUrl}/#/ledger`)
     await page.reload()
     await expect(page.getByText(/发现 \d+ 笔疑似重复记账/)).toBeVisible()
-    await page.getByRole("button", { name: "合并去重" }).first().click()
+    for (const label of ["原交易", "新交易"]) {
+      const row = page.getByText(`${label} · 支出`, { exact: true }).locator("..")
+      await expect(row).toContainText("42.00")
+      await expect(row).toContainText(dinner.remark)
+    }
+    const openMerge = page.getByRole("button", { name: "合并去重", exact: true })
+    const dialog = page.getByRole("alertdialog", { name: "合并这两笔交易？" })
+    await openMerge.click()
+    await dialog.getByRole("button", { name: "取消", exact: true }).click()
+    await expect(dialog).toBeHidden()
+    await expect(ledgerRow(dinner.remark)).toHaveCount(2)
+    await openMerge.click()
+    const [merged] = await Promise.all([
+      page.waitForResponse(resolveUrl),
+      dialog.getByRole("button", { name: "确认合并", exact: true }).click(),
+    ])
+    expect(merged.request().postDataJSON()).toEqual(merge)
+    expect(merged.status()).toBe(200)
+    expect(await merged.json()).toMatchObject({
+      ok: true, transaction: { id: original.id, tags: ["手机补记"], amount_cents: dinner.amount_cents },
+    })
     await expect(page.getByText(/发现 \d+ 笔疑似重复记账/)).toHaveCount(0)
+    await expect(ledgerRow(dinner.remark)).toHaveCount(1)
+    await expect(ledgerRow(dinner.remark).getByText("#手机补记")).toBeVisible()
 
     const afterRes = await page.request.get(`${baseUrl}/api/v1/accounts`)
     const afterData = (await afterRes.json()) as { items: Array<{ id: number; balance_cents: number }> }
@@ -488,7 +534,12 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     expect(((await r4.json()) as { suspect_of_id: number | null }).suspect_of_id).toBeTruthy()
     await page.reload()
     await expect(page.getByText(/发现 \d+ 笔疑似重复记账/)).toBeVisible()
-    await page.getByRole("button", { name: "不再提醒同类" }).first().click()
+    const [ignored] = await Promise.all([
+      page.waitForResponse("**/api/v1/transactions/*/resolve-duplicate"),
+      page.getByRole("button", { name: "不再提醒同类", exact: true }).click(),
+    ])
+    expect(ignored.request().postDataJSON()).toEqual({ action: "ignore_rule" })
+    expect(ignored.status()).toBe(200)
     await expect(page.getByText(/发现 \d+ 笔疑似重复记账/)).toHaveCount(0)
 
     const r5 = await page.request.post(`${baseUrl}/api/v1/transactions`, {
@@ -511,8 +562,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
   })
 
   test("8a. sync op_id 持久化幂等与 external_source 隔离", async () => {
-    const today = new Date()
-    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`
+    const iso = todayLocalISO()
     const accRes = await page.request.get(`${baseUrl}/api/v1/accounts`)
     const accData = (await accRes.json()) as { items: Array<{ id: number; balance_cents: number }> }
     const accId = accData.items[0].id
@@ -580,26 +630,28 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     // 记一笔 300 元原支出
     await page.getByRole("button", { name: "记一笔" }).and(page.locator(":visible")).click()
     await page.getByLabel("金额（元）").fill("300")
-    await page.getByLabel("备注").fill("退款原单")
-    await page.getByRole("button", { name: "保存" }).click()
-    await expect(page.getByText("退款原单")).toBeVisible()
+    await page.getByLabel("备注", { exact: true }).fill("退款原单")
+    await page.getByRole("button", { name: "保存", exact: true }).click()
+    const origRow = ledgerRow("退款原单")
+    await expect(origRow).toBeVisible()
 
     // 从编辑弹窗发起 100 元退款
-    await page.getByText("退款原单").click()
+    await origRow.getByText("退款原单", { exact: true }).click()
     await page.getByRole("button", { name: "发起退款 / 报销" }).click()
     await expect(page.getByRole("heading", { name: "退款 / 报销" })).toBeVisible()
     await page.getByLabel("金额（元）").fill("100")
-    await page.getByRole("button", { name: "保存" }).click()
-    await expect(page.getByText("退款/报销").first()).toBeVisible()
-    await expect(page.getByText("已退 ¥100.00")).toBeVisible()
+    await page.getByRole("button", { name: "保存", exact: true }).click()
+    await expect(ledgerRow("退款原单 退款").getByText("退款/报销")).toBeVisible()
+    await expect(origRow.getByText("已退 ¥100.00")).toBeVisible()
 
     // 记一笔 200 元不计入收支统计
     await page.getByRole("button", { name: "记一笔" }).and(page.locator(":visible")).click()
     await page.getByLabel("金额（元）").fill("200")
-    await page.getByLabel("备注").fill("垫付不计统计")
+    await page.getByLabel("备注", { exact: true }).fill("垫付不计统计")
     await page.getByRole("switch", { name: "不计入收支统计" }).click()
-    await page.getByRole("button", { name: "保存" }).click()
-    await expect(page.getByText("不计统计").first()).toBeVisible()
+    await page.getByRole("button", { name: "保存", exact: true }).click()
+    const exclRow = ledgerRow("垫付不计统计")
+    await expect(exclRow.getByText("不计统计", { exact: true })).toBeVisible()
 
     const curMonth = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
     const afterOv = (await (await page.request.get(`${baseUrl}/api/v1/analytics/overview?period=month&value=${curMonth}`)).json()) as { expense_cents: number; income_cents: number }
@@ -614,16 +666,25 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("已退 ¥100.00")).toBeVisible()
 
     // 批量编辑追加标签
-    const origRow = page.getByText("退款原单", { exact: true }).locator("xpath=ancestor::div[@role='button' and contains(@class,'group')][1]")
-    await origRow.hover()
-    await origRow.getByRole("checkbox", { name: "选择交易" }).click()
-    const exclRow = page.getByText("垫付不计统计", { exact: true }).locator("xpath=ancestor::div[@role='button' and contains(@class,'group')][1]")
-    await exclRow.hover()
-    await exclRow.getByRole("checkbox", { name: "选择交易" }).click()
+    for (const row of [origRow, exclRow]) {
+      await row.hover()
+      const checkbox = row.getByRole("checkbox", { name: /选择交易/ })
+      await checkbox.click()
+      await expect(checkbox).toBeChecked()
+    }
     await page.getByRole("button", { name: "批量编辑" }).click()
-    await expect(page.getByRole("heading", { name: "批量编辑（2 笔）" })).toBeVisible()
-    await page.getByLabel("追加标签").fill("批量整理")
-    await page.getByRole("button", { name: "应用修改" }).click()
+    const batch = page.getByRole("dialog", { name: "批量编辑（2 笔）" })
+    await batch.getByLabel("追加标签").fill("批量整理")
+    const [updated] = await Promise.all([
+      page.waitForResponse("**/api/v1/transactions/batch-update"),
+      batch.getByRole("button", { name: "应用修改" }).click(),
+    ])
+    expect(updated.status()).toBe(200)
+    const { ids, base_versions } = updated.request().postDataJSON()
+    expect(ids).toHaveLength(2)
+    for (const id of ids) expect(base_versions[id]).toEqual(expect.stringMatching(/\S/))
+    expect(await updated.json()).toMatchObject({ updated: 2, conflicts: [] })
+    await expect(batch).toBeHidden()
     await expect(page.getByText("#批量整理")).toHaveCount(2)
 
     // 全部时间 + 金额区间筛选

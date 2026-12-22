@@ -1,16 +1,16 @@
 package ledger
 
 import (
+	"database/sql"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
-
-	"github.com/gin-gonic/gin"
 )
 
 type parsedCSVRow struct {
@@ -125,7 +125,7 @@ func parseCSVRow(lineNo int, keys, line []string, account int64) (parsedCSVRow, 
 }
 
 func importCSV(c *httpx.C) (any, error) {
-	b, e := httpx.Bind[csvRequest](c)
+	b, e := httpx.Bind[importRequest](c)
 	if e != nil {
 		return nil, e
 	}
@@ -135,106 +135,102 @@ func importCSV(c *httpx.C) (any, error) {
 	if e != nil || len(rows) == 0 {
 		return nil, errs.Invalid()
 	}
-	if source, headerIdx := detectBillSource(rows); source != "" {
-		return importThirdPartyBill(c, source, rows, headerIdx, b)
+	source, header := detectBillSource(rows)
+	if source == "" {
+		source = "sky"
 	}
-	keys := rows[0]
-	var phase1, phase2 []parsedCSVRow
-	failures := []string{}
-	seenTxID := map[string]int{}
-	for idx := 1; idx < len(rows); idx++ {
-		parsed, err := parseCSVRow(idx+1, keys, rows[idx], b.DefaultAccountID)
-		if err != nil {
-			failures = append(failures, "无效行 "+strconv.Itoa(idx+1))
-			continue
-		}
-		if parsed.txID != "" {
-			if _, dup := seenTxID[parsed.txID]; dup {
-				failures = append(failures, "无效行 "+strconv.Itoa(idx+1))
-				continue
-			}
-			seenTxID[parsed.txID] = parsed.lineNo
-		}
-		if parsed.refundOfTxID != "" {
-			phase2 = append(phase2, parsed)
-		} else {
-			phase1 = append(phase1, parsed)
-		}
+	if err := lockImport(c.Q, b.DryRun); err != nil {
+		return nil, err
 	}
-	if b.DryRun {
-		if _, e = c.Q.Exec("savepoint csv_dry_run"); e != nil {
-			return nil, e
+	p, err := newImportPlan(c.Q, b, source)
+	if err != nil {
+		return nil, err
+	}
+	if source == "sky" {
+		return p.routeSky(c, rows)
+	}
+	p.lines = readBillRows(rows, header, p.cats)
+	return p.routeBills(c)
+}
+
+func (p *importPlan) routeSky(c *httpx.C, rows [][]string) (any, error) {
+	var primary, refunds []parsedCSVRow
+	seen := map[string]bool{}
+	for i := 1; i < len(rows); i++ {
+		row, err := parseCSVRow(i+1, rows[0], rows[i], p.req.DefaultAccountID)
+		in := row.input
+		if !httpx.In(in.Type, "expense income transfer") {
+			in.Type = ""
+			err = errs.Invalid()
 		}
+		r := ImportBatchLine{BillPreviewRow: BillPreviewRow{
+			LineNo: i + 1, RowKey: "row:" + strconv.Itoa(i+1), AccountMatch: "file", AccountID: in.AccountID,
+			AccountName: p.byID[in.AccountID].Name, Type: in.Type, OccurredOn: in.OccurredOn, AmountCents: in.AmountCents,
+			Remark: in.Remark, CategoryID: in.CategoryID, CategoryName: categoryName(p.cats, in.CategoryID),
+		}}
+		switch {
+		case err != nil || row.txID != "" && seen[row.txID]:
+			r.Status, r.Reason = "invalid", "无效字段或交易编号重复"
+		case row.refundOfTxID != "":
+			refunds = append(refunds, row)
+		default:
+			primary = append(primary, row)
+		}
+		seen[row.txID] = true
+		p.lines = append(p.lines, r)
 	}
 	rowC := c
-	if b.DryRun {
+	if p.req.DryRun {
+		if _, err := c.Q.Exec("savepoint csv_dry_run"); err != nil {
+			return nil, err
+		}
 		tmp := *c
 		tmp.DB = nil
 		rowC = &tmp
 	}
-	idMap := map[string]int64{}
-	count := 0
-	execRow := func(row parsedCSVRow, isRefundPhase bool) error {
-		if _, e = c.Q.Exec("savepoint line"); e != nil {
-			return e
-		}
+	ids := map[string]int64{}
+	created := map[int64]bool{}
+	for _, row := range append(primary, refunds...) {
 		in := row.input
-		var err error
-		if isRefundPhase {
-			origID, ok := idMap[row.refundOfTxID]
-			if !ok {
-				err = errs.Invalid()
-			} else {
-				in.RefundOfID = &origID
+		line := &p.lines[row.lineNo-2]
+		if row.refundOfTxID != "" {
+			orig, ok := ids[row.refundOfTxID]
+			if !ok || in.Type != "income" {
+				line.Status, line.Reason = "invalid", "退款关联无效"
+				continue
 			}
+			in.RefundOfID = &orig
 		}
-		var created Transaction
-		if err == nil {
-			created, _, err = CreateWithDedup(rowC, in, "")
-		}
+		tx, dup, err := CreateWithDedup(rowC, in, "")
 		if err != nil {
-			if _, e = c.Q.Exec("rollback to line"); e != nil {
-				return e
+			var app *errs.AppError
+			if !errors.As(err, &app) && !errors.Is(err, sql.ErrNoRows) && !isUniqueViolation(err) {
+				return nil, err
 			}
-			failures = append(failures, "无效行 "+strconv.Itoa(row.lineNo))
+			line.Status, line.Reason = "invalid", "请检查交易、账户、分类和退款关联"
+			continue
+		}
+		if dup {
+			line.Status, line.Reason = "existing", "同一外部订单已入账"
+			if !created[tx.ID] {
+				line.TransactionID, line.prior.UpdatedAt = tx.ID, tx.UpdatedAt
+			}
 		} else {
-			if !isRefundPhase && row.txID != "" {
-				idMap[row.txID] = created.ID
-			}
-			count++
+			created[tx.ID] = true
+			line.Status, line.created = "ready", tx
 		}
-		_, e = c.Q.Exec("release line")
-		return e
-	}
-	for _, row := range phase1 {
-		if e = execRow(row, false); e != nil {
-			return nil, e
+		line.AccountName, line.CategoryID, line.CategoryName = tx.AccountName, tx.CategoryID, tx.CategoryName
+		if row.refundOfTxID == "" && row.txID != "" {
+			ids[row.txID] = tx.ID
 		}
 	}
-	for _, row := range phase2 {
-		if e = execRow(row, true); e != nil {
-			return nil, e
+	if p.req.DryRun {
+		if _, err := c.Q.Exec("rollback to csv_dry_run"); err != nil {
+			return nil, err
+		}
+		if _, err := c.Q.Exec("release csv_dry_run"); err != nil {
+			return nil, err
 		}
 	}
-	if b.DryRun {
-		if _, e = c.Q.Exec("rollback to csv_dry_run"); e != nil {
-			return nil, e
-		}
-		if _, e = c.Q.Exec("release csv_dry_run"); e != nil {
-			return nil, e
-		}
-		return gin.H{
-			"dry_run":           true,
-			"ready_count":       count,
-			"imported":          0,
-			"skipped":           len(failures),
-			"duplicated":        0,
-			"source":            "sky",
-			"account_breakdown": []AccountRouteStat{},
-			"conflicts":         []BillConflict{},
-			"preview_rows":      []BillPreviewRow{},
-			"errors":            failures,
-		}, nil
-	}
-	return gin.H{"errors": failures, "skipped": len(failures), "duplicated": 0, "source": "sky", "imported": count}, nil
+	return p.finish(c)
 }

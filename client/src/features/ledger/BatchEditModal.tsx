@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react"
 import { Button, Field, Input, ResponsiveModal, Select } from "@/components/ui"
 import { cn } from "@/lib/utils"
+import { useSyncStatus } from "@/platform/syncQueue"
 import type { Account, Category, Tag, Transaction } from "@/types/api"
 import { batchUpdateTransactions, parseTags } from "./api"
+import { transactionVersions, type BatchResult } from "./batchTransactions"
 
 type StatsChoice = "keep" | "include" | "exclude"
 
@@ -21,9 +23,12 @@ export function BatchEditModal({
   incomeCats: Category[]
   tags: Tag[]
   onClose: () => void
-  onDone: () => void
+  onDone: (result: BatchResult) => void
 }) {
-  const serverItems = useMemo(() => items.filter((t) => t.id > 0), [items])
+  const { items: outbox } = useSyncStatus()
+  const serverItems = useMemo(() => items.filter((t) =>
+    t.id > 0 && !t._pending && !outbox.some((op) => op.transaction_id === t.id),
+  ), [items, outbox])
   const skippedOffline = items.length - serverItems.length
   const types = new Set(serverItems.map((t) => t.type))
   const hasRefund = serverItems.some((t) => t.refund_of_id != null)
@@ -65,9 +70,10 @@ export function BatchEditModal({
     if (!hasAny) return setError("请至少选择一项要修改的内容")
     setError("")
     setSaving(true)
-    const ok = await batchUpdateTransactions(
+    const result = await batchUpdateTransactions(
       {
         ids: serverItems.map((t) => t.id),
+        base_versions: transactionVersions(serverItems),
         ...(accountVal !== "__keep__" ? { account_id: Number(accountVal) } : {}),
         ...(canEditCategory && catVal === "__clear__" ? { clear_category: true } : {}),
         ...(canEditCategory && catVal !== "__keep__" && catVal !== "__clear__" ? { category_id: Number(catVal) } : {}),
@@ -75,19 +81,23 @@ export function BatchEditModal({
         ...(removeTags.length ? { remove_tags: removeTags } : {}),
         ...(statsChoice !== "keep" ? { exclude_from_stats: statsChoice === "exclude" } : {}),
       },
-      onDone,
     )
     setSaving(false)
-    if (ok) onClose()
+    if (result) {
+      const pending = items.filter((t) => !serverItems.includes(t))
+        .map(({ id }) => ({ id, message: "这笔交易有待同步变更，请同步后重新选择" }))
+      onDone({ ...result, conflicts: [...result.conflicts, ...pending] })
+      onClose()
+    }
   }
 
   return (
     <ResponsiveModal
       title={`批量编辑（${serverItems.length} 笔）`}
-      onClose={onClose}
+      onClose={() => { if (!saving) onClose() }}
       footer={
         <div className="flex items-center justify-end gap-2">
-          <Button variant="soft" onClick={onClose}>取消</Button>
+          <Button variant="soft" disabled={saving} onClick={onClose}>取消</Button>
           <Button variant="primary" loading={saving} disabled={!serverItems.length} onClick={() => void submit()}>
             应用修改
           </Button>

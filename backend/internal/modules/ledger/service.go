@@ -1,7 +1,6 @@
 package ledger
 
 import (
-	"sort"
 	"time"
 
 	"sky-ledger/internal/modules/accounts"
@@ -47,6 +46,12 @@ func write(c *httpx.C, id int64, b Input) (Transaction, error) {
 }
 
 func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transaction, error) {
+	return writeVersion(c, id, b, baseUpdatedAt, nil)
+}
+
+// target is provided only by server-side history replay. id == 0 restores a
+// deleted transaction, using the ordinary creation and balance checks.
+func writeVersion(c *httpx.C, id int64, b Input, baseUpdatedAt string, target *Transaction) (Transaction, error) {
 	var zero Transaction
 	if b.AmountCents <= 0 || b.AccountID <= 0 || !httpx.In(b.Type, "expense income transfer") {
 		return zero, errs.Invalid()
@@ -63,6 +68,21 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 	}
 	if b.ExternalSource, e = normalizeExternalSource(b.ExternalSource); e != nil {
 		return zero, e
+	}
+	if id == 0 && target == nil {
+		for _, hook := range ledgerCreateHooks {
+			if e = hook(c, &b); e != nil {
+				return zero, e
+			}
+		}
+	}
+	// validateRefundInput locks the destination expense. When editing an
+	// older refund, acquire its row first to match batch and relink ordering.
+	var previous Transaction
+	if id > 0 && b.Type == "income" && b.RefundOfID != nil && id < *b.RefundOfID {
+		if previous, e = getForUpdate(c.Q, id); e != nil {
+			return zero, e
+		}
 	}
 	if e = validateRefundInput(c.Q, id, &b); e != nil {
 		return zero, e
@@ -90,9 +110,10 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 	var old *Transaction
 	var suspectOfID *int64
 	if id != 0 {
-		previous, e := getForUpdate(c.Q, id)
-		if e != nil {
-			return zero, e
+		if previous.ID == 0 {
+			if previous, e = getForUpdate(c.Q, id); e != nil {
+				return zero, e
+			}
 		}
 		if e := checkBaseVersion(baseUpdatedAt, previous.UpdatedAt); e != nil {
 			return zero, e
@@ -102,13 +123,15 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 		}
 		old = &previous
 		b.ClientKey = previous.ClientKey
-		if b.ExternalSource == "" {
+		if target == nil && b.ExternalSource == "" {
 			b.ExternalSource = previous.ExternalSource
 		}
-		if b.ExternalRef == "" {
+		if target == nil && b.ExternalRef == "" {
 			b.ExternalRef = previous.ExternalRef
 		}
 		suspectOfID = previous.SuspectOfID
+	} else if target != nil {
+		suspectOfID = target.SuspectOfID
 	} else if !b.ForceDuplicate && b.RefundOfID == nil {
 		if suspectOfID, e = detectSuspectDuplicate(c.Q, b); e != nil {
 			return zero, e
@@ -127,14 +150,12 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 	if e := accounts.LockMany(c.Q, lockIDs...); e != nil {
 		return zero, e
 	}
-	oldUpdatedAt := ""
 	if old != nil {
-		oldUpdatedAt = old.UpdatedAt
 		if e := effect(c, *old, true); e != nil {
 			return zero, e
 		}
 	}
-	t, e := persist(c, id, b, suspectOfID, oldUpdatedAt)
+	t, e := persistVersion(c, old, b, suspectOfID, target)
 	if e != nil {
 		return zero, e
 	}
@@ -172,33 +193,24 @@ func save(c *httpx.C) (any, error) {
 	return writeWithBase(c, c.ID, b, expectedUpdatedAt(c, b.BaseUpdatedAt))
 }
 
-func erase(c *httpx.C, ids []int64) error {
-	if len(ids) == 0 {
+// All transaction rows must already be locked. Linked refunds must be
+// explicitly moved or deleted first, never detached by ON DELETE SET NULL.
+func eraseLocked(c *httpx.C, txs []Transaction) error {
+	return eraseWithHistory(c, txs, "delete")
+}
+
+func eraseWithHistory(c *httpx.C, txs []Transaction, action string) error {
+	if len(txs) == 0 {
 		return nil
 	}
-	uniqueIDs := make([]int64, 0, len(ids))
-	for _, id := range ids {
-		if id <= 0 {
-			return errs.Invalid()
-		}
-		uniqueIDs = append(uniqueIDs, id)
+	if e := sweepHistory(c); e != nil {
+		return e
 	}
-	sort.Slice(uniqueIDs, func(i, j int) bool { return uniqueIDs[i] < uniqueIDs[j] })
-	deduped := uniqueIDs[:0]
-	for i, id := range uniqueIDs {
-		if i > 0 && id == uniqueIDs[i-1] {
-			continue
-		}
-		deduped = append(deduped, id)
+	if e := prepareLedgerDeletion(c, txs); e != nil {
+		return e
 	}
-	txs := make([]Transaction, 0, len(deduped))
-	accountIDs := make([]int64, 0, len(deduped)*2)
-	for _, id := range deduped {
-		t, e := getForUpdate(c.Q, id)
-		if e != nil {
-			return e
-		}
-		txs = append(txs, t)
+	accountIDs := make([]int64, 0, len(txs)*2)
+	for _, t := range txs {
 		accountIDs = append(accountIDs, t.AccountID)
 		if t.ToAccountID != nil {
 			accountIDs = append(accountIDs, *t.ToAccountID)
@@ -208,13 +220,7 @@ func erase(c *httpx.C, ids []int64) error {
 		return e
 	}
 	for _, t := range txs {
-		if e := effect(c, t, true); e != nil {
-			return e
-		}
-		if _, e := c.Q.Exec("update transactions set refund_of_id=null where refund_of_id=?", t.ID); e != nil {
-			return e
-		}
-		res, e := c.Q.Exec("delete from transactions where id=?", t.ID)
+		res, e := c.Q.Exec("delete from transactions where id=? and not exists(select 1 from transactions where refund_of_id=?)", t.ID, t.ID)
 		if e != nil {
 			return e
 		}
@@ -223,7 +229,13 @@ func erase(c *httpx.C, ids []int64) error {
 			return e
 		}
 		if n == 0 {
-			return errs.NotFound("记录不存在")
+			return errs.Conflict("原支出有关联退款或报销，请联网打开原支出并确认处理方式")
+		}
+		if e = appendHistory(c, action, &t, nil); e != nil {
+			return e
+		}
+		if e = effect(c, t, true); e != nil {
+			return e
 		}
 		if t.ClientKey != "" {
 			if _, e = c.Q.Exec("delete from requests where key=?", t.ClientKey); e != nil {

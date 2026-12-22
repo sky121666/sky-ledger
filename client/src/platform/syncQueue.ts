@@ -1,17 +1,28 @@
+import { assertSession, isBookMember, principalId } from "./bookSession"
 import { useSyncExternalStore } from "react"
 import type { QueryClient } from "@tanstack/react-query"
-import type { AccountsResponse, OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction, TransactionsResponse, WidgetsBundle } from "@/types/api"
+import type { OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction } from "@/types/api"
 import { api, isOffline, onNetworkStateChange, server, setActiveSyncUser, setOfflineState, setSnapshotOverlay } from "./bridge"
-import { buildScope, deleteOutboxItem, listOutbox, putOutboxItem } from "./offlineStore"
-import { coalesceCreate, coalesceDelete, coalesceUpdate, makeOpId, migrateLegacyLocalStorage, reconcileAppliedItem } from "./syncOutbox"
-import { applyAccountsOverlay, applyBundleOverlay, applyTransactionsOverlay } from "./syncOverlay"
+import { buildScope, listOutbox, mutateOutbox, OfflineStorageError } from "./offlineStore"
+import { canForceConflict, coalesceCreate, coalesceDelete, coalesceUpdate, makeOpId, migrateLegacyLocalStorage, prepareUploads, reconcileUploads } from "./syncOutbox"
+import { isReplacingLedger, replaceLedger, writeLedger } from "./syncGate"
+import { clearSnapshots, overlaySnapshot, refreshSnapshots } from "./syncSnapshots"
 
-export interface SyncStatus { offline: boolean; syncing: boolean; pendingCount: number; conflictCount: number; items: OutboxItem[] }
-export interface SyncFlushResult { applied: number; conflicts: number; failed: boolean }
+export interface SyncStatus {
+  offline: boolean
+  syncing: boolean
+  pendingCount: number
+  conflictCount: number
+  items: OutboxItem[]
+  storageError?: string
+}
+export interface SyncFlushResult { applied: number; conflicts: number; failed: boolean; message?: string }
 
 const listeners = new Set<() => void>()
-const rawSnapshots = new Map<string, unknown>()
+// 请求丢失响应且本机写入也失败时，仅为原表单重试保留请求内容，不计入已保存或待同步。
+const unconfirmedCreates = new Map<string, OutboxPayload>()
 let itemsCache: OutboxItem[] = []
+let storageError: string | undefined
 let syncing = false
 let networkSubscribed = false
 let inFlight: Promise<SyncFlushResult> | null = null
@@ -24,12 +35,12 @@ function ensureNetworkListener() {
   if (networkSubscribed) return
   networkSubscribed = true
   onNetworkStateChange(emit)
+  if (currentSnapshot.offline !== isOffline()) currentSnapshot = { ...currentSnapshot, offline: isOffline() }
 }
 
 function emit() {
   currentSnapshot = {
-    offline: isOffline(),
-    syncing,
+    offline: isOffline(), syncing, storageError,
     pendingCount: itemsCache.filter((i) => i.status === "pending").length,
     conflictCount: itemsCache.filter((i) => i.status !== "pending").length,
     items: itemsCache,
@@ -37,35 +48,28 @@ function emit() {
   listeners.forEach((fn) => fn())
 }
 
-function applyOverlay(path: string, raw: unknown): unknown {
-  if (path.startsWith("transactions?")) {
-    rawSnapshots.set(path, raw)
-    return applyTransactionsOverlay(path, raw as TransactionsResponse, itemsCache)
-  }
-  if (path === "accounts" || path.startsWith("accounts?")) {
-    rawSnapshots.set(path, raw)
-    return applyAccountsOverlay(raw as AccountsResponse, itemsCache)
-  }
-  if (path.startsWith("widgets/bundle")) {
-    rawSnapshots.set(path, raw)
-    return applyBundleOverlay(path, raw as WidgetsBundle, itemsCache)
-  }
-  return raw
+export function clearLedgerSnapshots() {
+  unconfirmedCreates.clear()
+  clearSnapshots()
 }
 
-function refreshCachedOverlays() {
-  if (!activeClient) return
-  for (const [path, raw] of rawSnapshots.entries()) {
-    if (activeClient.getQueryData([path]) === undefined) continue
-    activeClient.setQueryData([path], applyOverlay(path, raw))
-  }
+export function getSyncStatus(): SyncStatus {
+  return { ...currentSnapshot, offline: isOffline() }
+}
+
+export async function withLedgerReplacement<T>(action: () => Promise<T>): Promise<T> {
+  if (inFlight || itemsCache.length || unconfirmedCreates.size) throw Error("本机有尚未完成的同步操作，无法替换账本")
+  return replaceLedger(action)
 }
 
 export function clearSyncMemory(): void {
   sessionGen += 1
   itemsCache = []
   activeUser = 0
-  rawSnapshots.clear()
+  storageError = undefined
+  inFlight = null
+  syncing = false
+  clearLedgerSnapshots()
   emit()
 }
 
@@ -74,153 +78,170 @@ export function useSyncStatus(): SyncStatus {
   return useSyncExternalStore((cb) => { listeners.add(cb); return () => listeners.delete(cb) }, () => currentSnapshot, () => currentSnapshot)
 }
 
-async function clearStaleOpsForTx(user: number, txId: number): Promise<void> {
+async function commit(user: number, change?: (items: OutboxItem[]) => OutboxItem[]): Promise<OutboxItem[]> {
+  const gen = sessionGen
   const scope = buildScope(server(), user)
-  const stale = itemsCache.filter((i) => i.transaction_id === txId)
-  if (!stale.length) return
-  itemsCache = itemsCache.filter((i) => i.transaction_id !== txId)
+  assertSession()
+  if (isBookMember()) throw Error("家庭成员需联网记账")
+  if ((principalId() && principalId() !== user) || (activeUser && activeUser !== user)) throw Error("当前用户已变更，无法操作其他账本")
+  let rows: OutboxItem[]
+  try {
+    rows = await (change ? writeLedger(() => mutateOutbox(scope, change)) : listOutbox(scope))
+  } catch (error) {
+    if (gen === sessionGen && error instanceof OfflineStorageError) {
+      storageError = error.message
+      emit()
+    }
+    throw error
+  }
+  if (gen !== sessionGen) return []
+  itemsCache = rows
+  storageError = undefined
   emit()
-  refreshCachedOverlays()
-  for (const item of stale) await deleteOutboxItem(scope, item.op_id)
+  refreshSnapshots(activeClient, rows)
+  return rows
 }
 
 export async function hydrateOutbox(user: number): Promise<OutboxItem[]> {
-  const gen = sessionGen
-  const rows = await listOutbox(buildScope(server(), user))
-  if (gen !== sessionGen) return []
-  itemsCache = rows
-  emit()
-  refreshCachedOverlays()
-  return itemsCache
+  try {
+    return await commit(user)
+  } catch (error) {
+    if (!(error instanceof OfflineStorageError)) throw error
+    return itemsCache
+  }
 }
 
 export async function enqueueOutboxCreate(user: number, clientKey: string, payload: OutboxPayload, meta?: OutboxItem["meta"]): Promise<string> {
-  itemsCache = await coalesceCreate(buildScope(server(), user), itemsCache, clientKey, payload, meta)
-  emit(); refreshCachedOverlays()
-  return "已离线保存，联网后自动同步"
+  const key = `${buildScope(server(), user)}::${clientKey}`
+  const submitted = unconfirmedCreates.get(key)
+  try {
+    await commit(user, (items) => coalesceCreate(items, clientKey, payload, meta, submitted))
+    unconfirmedCreates.delete(key)
+  } catch (error) {
+    if (!submitted || !(error instanceof OfflineStorageError)) throw error
+    throw Error(`无法确认服务器是否已入账。${error.message}，请勿另建同一笔记录`, { cause: error })
+  }
+  return "已存本机，联网后自动同步"
 }
 
 export async function enqueueOutboxUpdate(user: number, targetId: number, payload: OutboxPayload, baseUpdatedAt?: string, meta?: OutboxItem["meta"]): Promise<string> {
-  const res = await coalesceUpdate(buildScope(server(), user), itemsCache, targetId, payload, baseUpdatedAt, meta)
-  itemsCache = res.next
-  emit(); refreshCachedOverlays()
-  return res.message
+  await commit(user, (items) => coalesceUpdate(items, targetId, payload, baseUpdatedAt, meta))
+  return "修改已存本机，待同步"
 }
 
 export async function enqueueOutboxDelete(user: number, targetId: number, baseUpdatedAt?: string, prevTx?: Transaction): Promise<string> {
-  const res = await coalesceDelete(buildScope(server(), user), itemsCache, targetId, baseUpdatedAt, prevTx)
-  itemsCache = res.next
-  emit(); refreshCachedOverlays()
-  return res.message
+  await commit(user, (items) => coalesceDelete(items, targetId, baseUpdatedAt, prevTx))
+  return targetId < 0 ? "已取消待同步记录" : "删除操作已存本机，待同步"
 }
 
-export async function saveTransactionOfflineAware(args: { user: number; editId?: number; baseUpdatedAt?: string; clientKey: string; body: OutboxPayload; meta?: OutboxItem["meta"] }): Promise<unknown> {
-  const { user, editId, baseUpdatedAt, clientKey, body, meta } = args
-  if (editId && editId < 0) return enqueueOutboxUpdate(user, editId, body, baseUpdatedAt, meta)
-  if (isOffline()) return editId ? enqueueOutboxUpdate(user, editId, body, baseUpdatedAt, meta) : enqueueOutboxCreate(user, clientKey, body, meta)
-  try {
-    if (editId) {
-      const res = await api(`transactions/${editId}`, "PUT", body, undefined, baseUpdatedAt ? { "If-Unmodified-Since": baseUpdatedAt } : undefined)
-      await clearStaleOpsForTx(user, editId)
-      return res
+export function saveTransactionOfflineAware(args: { user: number; editId?: number; baseUpdatedAt?: string; clientKey: string; body: OutboxPayload; meta?: OutboxItem["meta"] }): Promise<unknown> {
+  return writeLedger(async () => {
+    const { user, editId, baseUpdatedAt, clientKey, body, meta } = args
+    const key = `${buildScope(server(), user)}::${clientKey}`
+    const gen = sessionGen
+    const saveLocal = () => editId ? enqueueOutboxUpdate(user, editId, body, baseUpdatedAt, meta) : enqueueOutboxCreate(user, clientKey, body, meta)
+    // 继续编辑已排队的记录时，沿用同一条队列，避免在线成功后误删并发写入的新版本。
+    const unconfirmed = unconfirmedCreates.get(key)
+    if (unconfirmed && JSON.stringify(unconfirmed) !== JSON.stringify(body)) return saveLocal()
+    if (isOffline() || (editId && (editId < 0 || itemsCache.some((i) => i.transaction_id === editId)))) return saveLocal()
+    try {
+      if (editId) return await api(`transactions/${editId}`, "PUT", body, undefined, baseUpdatedAt ? { "If-Unmodified-Since": baseUpdatedAt } : undefined)
+      const saved = await api("transactions", "POST", body, clientKey)
+      unconfirmedCreates.delete(key)
+      return saved
+    } catch (err) {
+      if (!(err instanceof TypeError) || gen !== sessionGen) throw err
+      if (!editId && !unconfirmedCreates.has(key)) unconfirmedCreates.set(key, body)
+      return saveLocal()
     }
-    return await api("transactions", "POST", body, clientKey)
-  } catch (err) {
-    if (!(err instanceof TypeError)) throw err
-    return editId ? enqueueOutboxUpdate(user, editId, body, baseUpdatedAt, meta) : enqueueOutboxCreate(user, clientKey, body, meta)
-  }
+  })
 }
 
 export async function deleteTransactionOfflineAware(user: number, id: number, baseUpdatedAt?: string, prevTx?: Transaction): Promise<string> {
-  if (id < 0 || isOffline()) return enqueueOutboxDelete(user, id, baseUpdatedAt, prevTx)
-  try {
-    await api(`transactions/${id}`, "DELETE", undefined, undefined, baseUpdatedAt ? { "If-Unmodified-Since": baseUpdatedAt } : undefined)
-    await clearStaleOpsForTx(user, id)
-    return "已删除"
-  } catch (err) {
-    if (!(err instanceof TypeError)) throw err
-    return enqueueOutboxDelete(user, id, baseUpdatedAt, prevTx)
-  }
+  return writeLedger(async () => {
+    if (id < 0 || isOffline() || itemsCache.some((i) => i.transaction_id === id)) return enqueueOutboxDelete(user, id, baseUpdatedAt, prevTx)
+    try {
+      await api(`transactions/${id}`, "DELETE", undefined, undefined, baseUpdatedAt ? { "If-Unmodified-Since": baseUpdatedAt } : undefined)
+      return "已删除"
+    } catch (err) {
+      if (!(err instanceof TypeError) || !isOffline()) throw err
+      return enqueueOutboxDelete(user, id, baseUpdatedAt, prevTx)
+    }
+  })
 }
 
 export function flushOutbox(user: number, onApplied?: () => Promise<unknown> | void): Promise<SyncFlushResult> {
+  if (isReplacingLedger()) return Promise.resolve({ applied: 0, conflicts: 0, failed: true, message: "正在替换账本，暂时无法同步" })
   if (inFlight) return inFlight
   const gen = sessionGen
   inFlight = (async () => {
-    const scope = buildScope(server(), user)
     let applied = 0
     let conflicts = 0
     const attempted = new Set<string>()
     syncing = true
     emit()
     try {
-      for (let round = 0; round < 10; round++) {
-        if (gen !== sessionGen) return { applied, conflicts, failed: false }
-        const batch = itemsCache.filter((i) => i.status === "pending" && !attempted.has(i.op_id)).slice(0, 100)
-        if (!batch.length) break
-        const sentByOp = new Map(batch.map((i) => [i.op_id, i]))
-        batch.forEach((i) => attempted.add(i.op_id))
-        const ops: SyncOp[] = batch.map((i) => ({ op_id: i.op_id, action: i.action, transaction_id: i.transaction_id, client_key: i.client_key, base_updated_at: i.base_updated_at, force: i.force, payload: i.payload }))
-        const res = (await api("transactions/sync", "POST", { operations: ops })) as { results: SyncOpResult[] }
-        if (gen !== sessionGen) return { applied, conflicts, failed: false }
-        const byOp = new Map((res.results ?? []).map((r) => [r.op_id, r]))
-        for (const sent of batch) {
-          const result = byOp.get(sent.op_id)
-          const current = itemsCache.find((cur) => cur.op_id === sent.op_id)
-          if (!result || !current) continue
-          if (result.status === "applied" || result.status === "duplicate_ignored") {
-            applied += 1
-            const next = reconcileAppliedItem(sentByOp.get(sent.op_id)!, current, result)
-            if (!next) {
-              itemsCache = itemsCache.filter((cur) => cur.op_id !== sent.op_id)
-              await deleteOutboxItem(scope, sent.op_id)
-            } else {
-              itemsCache = itemsCache.map((cur) => (cur.op_id === sent.op_id ? next : cur))
-              await putOutboxItem(scope, next)
-            }
-          } else {
-            conflicts += 1
-            const next: OutboxItem = { ...current, status: result.status === "conflict" ? "conflict" : "error", message: result.message || "同步冲突", server_transaction: result.server_transaction }
-            itemsCache = itemsCache.map((cur) => (cur.op_id === sent.op_id ? next : cur))
-            await putOutboxItem(scope, next)
-          }
+      for (let round = 0; round < 10 && gen === sessionGen; round++) {
+        const operations: SyncOp[] = []
+        await commit(user, (items) => prepareUploads(items, operations, attempted))
+        if (gen !== sessionGen || !operations.length) break
+        const res = (await api("transactions/sync", "POST", { operations })) as { results: SyncOpResult[] }
+        if (gen !== sessionGen) break
+        const byOp = new Map(res.results.map((r) => [r.op_id, r]))
+        if (operations.some((op) => !byOp.has(op.op_id))) throw Error("同步结果不完整，请重试")
+        await commit(user, (items) => reconcileUploads(items, byOp))
+        for (const { status } of res.results) {
+          if (status === "applied" || status === "duplicate_ignored") applied++
+          else conflicts++
         }
+        if (!itemsCache.some((i) => i.status === "pending")) break
       }
       if (applied > 0 && gen === sessionGen) await onApplied?.()
       return { applied, conflicts, failed: false }
     } catch (err) {
-      if (err instanceof TypeError) setOfflineState(true)
-      return { applied, conflicts, failed: true }
+      if (gen === sessionGen && err instanceof TypeError) setOfflineState(true)
+      return { applied, conflicts, failed: true, message: err instanceof OfflineStorageError ? err.message : "同步失败，请稍后重试" }
     } finally {
-      syncing = false
-      emit()
-      refreshCachedOverlays()
+      if (gen === sessionGen) {
+        syncing = false
+        emit()
+      }
     }
-  })().finally(() => { inFlight = null })
+  })().finally(() => { if (gen === sessionGen) inFlight = null })
   return inFlight
 }
 
+export { canForceConflict }
+
 export async function resolveOutboxConflict(user: number, opId: string, action: "force" | "discard", onApplied?: () => Promise<unknown> | void): Promise<void> {
-  const scope = buildScope(server(), user)
+  const gen = sessionGen
+  await commit(user, (items) => {
+    const existing = items.find((i) => i.op_id === opId)
+    if (!existing || existing.status === "pending") throw Error("该操作已变更，无法继续处理，请刷新")
+    if (action === "discard") return items.filter((cur) => cur !== existing)
+    if (!canForceConflict(existing)) throw Error("无法强制覆盖，请核对服务端记录")
+    // 仅确认用户看过的这一版。再次变更仍须返回冲突，不能无条件覆盖。
+    const reviewed = existing.server_transaction!
+    const next: OutboxItem = {
+      ...existing, op_id: makeOpId(), force: undefined, base_updated_at: reviewed.updated_at,
+      meta: { ...existing.meta, prev_tx: reviewed },
+      status: "pending", message: undefined, server_transaction: undefined,
+    }
+    return items.map((cur) => cur === existing ? next : cur)
+  })
+  if (gen !== sessionGen) return
   if (action === "discard") {
-    itemsCache = itemsCache.filter((cur) => cur.op_id !== opId)
-    emit(); refreshCachedOverlays()
-    await deleteOutboxItem(scope, opId)
     await onApplied?.()
     return
   }
-  const existing = itemsCache.find((i) => i.op_id === opId)
-  if (!existing) return
-  const next: OutboxItem = { ...existing, op_id: makeOpId(), force: true, status: "pending", message: undefined }
-  itemsCache = itemsCache.map((cur) => (cur.op_id === opId ? next : cur))
-  emit()
-  await deleteOutboxItem(scope, opId)
-  await putOutboxItem(scope, next)
   const res = await flushOutbox(user, onApplied)
-  if (res.failed) throw Error("当前仍无法连接服务端，稍后重试")
+  if (res.failed) throw Error(res.message)
 }
 
-export function ensureSnapshotOverlay(): void { ensureNetworkListener(); setSnapshotOverlay(applyOverlay) }
+export function ensureSnapshotOverlay(): void {
+  ensureNetworkListener()
+  setSnapshotOverlay((path, raw) => overlaySnapshot(path, raw, itemsCache, activeClient))
+}
 
 export function startSyncLoop(user: number, queryClient: QueryClient, onApplied: () => Promise<unknown>): () => void {
   ensureSnapshotOverlay()
@@ -230,15 +251,18 @@ export function startSyncLoop(user: number, queryClient: QueryClient, onApplied:
   setActiveSyncUser(user)
   const gen = sessionGen
   const scope = buildScope(server(), user)
-  const runSync = () => { if (navigator.onLine) void flushOutbox(user, onApplied) }
-  void migrateLegacyLocalStorage(server(), user, scope).then(() => gen === sessionGen ? hydrateOutbox(user) : []).then(() => gen === sessionGen && runSync())
+  const runSync = () => { if (gen === sessionGen && navigator.onLine) void flushOutbox(user, onApplied) }
+  void writeLedger(() => migrateLegacyLocalStorage(server(), user, scope))
+    .catch(() => undefined)
+    .then(() => gen === sessionGen ? hydrateOutbox(user) : [])
+    .then((items) => { if (items.length) runSync() })
   const onOnline = () => { setOfflineState(false); runSync() }
   const onOffline = () => setOfflineState(true)
   const onVisible = () => { if (document.visibilityState === "visible") runSync() }
   window.addEventListener("online", onOnline)
   window.addEventListener("offline", onOffline)
   document.addEventListener("visibilitychange", onVisible)
-  const timer = window.setInterval(() => { if (currentSnapshot.pendingCount > 0 && navigator.onLine) void flushOutbox(user, onApplied) }, 30_000)
+  const timer = window.setInterval(() => { if (currentSnapshot.pendingCount > 0) runSync() }, 30_000)
   return () => {
     window.clearInterval(timer)
     window.removeEventListener("online", onOnline)
@@ -246,7 +270,7 @@ export function startSyncLoop(user: number, queryClient: QueryClient, onApplied:
     document.removeEventListener("visibilitychange", onVisible)
     if (activeClient === queryClient) {
       activeClient = null
-      rawSnapshots.clear()
+      clearSnapshots()
       setSnapshotOverlay(null)
     }
   }

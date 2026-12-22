@@ -1,7 +1,9 @@
 package webhooks
 
 import (
+	"cmp"
 	"strconv"
+	"time"
 
 	"sky-ledger/internal/platform/auth"
 	"sky-ledger/internal/platform/errs"
@@ -23,12 +25,13 @@ func RegisterPublic(a httpx.API, failureLim, successLim *auth.Limiter) {
 			failureLim.RecordFailure(ip, c.Now)
 			return nil, err
 		}
-		key := "token:" + strconv.FormatInt(tok.ID, 10)
-		if wait, blocked := successLim.Check(key, c.Now); blocked {
+		// Token IDs are local to each book. Count admission after the request
+		// body and any wait for a writer, using the resolved book scope.
+		key := "token:" + cmp.Or(c.BookID, "main") + ":" + strconv.FormatInt(tok.ID, 10)
+		if wait, blocked := successLim.Take(key, time.Now()); blocked {
 			c.Header("Retry-After", strconv.Itoa(wait))
 			return nil, errs.TooManyRequests("Webhook Token 调用过于频繁，请稍后再试")
 		}
-		successLim.RecordFailure(key, c.Now)
 		failureLim.Reset(ip)
 		source, tx, err := handleQuickRecord(c, tok)
 		if err != nil {

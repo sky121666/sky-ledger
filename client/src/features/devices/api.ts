@@ -1,0 +1,31 @@
+import { request } from "@/platform/bridge"
+
+export interface Device {
+  id: number
+  device_name: string
+  platform: string
+  is_current: boolean
+  created_at: string
+  last_active_at: string
+  last_sync_at: string | null
+  expires_at: string
+}
+
+export const devicesKey = ["auth/devices"] as const
+
+// Avoid offline snapshots. A stale list could identify a previous login as current.
+export async function listDevices(): Promise<Device[]> {
+  const res = await request("auth/devices")
+  const data = (await res.json()) as { items: Device[] }
+  return data.items
+}
+
+export async function revoke(target: Device | "others"): Promise<number> {
+  if (target === "others") {
+    const res = await request("auth/devices/logout-others", "POST")
+    return ((await res.json()) as { revoked: number }).revoked
+  }
+  if (target.is_current) throw Error("请在账号设置中退出当前设备")
+  await request(`auth/devices/${target.id}`, "DELETE")
+  return 1
+}

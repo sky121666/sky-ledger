@@ -2,11 +2,14 @@ import { useMemo, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { FileSpreadsheet, MoreHorizontal, Repeat, StickyNote } from "lucide-react"
 import { BentoCard, MoneyText, PageTopBar, Pager } from "@/components/bento"
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, RowSkeletonList, useConfirm, useDebouncedValue, useDelayedFlag } from "@/components/ui"
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, RowSkeletonList, useDebouncedValue, useDelayedFlag } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { cn } from "@/lib/utils"
+import { LedgerMenuItems } from "@/tools/Shortcuts"
 import type { Transaction } from "@/types/api"
-import { batchDeleteTransactions, filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
+import { filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
+import { useLedgerBatch } from "./useLedgerBatch"
+import { useLedgerAction } from "./useLedgerAction"
 import { BatchEditModal } from "./BatchEditModal"
 import { CsvModal } from "./CsvModal"
 import { DuplicateSuspectBanner } from "./DuplicateSuspectBanner"
@@ -25,21 +28,21 @@ const TOOL_ITEMS = [
 ] as const
 
 export function Ledger() {
-  const { user, quick } = useApp()
-  const confirm = useConfirm()
+  const { quick } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
   const paramsKey = searchParams.toString()
   const [prevKey, setPrevKey] = useState(paramsKey)
   const [filters, setFilters] = useState<LedgerFilters>(() => filtersFromParams(searchParams, monthISO()))
   const [page, setPage] = useState(1)
-  const [selectedIds, setSelectedIds] = useState<number[]>([])
+  const [editing, setEditing] = useState<Transaction | undefined>()
+  const batch = useLedgerBatch(setEditing)
+  const selectedIds = batch.selectedItems.map((t) => t.id)
   if (prevKey !== paramsKey) {
     setPrevKey(paramsKey)
     setFilters(filtersFromParams(searchParams, monthISO()))
     setPage(1)
-    setSelectedIds([])
+    batch.clearSelection()
   }
-  const [editing, setEditing] = useState<Transaction | undefined>()
   const [refundSource, setRefundSource] = useState<Transaction | undefined>()
   const [batchEditOpen, setBatchEditOpen] = useState(false)
   const [modalMode, setModalMode] = useState<LedgerModalMode>("")
@@ -50,7 +53,6 @@ export function Ledger() {
   const allCats = useMemo(() => [...expenseCats, ...incomeCats], [expenseCats, incomeCats])
   const { data, isLoading, isFetching } = useTransactionsQuery(queryFilters, page)
   const groups = useMemo(() => groupTransactionsByDate(data?.items ?? []), [data?.items])
-  const selectedItems = useMemo(() => (data?.items ?? []).filter((t) => selectedIds.includes(t.id)), [data?.items, selectedIds])
   const showSkeleton = useDelayedFlag(isLoading && !data)
   const dimList = useDelayedFlag(isFetching && !!data, 240, 300)
   const hasFilters = Boolean(filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end || filters.min_amount_cents || filters.max_amount_cents)
@@ -59,24 +61,19 @@ export function Ledger() {
   const updateFilters = (patch: Partial<LedgerFilters>) => {
     setFilters((prev) => ({ ...prev, ...patch }))
     setPage(1)
-    setSelectedIds([])
+    batch.clearSelection()
   }
   const changePage = (next: number) => {
     setPage(next)
-    setSelectedIds([])
+    batch.clearSelection()
   }
   const resetFilters = () => {
     setFilters(defaultFilters())
     setPage(1)
-    setSelectedIds([])
+    batch.clearSelection()
     if (searchParams.size) setSearchParams({}, { replace: true })
   }
-  const toggleId = (id: number) => setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
-  const handleBatchDelete = async () => {
-    if (!selectedIds.length) return
-    const ok = await confirm({ title: `删除选中的 ${selectedIds.length} 笔交易？`, description: "删除后对应账户余额将自动回滚。", confirmLabel: "删除", destructive: true })
-    if (ok) await batchDeleteTransactions(selectedIds, () => setSelectedIds([]), user)
-  }
+  useLedgerAction(searchParams, setSearchParams, quick, () => setModalMode("csv"))
 
   return (
     <>
@@ -88,18 +85,19 @@ export function Ledger() {
               <span>工具</span>
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
+          <DropdownMenuContent align="end" className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
             {TOOL_ITEMS.map(([key, label, Icon]) => (
               <DropdownMenuItem key={key} onSelect={() => setModalMode(key)}>
                 <Icon size={15} className="opacity-75" />
                 <span>{label}</span>
               </DropdownMenuItem>
             ))}
+            <LedgerMenuItems />
           </DropdownMenuContent>
         </DropdownMenu>
       </PageTopBar>
 
-      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void handleBatchDelete()} onClearSelection={() => setSelectedIds([])} />
+      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void batch.remove()} onClearSelection={batch.clearSelection} />
       <DuplicateSuspectBanner />
       <BentoCard>
         <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters} />
@@ -137,7 +135,7 @@ export function Ledger() {
                   </span>
                 </div>
                 {group.items.map((t) => (
-                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectedIds.length > 0} hideDate onToggle={toggleId} onEdit={setEditing} />
+                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectedIds.length > 0} hideDate onToggle={() => batch.toggle(t)} onEdit={setEditing} />
                 ))}
               </div>
             ))}
@@ -153,7 +151,8 @@ export function Ledger() {
           close={() => setRefundSource(undefined)}
         />
       )}
-      {batchEditOpen && <BatchEditModal items={selectedItems} accounts={accounts} expenseCats={expenseCats} incomeCats={incomeCats} tags={tags} onClose={() => setBatchEditOpen(false)} onDone={() => setSelectedIds([])} />}
+      {batch.dialog}
+      {batchEditOpen && <BatchEditModal items={batch.selectedItems} accounts={accounts} expenseCats={expenseCats} incomeCats={incomeCats} tags={tags} onClose={() => setBatchEditOpen(false)} onDone={batch.finish} />}
       {modalMode === "csv" && <CsvModal month={filters.month} accounts={accounts} start={filters.start} end={filters.end} close={() => setModalMode("")} />}
       {(modalMode === "templates" || modalMode === "recurring") && <TemplatesModal mode={modalMode} close={() => setModalMode("")} />}
     </>

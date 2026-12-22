@@ -1,4 +1,5 @@
 import { invalidateDomainQueries, notify, useApiList } from "@/core"
+import { currentBook } from "@/platform/bookSession"
 import { api, server } from "@/platform/bridge"
 import type { WebhookToken, WebhookTokenCreated } from "@/types/api"
 
@@ -33,29 +34,32 @@ export function webhookEndpoint(): string {
   return `${base.replace(/\/$/, "")}/api/v1/webhooks/quick-record`
 }
 
-export function buildCurlSnippet(token = "sky_wh_YOUR_TOKEN"): string {
-  return `curl -X POST '${webhookEndpoint()}' \\
-  -H 'Authorization: Bearer ${token}' \\
-  -H 'Content-Type: application/json' \\
-  -d '{"text":"午饭麻辣烫28元"}'`
+export function webhookBookId() {
+  const { id } = currentBook()
+  return id === "main" ? undefined : id
 }
 
-export function buildShortcutConfig(token = "sky_wh_YOUR_TOKEN"): string {
-  return JSON.stringify(
-    {
-      url: webhookEndpoint(),
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-      },
-      body: {
-        text: "午饭麻辣烫28元",
-      },
-    },
-    null,
-    2,
-  )
+function webhookRequest(token = "sky_wh_YOUR_TOKEN") {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  }
+  const bookId = webhookBookId()
+  if (bookId) headers["X-Book-ID"] = bookId
+  return { url: webhookEndpoint(), method: "POST", headers, body: { text: "午饭麻辣烫28元" } }
+}
+
+export function buildCurlSnippet(token?: string): string {
+  const { url, method, headers, body } = webhookRequest(token)
+  return [
+    `curl -X ${method} '${url}'`,
+    ...Object.entries(headers).map(([key, value]) => `-H '${key}: ${value}'`),
+    `-d '${JSON.stringify(body)}'`,
+  ].join(" \\\n  ")
+}
+
+export function buildShortcutConfig(token?: string): string {
+  return JSON.stringify(webhookRequest(token), null, 2)
 }
 
 export async function copyText(text: string, label: string) {

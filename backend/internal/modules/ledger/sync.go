@@ -19,7 +19,9 @@ type duplicateItem struct {
 }
 
 type resolveDupRequest struct {
-	Action string `json:"action"`
+	Action            string `json:"action"`
+	BaseUpdatedAt     string `json:"base_updated_at"`
+	OriginalUpdatedAt string `json:"original_updated_at"`
 }
 
 type syncRequest struct {
@@ -107,6 +109,12 @@ func syncTransactions(c *httpx.C) (any, error) {
 			return nil, err
 		}
 		results = append(results, res)
+	}
+	for _, result := range results {
+		if result.Status == "applied" || result.Status == "duplicate_ignored" {
+			c.Set("auth.syncApplied", true)
+			break
+		}
 	}
 	return gin.H{"results": results}, nil
 }

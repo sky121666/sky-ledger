@@ -2,6 +2,8 @@ package ops
 
 import (
 	"encoding/json"
+	"math"
+	"net/url"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -12,7 +14,7 @@ import (
 	"sky-ledger/internal/platform/httpx"
 )
 
-var tables = strings.Fields("preferences accounts categories tags transactions requests account_logs templates recurring budgets plans lendings records inventory_items batches providers")
+var tables = strings.Fields("preferences accounts categories tags transactions requests account_logs templates recurring budgets plans lendings records inventory_items batches providers import_batches")
 
 const format = "sky-ledger-v2"
 
@@ -33,7 +35,21 @@ type BackupDuplicateIgnoreRule struct {
 	CreatedAt   string `json:"created_at"`
 }
 
+// An absent scope is reserved for old main-book backups. Never silently
+// accept a duplicate, null or empty scope from an untrusted JSON document.
+type archiveBook string
+
+func (id *archiveBook) UnmarshalJSON(raw []byte) error {
+	var value string
+	if *id != "" || json.Unmarshal(raw, &value) != nil || value == "" {
+		return errs.Invalid()
+	}
+	*id = archiveBook(value)
+	return nil
+}
+
 type backup struct {
+	BookID               archiveBook                   `json:"book_id"`
 	DuplicateIgnoreRules []BackupDuplicateIgnoreRule   `json:"duplicate_ignore_rules,omitempty"`
 	Format               string                        `json:"format"`
 	SchemaVersion        int64                         `json:"schema_version"`
@@ -50,6 +66,9 @@ type secret struct {
 }
 
 func validate(table string, r httpx.Patch, fields []string) error {
+	if r == nil {
+		return errs.Invalid()
+	}
 	if table == "providers" {
 		if r["allow_data_upload"] == nil {
 			_ = r.Set("allow_data_upload", false)
@@ -87,7 +106,7 @@ func validate(table string, r httpx.Patch, fields []string) error {
 		}
 	}
 	var id int64
-	if r.Decode("id", &id) != nil || id <= 0 {
+	if r.Decode("id", &id) != nil || id <= 0 || id == math.MaxInt64 {
 		return errs.Invalid()
 	}
 	for _, k := range []string{"occurred_on", "opened_on", "expires_on", "next_due_date", "due_date", "created_at", "updated_at", "snoozed_until", "month"} {
@@ -113,6 +132,14 @@ func validate(table string, r httpx.Patch, fields []string) error {
 	}
 	var body string
 	switch table {
+	case "providers":
+		if r.Decode("base_url", &body) != nil {
+			return errs.Invalid()
+		}
+		u, err := url.Parse(body)
+		if err != nil || !httpx.In(u.Scheme, "http https") || u.Host == "" || u.User != nil {
+			return errs.Invalid()
+		}
 	case "preferences":
 		var p identity.Preferences
 		if r.Decode("body", &body) != nil || json.Unmarshal([]byte(body), &p) != nil {

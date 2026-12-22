@@ -2,7 +2,6 @@ package ledger
 
 import (
 	"slices"
-	"sort"
 	"strings"
 
 	"sky-ledger/internal/modules/accounts"
@@ -55,12 +54,9 @@ func mergeBatchTags(base Tags, addTags, removeTags []string) Tags {
 }
 
 func batchUpdate(c *httpx.C) (any, error) {
-	req, err := httpx.Bind[batchUpdateRequest](c)
+	req, err := httpx.Bind[versionedUpdate](c)
 	if err != nil {
 		return nil, err
-	}
-	if len(req.IDs) == 0 || len(req.IDs) > 200 {
-		return nil, errs.BadRequest("单次批量编辑请选择 1 至 200 笔交易")
 	}
 	if req.CategoryID != nil && req.ClearCategory {
 		return nil, errs.BadRequest("不能同时指定分类与清空分类")
@@ -89,31 +85,16 @@ func batchUpdate(c *httpx.C) (any, error) {
 		}
 	}
 
-	sortedIDs := make([]int64, len(req.IDs))
-	copy(sortedIDs, req.IDs)
-	sort.Slice(sortedIDs, func(i, j int) bool { return sortedIDs[i] < sortedIDs[j] })
-	deduped := sortedIDs[:0]
-	for i, id := range sortedIDs {
-		if id <= 0 {
-			return nil, errs.Invalid()
-		}
-		if i > 0 && id == sortedIDs[i-1] {
-			continue
-		}
-		deduped = append(deduped, id)
+	txs, conflicts, err := lockBatch(c.Q, req.IDs, req.BaseVersions)
+	if err != nil {
+		return nil, err
 	}
-
-	txs := make([]Transaction, 0, len(deduped))
-	lockIDs := make([]int64, 0, len(deduped)*2+1)
+	lockIDs := make([]int64, 0, len(txs)*2+1)
 	if req.AccountID != nil {
 		lockIDs = append(lockIDs, *req.AccountID)
 	}
 	var firstType string
-	for _, id := range deduped {
-		t, err := getForUpdate(c.Q, id)
-		if err != nil {
-			return nil, err
-		}
+	for _, t := range txs {
 		if req.AccountID != nil && t.Type == "transfer" && t.ToAccountID != nil && *req.AccountID == *t.ToAccountID {
 			return nil, errs.BadRequest("批量修改的账户与转账转入账户冲突")
 		}
@@ -130,7 +111,6 @@ func batchUpdate(c *httpx.C) (any, error) {
 				return nil, errs.BadRequest("所选交易类型与目标分类不一致")
 			}
 		}
-		txs = append(txs, t)
 		lockIDs = append(lockIDs, t.AccountID)
 		if t.ToAccountID != nil {
 			lockIDs = append(lockIDs, *t.ToAccountID)
@@ -190,5 +170,5 @@ func batchUpdate(c *httpx.C) (any, error) {
 			return nil, err
 		}
 	}
-	return gin.H{"updated": len(txs)}, nil
+	return gin.H{"updated": len(txs), "conflicts": conflicts}, nil
 }

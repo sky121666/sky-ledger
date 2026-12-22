@@ -1,0 +1,113 @@
+import { useState } from "react"
+import { useSearchParams } from "react-router-dom"
+import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Badge, Button, Card, CardHeader, CardTitle, EmptyState, Switch, useConfirm } from "@/components/ui"
+import { client, notify, txTypeLabels, useApiQuery } from "@/core"
+import type { Category } from "@/types/api"
+import { deleteRule, fieldLabels, modeLabels, saveRule, type Rule } from "./api"
+import { RuleEditor } from "./RuleEditor"
+import { RulePreview } from "./RulePreview"
+
+export function RulesPage() {
+  const [params, setParams] = useSearchParams()
+  const raw = params.get("tx")
+  const tx = raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : 0
+  const rules = useApiQuery<{ items: Rule[] }>("rules")
+  const categories = useApiQuery<{ items: Category[] }>("categories")
+  const [editor, setEditor] = useState<Rule | "new">()
+  const [preview, setPreview] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  const ask = useConfirm()
+  const items = rules.data?.items ?? []
+  const active = items.filter((r) => r.enabled).length
+  const editing = editor === "new" ? undefined : editor
+  const ready = !!rules.data && !!categories.data && !busy
+
+  function open(rule?: Rule | "new") {
+    setError("")
+    setEditor(rule)
+  }
+
+  async function change(action: () => Promise<unknown>, message: string) {
+    if (busy) return
+    setBusy(true)
+    setError("")
+    try {
+      await action()
+      notify(message)
+      open()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "操作失败，请重新核对")
+    } finally {
+      await client.invalidateQueries({ queryKey: ["rules"] })
+      setBusy(false)
+    }
+  }
+
+  async function remove(rule: Rule) {
+    if (await ask({ title: "删除这条规则？", description: `「${rule.pattern}」将不再用于新交易，已分类的记录保持不变。`,
+      confirmLabel: "删除规则", destructive: true })) {
+      await change(() => deleteRule(rule), "已删除规则")
+    }
+  }
+
+  return (
+    <div className="grid min-w-0 gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">商户分类规则</h1>
+        <Button variant="primary" disabled={!ready} onClick={() => open("new")}><Plus size={16} />新建规则</Button>
+      </div>
+      {(rules.error || categories.error) && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--danger)]">
+        {rules.error?.message || categories.error?.message}
+        <Button variant="soft" onClick={() => { void rules.refetch(); void categories.refetch() }}>重试</Button>
+      </div>}
+      {error && !editor && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
+      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>自动分类</CardTitle>
+            <Badge tone={active ? "accent" : "neutral"}>已启用 {active} / {items.length}</Badge>
+          </CardHeader>
+          <p className="text-[13px] leading-relaxed text-[var(--muted)]">
+            快记和账单导入时，手选分类优先。多条规则命中时，优先使用数字较大的规则，同级按创建顺序。
+          </p>
+          {rules.isPending ? <p role="status" className="py-4 text-sm">正在加载规则…</p>
+            : !items.length && !rules.error ? <EmptyState title="还没有规则" description="例如，把商户名称含「咖啡」的支出自动归到饮品。" />
+            : <ul className="mt-2 grid min-w-0 divide-y divide-[var(--edge)]">
+              {items.map((rule) => (
+                <li key={rule.id} className="flex min-w-0 items-center gap-2 py-3">
+                  <div className="grid min-w-0 flex-1 gap-1">
+                    <div className="text-sm font-medium wrap-anywhere">{rule.pattern}</div>
+                    <div className="text-[12.5px] text-[var(--muted)] wrap-anywhere">
+                      {fieldLabels[rule.field]}{modeLabels[rule.mode]} · 优先级 {rule.priority}
+                    </div>
+                    <span className="text-[13px] text-[var(--ink-secondary)] wrap-anywhere">
+                      {txTypeLabels[rule.type]} → {rule.category_name}{!rule.enabled && " · 已停用"}
+                    </span>
+                  </div>
+                  <Switch checked={rule.enabled} disabled={busy} aria-label={`启用规则 ${rule.pattern}`}
+                    onCheckedChange={(enabled) => change(() => saveRule({ ...rule, enabled }, rule), enabled ? "已启用规则" : "已停用规则")} />
+                  <div className="flex shrink-0">
+                    <Button disabled={!ready} size="icon" variant="icon" onClick={() => open(rule)} aria-label={`编辑规则 ${rule.pattern}`}><Pencil size={15} /></Button>
+                    <Button disabled={busy} size="icon" variant="icon" onClick={() => remove(rule)} aria-label={`删除规则 ${rule.pattern}`}><Trash2 size={15} /></Button>
+                  </div>
+                </li>
+              ))}
+            </ul>}
+        </Card>
+        {raw !== null && !tx ? <Card><p role="alert">交易编号无效</p>
+          <Button className="mt-3 self-start" onClick={() => setParams({})}>返回全部交易</Button></Card>
+          : preview || !!tx ? <RulePreview key={`${tx}:${items.map((rule) => rule.id + rule.updated_at).join()}`} tx={tx}
+            clearFilter={() => { setParams({}); setPreview(true) }} />
+          : <Card>
+            <CardHeader><CardTitle>历史未分类交易</CardTitle></CardHeader>
+            <p className="text-[13px] leading-relaxed text-[var(--muted)]">预览已有交易，只补上你确认的分类。已拆分交易、转账和关联退款会自动跳过。</p>
+            <Button className="mt-4 self-start" variant="soft" disabled={!active || busy} onClick={() => setPreview(true)}>预览匹配结果</Button>
+          </Card>}
+      </div>
+      {editor && <RuleEditor rule={editing} categories={categories.data?.items ?? []} busy={busy} error={error}
+        onSave={(input) => change(() => saveRule(input, editing), "已保存规则")} close={() => open()} />}
+    </div>
+  )
+}

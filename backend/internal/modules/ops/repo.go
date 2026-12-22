@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"slices"
 	"strings"
 
 	"sky-ledger/internal/platform/db"
@@ -29,12 +30,23 @@ func columns(q db.Query, t string) ([]string, error) {
 	return fields, rows.Err()
 }
 
+func isFlag(k string) bool {
+	return strings.HasPrefix(k, "is_") || httpx.In(k, "needs_restock allow_data_upload allow_private_ip exclude_from_stats")
+}
+
 func dump(q db.Query, t string) ([]httpx.Patch, error) {
 	fields, e := columns(q, t)
 	if e != nil {
 		return nil, e
 	}
-	rows, e := q.Query("select " + strings.Join(fields, ",") + " from " + t + " order by id")
+	if len(fields) == 0 {
+		return nil, errs.Internal("备份表结构异常")
+	}
+	order := "id"
+	if !slices.Contains(fields, order) {
+		order = strings.Join(fields, ",")
+	}
+	rows, e := q.Query("select " + strings.Join(fields, ",") + " from " + t + " order by " + order)
 	if e != nil {
 		return nil, e
 	}
@@ -52,7 +64,7 @@ func dump(q db.Query, t string) ([]httpx.Patch, error) {
 		r := httpx.Patch{}
 		for i, k := range fields {
 			v := values[i]
-			if strings.HasPrefix(k, "is_") || k == "needs_restock" || k == "allow_data_upload" || k == "allow_private_ip" || k == "exclude_from_stats" {
+			if v != nil && isFlag(k) {
 				v = v == int64(1)
 			}
 			if e = r.Set(k, v); e != nil {

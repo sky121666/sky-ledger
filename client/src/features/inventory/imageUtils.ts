@@ -1,5 +1,3 @@
-import { server } from "@/platform/bridge"
-
 export const MAX_UPLOAD_SOURCE_BYTES = 15 << 20
 export const MAX_ENCODED_IMAGE_BYTES = 256 << 10
 
@@ -8,12 +6,6 @@ export interface CompressedImage {
   mime_type: string
   previewUrl: string
   bytes: number
-}
-
-export function resolveItemImageSrc(imageUrl?: string): string {
-  if (!imageUrl) return ""
-  if (/^(https?:|data:|blob:)/.test(imageUrl)) return imageUrl
-  return server() + imageUrl
 }
 
 export function formatByteSize(bytes: number): string {

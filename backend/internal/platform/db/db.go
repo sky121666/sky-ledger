@@ -147,7 +147,11 @@ func ensureProviderColumn(tx *Tx, name, definition string) error {
 
 // The driver's _txlock=immediate issues BEGIN IMMEDIATE on every RW connection.
 func (d *DB) WithTx(ctx context.Context, fn func(*Tx) error) error {
-	tx, e := d.RW.BeginTx(ctx, nil)
+	return d.WithTxOptions(ctx, nil, fn)
+}
+
+func (d *DB) WithTxOptions(ctx context.Context, opts *sql.TxOptions, fn func(*Tx) error) error {
+	tx, e := d.RW.BeginTx(ctx, opts)
 	if e != nil {
 		return e
 	}

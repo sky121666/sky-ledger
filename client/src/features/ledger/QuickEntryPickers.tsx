@@ -13,31 +13,38 @@ export function CategoryIconGrid({
   onSelect: (id: number) => void
 }) {
   if (!categories.length) return null
+  const selected = categories.find((item) => item.id === selectedId)
   return (
-    <div className="grid max-h-[142px] grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain md:max-h-none md:grid-cols-5 md:overflow-visible">
-      {categories.map((cat) => {
-        const active = selectedId === cat.id
-        return (
-          <Button
-            key={cat.id}
-            variant="ghost"
-            onClick={() => onSelect(cat.id)}
-            className={cn(
-              "h-auto min-h-[58px] flex-col gap-1 rounded-xl px-1 py-1.5 text-[11.5px] leading-tight font-medium md:min-h-[70px] md:gap-1.5 md:rounded-2xl md:py-2",
-              active
-                ? "bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent)]/40 hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
-                : "bg-[var(--slot)]/60 text-[var(--ink-secondary)] hover:bg-[var(--slot)]",
-            )}
-          >
-            <EntityIcon
-              name={cat.icon}
+    <div role="group" aria-label="分类" className="grid min-w-0 gap-1.5">
+      <span className="truncate text-[12px] font-medium text-[var(--muted)]">分类 · {selected?.name || "未分类"}</span>
+      {/* 两行各 68px（图标 32、间距 4、文字 20、内边距 12），另留 6px 行距和上下各 1px 选中环。 */}
+      <div className="grid max-h-36 min-w-0 auto-rows-[4.25rem] grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain p-px md:max-h-none md:auto-rows-auto md:grid-cols-5 md:overflow-visible">
+        {categories.map((cat) => {
+          const active = selectedId === cat.id
+          return (
+            <Button
+              key={cat.id}
+              aria-pressed={active}
               size="sm"
-              className={cn(active ? "bg-[var(--card)] text-[var(--accent-ink)]" : "bg-[var(--card)]/75")}
-            />
-            <span className="max-w-full truncate">{cat.name}</span>
-          </Button>
-        )
-      })}
+              variant="ghost"
+              onClick={() => onSelect(cat.id)}
+              className={cn(
+                "h-auto min-w-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[12px] font-medium md:gap-1.5 md:rounded-2xl md:py-2",
+                active
+                  ? "bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent)]/40 hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
+                  : "bg-[var(--slot)]/60 text-[var(--ink-secondary)] hover:bg-[var(--slot)]",
+              )}
+            >
+              <EntityIcon
+                name={cat.icon}
+                size="sm"
+                className={cn(active ? "bg-[var(--card)] text-[var(--accent-ink)]" : "bg-[var(--card)]/75")}
+              />
+              <span className="block w-full min-w-0 shrink-0 truncate leading-5">{cat.name}</span>
+            </Button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -56,14 +63,17 @@ export function AccountChips({
   disabledId?: number | null
 }) {
   return (
-    <div className="grid gap-1.5">
-      <span className="text-[12px] font-medium text-[var(--muted)]">{label}</span>
+    <div role="group" aria-label={label} className="grid min-w-0 gap-1.5">
+      <span className="truncate text-[12px] font-medium text-[var(--muted)]">
+        {label} · {accounts.find((item) => item.id === selectedId)?.name || "请选择"}
+      </span>
       <div className="flex gap-1.5 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible md:pb-0">
         {accounts.map((acc) => {
           const active = selectedId === acc.id
           return (
             <Button
               key={acc.id}
+              aria-pressed={active}
               variant={active ? "accent" : "soft"}
               size="sm"
               disabled={disabledId === acc.id}
@@ -103,7 +113,7 @@ export function QuickPickersSection({
   return (
     <>
       {type === "transfer" ? (
-        <div className="grid gap-3">
+        <div className="grid min-w-0 gap-3">
           <AccountChips label="转出账户" accounts={accounts} selectedId={accountId} onSelect={onAccountChange} />
           <AccountChips
             label="转入账户"
@@ -115,8 +125,8 @@ export function QuickPickersSection({
         </div>
       ) : (
         <>
-          <AccountChips label="账户" accounts={accounts} selectedId={accountId} onSelect={onAccountChange} />
           <CategoryIconGrid categories={categories} selectedId={categoryId} onSelect={onCategoryChange} />
+          <AccountChips label={type === "expense" ? "付款账户" : "收款账户"} accounts={accounts} selectedId={accountId} onSelect={onAccountChange} />
         </>
       )}
     </>

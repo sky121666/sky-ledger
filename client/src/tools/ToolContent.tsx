@@ -1,0 +1,40 @@
+import { Component, lazy, Suspense, useMemo, useState, type ReactNode } from "react"
+import { Button, EmptyState } from "@/components/ui"
+import { tools, type ToolEntry } from "./catalog"
+import type { ToolModule } from "./modules"
+
+export function PlanNotice() {
+  const plans = tools.find((entry) => entry.key === "plans")
+  return plans ? <ToolContent entry={plans} slot="SubscriptionNotice" /> : null
+}
+
+export function ToolContent({ entry, slot = "Tool" }: { entry: ToolEntry; slot?: keyof ToolModule }) {
+  const [attempt, setAttempt] = useState(0)
+  const View = useMemo(() => lazy(async () => {
+    const component = (await entry.load())[slot]
+    if (!component) throw Error("功能入口缺失")
+    return { default: component }
+  }), [entry, slot, attempt])
+  const retry = () => setAttempt((n) => n + 1)
+  const page = slot === "Tool"
+  const loading = page && <div role="status" className="py-12 text-center text-sm text-[var(--muted)]">正在加载{entry.label}…</div>
+  const failure = page ? (
+    <EmptyState kind="failed" title="暂时无法打开此功能" description="请重试，或刷新页面后重新打开。"
+      action={<Button onClick={retry}>重试</Button>} />
+  ) : (
+    <Button size="sm" onClick={retry}>重新加载订阅提醒</Button>
+  )
+  return (
+    <ToolBoundary key={attempt} failure={failure}>
+      <Suspense fallback={loading}><View /></Suspense>
+    </ToolBoundary>
+  )
+}
+
+class ToolBoundary extends Component<{ children: ReactNode; failure: ReactNode }> {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    return this.state.failed ? this.props.failure : this.props.children
+  }
+}

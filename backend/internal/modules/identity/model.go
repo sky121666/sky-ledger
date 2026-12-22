@@ -2,6 +2,7 @@ package identity
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"strings"
 	"unicode/utf8"
@@ -36,6 +37,8 @@ type credentials struct {
 	Username   string `json:"username"`
 	Password   string `json:"password"`
 	BrandTitle string `json:"brand_title"`
+	DeviceName string `json:"device_name"`
+	Platform   string `json:"platform"`
 }
 
 type passwordChange struct {
@@ -44,6 +47,13 @@ type passwordChange struct {
 }
 
 const defaults = `{"theme":"stone","color_mode":"light","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20}`
+
+// DefaultPreferences returns an independent copy for each new identity or book.
+func DefaultPreferences() Preferences {
+	var p Preferences
+	_ = json.Unmarshal([]byte(defaults), &p)
+	return p
+}
 
 func Normalize(p *Preferences) {
 	if strings.TrimSpace(p.BrandIcon) == "" {

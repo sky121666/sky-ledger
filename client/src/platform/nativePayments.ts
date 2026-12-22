@@ -1,3 +1,4 @@
+import { bookScope, isPrimaryBook, sessionCurrent } from "./bookSession"
 import { App } from "@capacitor/app"
 import { drainPendingNotifications, mobile, server } from "./bridge"
 
@@ -12,7 +13,7 @@ export type PendingPayment = {
 const MAX_PENDING_PAYMENTS = 100
 
 function storageKey(user: number): string {
-  return `sky_pending_payments_v2:${server()}:${user}`
+  return isPrimaryBook() ? `sky_pending_payments_v2:${server()}:${user}` : "sky_pending_book:" + bookScope(server(), user)
 }
 
 function formatLocalDate(d: Date): string {
@@ -89,7 +90,7 @@ export async function drainPendingPayments(): Promise<PendingPayment[]> {
 }
 
 export function listenPendingPayments(user: number, onChange: (items: PendingPayment[]) => void) {
-  if (!mobile) return
+  if (!mobile || !isPrimaryBook()) return
   let active = true
   let queue = Promise.resolve()
   const emit = () => {
@@ -97,9 +98,9 @@ export function listenPendingPayments(user: number, onChange: (items: PendingPay
   }
   const refresh = () => {
     queue = queue.then(async () => {
-      if (!active) return
+      if (!active || !sessionCurrent()) return
       const fresh = await drainPendingPayments()
-      if (!active) return
+      if (!active || !sessionCurrent()) return
       if (fresh.length) appendPendingPayments(user, fresh)
       emit()
     }).catch(() => undefined)

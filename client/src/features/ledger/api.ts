@@ -1,11 +1,9 @@
 import { compressReceiptImage } from "./receiptImage"
 import { useQuery } from "@tanstack/react-query"
-import { invalidateDomainQueries, notify, run, useApiList } from "@/core"
-import { api, download, isOffline } from "@/platform/bridge"
-import { deleteTransactionOfflineAware } from "@/platform/syncQueue"
+import { invalidateDomainQueries, run, useApiList } from "@/core"
+import { api, download } from "@/platform/bridge"
 export { deleteLedgerEntryOfflineAware as deleteTransactionById, submitLedgerEntryOfflineAware as submitQuickEntry } from "./syncApi"
 export type { BatchUpdateTransactionsPayload, QuickMode, SaveTransactionPayload } from "./syncTypes"
-import type { BatchUpdateTransactionsPayload } from "./syncTypes"
 import {
   quickEntryDraftSchema,
   type Account,
@@ -129,45 +127,7 @@ export async function recognizeQuickEntry(
   }
 }
 
-export async function batchUpdateTransactions(payload: BatchUpdateTransactionsPayload, done?: () => void) {
-  try {
-    const res = (await api("transactions/batch-update", "POST", payload)) as { updated: number }
-    done?.()
-    notify(`已批量更新 ${res.updated} 笔`)
-    await invalidateDomainQueries("transactions")
-    return true
-  } catch (e) {
-    notify(e instanceof Error ? e.message : String(e))
-    return false
-  }
-}
-
-export async function batchDeleteTransactions(ids: number[], done?: () => void, user = 0) {
-  try {
-    const tempIds = ids.filter((id) => id < 0)
-    const serverIds = ids.filter((id) => id > 0)
-    for (const id of tempIds) await deleteTransactionOfflineAware(user, id)
-    if (serverIds.length) {
-      if (isOffline()) {
-        for (const id of serverIds) await deleteTransactionOfflineAware(user, id)
-      } else {
-        try {
-          await api("transactions/batch-delete", "POST", { ids: serverIds })
-        } catch (err) {
-          if (!(err instanceof TypeError)) throw err
-          for (const id of serverIds) await deleteTransactionOfflineAware(user, id)
-        }
-      }
-    }
-    done?.()
-    notify(isOffline() || (tempIds.length > 0 && serverIds.length === 0) ? `已处理 ${ids.length} 笔待同步删除` : `已删除 ${ids.length} 笔`)
-    if (!isOffline() && serverIds.length > 0) await invalidateDomainQueries("transactions")
-    return true
-  } catch (e) {
-    notify(e instanceof Error ? e.message : String(e))
-    return false
-  }
-}
+export { batchDeleteTransactions, batchUpdateTransactions } from "./batchTransactions"
 
 export function useLibraryItems(mode: "templates" | "recurring") {
   return useApiList<TemplateItem | RecurringItem>(mode)
@@ -196,10 +156,6 @@ export function exportLedgerCsv(start: string, end: string, month = "") {
   })
 }
 
-export function toggleRecurringAuto(item: RecurringItem, enabled: boolean) {
-  return run(() => api(`recurring/${item.id}`, "PUT", { ...item, auto_enabled: enabled }), undefined, "recurring")
-}
-
 export function decodeCsvBytes(buffer: ArrayBuffer): string {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(buffer)
@@ -208,53 +164,25 @@ export function decodeCsvBytes(buffer: ArrayBuffer): string {
   }
 }
 
-export async function previewLedgerCsv(
-  defaultAccountId: number,
-  csvContent: string,
-  opts?: { autoMatchAccount?: boolean; skipManualDuplicates?: boolean },
-): Promise<CsvImportResult> {
-  return (await api("transactions/import/csv", "POST", {
-    default_account_id: defaultAccountId,
-    csv_content: csvContent,
-    auto_match_account: opts?.autoMatchAccount ?? true,
-    skip_manual_duplicates: opts?.skipManualDuplicates ?? true,
-    dry_run: true,
-  })) as CsvImportResult
+type CsvRequest = import("@/types/csv").CsvChoices & { csv_content: string }
+
+export function previewLedgerCsv(input: CsvRequest): Promise<CsvImportResult> {
+  return api("transactions/import/csv", "POST", { ...input, dry_run: true })
 }
 
-export async function classifyCsvCategories(
+export async function importLedgerCsv(input: CsvRequest, preview_token: string): Promise<CsvImportResult> {
+  if (!preview_token) throw new Error("请先重新预检")
+  const result = await api("transactions/import/csv", "POST", { ...input, dry_run: false, preview_token })
+  await invalidateDomainQueries("transactions/import")
+  return result
+}
+
+export function classifyCsvCategories(
   type: "expense" | "income",
-  items: Array<{ row_key: string; type: "expense" | "income"; text: string }>,
+  items: Array<{ row_key: string; text: string }>,
 ): Promise<{ available: boolean; suggestions: CsvCategorySuggestion[]; message?: string }> {
-  return (await api("ai/classify-categories", "POST", {
+  return api("ai/classify-categories", "POST", {
     type,
     items: items.map(({ row_key, text }) => ({ row_key, text })),
-  })) as {
-    available: boolean
-    suggestions: CsvCategorySuggestion[]
-    message?: string
-  }
-}
-
-export async function importLedgerCsv(
-  defaultAccountId: number,
-  fileOrText: File | string,
-  opts?: {
-    autoMatchAccount?: boolean
-    skipManualDuplicates?: boolean
-    forceRowKeys?: string[]
-    categoryOverrides?: Record<string, number>
-  },
-): Promise<CsvImportResult> {
-  const text = typeof fileOrText === "string" ? fileOrText : decodeCsvBytes(await fileOrText.arrayBuffer())
-  const res = (await api("transactions/import/csv", "POST", {
-    default_account_id: defaultAccountId,
-    csv_content: text,
-    auto_match_account: opts?.autoMatchAccount ?? true,
-    skip_manual_duplicates: opts?.skipManualDuplicates ?? true,
-    force_row_keys: opts?.forceRowKeys ?? [],
-    category_overrides: opts?.categoryOverrides ?? {},
-  })) as CsvImportResult
-  await invalidateDomainQueries("transactions/import")
-  return res
+  })
 }

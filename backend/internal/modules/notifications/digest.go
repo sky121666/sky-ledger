@@ -7,7 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"sky-ledger/internal/platform/allocation"
 	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/installment"
+	"sky-ledger/internal/platform/money"
 )
 
 func moneyStr(cents int64) string {
@@ -45,25 +48,16 @@ func buildDigest(q db.Query, now time.Time, events []string) (string, string, bo
 				lines = append(lines, fmt.Sprintf("• 预算预警：%s（%d%%），已花 %s / 总额 %s", label, pct, moneyStr(spent), moneyStr(limit)))
 			}
 		}
-		rows, err := q.Query(`select c.name, b.limit_cents, coalesce((select sum(case when t.type='expense' then t.amount_cents else -t.amount_cents end) from transactions t left join transactions orig on orig.id=t.refund_of_id where t.exclude_from_stats=0 and substr(t.occurred_on,1,7)=? and ((t.type='expense' and t.category_id=b.category_id) or (t.type='income' and t.refund_of_id is not null and orig.category_id=b.category_id))),0)
-			from budgets b join categories c on c.id=b.category_id
-			where b.month=? and b.category_id is not null and b.limit_cents>0 order by c.sort_order, c.id`, month, month)
-		if err == nil {
-			defer rows.Close()
-			for rows.Next() {
-				var name string
-				var catLimit, catSpent int64
-				if rows.Scan(&name, &catLimit, &catSpent) == nil && catLimit > 0 {
-					pct := catSpent * 100 / catLimit
-					if pct >= 85 {
-						label := "接近上限"
-						if pct > 100 {
-							label = "已超支"
-						}
-						lines = append(lines, fmt.Sprintf("• 分类预算：%s%s（%d%%），已花 %s / 限额 %s", name, label, pct, moneyStr(catSpent), moneyStr(catLimit)))
-					}
-				}
+		alerts, err := categoryAlerts(q, month, nil)
+		if err != nil {
+			return "", "", false, err
+		}
+		for _, alert := range alerts {
+			label := "接近上限"
+			if alert.spent > alert.Limit {
+				label = "已超支"
 			}
+			lines = append(lines, fmt.Sprintf("• 分类预算：%s%s（%d%%），已花 %s / 限额 %s", alert.Name, label, alert.percent, moneyStr(alert.spent), moneyStr(alert.Limit)))
 		}
 	}
 
@@ -82,8 +76,15 @@ func buildDigest(q db.Query, now time.Time, events []string) (string, string, bo
 
 	if want["liability_due"] {
 		soon := now.AddDate(0, 0, 3).Format(time.DateOnly)
-		var dueCount, dueCents int64
-		_ = q.QueryRow("select count(*), coalesce(sum(installment_cents),0) from plans where status='active' and next_due_date<>'' and next_due_date<=?", soon).Scan(&dueCount, &dueCents)
+		active, err := db.Select[installment.Schedule](q, `select total_cents,remaining_cents,installment_cents,total_periods,paid_periods,due_day,next_due_date
+			from plans where status='active' and remaining_cents>0 and next_due_date<>''`)
+		if err != nil {
+			return "", "", false, err
+		}
+		dueCount, dueCents, err := installment.DueBetween(active, "", soon)
+		if err != nil {
+			return "", "", false, err
+		}
 		if dueCount > 0 {
 			lines = append(lines, fmt.Sprintf("• 到期还款：%d 笔分期近期应还，合计 %s", dueCount, moneyStr(dueCents)))
 		}
@@ -186,4 +187,41 @@ func StartScheduler(ctx context.Context, d *db.DB, stepFns ...func(context.Conte
 			run(now)
 		}
 	}
+}
+
+type categoryAlert struct {
+	ID             int64  `json:"id"`
+	Name           string `json:"name"`
+	Limit          int64  `json:"limit_cents"`
+	spent, percent int64
+}
+
+func categoryAlerts(q db.Query, month string, selected map[int64]bool) ([]categoryAlert, error) {
+	budgets, err := db.Select[categoryAlert](q, `select c.id,c.name,b.limit_cents from budgets b join categories c on c.id=b.category_id
+		where b.month=? and b.limit_cents>0 order by c.sort_order,c.id`, month)
+	if err != nil {
+		return nil, err
+	}
+	var net map[int64]int64
+	var alerts []categoryAlert
+	for _, b := range budgets {
+		if selected != nil && !selected[b.ID] {
+			continue
+		}
+		if net == nil {
+			net, err = allocation.MonthlyExpenses(q, month)
+			if err != nil {
+				return nil, err
+			}
+		}
+		b.spent = max(0, net[b.ID])
+		b.percent, err = money.Ratio(b.spent, b.Limit, 100)
+		if err != nil {
+			return nil, err
+		}
+		if b.percent >= 85 {
+			alerts = append(alerts, b)
+		}
+	}
+	return alerts, nil
 }

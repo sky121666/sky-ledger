@@ -76,7 +76,12 @@ func save(c *httpx.C) (any, error) {
 			return nil, errs.Invalid()
 		}
 	}
-	id, e := b.Save(c.Q, "accounts", c.ID, fields)
+	var id int64
+	if key := strings.TrimSpace(c.GetHeader("Idempotency-Key")); c.ID == 0 && key != "" {
+		id, e = createOnce(c.Q, b, fields, key)
+	} else {
+		id, e = b.Save(c.Q, "accounts", c.ID, fields)
+	}
 	if e != nil {
 		return nil, e
 	}

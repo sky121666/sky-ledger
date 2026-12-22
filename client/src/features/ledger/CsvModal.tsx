@@ -1,90 +1,32 @@
-import { useEffect, useRef, useState } from "react"
-import { Download, FileSpreadsheet, Upload } from "lucide-react"
-import { Button, Field, ResponsiveModal, Select, Switch } from "@/components/ui"
-import { notify } from "@/core"
+import { useRef, useState } from "react"
+import { Download, FileSpreadsheet, History, Upload } from "lucide-react"
+import { Button, Field, ResponsiveModal, Switch } from "@/components/ui"
 import type { Account, CsvImportResult } from "@/types/api"
-import { decodeCsvBytes, exportLedgerCsv, importLedgerCsv, previewLedgerCsv } from "./api"
+import { exportLedgerCsv } from "./api"
 import { CsvAiCategoryPanel } from "./CsvAiCategoryPanel"
+import { CsvBatchHistory } from "./CsvBatchHistory"
 import { CsvPreviewPanel } from "./CsvPreviewPanel"
-import { useCsvAiCategoryAssist } from "./useCsvAiCategoryAssist"
+import { CsvAccountSelect } from "./CsvRow"
+import { useCsvImport } from "./useCsvPreview"
 
-export function CsvModal({
-  accounts,
-  month,
-  start,
-  end,
-  close,
-}: {
+export function CsvModal({ accounts, month, start, end, close }: {
   accounts: Account[]
   month?: string
   start: string
   end: string
   close: () => void
 }) {
-  const [accountId, setAccountId] = useState<string>(accounts[0] ? String(accounts[0].id) : "")
-  const [autoMatch, setAutoMatch] = useState(true)
-  const [skipManualDup, setSkipManualDup] = useState(true)
-  const [fileName, setFileName] = useState("")
-  const [csvText, setCsvText] = useState("")
-  const [preview, setPreview] = useState<CsvImportResult | null>(null)
-  const [previewLoading, setPreviewLoading] = useState(false)
-  const [previewError, setPreviewError] = useState("")
-  const [forceRowKeys, setForceRowKeys] = useState<string[]>([])
-  const [busy, setBusy] = useState(false)
+  const active = accounts.filter((a) => !a.is_archived)
+  const [history, setHistory] = useState<number | null>(null)
+  const [historyBusy, setHistoryBusy] = useState(false)
+  const [receipt, setReceipt] = useState<CsvImportResult>()
   const [exporting, setExporting] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
-  const ai = useCsvAiCategoryAssist(preview)
-
-  useEffect(() => {
-    if (!accountId && accounts[0]) setAccountId(String(accounts[0].id))
-  }, [accountId, accounts])
-
-  useEffect(() => {
-    if (!csvText || !accountId) {
-      setPreview(null)
-      setPreviewError("")
-      setForceRowKeys([])
-      return
-    }
-    let cancelled = false
-    setPreviewLoading(true)
-    setPreviewError("")
-    setForceRowKeys([])
-    void previewLedgerCsv(Number(accountId), csvText, {
-      autoMatchAccount: autoMatch,
-      skipManualDuplicates: skipManualDup,
-    })
-      .then((res) => {
-        if (!cancelled) setPreview(res)
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setPreview(null)
-          setPreviewError(err instanceof Error ? err.message : "预检失败")
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setPreviewLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [csvText, accountId, autoMatch, skipManualDup])
-
-  const handleFileChange = async (file?: File | null) => {
-    if (!file) {
-      setFileName("")
-      setCsvText("")
-      return
-    }
-    setFileName(file.name)
-    setCsvText(decodeCsvBytes(await file.arrayBuffer()))
-  }
-
-  const handleToggleForce = (rowKey: string) => {
-    setForceRowKeys((prev) => (prev.includes(rowKey) ? prev.filter((k) => k !== rowKey) : [...prev, rowKey]))
-  }
-
+  const csv = useCsvImport(active[0]?.id ?? 0, setReceipt)
+  const { choices, busy, change, file, display } = csv
+  const validAccount = active.some((a) => a.id === choices.default_account_id)
+  const locked = busy || historyBusy
+  const canSubmit = csv.canSubmit && validAccount
   const handleExport = async () => {
     setExporting(true)
     try {
@@ -94,120 +36,95 @@ export function CsvModal({
     }
   }
 
-  const effectiveImportCount = preview ? (preview.ready_count ?? 0) + forceRowKeys.length : 0
-
-  const handleImport = async () => {
-    if (!csvText || !accountId || !preview) return
-    setBusy(true)
-    try {
-      const res = await importLedgerCsv(Number(accountId), csvText, {
-        autoMatchAccount: autoMatch,
-        skipManualDuplicates: skipManualDup,
-        forceRowKeys,
-        categoryOverrides: ai.overrides,
-      })
-      const label = res.source === "wechat" ? "微信账单" : res.source === "alipay" ? "支付宝账单" : "CSV"
-      const parts: string[] = []
-      if (res.matched_accounts) parts.push(`分流 ${res.matched_accounts} 笔`)
-      if (res.duplicated) parts.push(`跳过重复 ${res.duplicated} 笔`)
-      if (Object.keys(ai.overrides).length) parts.push(`应用分类 ${Object.keys(ai.overrides).length} 笔`)
-      const extra = parts.length ? `（${parts.join("，")}）` : ""
-      const tail = res.errors?.length ? ` · ${res.errors[0]}` : ""
-      notify(`${label}已导入 ${res.imported} 笔，跳过 ${res.skipped} 笔${extra}${tail}`)
-      setFileName("")
-      setCsvText("")
-      setPreview(null)
-      setForceRowKeys([])
-      if (fileRef.current) fileRef.current.value = ""
-      close()
-    } catch (err) {
-      notify(err instanceof Error ? err.message : "导入失败")
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
-    <ResponsiveModal title="导入与导出" onClose={close}>
-      <div className="grid gap-4">
-        <div className="grid gap-2 rounded-2xl bg-[var(--slot)]/70 p-3.5">
-          <div className="text-[12.5px] font-medium text-[var(--muted)]">
-            {start || end ? `${start || "起"} ~ ${end || "止"}` : month ? `本月 ${month}` : "全部历史"}
+    <ResponsiveModal title={history !== null ? "导入批次" : receipt ? "导入完成" : "导入与导出"}
+      onClose={() => { if (!locked) close() }} className="w-[min(94vw,560px)]">
+      {history !== null && <CsvBatchHistory initialId={history} accounts={active} busy={historyBusy}
+        setBusy={setHistoryBusy} onBack={() => setHistory(null)} onChanged={() => change({})} />}
+      {receipt && history === null && (
+        <div className="grid gap-3 text-sm">
+          <div role="status">
+            {receipt.batch_id && `批次 #${receipt.batch_id} · `}已导入 {receipt.imported} 笔，跳过 {receipt.skipped} 笔
           </div>
-          <Button variant="secondary" size="md" loading={exporting} className="w-full" onClick={() => void handleExport()}>
-            <Download size={15} />
-            <span>导出 sky-ledger.csv</span>
-          </Button>
+          {receipt.errors?.length > 0 && <span className="text-[var(--danger)]">{receipt.errors[0]}</span>}
+          <Button variant="accent" onClick={() => setHistory(receipt.batch_id ?? 0)}>查看批次明细</Button>
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={() => setReceipt(undefined)}>继续导入</Button>
+            <Button variant="primary" onClick={close}>完成</Button>
+          </div>
         </div>
-
-        <div className="grid gap-3 border-t border-[var(--edge)] pt-3.5">
-          <Field label="默认兜底账户（未匹配到银行卡时使用）">
-            <Select
-              value={accountId}
-              onValueChange={setAccountId}
-              placeholder="选择默认兜底账户"
-              options={accounts.map((a) => ({ value: String(a.id), label: a.name }))}
-            />
-          </Field>
-          <p className="-mt-1.5 m-0 text-[11.5px] text-[var(--muted)]">
-            账户名或备注填写 4 位卡尾号（如 1234）可 100% 精准匹配银行卡
-          </p>
-          <div className="grid gap-2">
-            <label className="flex h-10 cursor-pointer items-center justify-between rounded-xl border border-[var(--edge)] bg-[var(--slot)]/60 px-3 text-[13px] font-medium text-[var(--ink)]">
-              <span>按支付方式自动分流至对应银行卡 / 零钱</span>
-              <Switch checked={autoMatch} onCheckedChange={setAutoMatch} />
-            </label>
-            <label className="flex h-10 cursor-pointer items-center justify-between rounded-xl border border-[var(--edge)] bg-[var(--slot)]/60 px-3 text-[13px] font-medium text-[var(--ink)]">
-              <span>预检疑似重复的手动记账并默认跳过</span>
-              <Switch checked={skipManualDup} onCheckedChange={setSkipManualDup} />
-            </label>
+      )}
+      <div hidden={history !== null || !!receipt}>
+        <div className="grid min-w-0 gap-3 text-[13px]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-[var(--muted)]">微信、支付宝或 sky-ledger.csv</span>
+            <Button variant="soft" size="sm" disabled={busy} onClick={() => setHistory(0)}>
+              <History size={15} /> 批次历史
+            </Button>
           </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".csv,text/csv"
-            className="hidden"
-            onChange={(e) => void handleFileChange(e.target.files?.[0])}
-          />
-          <Button
-            variant="soft"
-            size="lg"
-            onClick={() => fileRef.current?.click()}
-            className="h-20 w-full flex-col gap-1.5 rounded-2xl border border-dashed border-[var(--edge-strong)] bg-[var(--slot)]/50"
-          >
-            <FileSpreadsheet size={18} className="text-[var(--muted)]" />
-            <span className="max-w-full truncate text-[13px] font-medium text-[var(--ink-secondary)]">
-              {fileName || "选择微信账单 / 支付宝账单 / sky-ledger.csv"}
+
+          <Field label="兜底账户">
+            <CsvAccountSelect label="兜底账户" accounts={active} onChange={(id) => change({ default_account_id: id })}
+              value={choices.default_account_id} disabled={busy || !active.length} />
+          </Field>
+          {!validAccount
+            ? <span role="alert">{active.length ? "原账户不可用，请重选兜底账户" : "请先创建可用账户"}</span>
+            : <span className="-mt-1 text-xs leading-relaxed text-[var(--muted)]">
+              {choices.auto_match_account
+                ? "未匹配时使用兜底账户。系统会核对银行名、卡种和尾号，信息有歧义时请逐行选择账户。"
+                : "微信和支付宝流水使用兜底账户，已单独指定账户的行除外。"}
+            </span>}
+          <label className="flex min-h-9 items-center justify-between gap-2">
+            根据支付方式自动匹配账户
+            <Switch disabled={busy} checked={choices.auto_match_account} onCheckedChange={(auto_match_account) => change({ auto_match_account })} />
+          </label>
+          <label className="flex min-h-9 items-center justify-between gap-2">
+            默认跳过疑似重复的流水
+            <Switch disabled={busy} checked={choices.skip_manual_duplicates}
+              onCheckedChange={(skip_manual_duplicates) => change({ skip_manual_duplicates, force_row_keys: [] })} />
+          </label>
+          {!choices.skip_manual_duplicates && <span className="text-xs text-[var(--warn)]">
+            微信和支付宝账单中的相似手记可能重复入账。已有的同平台订单仍会跳过。
+          </span>}
+          <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" disabled={busy}
+            onChange={(event) => {
+              const selected = event.target.files?.[0]
+              event.target.value = ""
+              if (selected) void csv.readFile(selected)
+            }} />
+          <Button variant="soft" size="lg" disabled={busy || !validAccount} onClick={() => fileRef.current?.click()}
+            className="h-20 min-w-0 flex-col gap-1 rounded-2xl border border-dashed border-[var(--edge-strong)]">
+            <FileSpreadsheet size={18} />
+            <span className="max-w-full truncate">{file?.name || "选择账单文件"}</span>
+            <span className="text-[11px] text-[var(--muted)]">支持 UTF-8 / GBK，选择后上传到账本预检</span>
+          </Button>
+
+          {csv.loading && <span role="status">{display ? "正在重新预检，以下为上次结果…" : "正在读取和预检…"}</span>}
+          {csv.error && <div role="alert" className="text-[var(--danger)]">
+            {csv.error} {file?.text && <Button variant="ghost" size="sm" onClick={() => change({})}>重新预检</Button>}
+          </div>}
+          {csv.notice && <div role="alert" className="rounded-xl bg-[var(--warn-soft)] p-3 text-[var(--warn)]">{csv.notice}</div>}
+          {display && <>
+            <CsvPreviewPanel key={file?.id} preview={display} accounts={active} choices={choices} disabled={busy || csv.loading}
+              onChange={change} />
+            <CsvAiCategoryPanel key={`ai-${file?.id}`} preview={display} applied={choices.category_overrides}
+              enabled={canSubmit && history === null} onChange={(category_overrides) => change({ category_overrides })} />
+          </>}
+          {(csv.warning || (csv.error && display)) && <div className="flex flex-wrap items-center justify-between gap-1">
+            <span role="alert" className="text-[var(--warn)]">{csv.warning || "上次结果已失效"}</span>
+            <Button variant="ghost" size="sm" onClick={csv.reset}>重置行选择</Button>
+          </div>}
+          <Button variant="primary" size="lg" disabled={!canSubmit} loading={busy} onClick={() => void csv.submit()}>
+            <Upload size={15} />{csv.result ? `确认导入 (${csv.result.ready_count ?? 0} 笔)` : "导入 CSV"}
+          </Button>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--edge)] pt-3">
+            <span className="text-xs text-[var(--muted)]">
+              {start || end ? `${start || "起"} ~ ${end || "止"}` : month ? `本月 ${month}` : "全部历史"}
             </span>
-            <span className="text-[11px] text-[var(--muted)]">自动识别 UTF-8 / GBK，选完立即预检不落库</span>
-          </Button>
-          <CsvPreviewPanel
-            loading={previewLoading}
-            error={previewError}
-            preview={preview}
-            forceRowKeys={forceRowKeys}
-            onToggleForce={handleToggleForce}
-          />
-          <CsvAiCategoryPanel
-            unknownCount={ai.unknownCount}
-            loading={ai.loading}
-            suggestions={ai.suggestions}
-            appliedCount={Object.keys(ai.overrides).length}
-            message={ai.message}
-            onRun={() => void ai.run()}
-            onApply={ai.apply}
-          />
-          <Button
-            variant="primary"
-            size="lg"
-            disabled={!preview || previewLoading || effectiveImportCount === 0}
-            loading={busy}
-            onClick={() => void handleImport()}
-            className="w-full"
-          >
-            <Upload size={15} />
-            <span>{preview ? `确认导入 (${effectiveImportCount} 笔)` : "导入 CSV"}</span>
-          </Button>
+            <Button variant="secondary" size="md" loading={exporting} onClick={() => void handleExport()}>
+              <Download size={15} /> 导出 sky-ledger.csv
+            </Button>
+          </div>
         </div>
       </div>
     </ResponsiveModal>
