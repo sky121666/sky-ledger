@@ -11,6 +11,8 @@
 - **幂等**：`POST /api/v1/transactions` 支持可选请求头 `Idempotency-Key` 或字段 `client_key` / `external_source` + `external_ref`（任一命中已存在交易即返回原记录且不重复扣款）。同步操作会持久化 `op_id`、请求摘要及结果，重复提交相同操作返回首次结果。
 - **乐观并发控制**：`PUT /api/v1/transactions/:id` 与 `DELETE /api/v1/transactions/:id` 支持查询参数 `base_updated_at` 或请求头 `If-Unmodified-Since`，PUT 也支持请求体中的 `base_updated_at`。版本与服务端 `updated_at` 不一致时返回 `409 Conflict`。批量操作与关联退款删除的必填版本见第 5 节。
 
+导入预检、批次撤销、周期补记和预算结转的确认值绑定操作类型和当前账本。即使两本账的数据完全相同，也不能互换确认值。提交时作用域或预览状态不符返回 `409`，须重新预检。
+
 ## 1. Health & Auth
 ### `GET /api/v1/health` (public)
 ```json
@@ -239,9 +241,9 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 
 ### 导入批次
 - `GET /api/v1/transactions/import/batches?page=1&page_size=30` -> `200 { items: CsvBatch[], total: int64, page: int, page_size: int }`，从新到旧。`CsvBatch` 为 `{ id: int64, source: "wechat"|"alipay"|"sky", created_at: string, imported: int, skipped: int, duplicated: int, undone: int }`，`undone` 为累计撤销笔数。
-- `GET /api/v1/transactions/import/batches/:id` -> `200`，返回 `CsvBatch` 全部字段及必填的 `undo_token: string`、`preview_rows: CsvBatchRow[]`。`CsvBatchRow` 保留导入时的 `CsvPreviewRow`，另按当前流水状态返回 `{ can_restore: bool, can_undo: bool, current_reason: string }`。
+- `GET /api/v1/transactions/import/batches/:id` -> `200`，返回 `CsvBatch` 全部字段及必填的 `undo_token: string`、`preview_rows: CsvBatchRow[]`。`CsvBatchRow` 保留导入时的 `CsvPreviewRow`，另按当前流水状态返回 `{ can_restore: bool, can_undo: bool, current_reason: string }`。仍在银行对账中的流水和受其约束的关联组标为不可撤销。
 - `POST /api/v1/transactions/import/batches/:id/restore` -> `{ row_key: string, account_id?: int64, dry_run: bool, preview_token?: string }` -> `200 CsvImportResult`。仅支持有订单号的微信、支付宝历史行。先预检再带令牌确认，恢复时生成新批次，`original_batch_id` 指向原批次（如有）。空行键或非正账户 ID 返回 `400`，找不到批次或行返回 `404`，重复恢复、已不可恢复或确认令牌缺失或失效返回 `409`。
-- `POST /api/v1/transactions/import/batches/:id/undo` -> `{ undo_token: string }` -> `200 { undone: int, skipped: int, errors: string[] }`。必须提交用户核对该批次详情时返回的 `undo_token`。令牌缺失或失效（如可撤销集合变化）返回 `409`，整批不撤销，须重新获取详情并确认。
+- `POST /api/v1/transactions/import/batches/:id/undo` -> `{ undo_token: string }` -> `200 { undone: int, skipped: int, errors: string[] }`。必须提交用户核对该批次详情时返回的 `undo_token`。令牌缺失或失效（如银行对账关联或解除、可撤销集合变化）返回 `409`，整批不撤销，须重新获取详情并确认。
   - 仅撤销本批次实际新增且未变更的流水。同批次内有关联的退款、报销或疑似重复流水成组处理。已修改、已删除、已撤销、关联组不完整或撤销会使负债为负、金额越界的记录跳过并说明原因。计数只反映本次操作，完成后重新获取批次详情。
 
 ### 导出、模板与周期记账
@@ -434,6 +436,8 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
   - `wechat_mp`：`mode: "official"`（`app_id`, `app_secret`, `template_id`, `open_id`, `jump_url?`）或 `mode: "bridge"`（`bridge_provider`: `wxpusher|pushplus|serverchan`, `push_token`, `uid?`）。
   - `bark`：`server_url`（默认 `https://api.day.app`）, `device_key`, `group?`, `sound?`, `level?`。
   - `webhook`：`webhook_url`, `method`（`POST|GET`）, `bearer_token?`, `custom_headers?`, `body_template?`（支持 `{{title}}`/`{{content}}`/`{{event}}`/`{{timestamp}}`）, `allow_private_ip?`（默认禁止访问本机/私网/链路本地/CGNAT 地址，显式设为 `true` 才放行）。
+- 实时通知仅在有匹配的已启用订阅时入队。预算检查、库存归零和周期执行通知随业务事务提交，回滚不投递。恢复或清空账本时在同一事务内丢弃旧账本的待处理任务。
+- 后台进程启动后可继续领取已到期或租约过期的任务。投递失败退避重试，连续 8 轮失败转入 `dead`，后续同键事件可重新入队。外部服务已接收而本地尚未提交投递记录时中断，仍可能重发。
 - 摘要巡检与实时预警：
   - `budget_alert` 同时检查月度总预算与分类预算（`>=85%` 接近上限、`>100%` 已超支）；记账突破 `100%` 实时异步推送（按「通道 + 事件键 + 当日」去重）。
   - 库存批次更新或删除导致总库存归零时自动置 `needs_restock = true`，并按日去重实时推送。
@@ -454,5 +458,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - `DELETE /api/v1/webhooks/tokens/:id` -> `200 { "ok": true }`
 - `POST /api/v1/webhooks/quick-record` (public, Token 鉴权：`Authorization: Bearer <token>` 或 `X-Webhook-Token: <token>`；不接受 URL 查询参数 Token；失败限流同登录接口 `429`)
   - 主账本可省略 `X-Book-ID`，子账本必须传 `X-Book-ID: <Book.id>`。令牌与账本不匹配返回 `401`。每进程每本账每枚令牌每分钟最多准入 60 次，含幂等重试和后续校验失败的请求。超限返回 `429` 和 `Retry-After`。`use_count` 仅计实际新增。
-  - Request：自然语言 `{ "text": "午饭麻辣烫28元", "account_id"?, "occurred_on"?, "tags"?, "client_key"?, "external_source"?, "external_ref"? }` 或结构化直写 `{ "type"?: "expense"|"income"|"transfer", "amount_cents"?: int64, "amount"?: "28.50", "account_id"?, "account_name"?, "to_account_id"?, "category_id"?, "category_name"?, "occurred_on"?, "remark"?, "tags"?, "client_key"?, "external_source"?, "external_ref"? }`（支持 `Idempotency-Key`、`client_key`、`external_source` + `external_ref` 幂等去重）。
+  - Request：自然语言 `{ "text": "午饭麻辣烫28元", "account_id"?, "account_name"?, "occurred_on"?, "tags"?, "client_key"?, "external_source"?, "external_ref"? }` 或结构化直写 `{ "type"?: "expense"|"income"|"transfer", "amount_cents"?: int64, "amount"?: "28.50", "account_id"?, "account_name"?, "to_account_id"?, "category_id"?, "category_name"?, "occurred_on"?, "remark"?, "tags"?, "client_key"?, "external_source"?, "external_ref"? }`（支持 `Idempotency-Key`、`client_key`、`external_source` + `external_ref` 幂等去重）。
+  - 显式账户 ID 必须为可用账户的正整数 ID。`account_name` 必须匹配可用账户，同名时须同时给出对应的 `account_id`。无匹配、名称有歧义或 ID 与名称不符返回 `400`。
+  - 自然语言请求先查幂等键与外部单号，命中已有交易时 `source` 为 `local`，不再调用 AI。解析不占用数据库写事务，写入时重新核对令牌和重复交易。
   - Response `201`: `{ "ok": true, "source": "direct"|"ai"|"local", "transaction": Transaction }`

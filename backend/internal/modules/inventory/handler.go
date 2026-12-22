@@ -33,10 +33,7 @@ func markRestockIfDepleted(c *httpx.C, itemID int64, itemName string, prevTotal 
 		if _, err := c.Q.Exec("update inventory_items set needs_restock=1,snoozed_until='' where id=?", itemID); err != nil {
 			return err
 		}
-		if c.DB != nil {
-			targetDB, now := c.DB, c.Now
-			c.OnCommit(func() { notifications.TriggerStockZero(targetDB, now, itemID, itemName) })
-		}
+		return notifications.QueueStockZero(c, itemID, itemName)
 	}
 	return nil
 }

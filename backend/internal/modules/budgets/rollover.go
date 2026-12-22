@@ -1,10 +1,9 @@
 package budgets
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 
+	"sky-ledger/internal/platform/confirmation"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -76,12 +75,11 @@ func rollover(c *httpx.C, month string) (*rolloverPreview, error) {
 		r.After = r.Before + r.Amount
 		p.Items = append(p.Items, r)
 	}
-	data, err := json.Marshal(p)
-	if err != nil {
+	version := confirmation.New(c.BookID, "budgets/rollover")
+	if err := json.NewEncoder(version).Encode(p); err != nil {
 		return nil, err
 	}
-	hash := sha256.Sum256(append([]byte(c.BookID+"\n"), data...))
-	p.Token = hex.EncodeToString(hash[:])
+	p.Token = version.Token()
 	return p, nil
 }
 

@@ -49,6 +49,22 @@ func writeWithBase(c *httpx.C, id int64, b Input, baseUpdatedAt string) (Transac
 	return writeVersion(c, id, b, baseUpdatedAt, nil)
 }
 
+// LockPostingAccounts locks the accounts affected by a posting and any
+// reversal of its previous version in ascending ID order.
+func LockPostingAccounts(q db.Query, b Input, old *Transaction) error {
+	lockIDs := []int64{b.AccountID}
+	if b.ToAccountID != nil {
+		lockIDs = append(lockIDs, *b.ToAccountID)
+	}
+	if old != nil {
+		lockIDs = append(lockIDs, old.AccountID)
+		if old.ToAccountID != nil {
+			lockIDs = append(lockIDs, *old.ToAccountID)
+		}
+	}
+	return accounts.LockMany(q, lockIDs...)
+}
+
 // target is provided only by server-side history replay. id == 0 restores a
 // deleted transaction, using the ordinary creation and balance checks.
 func writeVersion(c *httpx.C, id int64, b Input, baseUpdatedAt string, target *Transaction) (Transaction, error) {
@@ -137,17 +153,7 @@ func writeVersion(c *httpx.C, id int64, b Input, baseUpdatedAt string, target *T
 			return zero, e
 		}
 	}
-	lockIDs := []int64{b.AccountID}
-	if b.ToAccountID != nil {
-		lockIDs = append(lockIDs, *b.ToAccountID)
-	}
-	if old != nil {
-		lockIDs = append(lockIDs, old.AccountID)
-		if old.ToAccountID != nil {
-			lockIDs = append(lockIDs, *old.ToAccountID)
-		}
-	}
-	if e := accounts.LockMany(c.Q, lockIDs...); e != nil {
+	if e := LockPostingAccounts(c.Q, b, old); e != nil {
 		return zero, e
 	}
 	if old != nil {
@@ -165,9 +171,14 @@ func writeVersion(c *httpx.C, id int64, b Input, baseUpdatedAt string, target *T
 	if e = validateDebt(c.Q); e != nil {
 		return zero, e
 	}
-	if t.Type == "expense" && !t.ExcludeFromStats && c.Context != nil && c.DB != nil {
-		targetDB, now, occ, cat := c.DB, c.Now, t.OccurredOn, t.CategoryID
-		c.OnCommit(func() { notifications.TriggerBudgetOver(targetDB, now, occ, cat) })
+	if t.Type == "expense" && !t.ExcludeFromStats {
+		var ids []int64
+		if t.CategoryID != nil {
+			ids = []int64{*t.CategoryID}
+		}
+		if e = notifications.QueueBudgetCheck(c, t.OccurredOn, true, ids); e != nil {
+			return zero, e
+		}
 	}
 	return t, nil
 }

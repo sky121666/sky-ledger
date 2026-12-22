@@ -141,8 +141,7 @@ func writeSplits(c *httpx.C, d splitDetail, next []SplitItem) (splitDetail, erro
 	}
 	d.Transaction = updated
 	d.Items = next
-	splitAlerts(c, updated, next)
-	return d, nil
+	return d, splitAlerts(c, updated, next)
 }
 
 func guardSplits(c *httpx.C, old Transaction, next *Input) error {

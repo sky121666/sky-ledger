@@ -88,6 +88,13 @@ func (r *bankReport) save(c *httpx.C) error {
 	return nil
 }
 
+func bankLinkBlockReason(report int64) string {
+	if report == 0 {
+		return ""
+	}
+	return fmt.Sprintf("此流水已对账，请先到银行对账记录 #%d 解除关联", report)
+}
+
 func guardBankLink(c *httpx.C, old Transaction, next *Input) error {
 	if next != nil && old.AmountCents == next.AmountCents && old.AccountID == next.AccountID &&
 		ptrIntEqual(old.ToAccountID, next.ToAccountID) && old.Type == next.Type && old.OccurredOn == next.OccurredOn &&
@@ -98,8 +105,8 @@ func guardBankLink(c *httpx.C, old Transaction, next *Input) error {
 	if err := c.Q.QueryRow("select coalesce(min(report_id),0) from bank_links where transaction_id=? and released_at=''", old.ID).Scan(&report); err != nil {
 		return err
 	}
-	if report > 0 {
-		return errs.Conflict(fmt.Sprintf("此流水已对账，请先到银行对账记录 #%d 解除关联", report))
+	if reason := bankLinkBlockReason(report); reason != "" {
+		return errs.Conflict(reason)
 	}
 	return nil
 }

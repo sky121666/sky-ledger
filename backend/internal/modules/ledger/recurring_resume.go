@@ -1,14 +1,13 @@
 package ledger
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"slices"
 	"time"
 
 	"sky-ledger/internal/modules/accounts"
+	"sky-ledger/internal/platform/confirmation"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -66,7 +65,7 @@ func loadResumePlan(c *httpx.C, submitting bool) (*resumePlan, error) {
 		return nil, err
 	}
 	plan := &resumePlan{rule: b, input: v, schedule: s, total: s.through(c.Today()), duplicates: make(map[string]bool)}
-	version := sha256.New()
+	version := confirmation.New(c.BookID, "recurring_resume")
 	fmt.Fprintf(version, "%d\n%s\n%s\n", c.ID, c.Today(), r.Body)
 	if plan.total > 0 {
 		// Serialize the final duplicate check with manual writes to these accounts.
@@ -100,7 +99,7 @@ func loadResumePlan(c *httpx.C, submitting bool) (*resumePlan, error) {
 			fmt.Fprintf(version, "%s %d\n", row.Date, row.Matches)
 		}
 	}
-	plan.token = hex.EncodeToString(version.Sum(nil))
+	plan.token = version.Token()
 	return plan, nil
 }
 

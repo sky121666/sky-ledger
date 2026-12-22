@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"sky-ledger/internal/modules/accounts"
+	"sky-ledger/internal/platform/confirmation"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -15,6 +16,42 @@ import (
 
 	"github.com/gin-gonic/gin"
 )
+
+type undoBankState struct {
+	ActiveReport int64
+	Total        int64
+	Released     int64
+}
+
+// Links are append-only and can be released once. Count both transitions so
+// a link followed by a release cannot revive a previous undo confirmation.
+func undoBankLinks(q db.Query, ids []int64) (map[int64]undoBankState, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	// Match guardBankLink's lowest active report for each transaction in one
+	// pass. Only include IDs in this batch, even when there are gaps.
+	rows, err := q.Query(`select transaction_id,
+		coalesce(min(case when released_at='' then report_id end),0),
+		count(*), count(case when released_at<>'' then 1 end)
+		from bank_links where transaction_id between ? and ? group by transaction_id`, ids[0], ids[len(ids)-1])
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	links := make(map[int64]undoBankState)
+	for rows.Next() {
+		var id int64
+		var state undoBankState
+		if err := rows.Scan(&id, &state.ActiveReport, &state.Total, &state.Released); err != nil {
+			return nil, err
+		}
+		if _, ok := slices.BinarySearch(ids, id); ok {
+			links[id] = state
+		}
+	}
+	return links, rows.Err()
+}
 
 func (b *importBatch) undoCandidates(q db.Query, lock bool) ([]Transaction, map[int64]string, error) {
 	blocked := map[int64]string{}
@@ -32,6 +69,11 @@ func (b *importBatch) undoCandidates(q db.Query, lock bool) ([]Transaction, map[
 		ids = append(ids, id)
 	}
 	slices.Sort(ids)
+	links, err := undoBankLinks(q, ids)
+	if err != nil {
+		return nil, nil, err
+	}
+	b.bankLinks = links
 	read := get
 	if lock {
 		read = getForUpdate
@@ -55,6 +97,10 @@ func (b *importBatch) undoCandidates(q db.Query, lock bool) ([]Transaction, map[
 			blocked[id] = "流水已修改"
 			continue
 		}
+		if reason := bankLinkBlockReason(b.bankLinks[id].ActiveReport); reason != "" {
+			blocked[id] = reason
+			continue
+		}
 		eligible[id] = tx
 	}
 	if len(eligible) == 0 {
@@ -62,12 +108,12 @@ func (b *importBatch) undoCandidates(q db.Query, lock bool) ([]Transaction, map[
 	}
 	// Refuse to detach an external refund or suspected duplicate. Connected
 	// transactions created together are assessed and reversed as a group.
-	links, err := db.Select[Transaction](q, "select id,refund_of_id,suspect_of_id from transactions where refund_of_id is not null or suspect_of_id is not null")
+	related, err := db.Select[Transaction](q, "select id,refund_of_id,suspect_of_id from transactions where refund_of_id is not null or suspect_of_id is not null")
 	if err != nil {
 		return nil, nil, err
 	}
 	neighbors := map[int64][]int64{}
-	for _, t := range links {
+	for _, t := range related {
 		for _, ref := range []*int64{t.RefundOfID, t.SuspectOfID} {
 			if ref == nil {
 				continue
@@ -201,12 +247,9 @@ func canReverseGroup(ids []int64, txs map[int64]Transaction, balances map[int64]
 
 func (b *importBatch) undoToken(bookID string, txs []Transaction, blocked map[int64]string) string {
 	// The same numeric batch ID can be reused after a backup replacement.
-	token := digest([]any{b.revision, b.ID, b.Source, b.CreatedAt, b.Imported, b.Skipped, b.Duplicated, b.Undone, b.Details, txs, blocked})
-	// An omitted book header and an explicit main header refer to the same book.
-	if bookID == "" || bookID == "main" {
-		return token
-	}
-	return digest([]any{bookID, token})
+	version := confirmation.New(bookID, "import_undo")
+	_ = json.NewEncoder(version).Encode([]any{b.revision, b.ID, b.Source, b.CreatedAt, b.Imported, b.Skipped, b.Duplicated, b.Undone, b.Details, txs, blocked, b.bankLinks})
+	return version.Token()
 }
 
 func undoImport(c *httpx.C) (any, error) {

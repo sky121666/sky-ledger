@@ -44,11 +44,15 @@ func getToken(q db.Query, id int64) (Token, error) {
 	return t, err
 }
 
-func findActiveByPlain(q db.Query, plain string) (Token, error) {
+func findActiveByPlain(q db.Query, plain string, lock bool) (Token, error) {
 	if !strings.HasPrefix(strings.TrimSpace(plain), tokenPrefix) {
 		return Token{}, errs.Unauthorized("Webhook Token 无效")
 	}
-	t, err := scanToken(q.QueryRow(selectTokens+" where token_hash=? and enabled=1", hashToken(plain)))
+	stmt := selectTokens + " where token_hash=? and enabled=1"
+	if lock && db.IsPostgres(q) {
+		stmt += " for update"
+	}
+	t, err := scanToken(q.QueryRow(stmt, hashToken(plain)))
 	if err == sql.ErrNoRows {
 		return Token{}, errs.Unauthorized("Webhook Token 无效或已停用")
 	}

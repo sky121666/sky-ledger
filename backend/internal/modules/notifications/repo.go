@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"strings"
@@ -83,16 +84,23 @@ func getChannel(q db.Query, id int64) (Channel, map[string]any, error) {
 const notifyLogPruneLockID int64 = 7283910452
 
 func recordDelivery(q db.Query, ch Channel, event, title, status, errMsg string, latencyMs int64, stamp string) error {
-	if _, err := q.Exec(
-		"update notification_channels set last_status=?,last_error=?,last_sent_at=? where id=?",
-		status, errMsg, stamp, ch.ID,
-	); err != nil {
-		return err
-	}
+	// Take the shared pruning lock before any channel rows, even for multi-channel jobs.
 	if db.IsPostgres(q) {
 		if _, err := q.Exec("select pg_advisory_xact_lock(?)", notifyLogPruneLockID); err != nil {
 			return err
 		}
+	}
+	result, err := q.Exec(
+		"update notification_channels set last_status=?,last_error=?,last_sent_at=? where id=?",
+		status, errMsg, stamp, ch.ID,
+	)
+	if err != nil {
+		return err
+	}
+	// Deleting a channel also deletes its logs. If it disappeared while
+	// sending, do not invalidate the other channels' acknowledgements.
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		return err
 	}
 	if _, err := q.Exec(
 		"insert into notification_logs(channel_id,channel_name,channel_type,event,title,status,error,latency_ms,created_at) values(?,?,?,?,?,?,?,?,?)",
@@ -100,7 +108,7 @@ func recordDelivery(q db.Query, ch Channel, event, title, status, errMsg string,
 	); err != nil {
 		return err
 	}
-	_, err := q.Exec("delete from notification_logs where id not in (select id from notification_logs order by id desc limit 1000)")
+	_, err = q.Exec("delete from notification_logs where id not in (select id from notification_logs order by id desc limit 1000)")
 	return err
 }
 
@@ -119,6 +127,10 @@ func sentToday(q db.Query, channelID int64, today string) (bool, error) {
 }
 
 func sentEventToday(q db.Query, channelID int64, event, today string) (bool, error) {
+	return sentEventTodayContext(context.Background(), q, channelID, event, today)
+}
+
+func sentEventTodayContext(ctx context.Context, q db.Query, channelID int64, event, today string) (bool, error) {
 	day, err := time.ParseInLocation(time.DateOnly, today, time.Local)
 	if err != nil {
 		return false, err
@@ -126,7 +138,7 @@ func sentEventToday(q db.Query, channelID int64, event, today string) (bool, err
 	start := day.UTC().Format(time.RFC3339)
 	end := day.AddDate(0, 0, 1).UTC().Format(time.RFC3339)
 	var ok bool
-	err = q.QueryRow(
+	err = q.QueryRowContext(ctx,
 		"select exists(select 1 from notification_logs where channel_id=? and event=? and status='sent' and created_at>=? and created_at<?)",
 		channelID, event, start, end,
 	).Scan(&ok)

@@ -37,6 +37,10 @@ func ParseQuickInput(c *httpx.C, b quick) (string, Draft, error) {
 }
 
 func parseQuickDetailed(c *httpx.C, b quick) (string, Draft, string, error) {
+	return parseQuick(c, b, nil)
+}
+
+func parseQuick(c *httpx.C, b quick, usedProvider *int64) (string, Draft, string, error) {
 	if err := validateQuickImage(&b); err != nil {
 		return "local", Draft{}, "", err
 	}
@@ -88,6 +92,9 @@ func parseQuickDetailed(c *httpx.C, b quick) (string, Draft, string, error) {
 		timeout = quickImageTimeout
 	}
 	prompt := buildQuickPrompt(c.Today(), b.Text, image, cats, accs, tags)
+	if usedProvider != nil {
+		*usedProvider = r.ID
+	}
 	raw, msg, ok := callWithTimeout(c, r, b, prompt, timeout)
 	if !ok {
 		return fallback(msg)
@@ -101,6 +108,14 @@ func parseQuickDetailed(c *httpx.C, b quick) (string, Draft, string, error) {
 // ParseQuickText parses natural language quick-entry text without an image attachment.
 func ParseQuickText(c *httpx.C, text string) (string, Draft, error) {
 	return ParseQuickInput(c, quick{Text: text})
+}
+
+// ParseQuickTextForWrite also identifies the provider contacted, so callers
+// can recheck upload permission in the write transaction after a slow request.
+func ParseQuickTextForWrite(c *httpx.C, text string) (string, Draft, int64, error) {
+	var providerID int64
+	source, draft, _, err := parseQuick(c, quick{Text: text}, &providerID)
+	return source, draft, providerID, err
 }
 
 func safeCallError(err error) string {

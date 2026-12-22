@@ -15,7 +15,7 @@ func lockBusiness(q db.Query) error {
 	if !db.IsPostgres(q) {
 		return nil
 	}
-	names := slices.Concat(tables, db.BusinessTablesV8(), []string{"duplicate_ignore_rules", "sync_operations", "inventory_images", "notification_channels"})
+	names := slices.Concat(tables, db.BusinessTablesV8(), []string{"duplicate_ignore_rules", "sync_operations", "inventory_images", "notification_channels", "notification_jobs"})
 	if _, err := q.Exec("lock table " + strings.Join(names, ",") + " in share row exclusive mode nowait"); err != nil {
 		return errs.Conflict("账本正在更新，请稍后重试")
 	}

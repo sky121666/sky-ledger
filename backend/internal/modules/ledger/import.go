@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"sky-ledger/internal/platform/confirmation"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -173,14 +174,11 @@ func (p *importPlan) previewToken(bookID string) string {
 	req.CSVContent = digest(req.CSVContent)
 	slices.Sort(req.ForceRowKeys)
 	slices.Sort(req.RestoreRowKeys)
-	h := sha256.New()
+	h := confirmation.New(bookID, "import")
 	enc := json.NewEncoder(h)
 	// Include the current store generation even for main. IDs and account
 	// balances alone can rewind after restoring a pre-import backup.
 	_ = enc.Encode(p.revision)
-	if bookID != "" && bookID != "main" {
-		_ = enc.Encode(bookID)
-	}
 	_ = enc.Encode(req)
 	_ = enc.Encode(p.lastBatchID)
 	_ = enc.Encode(p.out.Source)
@@ -192,7 +190,7 @@ func (p *importPlan) previewToken(bookID string) string {
 		_ = enc.Encode(r.candidate)
 		_ = enc.Encode(p.byID[r.AccountID])
 	}
-	return hex.EncodeToString(h.Sum(nil))
+	return h.Token()
 }
 
 func (p *importPlan) finish(c *httpx.C) (any, error) {

@@ -2,9 +2,9 @@ package notifications
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
-	"log"
 	"slices"
 	"strings"
 	"time"
@@ -12,152 +12,136 @@ import (
 	"sky-ledger/internal/platform/db"
 )
 
-const maxJobAttempts = 8
-
-type notificationJob struct {
-	ID          int64
-	EventKey    string
-	Event       string
-	Title       string
-	Body        string
-	Attempts    int
-	NextAttempt string
-	LastError   string
-	CreatedAt   string
-	UpdatedAt   string
-}
-
-func queueRealtime(d *db.DB, now time.Time, matchEvents []string, eventKey, title, body string) {
-	if e := getEngineFor(d); e != nil && e.async {
-		e.submit(func() { enqueueJob(d, now, matchEvents, eventKey, title, body) })
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	sendRealtime(ctx, d, now, matchEvents, eventKey, title, body)
-}
-
-func enqueueJob(d *db.DB, now time.Time, matchEvents []string, eventKey, title, body string) {
-	if d == nil || eventKey == "" || len(matchEvents) == 0 {
-		return
-	}
-	events := strings.Join(matchEvents, "|")
-	stamp := now.UTC().Format(time.RFC3339)
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	var err error
-	for attempt := 0; attempt < 3; attempt++ {
-		err = d.WithTx(ctx, func(tx *db.Tx) error {
-			_, e := tx.Exec(`insert into notification_jobs(event_key,event,title,body,next_attempt_at,created_at,updated_at) values(?,?,?,?,?,?,?) on conflict (event_key) do nothing`,
-				eventKey, events, title, body, stamp, stamp, stamp)
-			return e
-		})
-		if err == nil {
-			return
-		}
-		if !sleepContext(ctx, time.Duration(attempt+1)*100*time.Millisecond) {
-			break
-		}
-	}
-	log.Printf("notification job enqueue failed: %v", err)
-}
-
 func processDueJobs(ctx context.Context, d *db.DB) error {
-	if d == nil {
-		return nil
-	}
-	rows, err := d.RO.QueryContext(ctx, `select id,event_key,event,title,body,attempts,next_attempt_at,last_error,created_at,updated_at
-		from notification_jobs where status='pending' and attempts<? and next_attempt_at<=? order by id limit 20`, maxJobAttempts, time.Now().UTC().Format(time.RFC3339))
-	if err != nil {
-		return err
-	}
-	jobs := []notificationJob{}
-	for rows.Next() {
-		var job notificationJob
-		if err = rows.Scan(&job.ID, &job.EventKey, &job.Event, &job.Title, &job.Body, &job.Attempts, &job.NextAttempt, &job.LastError, &job.CreatedAt, &job.UpdatedAt); err != nil {
-			_ = rows.Close()
+	for range 20 {
+		job, err := claimJob(ctx, d)
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
 			return err
 		}
-		jobs = append(jobs, job)
-	}
-	err = rows.Err()
-	_ = rows.Close()
-	if err != nil {
-		return err
-	}
-	for _, job := range jobs {
-		if err = processJob(ctx, d, job); err != nil {
-			updateJobFailure(ctx, d, job, err)
+		if job.Event == budgetCheck {
+			err = processCheck(ctx, d, job)
 		} else {
-			_, _ = d.RW.ExecContext(ctx, "delete from notification_jobs where id=?", job.ID)
+			err = processDelivery(ctx, d, job)
+		}
+		if err != nil {
+			return err
 		}
 	}
 	return nil
 }
 
-func processJob(ctx context.Context, d *db.DB, job notificationJob) error {
-	chs, cfgs, err := listRawChannels(d.RO)
-	if err != nil {
-		return err
-	}
-	wants := strings.Split(job.Event, "|")
-	today := time.Now().Format(time.DateOnly)
-	failed := []string{}
-	matched := 0
-	for i, ch := range chs {
-		subscribed := false
-		for _, want := range wants {
-			if slices.Contains(ch.Events, want) {
-				subscribed = true
-				break
+func processCheck(ctx context.Context, d *db.DB, job notificationJob) error {
+	alerts, cause := evaluateBudget(ctx, d, job)
+	err := d.WithTx(ctx, func(tx *db.Tx) error {
+		if err := completeJob(tx, job, cause); err != nil {
+			return err
+		}
+		if cause != nil {
+			return nil
+		}
+		for _, alert := range alerts {
+			if _, err := putJob(tx, time.Now(), alert); err != nil {
+				return err
 			}
 		}
-		if !subscribed {
+		return nil
+	})
+	// A later write may have requeued this scope while we were reading.
+	if errors.Is(err, errLeaseLost) {
+		return nil
+	}
+	return errors.Join(cause, err)
+}
+
+type deliveryResult struct {
+	channel Channel
+	status  string
+	message string
+	latency int64
+	stamp   string
+}
+
+// Keep only the candidate IDs across network calls. A slow earlier channel
+// must not pin another recipient's stale configuration or credentials.
+func enabledChannelIDs(ctx context.Context, d *db.DB) ([]int64, error) {
+	rows, err := d.RO.QueryContext(ctx, "select id from notification_channels where enabled=1 order by id")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err = rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+func processDelivery(ctx context.Context, d *db.DB, job notificationJob) error {
+	if job.Title == "" && strings.HasPrefix(job.EventKey, "realtime_recurring:") {
+		job.Title = fmt.Sprintf("周期记账已自动入账 %d 笔", strings.Count(job.Body, "\n")+1)
+	}
+	ids, readErr := enabledChannelIDs(ctx, d)
+	wants := strings.Split(job.Event, "|")
+	var results []deliveryResult
+	var failed []error
+	for _, id := range ids {
+		ch, cfg, err := scanChannel(d.RO, d.RO.QueryRowContext(ctx, selectChannels+" where id=? and enabled=1", id))
+		if errors.Is(err, sql.ErrNoRows) {
 			continue
 		}
-		matched++
-		already, err := sentEventToday(d.RO, ch.ID, job.EventKey, today)
 		if err != nil {
-			failed = append(failed, err.Error())
+			readErr = errors.Join(readErr, err)
+			continue
+		}
+		if !slices.ContainsFunc(wants, func(event string) bool { return slices.Contains(ch.Events, event) }) {
+			continue
+		}
+		already, err := sentEventTodayContext(ctx, d.RO, ch.ID, job.EventKey, time.Now().Format(time.DateOnly))
+		if err != nil {
+			readErr = errors.Join(readErr, err)
 			continue
 		}
 		if already {
 			continue
 		}
-		ms, sendErr := deliverWithRetry(ctx, ch.Type, cfgs[i], job.Event, job.Title, job.Body)
-		status, errMsg := "sent", ""
+		now := time.Now().UTC()
+		if err := renewJob(ctx, d, job, now); err != nil {
+			return err
+		}
+		// Cap all three attempts (including multi-request transports) inside
+		// this channel's lease. No database lock is held during network I/O.
+		sendCtx, cancel := context.WithDeadline(ctx, now.Add(jobLease-10*time.Second))
+		ms, sendErr := deliverWithRetry(sendCtx, ch.Type, cfg, job.Event, job.Title, job.Body)
+		cancel()
+		res := deliveryResult{channel: ch, status: "sent", latency: ms, stamp: time.Now().UTC().Format(time.RFC3339)}
 		if sendErr != nil {
-			status = "failed"
-			errMsg = sanitizeError(sendErr.Error(), cfgs[i])
-			failed = append(failed, errMsg)
+			res.status = "failed"
+			res.message = sanitizeError(sendErr.Error(), cfg)
+			failed = append(failed, errors.New(res.message))
 		}
-		if err = d.WithTx(ctx, func(tx *db.Tx) error {
-			return recordDelivery(tx, ch, job.EventKey, job.Title, status, errMsg, ms, time.Now().UTC().Format(time.RFC3339))
-		}); err != nil {
-			failed = append(failed, err.Error())
-		}
+		results = append(results, res)
 	}
-	if matched == 0 || len(failed) == 0 {
+	// A failed log write must roll back both the channel status and the
+	// acknowledgement. A stale owner may not publish logs or remove the job.
+	err := d.WithTx(ctx, func(tx *db.Tx) error {
+		if err := completeJob(tx, job, errors.Join(append(failed, readErr)...)); err != nil {
+			return err
+		}
+		for _, res := range results {
+			if err := recordDelivery(tx, res.channel, job.EventKey, job.Title, res.status, res.message, res.latency, res.stamp); err != nil {
+				return err
+			}
+		}
 		return nil
-	}
-	return errors.New(strings.Join(failed, "; "))
-}
-
-func updateJobFailure(ctx context.Context, d *db.DB, job notificationJob, cause error) {
-	attempts := job.Attempts + 1
-	status := "pending"
-	next := "9999-12-31T23:59:59Z"
-	if attempts < maxJobAttempts {
-		next = time.Now().UTC().Add(retryDelay(attempts)).Format(time.RFC3339)
-	} else {
-		status = "dead"
-	}
-	msg := cause.Error()
-	if r := []rune(msg); len(r) > 240 {
-		msg = string(r[:240])
-	}
-	_, _ = d.RW.ExecContext(ctx, `update notification_jobs set status=?,attempts=?,next_attempt_at=?,last_error=?,updated_at=? where id=?`,
-		status, attempts, next, msg, time.Now().UTC().Format(time.RFC3339), job.ID)
+	})
+	return errors.Join(readErr, err)
 }
 
 func retryDelay(attempt int) time.Duration {
@@ -175,6 +159,9 @@ func deliverWithRetry(ctx context.Context, typ string, cfg map[string]any, event
 	var lastLatency int64
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return lastLatency, err
+		}
 		lastLatency, lastErr = deliver(ctx, typ, cfg, event, title, body)
 		if lastErr == nil {
 			return lastLatency, nil

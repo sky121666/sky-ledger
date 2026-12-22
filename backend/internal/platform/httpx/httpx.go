@@ -102,7 +102,21 @@ func (a API) SnapshotWhen(fn func([]byte) bool) API {
 	return a
 }
 
+// Write runs a prepared handler inside the normal short write transaction.
+type Write func(Handler) (any, error)
+
+// PrepareWrite runs preflight against the read pool with no open transaction.
+// The handler can return a replay directly or call write once. The latter
+// rechecks authorization after waiting for the writer and before mutation.
+func (a API) PrepareWrite(path string, prepare func(*C, Write) (any, error)) {
+	a.route("POST", path, nil, prepare)
+}
+
 func (a API) Route(method, path string, h Handler) {
+	a.route(method, path, h, nil)
+}
+
+func (a API) route(method, path string, h Handler, prepare func(*C, Write) (any, error)) {
 	a.Handle(method, path, func(g *gin.Context) {
 		c := &C{Context: g, DB: a.DB, BookID: "main", Now: time.Now(), StatusCode: 200, Limit: 1 << 20}
 		if a.Check != nil {
@@ -151,7 +165,7 @@ func (a API) Route(method, path string, h Handler) {
 		}
 		var out any
 		var e error
-		run := func(q db.Query) error {
+		run := func(q db.Query, action Handler) (any, error) {
 			c.Q = q
 			// Identity always lives in the original database. Revalidate after
 			// reading the body and waiting for the selected book's writer.
@@ -160,18 +174,29 @@ func (a API) Route(method, path string, h Handler) {
 				identity = a.DB.RO
 			}
 			if err := auth.Recheck(g, identity); err != nil {
-				return err
+				return nil, err
 			}
 			if c.BeforeRun != nil {
 				if err := c.BeforeRun(c, raw); err != nil {
-					return err
+					return nil, err
 				}
 			}
-			var err error
-			out, err = h(c)
-			return err
+			return action(c)
 		}
 		ctx := g.Request.Context()
+		write := func(action Handler) (any, error) {
+			var opts *sql.TxOptions
+			if c.DB.Driver() == db.DriverPostgres && a.snapshotWhen != nil && a.snapshotWhen(raw) {
+				opts = &sql.TxOptions{Isolation: sql.LevelRepeatableRead}
+			}
+			var result any
+			err := c.DB.WithTxOptions(ctx, opts, func(tx *db.Tx) error {
+				var err error
+				result, err = run(tx, action)
+				return err
+			})
+			return result, err
+		}
 		switch {
 		case method == "GET":
 			var tx *db.Tx
@@ -182,16 +207,14 @@ func (a API) Route(method, path string, h Handler) {
 			tx, e = c.DB.RO.BeginTx(ctx, opts)
 			if e == nil {
 				defer tx.Rollback()
-				e = run(tx)
+				out, e = run(tx, h)
 			}
+		case prepare != nil:
+			out, e = run(c.DB.RO, func(c *C) (any, error) { return prepare(c, write) })
 		case a.readOnly:
-			e = run(c.DB.RO)
+			out, e = run(c.DB.RO, h)
 		default:
-			var opts *sql.TxOptions
-			if c.DB.Driver() == db.DriverPostgres && a.snapshotWhen != nil && a.snapshotWhen(raw) {
-				opts = &sql.TxOptions{Isolation: sql.LevelRepeatableRead}
-			}
-			e = c.DB.WithTxOptions(ctx, opts, func(tx *db.Tx) error { return run(tx) })
+			out, e = write(h)
 		}
 		if e != nil {
 			WriteError(g, e)

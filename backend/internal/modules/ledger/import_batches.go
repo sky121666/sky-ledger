@@ -29,6 +29,7 @@ type importBatch struct {
 	Details    string `json:"-" db:"details"`
 	lines      []ImportBatchLine
 	revision   string
+	bankLinks  map[int64]undoBankState
 }
 
 type batchLine struct {

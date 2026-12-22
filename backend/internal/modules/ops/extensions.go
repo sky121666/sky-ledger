@@ -145,7 +145,12 @@ func restoreExtensions(q db.Query, data dataSet, counts map[string]int) error {
 	return nil
 }
 
-func clearExtensions(q db.Query) error {
+// Queued payloads belong to the outgoing data and its recipients. Discard
+// them only inside the same transaction that replaces or clears that data.
+func prepareReplacement(q db.Query) error {
+	if _, err := q.Exec("delete from notification_jobs"); err != nil {
+		return err
+	}
 	if err := db.RotateImportRevision(q); err != nil {
 		return err
 	}

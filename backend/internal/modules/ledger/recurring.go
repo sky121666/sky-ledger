@@ -3,6 +3,7 @@ package ledger
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -146,11 +147,7 @@ func RunDueRecurring(ctx context.Context, d *db.DB, now time.Time) (int, error) 
 		return 0, err
 	}
 	executed := 0
-	var summaryLines []string
-	var budgetChecks []struct {
-		date string
-		cat  *int64
-	}
+	var runErr error
 	for _, row := range rows {
 		var b httpx.Patch
 		if json.Unmarshal([]byte(row.Body), &b) != nil || b == nil {
@@ -210,32 +207,27 @@ func RunDueRecurring(ctx context.Context, d *db.DB, now time.Time) (int, error) 
 				c := &httpx.C{Q: tx, DB: d, Now: now}
 				v.ForceDuplicate = true
 				created, e = write(c, 0, v)
-				return e
+				if e != nil {
+					return e
+				}
+				name := patchStr(b, "name")
+				if name == "" {
+					name = created.Remark
+				}
+				line := fmt.Sprintf("• %s：%s ¥%d.%02d", due, name, created.AmountCents/100, created.AmountCents%100)
+				return notifications.QueueRecurring(c, line)
 			})
 			if txErr != nil || created.ID == 0 {
+				runErr = errors.Join(runErr, txErr)
 				break
 			}
 			row.Body = string(raw)
 			executed++
-			name := patchStr(b, "name")
-			if name == "" {
-				name = created.Remark
-			}
-			summaryLines = append(summaryLines, fmt.Sprintf("• %s：%s ¥%d.%02d", due, name, created.AmountCents/100, created.AmountCents%100))
-			if created.Type == "expense" {
-				budgetChecks = append(budgetChecks, struct {
-					date string
-					cat  *int64
-				}{date: created.OccurredOn, cat: created.CategoryID})
-			}
 			next = nextDate
 		}
 	}
 	if executed > 0 {
-		notifications.TriggerRecurringSummary(d, now, executed, strings.Join(summaryLines, "\n"))
-		for _, chk := range budgetChecks {
-			notifications.TriggerBudgetOver(d, now, chk.date, chk.cat)
-		}
+		notifications.Wake(d)
 	}
-	return executed, nil
+	return executed, runErr
 }

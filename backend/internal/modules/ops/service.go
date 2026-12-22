@@ -41,7 +41,7 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 	if err := validateChannelTargets(q, b.NotificationChannels); err != nil {
 		return nil, err
 	}
-	if err := clearExtensions(q); err != nil {
+	if err := prepareReplacement(q); err != nil {
 		return nil, err
 	}
 	keys, e := db.Select[secret](q, "select id,base_url,api_key from providers")

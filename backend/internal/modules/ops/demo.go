@@ -25,7 +25,7 @@ func clearBusiness(q db.Query) error {
 	if err := lockBusiness(q); err != nil {
 		return err
 	}
-	if err := clearExtensions(q); err != nil {
+	if err := prepareReplacement(q); err != nil {
 		return err
 	}
 	for _, t := range clearOrder {

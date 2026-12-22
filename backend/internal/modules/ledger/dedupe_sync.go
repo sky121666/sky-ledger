@@ -118,6 +118,15 @@ func dedupPayloadConflicts(existing Transaction, incoming Input) bool {
 	return false
 }
 
+// CheckReplay verifies explicit transaction fields even for a response found
+// by an older Idempotency-Key entry rather than the live client_key.
+func (t Transaction) CheckReplay(b Input) error {
+	if dedupPayloadConflicts(t, b) {
+		return errs.Conflict("幂等键或外部单号已用于不同交易")
+	}
+	return nil
+}
+
 func findLegacyTxRequest(q db.Query, key string) (Transaction, bool, error) {
 	var saved string
 	err := q.QueryRow("select response from requests where key=?", key).Scan(&saved)
@@ -142,9 +151,18 @@ func findLegacyTxRequest(q db.Query, key string) (Transaction, bool, error) {
 	return live, true, nil
 }
 
-// CreateWithDedup inserts a transaction with hard client_key/external_ref/Idempotency-Key deduplication.
-func CreateWithDedup(c *httpx.C, b Input, headerKey string) (Transaction, bool, error) {
-	headerKey, err := validateSyncKey(headerKey)
+// CheckDedup applies the same validation, alias resolution and conflict checks
+// as CreateWithDedup, without writing or reserving a key.
+func CheckDedup(q db.Query, b Input, headerKey string) (Transaction, bool, error) {
+	existing, found, err := checkDedup(q, &b, strings.TrimSpace(headerKey))
+	if err == nil && found {
+		err = existing.CheckReplay(b)
+	}
+	return existing, found, err
+}
+
+func checkDedup(q db.Query, b *Input, headerKey string) (Transaction, bool, error) {
+	_, err := validateSyncKey(headerKey)
 	if err != nil {
 		return Transaction{}, false, err
 	}
@@ -160,20 +178,25 @@ func CreateWithDedup(c *httpx.C, b Input, headerKey string) (Transaction, bool, 
 	if b.ExternalSource, err = normalizeExternalSource(b.ExternalSource); err != nil {
 		return Transaction{}, false, err
 	}
-	if existing, found, err := FindByDedupKey(c.Q, b.ClientKey, b.ExternalSource, b.ExternalRef); err != nil {
+	if existing, found, err := FindByDedupKey(q, b.ClientKey, b.ExternalSource, b.ExternalRef); err != nil {
 		return Transaction{}, false, err
 	} else if found {
-		if dedupPayloadConflicts(existing, b) {
-			return Transaction{}, false, errs.Conflict("幂等键或外部单号已用于不同交易")
+		if err := existing.CheckReplay(*b); err != nil {
+			return Transaction{}, false, err
 		}
 		return existing, true, nil
 	}
 	if headerKey != "" {
-		if tx, found, err := findLegacyTxRequest(c.Q, headerKey); err != nil {
-			return Transaction{}, false, err
-		} else if found {
-			return tx, true, nil
-		}
+		return findLegacyTxRequest(q, headerKey)
+	}
+	return Transaction{}, false, nil
+}
+
+// CreateWithDedup inserts a transaction with hard client_key/external_ref/Idempotency-Key deduplication.
+func CreateWithDedup(c *httpx.C, b Input, headerKey string) (Transaction, bool, error) {
+	headerKey = strings.TrimSpace(headerKey)
+	if existing, found, err := checkDedup(c.Q, &b, headerKey); found || err != nil {
+		return existing, found, err
 	}
 	if _, err := c.Q.Exec("savepoint dedup_create"); err != nil {
 		return Transaction{}, false, err
@@ -184,8 +207,8 @@ func CreateWithDedup(c *httpx.C, b Input, headerKey string) (Transaction, bool, 
 		_, _ = c.Q.Exec("release dedup_create")
 		if isUniqueViolation(err) {
 			if existing, found, ferr := FindByDedupKey(c.Q, b.ClientKey, b.ExternalSource, b.ExternalRef); ferr == nil && found {
-				if dedupPayloadConflicts(existing, b) {
-					return Transaction{}, false, errs.Conflict("幂等键或外部单号已用于不同交易")
+				if err := existing.CheckReplay(b); err != nil {
+					return Transaction{}, false, err
 				}
 				return existing, true, nil
 			}

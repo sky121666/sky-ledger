@@ -13,27 +13,28 @@ import (
 )
 
 func RegisterPublic(a httpx.API, failureLim, successLim *auth.Limiter) {
-	a.Route("POST", "/webhooks/quick-record", func(c *httpx.C) (any, error) {
+	pending := &pendingRecords{active: make(map[recordKey]chan struct{})}
+	a.PrepareWrite("/webhooks/quick-record", func(c *httpx.C, write httpx.Write) (any, error) {
 		ip := c.ClientIP()
 		if wait, blocked := failureLim.Check(ip, c.Now); blocked {
 			c.Header("Retry-After", strconv.Itoa(wait))
 			return nil, errs.TooManyRequests("尝试次数过多，请稍后再试")
 		}
 		plain := extractBearer(c)
-		tok, err := findActiveByPlain(c.Q, plain)
+		tok, err := findActiveByPlain(c.Q, plain, false)
 		if err != nil {
 			failureLim.RecordFailure(ip, c.Now)
 			return nil, err
 		}
 		// Token IDs are local to each book. Count admission after the request
-		// body and any wait for a writer, using the resolved book scope.
+		// body, before waiting for a replay or calling the AI provider.
 		key := "token:" + cmp.Or(c.BookID, "main") + ":" + strconv.FormatInt(tok.ID, 10)
 		if wait, blocked := successLim.Take(key, time.Now()); blocked {
 			c.Header("Retry-After", strconv.Itoa(wait))
 			return nil, errs.TooManyRequests("Webhook Token 调用过于频繁，请稍后再试")
 		}
 		failureLim.Reset(ip)
-		source, tx, err := handleQuickRecord(c, tok)
+		source, tx, err := pending.handleQuickRecord(c, write, plain, tok)
 		if err != nil {
 			return nil, err
 		}

@@ -14,15 +14,15 @@ func init() {
 		}
 		items, err := db.Select[SplitItem](c.Q, "select category_id from transaction_splits where transaction_id=?", next.ID)
 		if err == nil && len(items) > 0 {
-			splitAlerts(c, next, items)
+			return splitAlerts(c, next, items)
 		}
 		return err
 	})
 }
 
-func splitAlerts(c *httpx.C, t Transaction, items []SplitItem) {
-	if t.Type != "expense" || t.ExcludeFromStats || c.Context == nil || c.DB == nil {
-		return
+func splitAlerts(c *httpx.C, t Transaction, items []SplitItem) error {
+	if t.Type != "expense" || t.ExcludeFromStats || c.DB == nil {
+		return nil
 	}
 	ids := make([]int64, 0, len(items))
 	for _, i := range items {
@@ -31,6 +31,5 @@ func splitAlerts(c *httpx.C, t Transaction, items []SplitItem) {
 	if len(items) == 0 && t.CategoryID != nil {
 		ids = append(ids, *t.CategoryID)
 	}
-	d, now := c.DB, c.Now
-	c.OnCommit(func() { notifications.TriggerCategoryAlerts(d, now, t.OccurredOn, ids) })
+	return notifications.QueueBudgetCheck(c, t.OccurredOn, false, ids)
 }
