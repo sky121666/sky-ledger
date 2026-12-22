@@ -53,6 +53,14 @@ jobs:
           hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount_dir" ./*.dmg
           trap 'hdiutil detach "$mount_dir"' EXIT
           codesign --verify --deep --strict --verbose=2 "$mount_dir"/*.app
+      - name: Verify both Windows installers
+        if: runner.os == 'Windows'
+        shell: bash
+        working-directory: client/src-tauri/target/${{ matrix.target }}/release/bundle
+        run: |
+          set -euo pipefail
+          test -s msi/*_zh-CN.msi
+          test -s nsis/*.exe
       - uses: actions/upload-artifact@v4
         with:
           name: sky-ledger-${{ matrix.target }}
