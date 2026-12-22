@@ -13,7 +13,7 @@ import {
 } from "@/components/bento"
 import { Badge } from "@/components/ui"
 import { monthISO } from "@/core"
-import { RecentTransactionDetail } from "@/features/ledger"
+import { RecentTransactionDetail } from "@/features/transactions"
 import type { Transaction, TrendPoint, WidgetsBundle } from "@/types/api"
 
 export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {

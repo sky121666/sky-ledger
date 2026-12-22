@@ -1,15 +1,25 @@
+x-postgres-config: &postgres-config
+  LEDGER_DB_DRIVER: postgres
+  LEDGER_DB_DSN: ${LEDGER_DB_DSN:-}
+  LEDGER_POSTGRES_HOST: ${LEDGER_POSTGRES_HOST:-postgres}
+  LEDGER_POSTGRES_PORT: ${LEDGER_POSTGRES_PORT:-5432}
+  LEDGER_POSTGRES_DB: ${LEDGER_POSTGRES_DB:-ledger}
+  LEDGER_POSTGRES_USER: ${LEDGER_POSTGRES_USER:-ledger}
+  LEDGER_POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:-}
+  LEDGER_POSTGRES_SSLMODE: ${LEDGER_POSTGRES_SSLMODE:-disable}
+
 services:
   postgres:
     image: postgres:18-alpine
     environment:
       POSTGRES_DB: ${LEDGER_POSTGRES_DB:-ledger}
       POSTGRES_USER: ${LEDGER_POSTGRES_USER:-ledger}
-      POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:?Set LEDGER_POSTGRES_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:-}
     volumes:
       # PostgreSQL 18 stores its cluster below /var/lib/postgresql.
       - sky-ledger-postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -25,14 +35,7 @@ services:
       - sky-ledger-data:/data
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      LEDGER_DB_DRIVER: ${LEDGER_DB_DRIVER:-postgres}
-      LEDGER_DB_DSN: ${LEDGER_DB_DSN:-}
-      LEDGER_POSTGRES_HOST: ${LEDGER_POSTGRES_HOST:-postgres}
-      LEDGER_POSTGRES_PORT: ${LEDGER_POSTGRES_PORT:-5432}
-      LEDGER_POSTGRES_DB: ${LEDGER_POSTGRES_DB:-ledger}
-      LEDGER_POSTGRES_USER: ${LEDGER_POSTGRES_USER:-ledger}
-      LEDGER_POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:?Set LEDGER_POSTGRES_PASSWORD in .env}
-      LEDGER_POSTGRES_SSLMODE: ${LEDGER_POSTGRES_SSLMODE:-disable}
+      <<: *postgres-config
       LEDGER_DB_PATH: ${LEDGER_DB_PATH:-/data/ledger.db}
       LEDGER_JWT_SECRET: ${LEDGER_JWT_SECRET:-}
       LEDGER_ENCRYPTION_KEY: ${LEDGER_ENCRYPTION_KEY:-}
@@ -50,22 +53,22 @@ services:
         condition: service_healthy
     environment:
       TZ: ${TZ:-Asia/Shanghai}
-      PGHOST: postgres
-      PGPORT: 5432
-      PGUSER: ${LEDGER_POSTGRES_USER:-ledger}
-      PGDATABASE: ${LEDGER_POSTGRES_DB:-ledger}
-      PGPASSWORD: ${LEDGER_POSTGRES_PASSWORD:?Set LEDGER_POSTGRES_PASSWORD in .env}
+      <<: *postgres-config
+      # Refuse stale SQLite env files even before the first app container exists.
+      LEDGER_BACKUP_APP_DRIVER: ${LEDGER_DB_DRIVER:-postgres}
+      LEDGER_BACKUP_TARGET: ${LEDGER_BACKUP_TARGET:-}
       LEDGER_BACKUP_ENABLED: ${LEDGER_BACKUP_ENABLED:-true}
       LEDGER_BACKUP_DIR: /backups
       LEDGER_BACKUP_AT: ${LEDGER_BACKUP_AT:-03:15}
       LEDGER_BACKUP_KEEP: ${LEDGER_BACKUP_KEEP:-14}
       LEDGER_BACKUP_ON_START: ${LEDGER_BACKUP_ON_START:-false}
     volumes:
+      - ./scripts/postgres-target.sh:/usr/local/bin/postgres-target.sh:ro
       - ./scripts/backup-postgres-daemon.sh:/usr/local/bin/backup-postgres-daemon.sh:ro
       - ${LEDGER_BACKUP_DIR:-./backups}:/backups
     entrypoint: ["/bin/sh", "/usr/local/bin/backup-postgres-daemon.sh"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -h postgres -p 5432 -U $${PGUSER} -d $${PGDATABASE}"]
+      test: ["CMD", "/bin/sh", "/usr/local/bin/postgres-target.sh", "health"]
       interval: 30s
       timeout: 5s
       retries: 3

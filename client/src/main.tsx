@@ -9,7 +9,7 @@ import { api, clearAuthSnapshot, clearAuthToken, mobile, native, onQuick, server
 import { listenPendingPayments, removePendingPayment, type PendingPayment } from "@/platform/nativePayments"
 import { clearSyncMemory, ensureSnapshotOverlay, startSyncLoop } from "@/platform/syncQueue"
 import { Button, useDelayedFlag } from "@/components/ui"
-import { CommandPalette } from "@/components/bento"
+import { CommandPalette } from "@/components/bento/CommandPalette"
 import { Identity, LockScreen, readSetupStep, SetupWizard, writeSetupStep } from "@/features/identity"
 import { Workspace } from "@/features/workspace"
 import type { AuthStatus, Preferences, WidgetsBundle } from "@/types/api"

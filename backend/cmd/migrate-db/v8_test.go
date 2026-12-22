@@ -152,6 +152,9 @@ func addBook(t *testing.T, root *db.DB, id string, balance int64) {
 		t.Fatal(err)
 	}
 	defer child.Close()
+	if _, err = child.RW.Exec("insert into preferences(id,body) values(1,'{}')"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err = child.RW.Exec("insert into accounts(id,name,type,initial_balance_cents,balance_cents) values(1,'子账户','cash',?,?)", balance, balance); err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +204,23 @@ func TestDryRunChecksAllBooksAndRefusesMissingSource(t *testing.T) {
 	}
 	if _, err := os.Stat(last); !os.IsNotExist(err) {
 		t.Fatal("missing source recreated")
+	}
+}
+
+func TestDryRunRefusesUninitializedBook(t *testing.T) {
+	p, ids := seedBooks(t)
+	src := openSource(t, p)
+	child, err := db.Open(filepath.Join(p+".books", ids[1]+".db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer child.Close()
+	if _, err := child.RW.Exec("delete from preferences where id=1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := runMigration(t.Context(), src, nil, true); err == nil ||
+		!strings.Contains(err.Error(), ids[1]) || !strings.Contains(err.Error(), "preferences") {
+		t.Fatalf("expected uninitialized child failure, got %v", err)
 	}
 }
 

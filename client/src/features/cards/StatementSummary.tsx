@@ -1,12 +1,15 @@
-import { useState } from "react"
+import { useState, type ComponentType } from "react"
 import { Link } from "react-router-dom"
 import { ArrowRightLeft, CalendarDays } from "lucide-react"
 import { decimal, useApp } from "@/core"
 import { BentoCard, MoneyText } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
-import { Quick } from "@/features/ledger"
-import type { Account } from "@/types/api"
+import type { Account, Transaction } from "@/types/api"
 import type { Statement } from "./api"
+
+export type RepaymentProps = {
+  RepaymentEditor: ComponentType<{ close: () => void; initial: Partial<Transaction> }>
+}
 
 function Reminder({ bill }: { bill: Statement }) {
   const days = bill.days_until_due
@@ -24,7 +27,7 @@ function Metric({ label, value }: { label: string; value: number }) {
   )
 }
 
-export function StatementSummary({ bill, account, source, historical, blocked }: {
+export function StatementSummary({ bill, account, source, historical, blocked, RepaymentEditor }: RepaymentProps & {
   bill: Statement
   account: Account
   source?: Account
@@ -93,7 +96,7 @@ export function StatementSummary({ bill, account, source, historical, blocked }:
         </details>
       </div>
       {repay !== undefined && source && (
-        <Quick close={() => setRepay(undefined)} initial={{
+        <RepaymentEditor close={() => setRepay(undefined)} initial={{
           type: "transfer", account_id: source.id, to_account_id: account.id, occurred_on: bill.as_of,
           ...(hidden ? {} : { amount_cents: repay }), remark: "还款 " + account.name,
         }} />

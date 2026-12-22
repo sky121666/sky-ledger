@@ -76,6 +76,7 @@ curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 | `LEDGER_TLS_KEY_FILE` | 空 | 可选原生 TLS 私钥路径 |
 | `LEDGER_REQUIRE_PRODUCTION_SECURITY` | `false`（`setup.sh` 默认 `true`） | 开启后强制校验固定强 JWT 密钥、静态加密密钥与 PostgreSQL 非占位密码 |
 | `LEDGER_REQUIRE_HTTPS` | `false` | 开启后拒绝非 HTTPS 请求（仅豁免本机 `/api/v1/health`）并发送 HSTS 响应头 |
+| `LEDGER_BACKUP_TARGET` | 内置库无需设置 | 外接 PostgreSQL 须以 `host:port/db` 确认备份和恢复目标，详见[部署说明](docs/deployment.md#postgresql-备份与恢复) |
 | `LEDGER_BACKUP_ENABLED` / `AT` / `KEEP` | `true` / `03:15` / `14` | Compose `postgres-backup` 定时备份开关、每日执行时间与保留份数 |
 | `TZ` | `Asia/Shanghai` | 容器时区，决定自然日业务边界与通知去重日期 |
 
@@ -123,11 +124,17 @@ pnpm --dir client exec cap open android
 
 ## 本地开发与质量门禁
 
+架构检查使用前端锁文件中的 TypeScript 解析运行时导入和再导出。首次运行须先安装客户端依赖。
+
 ```sh
+pnpm --dir client install --frozen-lockfile
+node --test scripts/verify-architecture.test.mjs
 node scripts/verify-architecture.mjs
+sh scripts/test-postgres-ops.sh
 (cd backend && go vet ./... && go test -race ./...)
-(cd client && pnpm install --frozen-lockfile && pnpm typecheck && pnpm test && pnpm build)
+(cd client && pnpm typecheck && pnpm test && pnpm build)
 ```
 
 - 前端开发服务器：`pnpm --dir client dev`（默认端口 `5173`，`/api` 代理至 `http://127.0.0.1:8080`）。
 - 后端开发服务：`cd backend && go run ./cmd/server`。
+- 浏览器回归先构建客户端，再运行 `pnpm --dir e2e install --frozen-lockfile`、`pnpm --dir e2e exec playwright install chromium` 和 `pnpm --dir e2e test`。默认使用 SQLite。PostgreSQL 作业设置 `LEDGER_E2E_REQUIRE_POSTGRES=true` 和 `LEDGER_E2E_POSTGRES_DSN`，使用独立测试实例的 PostgreSQL 连接 URL 和具备 `CREATEDB` 的测试角色。每次启动会创建独立数据库，校验健康接口的驱动，退出时清理。强制中止时检查是否残留 `ledger_e2e_` 前缀的临时库。

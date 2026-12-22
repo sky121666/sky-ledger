@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react"
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react"
 import { CleanRow } from "@/components/bento"
-import { Button, ResponsiveModal, Switch } from "@/components/ui"
+import { Button, Switch } from "@/components/ui"
 import { useApp } from "@/core"
 import type { WidgetId } from "@/types/api"
-import { ALL_WIDGET_IDS, WIDGET_TITLES } from "./api"
+import { ALL_WIDGET_IDS, WIDGET_TITLES } from "./widgets"
 
 type Drag = {
   pointer: number

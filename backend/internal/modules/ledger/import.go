@@ -82,7 +82,9 @@ func lockImport(q db.Query, dry bool) error {
 	if dry || !db.IsPostgres(q) {
 		return nil
 	}
-	if _, err := q.Exec("select pg_advisory_xact_lock(7283910452)"); err != nil {
+	// Each book has its own import_batches relation. Its OID is unique inside
+	// this database, and two-int keys are separate from singleton bigint locks.
+	if _, err := q.Exec("select pg_advisory_xact_lock(1, 'import_batches'::regclass::oid::int)"); err != nil {
 		return err
 	}
 	if _, err := q.Exec("lock table transactions, accounts, categories, requests, import_batches, duplicate_ignore_rules, category_rules in exclusive mode nowait"); err != nil {

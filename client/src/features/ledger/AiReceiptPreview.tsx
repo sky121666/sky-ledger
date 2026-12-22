@@ -6,7 +6,7 @@ import { Badge, Button } from "@/components/ui"
 import { formatMoney, useApp } from "@/core"
 import type { QuickEntryDraft } from "@/types/api"
 import type { QuickEntryRecognizeResult } from "./api"
-import { formatReceiptSize, type CompressedReceipt } from "./receiptImage"
+import { formatReceiptSize, type CompressedReceipt } from "@/lib/receiptImage"
 
 type Props = {
   receipt: CompressedReceipt | null

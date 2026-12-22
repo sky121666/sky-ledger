@@ -4,7 +4,8 @@ import { Badge, Button } from "@/components/ui"
 import { JoinFamily } from "@/features/books"
 import { client, defaultPreferences } from "@/core"
 import { AuthCardForm } from "./AuthCard"
-import { AuthTray, LedgerMark } from "./AuthChrome"
+import { AuthTray } from "./AuthChrome"
+import { LedgerMark } from "./LedgerMark"
 import { ConnectionForm, LockCard } from "./LockCard"
 
 export function Connection() {

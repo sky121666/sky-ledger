@@ -98,6 +98,15 @@ func migrateBook(ctx context.Context, root *db.DB, id string, target *db.Tx) (mi
 	if report.Counts["books"] != 0 {
 		return report, fmt.Errorf("nested book metadata is not supported")
 	}
+	// The runtime only opens registered books with initialized preferences.
+	// Check the same source snapshot for both dry runs and actual copies.
+	var ready bool
+	if err := src.QueryRow("select exists(select 1 from preferences where id=1)").Scan(&ready); err != nil {
+		return report, err
+	}
+	if !ready {
+		return report, fmt.Errorf("uninitialized book: missing preferences id=1")
+	}
 	if target == nil {
 		return report, nil
 	}

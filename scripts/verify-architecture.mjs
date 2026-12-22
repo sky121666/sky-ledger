@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { clientImportCycles } from './client-import-cycles.mjs'
 
 const repoRoot = process.cwd()
 
@@ -75,7 +76,9 @@ if (fs.existsSync(featuresDir)) {
   }
 }
 
-for (const file of walk(path.join(repoRoot, 'client/src'))) {
+const clientFiles = walk(path.join(repoRoot, 'client/src'))
+errors.push(...clientImportCycles(repoRoot, clientFiles))
+for (const file of clientFiles) {
   if (!/\.(ts|tsx)$/.test(file) || /\.test\.(ts|tsx)$/.test(file)) continue
   const rel = path.relative(repoRoot, file).replaceAll(path.sep, '/')
   const content = fs.readFileSync(file, 'utf8')

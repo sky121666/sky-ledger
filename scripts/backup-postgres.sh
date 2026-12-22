@@ -1,26 +1,41 @@
 #!/bin/sh
 set -eu
 
+env_file=""
+LEDGER_CLI_TARGET=""
+. "$(dirname -- "$0")/postgres-compose.sh"
+
 output=""
 keep=""
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
+    --env-file)
+      [ -z "$env_file" ] || pg_fail '请只指定一个 --env-file。'
+      [ "$#" -ge 2 ] && [ -f "$2" ] || pg_fail '--env-file 需要现有配置文件。'
+      env_file=$2
+      shift 2 ;;
+    --target)
+      [ -z "$LEDGER_CLI_TARGET" ] || pg_fail '请只指定一个 --target。'
+      [ "$#" -ge 2 ] && [ -n "$2" ] || pg_fail '--target 需要 host:port/db。'
+      LEDGER_CLI_TARGET=$2
+      shift 2 ;;
     --keep)
       [ "$#" -ge 2 ] || { echo "参数 --keep 需要一个非负整数" >&2; exit 2; }
       keep=$2
       shift 2
       ;;
     -h|--help)
-      echo "用法：$0 [输出路径.dump] [--keep N]"
+      echo "用法：$0 [输出路径.dump] [--keep N] [--env-file PATH] [--target host:port/db]"
       exit 0
       ;;
+    -*) pg_fail "未知参数，请使用 --help 查看用法。" ;;
     *)
       if [ -z "$output" ]; then
         output=$1
         shift
       else
-        echo "未知参数：$1" >&2
+        echo "参数过多，请使用 --help 查看用法。" >&2
         exit 2
       fi
       ;;
@@ -33,42 +48,18 @@ if [ -n "$keep" ]; then
   esac
 fi
 
-repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
-env_file="${repo_dir}/.env"
-
-read_env_value() {
-  key=$1
-  [ -f "$env_file" ] || return 0
-  val=$(awk -F= -v k="$key" '$1 == k { sub(/^[^=]*=/, ""); print; exit }' "$env_file" | tr -d '\r')
-  case "$val" in
-    \"*\") val=${val#\"}; val=${val%\"} ;;
-    \'*\') val=${val#\'}; val=${val%\'} ;;
-  esac
-  printf '%s' "$val"
-}
-
-if [ -z "${LEDGER_POSTGRES_USER:-}" ]; then
-  LEDGER_POSTGRES_USER=$(read_env_value LEDGER_POSTGRES_USER)
-fi
-if [ -z "${LEDGER_POSTGRES_DB:-}" ]; then
-  LEDGER_POSTGRES_DB=$(read_env_value LEDGER_POSTGRES_DB)
-fi
-pg_user=${LEDGER_POSTGRES_USER:-ledger}
-pg_db=${LEDGER_POSTGRES_DB:-ledger}
+pg_deployed_config
+pg_preflight
 
 [ -n "$output" ] || output="${repo_dir}/backups/ledger-$(date +%Y%m%d-%H%M%S).dump"
 out_dir=$(dirname "$output")
+umask 077
 mkdir -p "$out_dir"
-tmp_out="${output}.tmp.$$"
+tmp_out=$(mktemp "${output}.tmp.XXXXXX")
 trap 'rm -f "$tmp_out"' EXIT HUP INT TERM
 
-umask 077
-docker compose -f "${repo_dir}/docker-compose.yml" exec -T postgres pg_dump \
-  --format=custom --no-owner --no-acl \
-  -U "$pg_user" \
-  -d "$pg_db" >"$tmp_out"
-
-docker compose -f "${repo_dir}/docker-compose.yml" exec -T postgres pg_restore --list <"$tmp_out" >/dev/null
+pg_client dump >"$tmp_out"
+pg_client list <"$tmp_out"
 chmod 600 "$tmp_out"
 mv "$tmp_out" "$output"
 trap - EXIT HUP INT TERM

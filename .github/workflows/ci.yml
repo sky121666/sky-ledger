@@ -10,7 +10,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
+      - run: npm install -g pnpm@12.29.0
+      - run: pnpm --dir client install --frozen-lockfile
+      - run: node --test scripts/verify-architecture.test.mjs
       - run: node scripts/verify-architecture.mjs
+      - run: sh scripts/test-postgres-ops.sh
 
   backend:
     runs-on: ubuntu-latest
@@ -102,6 +106,7 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     env:
+      LEDGER_E2E_REQUIRE_POSTGRES: "true"
       LEDGER_E2E_POSTGRES_DSN: postgres://ledger_test:ci_test_password@127.0.0.1:5432/ledger_test?sslmode=disable
     steps:
       - uses: actions/checkout@v4
@@ -112,6 +117,7 @@ jobs:
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
+      - run: cd backend && go test ../e2e/postgres.go ../e2e/postgres_test.go
       - run: npm install -g pnpm@12.29.0
       - run: pnpm --dir client install --frozen-lockfile && pnpm --dir client build
       - run: pnpm --dir e2e install --frozen-lockfile && pnpm --dir e2e exec playwright install --with-deps chromium

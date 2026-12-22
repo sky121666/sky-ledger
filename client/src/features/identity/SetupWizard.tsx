@@ -2,7 +2,8 @@ import { useState } from "react"
 import { ArrowRight, CheckCircle2, FileSpreadsheet, Plus, Wallet } from "lucide-react"
 import { Badge, Button } from "@/components/ui"
 import { readBrandTitle, readNeedsAccount, writeNeedsAccount } from "./api"
-import { AuthTray, LedgerMark } from "./AuthChrome"
+import { AuthTray } from "./AuthChrome"
+import { LedgerMark } from "./LedgerMark"
 import { SetupStarterStep } from "./SetupStarterStep"
 
 export function SetupWizard({

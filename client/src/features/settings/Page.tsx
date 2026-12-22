@@ -3,7 +3,7 @@ import { Bell, Database, LayoutGrid, Palette, ShieldCheck, Sparkles, Tags, Webho
 import { BentoCard, PageTopBar, ScrollFadeRow } from "@/components/bento"
 import { cn } from "@/lib/utils"
 import { ToolShortcuts } from "@/tools/Shortcuts"
-import { WidgetLayoutList } from "@/features/workspace"
+import { WidgetLayoutList } from "@/features/widgetLayout"
 import { AccountSecurityCard } from "./AccountSecurityCard"
 import { AiProviderCard } from "./AiProviderCard"
 import { AppearanceBentoCard } from "./AppearanceBentoCard"

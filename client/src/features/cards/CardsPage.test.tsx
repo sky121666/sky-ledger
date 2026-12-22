@@ -10,7 +10,8 @@ import { setActiveSyncUser, setOfflineState } from "@/platform/bridge"
 import { resetMemoryOfflineStore } from "@/platform/offlineStore"
 import { clearSyncMemory, enqueueOutboxCreate } from "@/platform/syncQueue"
 import { stubOfflineDatabase } from "@/test/offlineDatabase"
-import { Tool } from "./index"
+import { tools } from "@/tools/catalog"
+import { ToolContent } from "@/tools/ToolContent"
 import type { Statement } from "./api"
 
 const statement: Statement = {
@@ -67,7 +68,9 @@ function mount({ search = "?account=3", hidden = false, fail = false, noCards = 
     <MemoryRouter initialEntries={["/tools/cards" + search]}>
       <QueryClientProvider client={client}>
         <AppContext.Provider value={{ prefs: { ...defaults, hide_amounts: hidden }, user: 1, update: vi.fn(), quick: vi.fn() }}>
-          <ConfirmProvider><TipProvider><Tool /></TipProvider></ConfirmProvider>
+          <ConfirmProvider><TipProvider>
+            <ToolContent entry={tools.find(({ key }) => key === "cards")!} />
+          </TipProvider></ConfirmProvider>
         </AppContext.Provider>
       </QueryClientProvider>
     </MemoryRouter>,

@@ -84,6 +84,7 @@ func TestMigrateBooksToPostgresWhenConfigured(t *testing.T) {
 		}
 		var ok bool
 		err = child.RO.QueryRow(`select (select balance_cents from accounts where id=1)=? and
+			exists(select 1 from preferences where id=1) and
 			not exists(select 1 from users) and not exists(select 1 from auth_sessions) and
 			not exists(select 1 from books) and not exists(select 1 from book_members) and
 			(select count(*) from schema_migrations)=9 and (select count(*) from ledger_import_meta)=1`, 200+i*100).Scan(&ok)

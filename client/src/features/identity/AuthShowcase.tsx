@@ -1,6 +1,6 @@
 import { Bell, Mail, MessageSquare, Send, ShieldCheck } from "lucide-react"
 import { EntityIcon } from "@/components/bento"
-import { LedgerMark } from "./AuthChrome"
+import { LedgerMark } from "./LedgerMark"
 
 const CHANNELS = [
   { label: "企业微信", Icon: MessageSquare, tint: "#0284c7" },

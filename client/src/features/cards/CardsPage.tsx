@@ -7,7 +7,7 @@ import { Button, EmptyState, Select, buttonVariants } from "@/components/ui"
 import { useSyncStatus } from "@/platform/syncQueue"
 import type { Account, AccountsResponse } from "@/types/api"
 import { CardSettingsDialog } from "./CardSettingsDialog"
-import { StatementSummary } from "./StatementSummary"
+import { StatementSummary, type RepaymentProps } from "./StatementSummary"
 import { StatementItems } from "./StatementItems"
 import { previousDay, useStatement, type CardSettings } from "./api"
 
@@ -16,7 +16,7 @@ function LoadError({ message, retry }: { message: string; retry: () => void }) {
     action={<Button onClick={retry}>重新加载</Button>} />
 }
 
-export function CardsPage() {
+export function CardsPage({ RepaymentEditor }: RepaymentProps) {
   const [params, setParams] = useSearchParams()
   const accounts = useApiQuery<AccountsResponse>("accounts")
   const active = accounts.data?.items.filter((a) => !a.is_archived) ?? []
@@ -47,13 +47,14 @@ export function CardsPage() {
           <EmptyState kind="no-results" title="指定账户不是可用的信用卡" description="请从上方选择一张未归档的信用卡。"
             action={<Button onClick={() => select(String(cards[0].id))}>查看{cards[0].name}</Button>} />
         ) : (
-          <CardView key={account.id} account={account} source={source} refreshAccounts={() => void accounts.refetch()} />
+          <CardView key={account.id} account={account} source={source} refreshAccounts={() => void accounts.refetch()}
+            RepaymentEditor={RepaymentEditor} />
         )}
     </>
   )
 }
 
-function CardView({ account, source, refreshAccounts }: {
+function CardView({ account, source, refreshAccounts, RepaymentEditor }: RepaymentProps & {
   account: Account
   source?: Account
   refreshAccounts: () => void
@@ -110,7 +111,7 @@ function CardView({ account, source, refreshAccounts }: {
       {unsafe && <p role="alert" className="mt-3 text-sm text-[var(--warn)]">金额或版本超出安全范围，请先核对原始账本。当前无法修改设置或预填还款。</p>}
       {query.isError ? <LoadError message={query.error.message} retry={refresh} /> : !bill ? <BentoSkeleton /> : (
         <BentoGrid>
-          <StatementSummary bill={bill} account={account} source={source} historical={historical}
+          <StatementSummary bill={bill} account={account} source={source} historical={historical} RepaymentEditor={RepaymentEditor}
             blocked={unsafe || sync.offline || pending || query.isFetching} />
           <StatementItems key={bill.as_of} bill={bill} />
         </BentoGrid>

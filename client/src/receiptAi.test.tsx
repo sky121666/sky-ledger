@@ -6,7 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query"
 import { AppContext, client, defaults } from "./core"
 import { ConfirmProvider } from "./components/ui"
 import { Quick } from "./features/ledger"
-import { compressReceiptImage, extractClipboardImage, MAX_RECEIPT_SOURCE_BYTES } from "./features/ledger/receiptImage"
+import { compressReceiptImage, extractClipboardImage, MAX_RECEIPT_SOURCE_BYTES } from "./lib/receiptImage"
 
 const draft = {
   type: "income", amount_cents: 3189, occurred_on: "2026-06-01", remark: "项目奖金",

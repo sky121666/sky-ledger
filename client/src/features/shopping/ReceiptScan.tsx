@@ -3,7 +3,7 @@ import { Camera, ScanLine, X } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Button, useConfirm } from "@/components/ui"
 import { useApiQuery } from "@/core"
-import { compressReceiptImage, type CompressedReceipt } from "@/features/ledger"
+import { compressReceiptImage, type CompressedReceipt } from "@/lib/receiptImage"
 import type { AIProvider } from "@/types/api"
 import { scanReceipt, type Scan } from "./api"
 

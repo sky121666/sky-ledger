@@ -1,9 +1,7 @@
 import { useState } from "react"
 import { SlidersHorizontal } from "lucide-react"
 import { Button, ResponsiveModal } from "@/components/ui"
-import { WidgetLayoutList } from "./WidgetReorderList"
-
-export { WidgetLayoutList }
+import { WidgetLayoutList } from "@/features/widgetLayout"
 
 export function Layout() {
   const [open, setOpen] = useState(false)

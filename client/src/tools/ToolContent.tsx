@@ -1,5 +1,6 @@
-import { Component, lazy, Suspense, useMemo, useState, type ReactNode } from "react"
+import { Component, lazy, Suspense, useMemo, useState, type ComponentType, type ReactNode } from "react"
 import { Button, EmptyState } from "@/components/ui"
+import { Quick } from "@/features/ledger"
 import { tools, type ToolEntry } from "./catalog"
 import type { ToolModule } from "./modules"
 
@@ -10,10 +11,13 @@ export function PlanNotice() {
 
 export function ToolContent({ entry, slot = "Tool" }: { entry: ToolEntry; slot?: keyof ToolModule }) {
   const [attempt, setAttempt] = useState(0)
-  const View = useMemo(() => lazy(async () => {
-    const component = (await entry.load())[slot]
-    if (!component) throw Error("功能入口缺失")
-    return { default: component }
+  const View = useMemo(() => lazy<ComponentType>(async () => {
+    const loaded = await entry.load()
+    if (!loaded[slot]) throw Error("功能入口缺失")
+    if ("requiresRepaymentEditor" in loaded) {
+      return { default: () => <loaded.Tool RepaymentEditor={Quick} /> }
+    }
+    return { default: loaded[slot] }
   }), [entry, slot, attempt])
   const retry = () => setAttempt((n) => n + 1)
   const page = slot === "Tool"

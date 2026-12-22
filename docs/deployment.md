@@ -38,6 +38,8 @@ docker compose -f docker-compose.sqlite.yml up -d --build
 
 ## 3. SQLite 迁移到 PostgreSQL
 
+默认 Compose 文件固定使用 PostgreSQL。若现有 `.env` 由安装脚本按 SQLite 模式生成，先停服并备份配置和数据库，执行 `./scripts/setup.sh --prepare-postgres`。该命令在原配置中切换驱动，保留已有密钥和密码，补齐空缺的 PostgreSQL 密码。它不会启动服务或复制数据。使用自定义文件时追加 `--env-file PATH`，后续 Compose 命令使用相同配置。
+
 镜像内已自带 `/app/migrate-db`，可通过 Compose 内网执行，无需暴露宿主机 `5432` 端口。停止源端写入和目标端应用，保留原始备份。挂载完整 SQLite 父目录，`-source` 只指定主库。程序按主库 `books` 目录逐本读取子库。目标须为空，包含身份和会话在内的已知表均不能有数据，对应的 `ledger_book_<id>` schema 也不能已存在。
 
 ```sh
@@ -86,13 +88,16 @@ docker compose run --rm \
 
 ### PostgreSQL 备份与恢复
 
-Compose 部署不要只依赖 Docker 数据卷。使用仓库脚本生成经 `pg_restore --list` 校验并原子落盘的 custom-format 备份（自动读取 `.env` 中的库名/用户名）：
+在部署主机的仓库内执行脚本，保留 `scripts/postgres-target.sh` 和 `scripts/backup-postgres-daemon.sh` 的只读挂载。脚本使用 Compose 配置生成 custom-format 归档，经 `pg_restore --list` 校验后原子落盘。若已有应用容器，脚本还会比对数据库连接配置，发现差异即停止。
+
+- **外接 PostgreSQL**。优先读取 `LEDGER_DB_DSN`，备份工具接受单主机 `postgres[ql]://user:password@host[:port]/db[?sslmode=...]`，特殊字符须 URL 编码。其他 DSN 参数会被拒绝。留空时使用 `LEDGER_POSTGRES_HOST/PORT/DB/USER/PASSWORD/SSLMODE` 分项配置。请在配置中设置 `LEDGER_BACKUP_TARGET=db.internal:5432/ledger`，替换为实际主机、端口和库名，IPv6 使用方括号。通过 `docker compose up -d --build --no-deps ledger postgres-backup` 启动，避免初始化内置实例。迁移命令同样在 `run` 后加 `--no-deps`。
+- 手动备份和恢复均支持 `--env-file PATH` 和 `--target host:port/db`。目标参数只核对应用连接，不会改写连接。外接库缺少确认或任一目标不匹配都会中止。定时备份必须在配置中确认外接目标。
 
 ```sh
 ./scripts/backup-postgres.sh backups/ledger-$(date +%Y%m%d-%H%M%S).dump --keep 14
 ```
 
-恢复前先验证归档，并默认拒绝在 `ledger` 容器运行时写入（可追加 `--stop-app` 自动停启；`--single-transaction --exit-on-error` 保证失败即回滚）：
+恢复前核对归档和目标。脚本默认拒绝在 `ledger` 容器运行时写入。可追加 `--stop-app` 自动停启，恢复使用 `--single-transaction --exit-on-error`。若重启失败，单独检查应用状态和恢复结果，避免重复执行恢复。
 
 ```sh
 ./scripts/restore-postgres.sh backups/ledger-20261221-120000.dump --confirm --stop-app

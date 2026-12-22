@@ -3,12 +3,12 @@ import { Check } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui"
 import { client, formatMoney, invalidateDomainQueries, notify } from "@/core"
+import { canEditTransaction, pendingTransaction } from "@/features/transactions"
 import { api, getActiveSyncUser } from "@/platform/bridge"
 import { writeLedger } from "@/platform/syncGate"
 import { getSyncStatus, useSyncStatus } from "@/platform/syncQueue"
 import type { OutboxItem, Preferences, Transaction } from "@/types/api"
 import type { SavedEntry } from "./syncApi"
-import { canEditTransaction, pendingTransaction } from "./useQuickDialog"
 import "./QuickEntrySaved.css"
 
 type Props = {

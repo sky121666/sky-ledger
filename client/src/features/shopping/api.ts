@@ -1,6 +1,6 @@
 import { api } from "@/platform/bridge"
 import type { AIProvider } from "@/types/api"
-import type { CompressedReceipt } from "@/features/ledger"
+import type { CompressedReceipt } from "@/lib/receiptImage"
 
 interface Product {
   name: string

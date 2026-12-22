@@ -106,8 +106,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     const aiPort = typeof aiAddr === "object" && aiAddr ? aiAddr.port : 0
     mockAIUrl = `http://127.0.0.1:${aiPort}/v1`
 
-    const pgDsn = process.env.LEDGER_E2E_POSTGRES_DSN?.trim() || ""
-    const server = await startLedger(serverDir, pgDsn)
+    const server = await startLedger(serverDir)
     baseUrl = server.baseUrl
     dbDriver = server.dbDriver
     stopServer = server.stop

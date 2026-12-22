@@ -3,8 +3,8 @@ import { Button, ResponsiveModal } from "@/components/ui"
 import { txTypeLabels, useApp } from "@/core"
 import { useSyncStatus } from "@/platform/syncQueue"
 import type { Transaction } from "@/types/api"
-import { filtersFromParams, useTransactionsQuery } from "./api"
-import { canEditTransaction, pendingTransaction } from "./useQuickDialog"
+import { filtersFromParams, useTransactionsQuery } from "./query"
+import { canEditTransaction, pendingTransaction } from "./editing"
 
 interface DetailProps {
   month: string

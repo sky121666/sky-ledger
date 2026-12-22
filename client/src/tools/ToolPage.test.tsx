@@ -5,7 +5,7 @@ import { useState } from "react"
 import { MemoryRouter, Route, Routes, useLocation, useSearchParams } from "react-router-dom"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { ConfirmProvider, TipProvider } from "@/components/ui"
-import { CommandPalette } from "@/components/bento"
+import { CommandPalette } from "@/components/bento/CommandPalette"
 import { AppContext, client, defaults, invalidateDomainQueries } from "@/core"
 import { Navigation } from "@/Navigation"
 import { LedgerRow } from "@/features/ledger/LedgerRow"
@@ -114,6 +114,15 @@ it("模块不存在时回到中心，拒绝无效的来源地址", async () => {
   expect(screen.getByTestId("path").textContent).toBe("/tools")
   expect(readOrigin({ origin: "//other.example/" })).toBeUndefined()
   expect(toolOrigin({ pathname: "/ledger", search: "?action=quick&month=2026-12" })).toEqual({ origin: "/ledger", search: "month=2026-12" })
+})
+
+it("普通工具不会收到信用卡还款编辑器等额外属性", async () => {
+  const Tool = vi.fn((_props: object) => <span>普通工具</span>)
+  const load = vi.mocked(tools.find(({ key }) => key === "bank")!.load)
+  load.mockResolvedValueOnce({ Tool })
+  mount("/tools/bank")
+  await screen.findByText("普通工具")
+  expect(Tool.mock.calls[0][0]).toEqual({})
 })
 
 it("加载失败保留导航并能重新加载当前模块", async () => {
