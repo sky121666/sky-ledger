@@ -31,6 +31,9 @@ it("启动进入生物识别锁屏，原生取消和重试报错经 run 处理�
   localStorage.bio = "on"
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   const unlock = vi.spyOn(bridge, "unlock").mockResolvedValueOnce(false).mockRejectedValueOnce(Error("验证失败"))
+  let widget: unknown = { today_expense_cents: 1850 }
+  const sync = vi.spyOn(bridge, "syncWidgetBundle").mockImplementation(async bundle => { widget = bundle })
+  bridge.setActiveSyncUser(1)
   const api = vi.spyOn(bridge, "api").mockResolvedValue({ initialized: true, authenticated: false, user: null })
   await act(async () => { await import("@/main") })
   root = vi.mocked(dom.createRoot).mock.results.at(-1)!.value
@@ -40,8 +43,12 @@ it("启动进入生物识别锁屏，原生取消和重试报错经 run 处理�
     expect(api).not.toHaveBeenCalled()
     expectRetry()
   }
+  expect(sync).toHaveBeenCalled()
+  for (const call of sync.mock.calls) expect(call).toEqual([null])
   fireEvent.click(screen.getByRole("button", { name: "使用密码登录" }))
   expect(await screen.findByLabelText("密码")).toBeTruthy()
+  expect(bridge.getActiveSyncUser()).toBe(0)
+  expect(widget).toBeNull()
 })
 
 it.each([false, undefined, "true"])("回调返回 %j 时可重试，仅布尔 true 显示已解锁", async (result) => {

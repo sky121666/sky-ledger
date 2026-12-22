@@ -1,29 +1,21 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeftRight, BookOpen, Check, Plus, UsersRound } from "lucide-react"
+import { BookOpen, Check, Plus, UsersRound } from "lucide-react"
 import { BentoCard, BentoGrid, CleanRow, PageTopBar } from "@/components/bento"
 import { Badge, Button, Field, Input, SegmentedControl } from "@/components/ui"
-import { api } from "@/platform/bridge"
-import { currentBook, isPrimaryBook, type Book } from "@/platform/bookSession"
+import { useApiQuery } from "@/core"
+import type { AccountsResponse } from "@/types/api"
+import { api, native } from "@/platform/bridge"
+import { isPrimaryBook, type Book } from "@/platform/bookSession"
+import { useOtherQueuedBooks } from "./BookNotice"
 import { FamilyCard } from "./FamilyCard"
-import { kinds, switchBook, useAction, useBookDraft, useCatalog } from "./api"
-
-export function BookNotice({ quickOpen }: { quickOpen: boolean }) {
-  useBookDraft(quickOpen)
-  if (isPrimaryBook()) return null
-  const book = currentBook()
-  return (
-    <Link to="/tools/books" className="mb-3 flex min-h-11 items-center gap-2 rounded-xl bg-[var(--accent-soft)] px-3 text-[13px] text-[var(--accent-ink)]">
-      <BookOpen size={16} aria-hidden />
-      <strong className="min-w-0 flex-1 truncate">{book.name}</strong>
-      <span>{kinds[book.kind]}账本 · 管理</span>
-      <ArrowLeftRight size={15} aria-hidden />
-    </Link>
-  )
-}
+import { kinds, useAction, useBookDraft } from "./api"
+import { switchBook, useCatalog } from "./bookCatalog"
 
 export function Tool() {
   const catalog = useCatalog()
+  const queued = useOtherQueuedBooks()
+  const accounts = useApiQuery<AccountsResponse>(!isPrimaryBook() ? "accounts" : "")
   const active = catalog.data?.items.find(b => b.id === catalog.data.current_id)
   const [kind, setKind] = useState<Book["kind"]>("family")
   const [name, setName] = useState("")
@@ -56,7 +48,7 @@ export function Tool() {
         <BentoGrid>
           <BentoCard span={7} title="我的账本" action={<Badge>{catalog.data?.items.length} 本</Badge>}>
             {catalog.data?.items.map(book => (
-              <CleanRow key={book.id} title={book.name} sub={kinds[book.kind] + "账本"}
+              <CleanRow key={book.id} title={book.name} sub={kinds[book.kind] + "账本" + (queued.includes(book.id) ? " · 待同步" : "")}
                 icon={book.kind === "family" ? <UsersRound size={18} /> : <BookOpen size={18} />}>
                 {book.id === active.id ? <Badge tone="accent"><Check size={13} />当前</Badge> : (
                   <Button size="sm" aria-label={`切换到${book.name}`} disabled={change.busy || create.busy}
@@ -65,7 +57,9 @@ export function Tool() {
               </CleanRow>
             ))}
             {change.error && <p role="alert" className="text-sm text-[var(--danger)]">{change.error}</p>}
-            <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">切换仅影响此标签页。切换前，请先同步本机记录，处理冲突并完成草稿。</p>
+            <p className="mt-3 text-xs leading-relaxed text-[var(--muted)]">
+              {native ? "下次打开应用时将恢复当前账本。" : "切换仅影响此标签页。"}切换前，请先同步本机记录，处理冲突并完成草稿。
+            </p>
           </BentoCard>
           <BentoCard span={5} title="创建账本">
             <form className="grid gap-3" onSubmit={e => { e.preventDefault(); void create.run(addBook) }}>
@@ -82,7 +76,7 @@ export function Tool() {
               {created && <p role="status" className="break-all text-sm text-[var(--accent-ink)]">「{created}」已创建。切换后请先添加账户。</p>}
             </form>
           </BentoCard>
-          {!isPrimaryBook() && (
+          {!isPrimaryBook() && !accounts.isPlaceholderData && !accounts.error && accounts.data?.items?.length === 0 && (
             <BentoCard title="当前账本">
               <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span className="min-w-0 break-all">在「{active.name}」中添加账户，开始记账。</span>

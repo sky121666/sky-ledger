@@ -48,6 +48,18 @@ const NAV_GROUPS: Array<{
 
 const ALL_ITEMS = NAV_GROUPS.flatMap((g) => g.items)
 
+function revealSelectedTab(button: HTMLButtonElement | null) {
+  const row = button?.closest<HTMLElement>("[data-settings-tabs]")
+  if (!button || !row) return
+  const viewport = row.getBoundingClientRect()
+  if (!viewport.width) return
+  const item = button.getBoundingClientRect()
+  // 仅横向移动分组栏，避开 ScrollFadeRow 两端的淡出区域。
+  const inset = Math.min(18, Math.max(0, (viewport.width - item.width) / 2))
+  if (item.left < viewport.left) row.scrollLeft += item.left - viewport.left - inset
+  else if (item.right > viewport.right) row.scrollLeft += item.right - viewport.right + inset
+}
+
 export function Settings() {
   const [params, setParams] = useSearchParams()
   const tab = ALL_ITEMS.find(({ id }) => id === params.get("tab"))?.id ?? "appearance"
@@ -64,13 +76,14 @@ export function Settings() {
       </PageTopBar>
 
       <div className="mb-4 md:hidden">
-        <ScrollFadeRow>
+        <ScrollFadeRow data-settings-tabs>
           <div role="tablist" aria-label="设置分组" className="inline-flex items-center gap-1.5 pb-1">
             {ALL_ITEMS.map(({ id, label, Icon }) => {
               const active = tab === id
               return (
                 <button
                   key={id}
+                  ref={active ? revealSelectedTab : undefined}
                   type="button"
                   role="tab"
                   aria-selected={active}

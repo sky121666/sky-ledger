@@ -2,11 +2,45 @@ import { useState } from "react"
 import { Download, FileUp } from "lucide-react"
 import { Button, Card, CardTitle, DatePicker, Field, Input, Select } from "@/components/ui"
 import { cents, month, today } from "@/core"
+import { exportError, notifyExport } from "@/lib/exportReceipt"
+import { mobile } from "@/platform/bridge"
+import { saveExport } from "@/platform/fileExport"
 import type { Account } from "@/types/api"
 import { encodeFile, inspect, preview, type Inspection, type Mapping, type Plan } from "./api"
 import { MappingFields } from "./MappingFields"
-import bankTemplate from "./templates/bank.csv?url"
-import creditTemplate from "./templates/credit.xlsx?url"
+import bankTemplate from "./templates/bank.csv?url&inline"
+import creditTemplate from "./templates/credit.xlsx?url&inline"
+
+const templates = [
+  { label: "银行卡 CSV", url: bankTemplate, name: "银行卡收支模板.csv", mime: "text/csv" },
+  { label: "信用卡 XLSX", url: creditTemplate, name: "信用卡模板.xlsx", mime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" },
+]
+
+function Templates() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  async function save({ url, name, mime }: typeof templates[number]) {
+    setBusy(true)
+    setError("")
+    try {
+      const response = await fetch(url)
+      if (!response.ok) throw Error("无法读取模板")
+      notifyExport(await saveExport(response, name, mime), "模板")
+    } catch (error) {
+      setError("导出模板失败，" + exportError(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const style = "flex items-center gap-1 text-[var(--accent-ink)] disabled:opacity-50"
+  return <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+    <span className="text-[var(--muted)]">下载模板，使用前替换示例行</span>
+    {templates.map((item) => mobile
+      ? <button type="button" className={style + " min-h-11"} key={item.name} disabled={busy} onClick={() => save(item)}><Download size={14} />{item.label}</button>
+      : <a className={style} key={item.name} href={item.url} download={item.name}><Download size={14} />{item.label}</a>)}
+    {error && <span role="alert" className="text-[var(--danger)]">{error}</span>}
+  </div>
+}
 
 type Props = { accounts: Account[], initial: number, onPlan: (plan: Plan) => void }
 
@@ -100,11 +134,7 @@ export function BankImport({ accounts, initial, onPlan }: Props) {
             if (file) void load(file)
           }} />
       </label>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-        <span className="text-[var(--muted)]">下载模板，使用前替换示例行</span>
-        <a className="flex items-center gap-1 text-[var(--accent-ink)]" href={bankTemplate} download="银行卡收支模板.csv"><Download size={14} />银行卡 CSV</a>
-        <a className="flex items-center gap-1 text-[var(--accent-ink)]" href={creditTemplate} download="信用卡模板.xlsx"><Download size={14} />信用卡 XLSX</a>
-      </div>
+      <Templates />
     </div>
     {!!content && <div className="flex flex-wrap items-center gap-2">
       <span>{sheet?.format} 表头行号</span>

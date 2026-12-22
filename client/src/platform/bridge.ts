@@ -1,12 +1,12 @@
 import { App } from "@capacitor/app"
+import { saveDownload } from "./fileExport"
 import { clearPaymentScope, ledgerPlugin as plugin } from "./ledgerNative"
 import { isTauri, invoke } from "@tauri-apps/api/core"
 import { listen } from "@tauri-apps/api/event"
 import { buildScope, deleteSnapshot, getSnapshot, putSnapshot, snapshotGeneration } from "./offlineStore"
-
+import { OfflineCacheMiss, shouldCacheGet } from "./offlineRoutes"
 import { normalizeServerUrl } from "./serverConnect"
 export { normalizeServerUrl, probeServer } from "./serverConnect"
-
 import {
   assertSession, forgetPrincipal, isBookMember, isPrimaryBook, legacyPrefix, mobile, native, principalId, server,
   sessionCurrent, sessionVersion, verifyPrincipal,
@@ -24,6 +24,7 @@ export function clearAuthToken() {
 }
 
 let activeUserId = 0
+let preferencesRevision = 0
 let offlineState = false
 const networkListeners = new Set<() => void>()
 let snapshotOverlay: ((path: string, data: unknown) => unknown) | null = null
@@ -59,17 +60,6 @@ function scopeForPath(path: string): string {
   return buildScope(server(), path.startsWith("auth/status") ? "auth" : activeUserId)
 }
 
-// 快照只覆盖支持离线浏览的业务列表。新端点、历史、附件、邀请、设备和备份默认不落盘。
-const offlineRoutes = new Set([
-  "auth/status", "auth/preferences", "accounts", "categories", "tags", "transactions", "templates", "recurring",
-  "budgets", "widgets/bundle", "analytics/overview", "analytics/categories", "analytics/trend", "net-worth", "analytics/net-worth-history",
-  "inventory", "liabilities/overview", "liabilities/plans", "rules",
-])
-
-function shouldCacheGet(path: string): boolean {
-  return !isBookMember() && offlineRoutes.has(path.split("?")[0])
-}
-
 export function parseQuickUrl(url: string): "quick" | "ai" | null {
   if (url === "skyledger://quick-add") return "quick"
   if (url === "skyledger://ai-quick-entry") return "ai"
@@ -83,13 +73,17 @@ export function isQuickUrl(url: string) {
 export function onQuick(fn: (mode: "quick" | "ai") => void) {
   if (mobile) {
     let active = true
+    let received = false
     function open(event?: { url: string }) {
       const mode = event && parseQuickUrl(event.url)
-      if (active && mode) fn(mode)
+      if (!active || !mode) return
+      received = true
+      fn(mode)
     }
     const stop = App.addListener("appUrlOpen", open).catch(() => undefined)
+    // iOS 会保留最近一次 URL。已收到实时事件时，迟到的启动结果不能再打开抽屉。
     void App.getLaunchUrl()
-      .then(open)
+      .then(event => { if (!received) open(event) })
       .catch(() => undefined)
     return () => {
       active = false
@@ -116,7 +110,9 @@ export async function connect(value: string) {
     clearAuthSnapshot()
     eraseToken()
     forgetPrincipal(true)
-    void syncWidgetBundle(null)
+    const detached = sessionVersion()
+    await syncWidgetBundle(null)
+    assertSession(detached)
     try {
       localStorage.removeItem("sky_auth_v2")
       localStorage.removeItem("sky_prefs_v2")
@@ -128,9 +124,7 @@ export async function connect(value: string) {
   location.reload()
 }
 
-export async function syncWidgetBundle(bundle: unknown) {
-  if (bundle && (!sessionCurrent() || !isPrimaryBook() || !activeUserId)) return
-  const json = bundle ? JSON.stringify(bundle) : ""
+async function writeWidget(json: string) {
   try {
     if (isTauri()) await invoke("sync_widget_bundle", { json })
     else if (mobile) await plugin.syncWidgetBundle({ json })
@@ -139,13 +133,42 @@ export async function syncWidgetBundle(bundle: unknown) {
   }
 }
 
+let widgetWrite: Promise<void> | undefined
+export async function syncWidgetBundle(bundle: unknown) {
+  const user = activeUserId
+  const version = sessionVersion()
+  const current = () => user > 0 && user === principalId() && user === activeUserId &&
+    sessionCurrent() && sessionVersion() === version && isPrimaryBook()
+  if (bundle && !current()) return
+  const json = bundle ? JSON.stringify(bundle) : ""
+  const previous = widgetWrite
+  // 立即擦除旧快照。在途写入可能更晚完成，等它结束再清一次，新身份的写入排在清理之后。
+  const next: Promise<void> = previous
+    ? Promise.all([previous, json ? undefined : writeWidget("")]).then(() => {
+        if (!json || (widgetWrite === next && current())) return writeWidget(json)
+      })
+    : writeWidget(json)
+  widgetWrite = next
+  await next
+  if (widgetWrite === next) widgetWrite = undefined
+}
+
+// 消费正文或流式导出期间仍可能切换身份或替换账本。
+function bodyGuard(path: string) {
+  const version = sessionVersion()
+  const scope = scopeForPath(path)
+  const generation = snapshotGeneration(scope)
+  return () => {
+    assertSession(version)
+    if (snapshotGeneration(scope) !== generation) throw Error("账本已更新，请重试")
+  }
+}
+
 export async function request(
   path: string, method = "GET", data?: unknown, key?: string, extraHeaders?: Record<string, string>,
   options?: Pick<RequestInit, "signal" | "redirect">,
 ) {
-  const version = sessionVersion()
-  const scope = scopeForPath(path)
-  const generation = snapshotGeneration(scope)
+  const check = bodyGuard(path)
   const upper = method.toUpperCase()
   return written(path, upper, async () => {
     const response = await send(activeUserId, setOfflineState, path, upper, data, key, extraHeaders, options)
@@ -155,8 +178,7 @@ export async function request(
       const read = response[name].bind(response)
       Object.defineProperty(response, name, { value: async () => {
         const value = await read()
-        assertSession(version)
-        if (snapshotGeneration(scope) !== generation) throw Error("账本已更新，请重试")
+        check()
         return value
       } })
     }
@@ -183,9 +205,21 @@ function acceptStatus(status: { authenticated?: boolean; user?: { id: number }; 
 export async function api(path: string, method = "GET", data?: unknown, key?: string, extraHeaders?: Record<string, string>) {
   const upper = method.toUpperCase()
   const version = sessionVersion()
+  const reqUser = activeUserId
+  const reqScope = scopeForPath(path)
+  const generation = snapshotGeneration(reqScope)
+  const status = path === "auth/status"
+  const preferences = path === "auth/preferences"
+  const revision = preferencesRevision
+  const outdated = () => !sessionCurrent() || version !== sessionVersion() ||
+    generation !== snapshotGeneration(reqScope) || (!status && activeUserId !== reqUser)
   if (upper !== "GET") return written(path, upper, async () => {
-    const json = await (await send(activeUserId, setOfflineState, path, upper, data, key, extraHeaders)).json()
+    const json = await (await send(reqUser, setOfflineState, path, upper, data, key, extraHeaders)).json()
     assertSession(version)
+    if (preferences && upper === "PUT" && reqUser > 0 && !outdated() && shouldCacheGet(path)) {
+      preferencesRevision++
+      void putSnapshot(reqScope, path, json)
+    }
     if (authenticating(path)) {
       if (path === "books/join" && !json?.book) throw Error("未收到家庭账本信息")
       verifyPrincipal(json?.user?.id, json.book, true)
@@ -198,15 +232,10 @@ export async function api(path: string, method = "GET", data?: unknown, key?: st
     }
     return json
   })
-  const reqUser = activeUserId
-  const reqScope = scopeForPath(path)
-  const generation = snapshotGeneration(reqScope)
-  const status = path === "auth/status"
-  const outdated = () => !sessionCurrent() || version !== sessionVersion() ||
-    generation !== snapshotGeneration(reqScope) || (!status && activeUserId !== reqUser)
   try {
     const json = await (await send(reqUser, setOfflineState, path, upper, data, key, extraHeaders)).json()
     if (outdated()) throw Error("账本已切换，请刷新后查看")
+    if (preferences && revision !== preferencesRevision) throw Error("偏好已更新，请重试")
     if (status) acceptStatus(json)
     if (activeUserId > 0 && shouldCacheGet(path)) void putSnapshot(scopeForPath(path), path, json)
     return snapshotOverlay ? snapshotOverlay(path, json) : json
@@ -214,21 +243,18 @@ export async function api(path: string, method = "GET", data?: unknown, key?: st
     if (!(err instanceof TypeError)) throw err
     if (!outdated() && shouldCacheGet(path) && (!status || principalId())) {
       const cached = await getSnapshot(reqScope, path)
-      if (cached !== undefined && !outdated()) {
+      if (cached !== undefined && !outdated() && (!preferences || revision === preferencesRevision)) {
         if (status) acceptStatus(cached as Parameters<typeof acceptStatus>[0])
         return snapshotOverlay ? snapshotOverlay(path, cached) : cached
       }
     }
-    throw Error("当前处于离线状态且无本地缓存")
+    throw new OfflineCacheMiss()
   }
 }
 
 export async function download(path: string, name: string) {
-  const link = document.createElement("a")
-  link.href = URL.createObjectURL(await (await request(path)).blob())
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+  const check = bodyGuard(path)
+  return saveDownload(await request(path), name, check)
 }
 
 const prefix = (user: number) => legacyPrefix(server(), user)

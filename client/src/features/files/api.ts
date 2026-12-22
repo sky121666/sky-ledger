@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { getActiveSyncUser, request } from "@/platform/bridge"
+import { saveExport } from "@/platform/fileExport"
+import { notifyExport } from "@/lib/exportReceipt"
 import { currentBook, sessionVersion } from "@/platform/bookSession"
 import type { Transaction } from "@/types/api"
 
@@ -88,12 +90,8 @@ export async function readFile(tx: number, item: FileInfo) {
   return body
 }
 
-export function saveFile(body: Blob, item: FileInfo) {
-  const link = document.createElement("a")
-  link.href = URL.createObjectURL(body)
-  link.download = fileLabel(item)
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+export async function saveFile(body: Blob, item: FileInfo) {
+  notifyExport(await saveExport(body, fileLabel(item), item.mime_type), "附件")
 }
 
 export function fileError(error: unknown) {

@@ -3,6 +3,7 @@ import { Plus, X } from "lucide-react"
 import { MoneyText } from "@/components/bento"
 import { Button, Card, CardTitle, Input, SegmentedControl } from "@/components/ui"
 import { cents, decimal, useApp } from "@/core"
+import { useIsMobile } from "@/lib/useScrollFold"
 import { modes, type Detail, type Mode, type Writer } from "./api"
 
 type Draft = { name: string; amount: string; received: number }
@@ -34,6 +35,7 @@ export function sharePreview(basis: number, mode: Mode, rows: Draft[]) {
 export function ShareEditor({ detail, writer, close }: { detail: Detail; writer: Writer; close: () => void }) {
   const { plan, basis_cents: basis } = detail
   const { prefs } = useApp()
+  const mobile = useIsMobile()
   const [revealed, setRevealed] = useState(false)
   const [mode, setMode] = useState<Mode>(plan?.mode ?? "reimbursement")
   const [rows, setRows] = useState<Draft[]>(() => plan?.participants.map((m) =>
@@ -57,9 +59,23 @@ export function ShareEditor({ detail, writer, close }: { detail: Detail; writer:
     const participants = rows.map((row, i) => ({ name: row.name.trim(), amount_cents: equal ? 0 : amounts[i] }))
     if (await writer.submit({ action: "save", data: { mode, participants } })) close()
   }
-  return <Card className="gap-4">
-    <CardTitle>{plan ? "调整计划" : "新建计划"}</CardTitle>
-    <fieldset className="m-0 grid min-w-0 gap-4 border-0 p-0" disabled={writer.busy}>
+  const actions = <div className="flex flex-wrap justify-end gap-2">
+    {plan && <Button variant="soft" disabled={writer.busy} onClick={close}>放弃修改</Button>}
+    <Button variant="primary" disabled={masked} loading={writer.busy} onClick={save}>保存计划</Button>
+  </div>
+  const feedback = <>
+    {error && attempted && <div role="alert" className="text-sm text-[var(--danger)]">{error}</div>}
+    {writer.error && <div role="alert" className="text-sm text-[var(--danger)]">{writer.error}</div>}
+  </>
+  return <Card className="gap-4 max-md:gap-3">
+    <div className="sky-share-heading">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardTitle>{plan ? "调整计划" : "新建计划"}</CardTitle>
+        {mobile && actions}
+      </div>
+      {mobile && feedback}
+    </div>
+    <fieldset className="m-0 grid min-w-0 gap-4 border-0 p-0 max-md:gap-3" disabled={writer.busy}>
       <SegmentedControl value={mode} items={modes} onChange={changeMode} className="justify-self-start" />
       <div className="text-xs leading-relaxed text-[var(--muted)]">
         {equal ? `含本人共 ${rows.length + 1} 人。余分从本人开始，再按名单顺序每人加 1 分。`
@@ -82,16 +98,11 @@ export function ShareEditor({ detail, writer, close }: { detail: Detail; writer:
         <Button className="justify-self-start" variant="ghost" disabled={rows.length >= 99}
           onClick={() => setRows([...rows, { name: "", amount: "", received: 0 }])}><Plus size={15} />添加付款方</Button>
       </div>
-      <div className="flex flex-wrap justify-between gap-2 rounded-xl bg-[var(--slot)] p-3 text-sm">
+      <div className="flex flex-wrap justify-between gap-2 rounded-xl bg-[var(--slot)] p-3 text-sm max-md:py-2">
         <span>应收合计 <MoneyText value={error && !equal ? null : basis - self} /></span>
         <span>本人承担 <MoneyText value={error && !equal ? null : self} /></span>
       </div>
-      {error && attempted && <div role="alert" className="text-sm text-[var(--danger)]">{error}</div>}
-      {writer.error && <div role="alert" className="text-sm text-[var(--danger)]">{writer.error}</div>}
-      <div className="flex flex-wrap justify-end gap-2">
-        {plan && <Button variant="soft" onClick={close}>放弃修改</Button>}
-        <Button variant="primary" disabled={masked} loading={writer.busy} onClick={save}>保存计划</Button>
-      </div>
+      {!mobile && <>{feedback}{actions}</>}
     </fieldset>
   </Card>
 }

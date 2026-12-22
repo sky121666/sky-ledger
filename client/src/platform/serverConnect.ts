@@ -1,3 +1,5 @@
+import { requestAndroidLan } from "./android"
+
 type ServerInfo = { origin: string; version?: string; db_driver?: string; initialized?: boolean }
 
 export function normalizeServerUrl(raw: string): string {
@@ -21,14 +23,34 @@ export function normalizeServerUrl(raw: string): string {
   return url.origin
 }
 
+const cancelled = () => Object.assign(Error("已取消连接检查"), { name: "AbortError" })
+
+async function waitForAccess(request: Promise<{ granted: boolean }>, signal?: AbortSignal) {
+  let abort!: () => void
+  const cancellation = new Promise<never>((_, reject) => {
+    abort = () => reject(cancelled())
+    signal?.addEventListener("abort", abort, { once: true })
+  })
+  try {
+    const { granted } = await Promise.race([request, cancellation])
+    if (!granted) throw Error()
+  } catch {
+    if (signal?.aborted) throw cancelled()
+    throw Error("连接局域网服务器需要本地网络权限，请在系统设置中允许访问附近的设备后重试")
+  } finally {
+    signal?.removeEventListener("abort", abort)
+  }
+}
+
 export async function probeServer(raw: string, externalSignal?: AbortSignal): Promise<ServerInfo> {
   const origin = normalizeServerUrl(raw)
+  if (externalSignal?.aborted) throw cancelled()
+  const access = requestAndroidLan(origin)
+  if (access) await waitForAccess(access, externalSignal)
+  if (externalSignal?.aborted) throw cancelled()
   const controller = new AbortController()
   let timedOut = false
   const onExternalAbort = () => controller.abort(externalSignal?.reason)
-  if (externalSignal?.aborted) {
-    throw Object.assign(Error("已取消连接检查"), { name: "AbortError" })
-  }
   externalSignal?.addEventListener("abort", onExternalAbort, { once: true })
   const timer = setTimeout(() => {
     timedOut = true
@@ -50,7 +72,7 @@ export async function probeServer(raw: string, externalSignal?: AbortSignal): Pr
     return info
   } catch (error) {
     if (timedOut) throw Error("连接超时，请检查服务器地址和网络")
-    if (externalSignal?.aborted) throw Object.assign(Error("已取消连接检查"), { name: "AbortError" })
+    if (externalSignal?.aborted) throw cancelled()
     if (error instanceof SyntaxError) throw Error("服务器返回的数据格式异常")
     if (!connected || error instanceof TypeError) throw Error("无法连接服务器，请检查地址和网络")
     throw error

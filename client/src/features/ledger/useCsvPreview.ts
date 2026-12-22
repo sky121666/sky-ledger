@@ -14,7 +14,10 @@ export function previewWarning(result: CsvImportResult, choices?: CsvChoices) {
   if (ready.length !== result.ready_count || rows.length !== ready.length + result.skipped) return "预检统计与明细不一致，请重新预检"
   if (choices) {
     const byKey = new Map(rows.map((row) => [row.row_key, row]))
+    const forced = new Set(choices.force_row_keys)
+    const conflicts = new Set((result.conflicts ?? []).map((item) => item.row_key))
     const mismatch = [...choices.force_row_keys, ...choices.restore_row_keys].some((key) => byKey.get(key)?.status !== "ready")
+      || (result.source === "sky" && ready.some((row) => forced.has(row.row_key) !== conflicts.has(row.row_key)))
       || Object.entries(choices.account_overrides).some(([key, id]) => byKey.get(key)?.account_id !== id)
       || ready.some((row) => Object.hasOwn(choices.category_overrides, row.row_key) && choices.category_overrides[row.row_key] !== row.category_id)
     if (mismatch) return "选择与预检结果不一致，请调整或重置行选择后再次确认"

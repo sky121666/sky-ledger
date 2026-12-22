@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Download, Eye, FileImage, FileText, Paperclip, Trash2 } from "lucide-react"
 import { Button, EmptyState, ResponsiveModal } from "@/components/ui"
-import { fileLabel, formatSize, saveFile, type FileInfo } from "./api"
+import { fileError, fileLabel, formatSize, saveFile, type FileInfo } from "./api"
 
 export interface Preview {
   item: FileInfo
@@ -10,6 +10,19 @@ export interface Preview {
 
 export function FilePreview({ item, body, close }: Preview & { close: () => void }) {
   const [src, setSrc] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
+  async function save() {
+    setBusy(true)
+    setError("")
+    try {
+      await saveFile(body, item)
+    } catch (error) {
+      setError("导出附件失败，" + fileError(error))
+    } finally {
+      setBusy(false)
+    }
+  }
   useEffect(() => {
     const url = URL.createObjectURL(body.slice(0, body.size, item.mime_type))
     setSrc(url)
@@ -17,9 +30,10 @@ export function FilePreview({ item, body, close }: Preview & { close: () => void
   }, [body, item])
   return (
     <ResponsiveModal title={fileLabel(item)} onClose={close} footer={
-      <Button variant="primary" onClick={() => saveFile(body, item)}><Download size={16} />下载原件</Button>
+      <Button variant="primary" loading={busy} onClick={save}><Download size={16} />下载原件</Button>
     }>
       {src && <img alt="票据原图" src={src} className="mx-auto max-h-[65dvh] max-w-full object-contain" />}
+      {error && <div role="alert" className="mt-2 text-sm text-[var(--danger)]">{error}</div>}
     </ResponsiveModal>
   )
 }

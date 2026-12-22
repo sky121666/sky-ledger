@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useId, useState } from "react"
 import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select, Switch } from "@/components/ui"
 import type { Category } from "@/types/api"
 import { fieldLabels, modeLabels, type Rule, type RuleInput } from "./api"
@@ -13,6 +13,7 @@ type Props = {
 }
 
 export function RuleEditor({ rule, categories, busy, error, onSave, close }: Props) {
+  const formId = useId()
   const [type, setType] = useState<RuleInput["type"]>(rule?.type ?? "expense")
   const [field, setField] = useState<RuleInput["field"]>(rule?.field ?? "merchant")
   const [mode, setMode] = useState<RuleInput["mode"]>(rule?.mode ?? "contains")
@@ -27,8 +28,13 @@ export function RuleEditor({ rule, categories, busy, error, onSave, close }: Pro
 
   return (
     <ResponsiveModal title={rule ? "编辑规则" : "新建规则"} onClose={() => { if (!busy) close() }}
-      className="w-[min(94vw,460px)]">
-      <form className="grid min-w-0 gap-4" onSubmit={(e) => {
+      className="w-[min(94vw,460px)]" footer={
+        <div className="grid gap-2">
+          {error && <p role="alert" className="max-h-16 overflow-y-auto text-sm text-[var(--danger)]">{error}</p>}
+          <Button type="submit" form={formId} variant="primary" size="lg" loading={busy} disabled={!valid}>保存规则</Button>
+        </div>
+      }>
+      <form id={formId} className="grid min-w-0 gap-4" onSubmit={(e) => {
         e.preventDefault()
         if (!busy && valid && selected) {
           onSave({ type, field, mode, pattern, category_id: selected.id, priority: Number(priority), enabled })
@@ -60,8 +66,6 @@ export function RuleEditor({ rule, categories, busy, error, onSave, close }: Pro
           </Field>
         </div>
         <p className="-mt-2 text-xs text-[var(--muted)]">数字越大越优先，同级按创建顺序。保存后只影响新记录。</p>
-        {error && <p role="alert" className="text-sm text-[var(--danger)]">{error}</p>}
-        <Button type="submit" variant="primary" size="lg" loading={busy} disabled={!valid}>保存规则</Button>
       </form>
     </ResponsiveModal>
   )

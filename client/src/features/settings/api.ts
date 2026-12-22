@@ -1,21 +1,13 @@
-import { clearBootSession } from "@/lib/bootCache"
-import { client, save, run } from "@/core"
-import { api, clearAuthSnapshot, clearAuthToken, setActiveSyncUser, syncWidgetBundle } from "@/platform/bridge"
-import { clearSyncMemory } from "@/platform/syncQueue"
+import { save, run } from "@/core"
+import { clearLocalSession } from "@/features/identity"
+import { api } from "@/platform/bridge"
 import { useConfirm } from "@/components/ui"
 
 export function logout() {
   return run(async () => {
     await api("auth/logout", "POST")
-    setActiveSyncUser(0)
-    clearSyncMemory()
-    clearAuthSnapshot()
-    clearAuthToken()
-    clearBootSession()
-    void client.cancelQueries({ queryKey: ["status"] })
-    client.setQueryData(["status"], { initialized: true, authenticated: false, user: null })
-    client.removeQueries({ type: "inactive" })
-    await syncWidgetBundle(null)
+    clearLocalSession()
+    return "已退出登录"
   })
 }
 export function useDeleteEntry() {

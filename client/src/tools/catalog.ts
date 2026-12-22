@@ -24,8 +24,9 @@ export const catalog = [
 
 export type ToolKey = (typeof catalog)[number]["key"]
 export const tools = catalog.flatMap((item) => {
-  const source = `../features/${item.key}/index.ts`
-  return source in modules ? [{ ...item, path: `/tools/${item.key}`, load: modules[source] }] : []
+  const dir = `../features/${item.key}`
+  const load = modules[`${dir}/tool.ts`] ?? modules[`${dir}/index.ts`]
+  return typeof load === "function" ? [{ ...item, path: `/tools/${item.key}`, load }] : []
 })
 export type ToolEntry = (typeof tools)[number]
 export const hub = { label: "功能中心", path: "/tools" }

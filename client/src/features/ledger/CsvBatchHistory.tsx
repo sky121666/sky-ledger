@@ -148,7 +148,7 @@ export function CsvBatchHistory({ initialId, accounts, busy, setBusy, onBack, on
           本次撤销 {undoResult.undone} 笔，跳过 {undoResult.skipped} 笔
           {undoResult.errors?.map((error, i) => <div key={i} className="text-[var(--muted)]">{error}</div>)}
         </div>}
-        <CsvRows rows={rows} renderRow={(row) => <>
+        <CsvRows rows={rows} source={detail.data.source} renderRow={(row) => <>
           {row.current_reason && row.current_reason !== row.reason && <span className="text-[var(--ink)]">{row.current_reason}</span>}
           {row.can_undo && <span>可撤销</span>}
           {row.can_restore && <Button variant="accent" size="sm" disabled={busy || detail.isFetching || !!detail.error}

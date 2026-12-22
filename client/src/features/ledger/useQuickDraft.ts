@@ -27,7 +27,9 @@ function newDraft(initial: InitialQuick, first: boolean) {
   }
 }
 
-export function useQuickDraft(initial: InitialQuick, transaction = true) {
+export function useQuickDraft(seed: InitialQuick, transaction = true) {
+  // 草稿和提交版本一起保留，只有用户明确放弃修改才允许同时换新。
+  const [initial, setInitial] = useState(seed)
   const { accounts: raw, expenseCats, incomeCats, tags: existingTags } = useLedgerRefs()
   const accounts = useMemo(
     () => withArchivedAccounts(raw, initial.account_id, initial.account_name, initial.to_account_id, initial.to_account_name),
@@ -90,8 +92,13 @@ export function useQuickDraft(initial: InitialQuick, transaction = true) {
   function startNext() {
     setDraft(newDraft({ type, account_id: accountId ?? undefined, to_account_id: toAccountId, category_id: categoryId }, false))
   }
+  function loadTransaction(next: Transaction) {
+    setInitial(next)
+    setDraft(newDraft(next, true))
+    setFormError("")
+  }
   return {
-    ...draft, isRefund, accounts, categories, existingTags, accountId, toAccountId, categoryId, useRules, suggestion,
+    ...draft, initial, loadTransaction, isRefund, accounts, categories, existingTags, accountId, toAccountId, categoryId, useRules, suggestion,
     update, changeType, applyAI, applyTemplate, startNext, formError, setFormError,
   }
 }

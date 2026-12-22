@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter } from "react-router-dom"
 import { AppContext, client, defaults } from "@/core"
 import { ConfirmProvider } from "@/components/ui"
 import { setActiveSyncUser } from "@/platform/bridge"
-import { Tool } from "."
+import { Tool } from "./tool"
 import type { Rule } from "./api"
 
 const rule: Rule = { id: 2, field: "merchant", mode: "contains", pattern: "星辰", type: "expense", enabled: true, priority: 100,
@@ -56,6 +56,43 @@ afterEach(() => {
   client.clear()
   setActiveSyncUser(0)
   vi.unstubAllGlobals()
+})
+
+it("手机关键词输入后抽屉高度随可见视口恢复，保存留在滚动区外并只提交一次", async () => {
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(max-width: 767px)", addEventListener() {}, removeEventListener() {} }))
+  const viewport = Object.assign(new EventTarget(), { height: 874, offsetTop: 0 })
+  vi.stubGlobal("innerHeight", 874)
+  vi.stubGlobal("visualViewport", viewport)
+  const { writes } = setup([])
+  const create = screen.getByRole("button", { name: "新建规则" })
+  await waitFor(() => expect(create.hasAttribute("disabled")).toBe(false))
+  fireEvent.click(create)
+  const dialog = await screen.findByRole("dialog")
+  const keyword = within(dialog).getByLabelText<HTMLInputElement>("关键词")
+  const save = within(dialog).getByRole<HTMLButtonElement>("button", { name: "保存规则" })
+  keyword.scrollIntoView = vi.fn()
+  act(() => {
+    keyword.focus()
+    viewport.height = 420
+    viewport.offsetTop = 18
+    viewport.dispatchEvent(new Event("resize"))
+  })
+  await waitFor(() => expect(dialog.style.bottom).toBe("436px"))
+  expect(dialog.style.maxHeight).toContain("420px")
+  fireEvent.change(keyword, { target: { value: "Bistro" } })
+  act(() => {
+    keyword.blur()
+    viewport.height = 874
+    viewport.offsetTop = 0
+    viewport.dispatchEvent(new Event("resize"))
+  })
+  await waitFor(() => expect(dialog.style.bottom).toBe(""))
+  expect(dialog.style.height).toBe("")
+  expect(save.closest(".overflow-y-auto")).toBeNull()
+  expect(save.form).toBe(keyword.form)
+  fireEvent.click(save)
+  await screen.findByRole("switch", { name: "启用规则 Bistro" })
+  expect(writes).toMatchObject([{ method: "POST", body: { pattern: "Bistro", category_id: 3 } }])
 })
 
 it("新建时分类随收支联动，停用和删除携带当前版本", async () => {

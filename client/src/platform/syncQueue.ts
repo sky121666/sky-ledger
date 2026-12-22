@@ -1,9 +1,10 @@
-import { assertSession, isBookMember, principalId } from "./bookSession"
+import { assertSession, isBookMember, principalId, sessionVersion } from "./bookSession"
 import { useSyncExternalStore } from "react"
 import type { QueryClient } from "@tanstack/react-query"
 import type { OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction } from "@/types/api"
-import { api, isOffline, onNetworkStateChange, server, setActiveSyncUser, setOfflineState, setSnapshotOverlay } from "./bridge"
+import { api, getActiveSyncUser, isOffline, onNetworkStateChange, server, setActiveSyncUser, setOfflineState, setSnapshotOverlay } from "./bridge"
 import { buildScope, listOutbox, mutateOutbox, OfflineStorageError } from "./offlineStore"
+import { networkUnavailable, recoverMobileNetwork } from "./offlineRoutes"
 import { canForceConflict, coalesceCreate, coalesceDelete, coalesceUpdate, migrateLegacyLocalStorage, prepareUploads, reconcileUploads, retryReviewedConflict } from "./syncOutbox"
 import { isReplacingLedger, replaceLedger, writeLedger } from "./syncGate"
 import { clearSnapshots, overlaySnapshot, refreshSnapshots } from "./syncSnapshots"
@@ -79,7 +80,7 @@ export function useSyncStatus(): SyncStatus {
 }
 
 async function commit(user: number, change?: (items: OutboxItem[]) => OutboxItem[]): Promise<OutboxItem[]> {
-  const gen = sessionGen
+  const gen = sessionGen, version = sessionVersion()
   const scope = buildScope(server(), user)
   assertSession()
   if (isBookMember()) throw Error("家庭成员需联网记账")
@@ -94,7 +95,7 @@ async function commit(user: number, change?: (items: OutboxItem[]) => OutboxItem
     }
     throw error
   }
-  if (gen !== sessionGen) return []
+  if (gen !== sessionGen || version !== sessionVersion()) return []
   itemsCache = rows
   storageError = undefined
   emit()
@@ -173,7 +174,8 @@ export async function deleteTransactionOfflineAware(user: number, id: number, ba
 export function flushOutbox(user: number, onApplied?: () => Promise<unknown> | void): Promise<SyncFlushResult> {
   if (isReplacingLedger()) return Promise.resolve({ applied: 0, conflicts: 0, failed: true, message: "正在替换账本，暂时无法同步" })
   if (inFlight) return inFlight
-  const gen = sessionGen
+  const gen = sessionGen, version = sessionVersion()
+  const current = () => gen === sessionGen && version === sessionVersion()
   inFlight = (async () => {
     let applied = 0
     let conflicts = 0
@@ -182,12 +184,12 @@ export function flushOutbox(user: number, onApplied?: () => Promise<unknown> | v
     syncing = true
     emit()
     try {
-      for (let round = 0; round < 10 && gen === sessionGen; round++) {
+      for (let round = 0; round < 10 && current(); round++) {
         const operations: SyncOp[] = []
         await commit(user, (items) => prepareUploads(items, operations, attempted))
-        if (gen !== sessionGen || !operations.length) break
+        if (!current() || !operations.length) break
         const res = (await api("transactions/sync", "POST", { operations })) as { results: SyncOpResult[] }
-        if (gen !== sessionGen) break
+        if (!current()) break
         const byOp = new Map(res.results.map((r) => [r.op_id, r]))
         if (operations.some((op) => !byOp.has(op.op_id))) throw Error("同步结果不完整，请重试")
         const rows = await commit(user, (items) => reconcileUploads(items, byOp))
@@ -200,10 +202,10 @@ export function flushOutbox(user: number, onApplied?: () => Promise<unknown> | v
         }
         if (!itemsCache.some((i) => i.status === "pending")) break
       }
-      if (refresh && gen === sessionGen) await onApplied?.()
+      if (refresh && current()) await onApplied?.()
       return { applied, conflicts, failed: false }
     } catch (err) {
-      if (gen === sessionGen && err instanceof TypeError) setOfflineState(true)
+      if (current() && err instanceof TypeError) setOfflineState(true)
       return { applied, conflicts, failed: true, message: err instanceof OfflineStorageError ? err.message : "同步失败，请稍后重试" }
     } finally {
       if (gen === sessionGen) {
@@ -246,16 +248,20 @@ export function startSyncLoop(user: number, queryClient: QueryClient, onApplied:
   activeUser = user
   activeClient = queryClient
   setActiveSyncUser(user)
-  const gen = sessionGen
+  const gen = sessionGen, version = sessionVersion()
   const scope = buildScope(server(), user)
-  const runSync = () => { if (gen === sessionGen && navigator.onLine) void flushOutbox(user, onApplied) }
-  void writeLedger(() => migrateLegacyLocalStorage(server(), user, scope))
-    .catch(() => undefined)
-    .then(() => gen === sessionGen ? hydrateOutbox(user) : [])
+  const current = () => gen === sessionGen && version === sessionVersion() && activeClient === queryClient && getActiveSyncUser() === user
+  const runSync = () => { if (current() && !networkUnavailable()) void flushOutbox(user, onApplied) }
+  void writeLedger(() => migrateLegacyLocalStorage(server(), user, scope)).catch(() => undefined)
+    .then(() => current() ? hydrateOutbox(user) : [])
     .then((items) => { if (items.length) runSync() })
-  const onOnline = () => { setOfflineState(false); runSync() }
+  const onOnline = () => { setOfflineState(false); queueMicrotask(runSync) }
   const onOffline = () => setOfflineState(true)
-  const onVisible = () => { if (document.visibilityState === "visible") runSync() }
+  const onVisible = () => {
+    if (document.visibilityState !== "visible" || !current() || isReplacingLedger()) return
+    if (recoverMobileNetwork(user)) setOfflineState(false)
+    runSync()
+  }
   window.addEventListener("online", onOnline)
   window.addEventListener("offline", onOffline)
   document.addEventListener("visibilitychange", onVisible)

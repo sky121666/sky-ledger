@@ -25,6 +25,14 @@ export function pauseRecurring(id: number) {
   }, undefined, "recurring")
 }
 
+// 缺少执行日的旧规则可能已默认启用，不能请求仅供已暂停规则使用的补记预览。
+export function scheduleRecurring(id: number) {
+  return run(async () => {
+    const rule = await api(`recurring/${id}`, "PUT", { auto_enabled: true }) as RecurringItem
+    return `将从 ${rule.next_run_on} 开始自动记账`
+  }, undefined, "recurring")
+}
+
 export async function previewRecurringResume(id: number, page: number): Promise<ResumePreview> {
   // A cached offline snapshot cannot confirm the latest posting or duplicate status.
   const response = await request(`recurring/${id}/resume-preview?page=${page}`)

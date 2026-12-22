@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { ResponsiveModal, TipProvider, useDebouncedValue } from "./components/ui"
-import { client, invalidateDomainQueries } from "./core"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { TipProvider } from "./components/ui"
+import { client } from "./core"
 import { Identity, SetupWizard } from "./features/identity"
 import {
   clearBootSession,
@@ -15,7 +15,6 @@ afterEach(() => {
   cleanup()
   client.clear()
   localStorage.clear()
-  vi.useRealTimers()
   document.documentElement.dataset.theme = "stone"
   document.documentElement.dataset.accent = "emerald"
   document.documentElement.dataset.dark = "false"
@@ -115,53 +114,6 @@ it("首次初始化显示强度胶囊与一致状态，不一致提交触发晃�
   expect(screen.getByRole("alert").textContent).toContain("两次输入的密码不一致")
 })
 
-function DebounceProbe({ value }: { value: string }) {
-  return <div data-testid="debounced">{useDebouncedValue(value, 200)}</div>
-}
-
-it("useDebouncedValue 输入防抖 200ms，清空立即生效", () => {
-  vi.useFakeTimers()
-  const { rerender } = render(<DebounceProbe value="" />)
-  expect(screen.getByTestId("debounced").textContent).toBe("")
-
-  rerender(<DebounceProbe value="咖啡" />)
-  expect(screen.getByTestId("debounced").textContent).toBe("")
-
-  act(() => {
-    vi.advanceTimersByTime(199)
-  })
-  expect(screen.getByTestId("debounced").textContent).toBe("")
-
-  act(() => {
-    vi.advanceTimersByTime(1)
-  })
-  expect(screen.getByTestId("debounced").textContent).toBe("咖啡")
-
-  rerender(<DebounceProbe value="" />)
-  expect(screen.getByTestId("debounced").textContent).toBe("")
-})
-
-it("invalidateDomainQueries 仅失效关联域，跳过 status、preferences 与无关缓存", async () => {
-  const keys = [
-    "status",
-    "preferences",
-    "categories?type=expense",
-    "inventory?tab=all&q=",
-    "widgets/bundle?month=2026-12",
-  ]
-  for (const key of keys) {
-    client.setQueryData([key], { ok: true })
-  }
-
-  await invalidateDomainQueries("inventory/items")
-
-  expect(client.getQueryState(["status"])?.isInvalidated).toBe(false)
-  expect(client.getQueryState(["preferences"])?.isInvalidated).toBe(false)
-  expect(client.getQueryState(["categories?type=expense"])?.isInvalidated).toBe(false)
-  expect(client.getQueryState(["inventory?tab=all&q="])?.isInvalidated).toBe(true)
-  expect(client.getQueryState(["widgets/bundle?month=2026-12"])?.isInvalidated).toBe(true)
-})
-
 it("初始化页根据后端数据库引擎显示准确文案并展示加密状态", () => {
   render(
     <TipProvider>
@@ -171,6 +123,13 @@ it("初始化页根据后端数据库引擎显示准确文案并展示加密状�
   expect(screen.getByText("设置管理员账号，数据持久化保存在 PostgreSQL 服务")).not.toBeNull()
   expect(screen.getAllByText("PostgreSQL").length).toBeGreaterThan(0)
   expect(screen.getAllByText("未加密").length).toBeGreaterThan(0)
+})
+
+it("服务器尚未返回环境信息时，创建管理员和后续引导不推断 SQLite 或未加密", () => {
+  const { rerender } = render(<TipProvider><Identity initialized={false} /></TipProvider>)
+  expect.soft(document.body.textContent).not.toMatch(/SQLite|未加密/)
+  rerender(<TipProvider><SetupWizard step="done" onStepChange={vi.fn()} onFinish={vi.fn()} /></TipProvider>)
+  expect(document.body.textContent).not.toMatch(/SQLite|未开启静态加密|密钥已加密/)
 })
 
 it("SetupWizard 支持跳过进入完成步骤并回调进入工作台", async () => {
@@ -217,14 +176,4 @@ it("移动端视口登录页不自动聚焦输入框", () => {
   } finally {
     window.matchMedia = original
   }
-})
-
-it("ResponsiveModal 打开时将焦点留在容器而非内部输入框", () => {
-  render(
-    <ResponsiveModal open title="新增测试" onClose={() => {}}>
-      <input aria-label="测试输入" />
-    </ResponsiveModal>,
-  )
-  const input = screen.getByLabelText("测试输入")
-  expect(document.activeElement).not.toBe(input)
 })

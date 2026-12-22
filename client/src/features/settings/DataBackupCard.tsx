@@ -1,5 +1,5 @@
 import { useRef, useState } from "react"
-import { notify } from "@/core"
+import { exportError, notifyExport } from "@/lib/exportReceipt"
 import { DemoLedger, useLedgerReplacement } from "@/features/identity"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Button } from "@/components/ui"
@@ -18,10 +18,9 @@ export function DataBackupCard() {
     setBusy("export")
     setError("")
     try {
-      await download("backup/export", "sky-ledger.json")
-      notify("已开始下载备份")
+      notifyExport(await download("backup/export", "sky-ledger.json"), "备份")
     } catch (e) {
-      setError("导出备份失败，" + (e instanceof TypeError ? "请检查网络连接" : e instanceof Error ? e.message : String(e)))
+      setError("导出备份失败，" + exportError(e))
     } finally {
       setBusy(undefined)
     }
@@ -58,7 +57,7 @@ export function DataBackupCard() {
       {error && <div role="alert" className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[13px] text-[var(--danger)]">{error}</div>}
       <BentoCard title="备份与恢复">
         <div className="flex flex-col">
-          <CleanRow title="全量备份" sub="导出 JSON 文件，包含账务、设置与物品图片">
+          <CleanRow title="全量备份" sub="导出 JSON 文件，包含账务、设置、物品图片和交易附件">
             <Button size="sm" variant="primary" loading={busy === "export"} disabled={!!busy} onClick={exportBackup}>
               导出备份
             </Button>

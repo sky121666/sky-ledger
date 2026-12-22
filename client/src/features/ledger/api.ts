@@ -85,10 +85,7 @@ export function exportLedgerCsv(start: string, end: string, month = "") {
   if (!start && !end && month) qs.set("month", month)
   if (start) qs.set("start", start)
   if (end) qs.set("end", end)
-  return run(async () => {
-    await download(`transactions/export/csv?${qs.toString()}`, "sky-ledger.csv")
-    return "已开始导出"
-  })
+  return download(`transactions/export/csv?${qs.toString()}`, "sky-ledger.csv")
 }
 
 export function decodeCsvBytes(buffer: ArrayBuffer): string {

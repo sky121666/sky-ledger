@@ -92,9 +92,13 @@ export function Navigation({
   const navEl = (
     <nav
       ref={navRef} aria-label="主导航" className="sky-nav-group sky-main-nav"
-      data-folded={compact ? "true" : undefined} onFocusCapture={unfold}
+      data-folded={compact ? "true" : undefined}
+      onFocusCapture={(event) => {
+        // 触屏按下时展开会把「记一笔」移出落点，导致松手后丢失点击。
+        if (event.target.matches(":focus-visible")) unfold()
+      }}
     >
-      <SlidingPill rect={pill} />
+      {!compact && <SlidingPill rect={pill} />}
       {compact ? (
         <button type="button" className="sky-nav-item" data-active="true" onClick={unfold}>
           {active?.label ?? "更多"}

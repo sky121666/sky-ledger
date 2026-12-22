@@ -1,5 +1,6 @@
 import { assertSession, currentBook, hasSessionMarker, isBookMember, native, principalId, server, sessionVersion } from "./bookSession"
 import { getAuthToken } from "./tokens"
+import { networkUnavailable, shouldCacheGet } from "./offlineRoutes"
 import { isReplacingLedger, writeLedger } from "./syncGate"
 
 export const authenticating = (path: string) => ["auth/login", "auth/init", "books/join"].includes(path)
@@ -57,6 +58,8 @@ export async function send(
   if (token) headers.set("Authorization", "Bearer " + token)
   let res: Response
   try {
+    // 离线时保留同样的身份和权限检查，直接进入 api 的网络错误回退流程。
+    if (method === "GET" && shouldCacheGet(path) && networkUnavailable()) throw new TypeError("网络不可用")
     res = await fetch(server() + "/api/v1/" + path, {
       method, headers, cache: "no-store",
       signal: options?.signal, redirect: options?.redirect,
@@ -74,7 +77,7 @@ export async function send(
     const message = (await res.json().catch(() => null))?.error?.message
     assertSession(version)
     if (res.status === 401 && !signIn) window.dispatchEvent(new Event("expired"))
-    throw Error(message || "请求失败 " + res.status)
+    throw Object.assign(Error(message || "请求失败 " + res.status), { httpStatus: res.status })
   }
   return res
 }

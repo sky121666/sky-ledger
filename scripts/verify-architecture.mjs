@@ -6,7 +6,7 @@ const repoRoot = process.cwd()
 
 const RULES = [
   { dir: 'client/src', match: /Page\.tsx$/, maxLines: 180, label: 'Client Page' },
-  { dir: 'client/src', match: /\.tsx$/, exclude: /Page\.tsx$|\.test\.tsx$/, maxLines: 220, label: 'Client Component' },
+  { dir: 'client/src', match: /\.tsx$/, exclude: /Page\.tsx$/, maxLines: 220, label: 'Client Component' },
   { dir: 'client/src', match: /\.ts$/, exclude: /\.test\.ts$|\.d\.ts$/, maxLines: 280, label: 'Client Module' },
   { dir: 'backend/internal', match: /\.go$/, exclude: /_test\.go$/, maxLines: 320, label: 'Go Internal File' },
 ]

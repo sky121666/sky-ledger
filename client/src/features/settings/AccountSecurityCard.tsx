@@ -4,13 +4,14 @@ import { run, save } from "@/core"
 import type { AuthStatus } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Badge, Button, Field, Input, Switch } from "@/components/ui"
-import { Connection } from "@/features/identity"
+import { Connection, databaseLabel } from "@/features/identity"
 import { api, mobile, native, setAuthToken, unlock } from "@/platform/bridge"
 import { logout } from "./api"
 
 export function AccountSecurityCard() {
   const { data: status } = useQuery<AuthStatus>({ queryKey: ["status"], queryFn: () => api("auth/status") as Promise<AuthStatus> })
   const displayName = status?.user?.display_name ?? ""
+  const encrypted = status?.encryption_enabled
   const [bio, setBio] = useState(localStorage.bio === "on")
   const [savingPwd, setSavingPwd] = useState(false)
   const [savingProfile, setSavingProfile] = useState(false)
@@ -67,16 +68,18 @@ export function AccountSecurityCard() {
           <CleanRow
             title="运行环境与静态加密"
             sub={
-              status?.encryption_enabled
+              encrypted === true
                 ? "AI 与通知通道密钥已使用 AES-256-GCM 加密存储"
-                : "未配置 LEDGER_ENCRYPTION_KEY，密钥在库内以明文保存"
+                : encrypted === false
+                  ? "未配置 LEDGER_ENCRYPTION_KEY，密钥在库内以明文保存"
+                  : "暂时无法确认 AI 与通知通道密钥的加密状态"
             }
           >
             <div className="flex flex-wrap items-center justify-end gap-1.5">
-              <Badge tone="neutral">{status?.db_driver === "postgres" ? "PostgreSQL" : "SQLite"}</Badge>
-              <Badge tone={status?.encryption_enabled ? "accent" : "warn"}>
-                {status?.encryption_enabled ? "已加密" : "未加密"}
-              </Badge>
+              <Badge tone="neutral">{databaseLabel(status?.db_driver) ?? "数据库未知"}</Badge>
+              {typeof encrypted === "boolean"
+                ? <Badge tone={encrypted ? "accent" : "warn"}>{encrypted ? "已加密" : "未加密"}</Badge>
+                : <Badge tone="neutral">加密状态未知</Badge>}
             </div>
           </CleanRow>
         </div>

@@ -624,6 +624,11 @@
 
 /* Mobile Liquid Glass Bottom Dock */
 @media (max-width: 767px) {
+  .sky-header-wrap::before {
+    background: var(--card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
   .sky-header,
   .sky-main {
     width: calc(100% - 28px);
@@ -632,8 +637,19 @@
     padding: 14px 0 calc(112px + env(safe-area-inset-bottom));
   }
   .sky-header {
-    min-height: 54px;
+    min-height: var(--mobile-header-height);
     padding: 8px 0;
+  }
+  .app-shell {
+    --mobile-header-height: 58px;
+  }
+  .sky-share-heading {
+    position: sticky;
+    top: calc(var(--mobile-header-height) + env(safe-area-inset-top));
+    z-index: 2;
+    margin-block: -8px;
+    padding-block: 8px;
+    background: var(--card);
   }
   .sky-desktop-only {
     display: none !important;
@@ -652,10 +668,21 @@
     transition: width var(--duration-md) var(--ease-in-out);
   }
   .sky-nav-group.sky-main-nav[data-folded="true"] {
-    width: min(94%, 184px);
-    justify-content: center;
+    width: fit-content;
+    gap: 10px;
+    pointer-events: none;
   }
-  .sky-nav-group.sky-main-nav::before {
+  .sky-main-nav[data-folded="true"] > button {
+    pointer-events: auto;
+  }
+  .sky-main-nav[data-folded="true"] .sky-nav-item {
+    min-width: 80px;
+    min-height: 46px;
+    padding: 0 16px;
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+  }
+  .sky-nav-group.sky-main-nav:not([data-folded="true"])::before {
     content: "";
     position: absolute;
     inset: 0;

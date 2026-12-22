@@ -4,6 +4,8 @@ import { ChevronLeft, ChevronRight, Printer } from "lucide-react"
 import { todayISO, useApp } from "@/core"
 import { PageTopBar } from "@/components/bento"
 import { Button, EmptyState, Select } from "@/components/ui"
+import { mobile } from "@/platform/bridge"
+import { android, ledgerPlugin } from "@/platform/ledgerNative"
 import { useYearReport } from "./api"
 import { Report } from "./Report"
 import { printStyles } from "./print"
@@ -23,20 +25,26 @@ export function YearlyPage() {
   const { data, isFetching, isError, error, refetch } = useYearReport(year)
   const hidden = useApp().prefs.hide_amounts
   const [failedPrint, setFailedPrint] = useState(false)
-  const ready = !!data && !isFetching && !isError && !hidden
+  const [printing, setPrinting] = useState(false)
+  const ready = !!data && !isFetching && !isError && !hidden && !printing
 
   function selectYear(value: string) {
     setFailedPrint(false)
     setParams({ year: value.padStart(4, "0") }, { replace: true, state })
   }
 
-  function print() {
+  async function print() {
     if (!ready) return
     setFailedPrint(false)
     try {
-      window.print()
+      if (!mobile) return window.print()
+      setPrinting(true)
+      const result = await ledgerPlugin.printPage({ name: `sky-ledger-${year}` })
+      if (result?.status !== "presented" && result?.status !== "cancelled") setFailedPrint(true)
     } catch {
       setFailedPrint(true)
+    } finally {
+      setPrinting(false)
     }
   }
 
@@ -45,19 +53,21 @@ export function YearlyPage() {
       <style media="print">{printStyles}</style>
       <PageTopBar title="年度报告">
         <div className="flex items-center">
-          <Button aria-label="上一年" variant="icon" size="icon" disabled={year === "0001"}
+          <Button aria-label="上一年" variant="icon" size="icon" disabled={printing || year === "0001"}
             onClick={() => selectYear(String(Number(year) - 1))}><ChevronLeft size={17} aria-hidden /></Button>
-          <Select ariaLabel="选择年份" value={year} onValueChange={selectYear} options={years(year, today)}
+          <Select ariaLabel="选择年份" value={year} disabled={printing} onValueChange={selectYear} options={years(year, today)}
             className="h-9 w-[104px] rounded-full font-medium tabular-nums" />
-          <Button aria-label="下一年" variant="icon" size="icon" disabled={year === "9999"}
+          <Button aria-label="下一年" variant="icon" size="icon" disabled={printing || year === "9999"}
             onClick={() => selectYear(String(Number(year) + 1))}><ChevronRight size={17} aria-hidden /></Button>
         </div>
-        <Button variant="primary" disabled={!ready} onClick={print} aria-describedby="yearly-export-help">
+        <Button variant="primary" disabled={!ready} loading={printing} onClick={print} aria-describedby="yearly-export-help">
           <Printer size={16} aria-hidden />导出 PDF
         </Button>
       </PageTopBar>
       <p id="yearly-export-help" className="mb-4 text-[13px] leading-relaxed text-[var(--muted)]">
         {hidden ? "金额已隐藏。请先取消隐藏，再导出年度报告。"
+          : mobile && !android ? "导出会打开系统打印。在打印预览中点分享，可将 PDF 存储到“文件”。"
+          : mobile ? "导出会打开系统打印。请选择“另存为 PDF”和 A4 纸张。"
           : "导出会打开系统打印。请选择“另存为 PDF”和 A4 纸张，关闭页眉和页脚。"}
       </p>
       {failedPrint && <p role="alert" className="mb-3 text-[var(--danger)]">无法打开打印，请用支持打印的浏览器打开年度报告。</p>}

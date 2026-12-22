@@ -26,7 +26,7 @@ export function Accounts() {
   const [includeArchived, setIncludeArchived] = useState(false)
   const [repay, setRepay] = useState<Account | null>(null)
   const [modal, setModal] = useState<ModalMode>(null)
-  const { data, isLoading, isFetching } = useAccounts(includeArchived)
+  const { data, error, isLoading, isFetching, refetch } = useAccounts(includeArchived)
 
   const items = data?.items ?? []
   const activeAccount = items.find((r) => r.id === selectedId) ?? items[0]
@@ -47,9 +47,14 @@ export function Accounts() {
         <BentoSkeleton />
       ) : isLoading && !data ? (
         <div className="min-h-[360px]" />
+      ) : !data ? (
+        <EmptyState kind="failed" title="账户数据暂不可用" description={error?.message ?? "请联网后重试"}
+          action={<Button onClick={() => void refetch()}>重试</Button>}
+          secondaryAction={includeArchived && <Button onClick={() => setIncludeArchived(false)}>仅看未归档账户</Button>}
+        />
       ) : (
         <BentoGrid>
-          <NetWorthBanner netWorth={data?.net_worth} accounts={items} />
+          <NetWorthBanner netWorth={data.net_worth} accounts={items} />
 
           <BentoCard
             span={5}

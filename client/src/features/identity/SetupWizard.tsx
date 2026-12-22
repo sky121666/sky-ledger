@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { ArrowRight, CheckCircle2, FileSpreadsheet, Plus, Wallet } from "lucide-react"
 import { Badge, Button } from "@/components/ui"
-import { readBrandTitle, readNeedsAccount, writeNeedsAccount } from "./api"
+import { databaseLabel, readBrandTitle, readNeedsAccount, writeNeedsAccount } from "./api"
 import { AuthTray } from "./AuthChrome"
 import { LedgerMark } from "./LedgerMark"
 import { SetupStarterStep } from "./SetupStarterStep"
@@ -36,10 +36,10 @@ export function SetupWizard({
       <div className="flex flex-col items-center text-center">
         <LedgerMark />
         <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
-          <Badge tone="neutral">{dbDriver === "postgres" ? "PostgreSQL" : "SQLite"}</Badge>
-          <Badge tone={encryptionEnabled ? "accent" : "warn"}>
-            {encryptionEnabled ? "密钥已加密" : "未开启静态加密"}
-          </Badge>
+          <Badge tone="neutral">{databaseLabel(dbDriver) ?? "数据库未知"}</Badge>
+          {typeof encryptionEnabled === "boolean"
+            ? <Badge tone={encryptionEnabled ? "accent" : "warn"}>{encryptionEnabled ? "密钥已加密" : "未开启静态加密"}</Badge>
+            : <Badge tone="neutral">加密状态未知</Badge>}
         </div>
         <h1 className="m-0 mt-3 text-[20px] font-bold tracking-[-0.03em] text-[var(--ink)]">
           {step === "starter" ? "初始化账本" : "安装完成"}

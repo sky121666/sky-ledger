@@ -1,4 +1,4 @@
-export { Tool, BookNotice } from "./BookPage"
+export { BookNotice } from "./BookNotice"
 export { MemberHome } from "./MemberHome"
 export { JoinFamily } from "./JoinFamily"
 export { isBookMember } from "@/platform/bookSession"

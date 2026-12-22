@@ -9,6 +9,8 @@ const metrics = [
   ["expense_cents", "总支出"],
 ] as const
 
+const note = "仅统计已同步的收支，不含转账和不计入统计的交易。退款按到账月冲减原分类支出，支出可为负。拆分后按分类归集，占比按各类正金额合计计算。"
+
 function compare(current: number, previous: number) {
   const delta = current - previous
   if (delta === 0) return "与上年持平"
@@ -48,12 +50,15 @@ function Summary({ current, previous, hidden }: { current: YearTotals; previous:
   )
 }
 
-function Categories({ title, data, hidden }: { title: string; data: Breakdown; hidden: boolean }) {
+function Categories({ title, data, hidden, footer }: { title: string; data: Breakdown; hidden: boolean; footer?: string }) {
   return (
-    <Card className="yearly-categories">
+    <Card className={cn("yearly-categories", !data.items.length && "yearly-empty")}>
       <CardTitle>{title}</CardTitle>
       {!data.items.length ? (
-        <p className="mt-3 text-[13px] text-[var(--muted)]">没有非零分类</p>
+        <>
+          <p className="mt-3 text-[13px] text-[var(--muted)]">没有非零分类</p>
+          {footer && <p className="yearly-note hidden">{footer}</p>}
+        </>
       ) : (
         <table aria-label={title} className="mt-2 w-full table-fixed text-right text-[13.5px]">
           <thead className="text-[12px] text-[var(--muted)]">
@@ -78,6 +83,9 @@ function Categories({ title, data, hidden }: { title: string; data: Breakdown; h
                 <td className="pl-1 font-semibold">{hidden ? "****" : formatMoney(row.amount_cents, false)}</td>
               </tr>
             ))}
+            {footer && <tr className="yearly-note hidden">
+              <td colSpan={3} className="text-left"><p>{footer}</p></td>
+            </tr>}
           </tbody>
         </table>
       )}
@@ -94,11 +102,11 @@ export function Report({ report, hidden }: { report: YearReport; hidden: boolean
         <MonthlyTrend months={report.months} hidden={hidden} />
         <div className="yearly-groups grid min-w-0 gap-4 max-md:gap-3">
           <Categories title="支出分类" data={report.expense_categories} hidden={hidden} />
-          <Categories title="收入分类" data={report.income_categories} hidden={hidden} />
+          <Categories title="收入分类" data={report.income_categories} hidden={hidden} footer={note} />
         </div>
       </div>
-      <p className="text-[12.5px] leading-relaxed text-[var(--muted)]">
-        仅统计已同步的收支，不含转账和不计入统计的交易。退款按到账月冲减原分类支出，支出可为负。拆分后按分类归集，占比按各类正金额合计计算。
+      <p className="yearly-screen text-[12.5px] leading-relaxed text-[var(--muted)]">
+        {note}
       </p>
     </article>
   )

@@ -1,7 +1,8 @@
 import { createContext, useContext } from "react"
-import { QueryCache, QueryClient, useQuery } from "@tanstack/react-query"
+import { onlineManager, QueryCache, QueryClient, useQuery, type QueryKey } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { api } from "./platform/bridge"
+import { OfflineCacheMiss, shouldCacheGet } from "./platform/offlineRoutes"
 import type { ListResponse, Preferences, Transaction } from "@/types/api"
 import { defaultPreferences } from "@/lib/utils"
 
@@ -16,8 +17,26 @@ export function notify(message: string) {
   }
 }
 
-export const client = new QueryClient({
-  queryCache: new QueryCache({ onError: (e) => notify(e.message) }),
+// 冷启动时可能已处于飞行模式，没有 offline 事件。只允许支持本地快照的查询在断网时执行。
+if (typeof navigator !== "undefined" && navigator.onLine === false) onlineManager.setOnline(false)
+
+class LedgerQueryClient extends QueryClient {
+  override getQueryDefaults(key: QueryKey) {
+    const defaults = super.getQueryDefaults(key)
+    const route = key[0] === "status" ? "auth/status" : key[0] === "preferences" ? "auth/preferences" : key[0]
+    if (typeof route !== "string" || !shouldCacheGet(route)) return defaults
+    return { networkMode: "offlineFirst" as const, refetchOnReconnect: "always" as const, ...defaults }
+  }
+}
+
+export const client = new LedgerQueryClient({
+  queryCache: new QueryCache({
+    onError: (error, query) => {
+      if (error instanceof OfflineCacheMiss) {
+        if (query.isActive()) toast.error(error.message, { id: "offline-cache-miss" })
+      } else notify(error.message)
+    },
+  }),
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 } },
 })
 

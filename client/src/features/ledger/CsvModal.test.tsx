@@ -47,6 +47,29 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+it.each(["wechat", "alipay"])("标准 CSV 提醒重复入账风险，换成 %s 后恢复专属选项，来源以预检为准", async (source) => {
+  const rows = Array.from({ length: 36 }, (_, i) => row(`row:${i + 2}`, i + 2, { account_match: "file", pay_method: "" }))
+  const bill = { ...preview("bill", row("order", 3)), source }
+  const call = vi.spyOn(bridge, "api").mockResolvedValueOnce({ ...preview("sky", ...rows), source: "sky" })
+    .mockResolvedValueOnce(bill).mockResolvedValueOnce({ ...bill, preview_token: "changed" })
+  open()
+  screen.getByRole("group", { name: /仅适用于微信和支付宝账单/ })
+  expect((await ready(36)).disabled).toBe(false)
+  screen.getByText("跳过 0 笔")
+  expect(screen.queryAllByRole("switch")).toHaveLength(0)
+  expect(screen.queryByText(/核对银行名/)).toBeNull()
+  screen.getByRole("button", { name: /确认导入/, description: /本账本导出.*重复入账.*同一来源的外部单号.*同日同额.*JSON 备份/ })
+  expect(call).toHaveBeenCalledOnce()
+  select("sky-ledger.csv")
+  expect(screen.queryByText(/JSON 备份/)).toBeNull()
+  await ready()
+  screen.getByRole("group", { name: /仅适用于微信和支付宝账单/ })
+  screen.getByRole("switch", { name: "根据支付方式自动匹配账户", checked: true })
+  fireEvent.click(screen.getByRole("switch", { name: "默认跳过疑似重复的流水", checked: true }))
+  await ready()
+  expect(call.mock.calls[2][2]).toMatchObject({ dry_run: true, skip_manual_duplicates: false })
+})
+
 it("两杯同日同额咖啡保留第一笔后，重算第二笔跳过，令牌过期时仅重新预检", async () => {
   const first = row("WX_FORCE", 3)
   const second = row("WX_SKIP", 4)

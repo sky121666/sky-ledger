@@ -1,6 +1,7 @@
-import { useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { Download, FileSpreadsheet, History, Upload } from "lucide-react"
 import { Button, Field, ResponsiveModal, Switch } from "@/components/ui"
+import { exportError, notifyExport } from "@/lib/exportReceipt"
 import type { Account, CsvImportResult } from "@/types/api"
 import { exportLedgerCsv } from "./api"
 import { CsvAiCategoryPanel } from "./CsvAiCategoryPanel"
@@ -21,16 +22,22 @@ export function CsvModal({ accounts, month, start, end, close }: {
   const [historyBusy, setHistoryBusy] = useState(false)
   const [receipt, setReceipt] = useState<CsvImportResult>()
   const [exporting, setExporting] = useState(false)
+  const [exportFailure, setExportFailure] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
   const csv = useCsvImport(active[0]?.id ?? 0, setReceipt)
   const { choices, busy, change, file, display } = csv
+  const isSky = (csv.result ?? display)?.source === "sky"
+  const skyWarningId = useId()
   const validAccount = active.some((a) => a.id === choices.default_account_id)
   const locked = busy || historyBusy
   const canSubmit = csv.canSubmit && validAccount
   const handleExport = async () => {
+    setExportFailure("")
     setExporting(true)
     try {
-      await exportLedgerCsv(start, end, month)
+      notifyExport(await exportLedgerCsv(start, end, month), "流水 CSV")
+    } catch (error) {
+      setExportFailure("导出流水失败，" + exportError(error))
     } finally {
       setExporting(false)
     }
@@ -67,25 +74,33 @@ export function CsvModal({ accounts, month, start, end, close }: {
             <CsvAccountSelect label="兜底账户" accounts={active} onChange={(id) => change({ default_account_id: id })}
               value={choices.default_account_id} disabled={busy || !active.length} />
           </Field>
-          {!validAccount
-            ? <span role="alert">{active.length ? "原账户不可用，请重选兜底账户" : "请先创建可用账户"}</span>
-            : <span className="-mt-1 text-xs leading-relaxed text-[var(--muted)]">
-              {choices.auto_match_account
-                ? "未匹配时使用兜底账户。系统会核对银行名、卡种和尾号，信息有歧义时请逐行选择账户。"
-                : "微信和支付宝流水使用兜底账户，已单独指定账户的行除外。"}
-            </span>}
-          <label className="flex min-h-9 items-center justify-between gap-2">
-            根据支付方式自动匹配账户
-            <Switch disabled={busy} checked={choices.auto_match_account} onCheckedChange={(auto_match_account) => change({ auto_match_account })} />
-          </label>
-          <label className="flex min-h-9 items-center justify-between gap-2">
-            默认跳过疑似重复的流水
-            <Switch disabled={busy} checked={choices.skip_manual_duplicates}
-              onCheckedChange={(skip_manual_duplicates) => change({ skip_manual_duplicates, force_row_keys: [] })} />
-          </label>
-          {!choices.skip_manual_duplicates && <span className="text-xs text-[var(--warn)]">
-            微信和支付宝账单中的相似手记可能重复入账。已有的同平台订单仍会跳过。
-          </span>}
+          {!validAccount && <span role="alert">{active.length ? "原账户不可用，请重选兜底账户" : "请先创建可用账户"}</span>}
+          {isSky ? (
+            <span className="-mt-1 text-xs leading-relaxed text-[var(--muted)]">
+              标准 CSV 优先使用文件中的账户，未指定时使用兜底账户。
+            </span>
+          ) : (
+            <fieldset className="grid min-w-0 gap-2">
+              <legend className="mb-1 text-xs font-medium">以下选项仅适用于微信和支付宝账单</legend>
+              <label className="flex min-h-9 items-center justify-between gap-2">
+                根据支付方式自动匹配账户
+                <Switch disabled={busy} checked={choices.auto_match_account} onCheckedChange={(auto_match_account) => change({ auto_match_account })} />
+              </label>
+              {validAccount && <span className="text-xs leading-relaxed text-[var(--muted)]">
+                {choices.auto_match_account
+                  ? "未匹配时使用兜底账户。系统会核对银行名、卡种和尾号，信息有歧义时请逐行选择账户。"
+                  : "微信和支付宝流水使用兜底账户，已单独指定账户的行除外。"}
+              </span>}
+              <label className="flex min-h-9 items-center justify-between gap-2">
+                默认跳过疑似重复的流水
+                <Switch disabled={busy} checked={choices.skip_manual_duplicates}
+                  onCheckedChange={(skip_manual_duplicates) => change({ skip_manual_duplicates, force_row_keys: [] })} />
+              </label>
+              {!choices.skip_manual_duplicates && <span className="text-xs text-[var(--warn)]">
+                微信和支付宝账单中的相似手记可能重复入账。已有的同平台订单仍会跳过。
+              </span>}
+            </fieldset>
+          )}
           <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" disabled={busy}
             onChange={(event) => {
               const selected = event.target.files?.[0]
@@ -114,17 +129,23 @@ export function CsvModal({ accounts, month, start, end, close }: {
             <span role="alert" className="text-[var(--warn)]">{csv.warning || "上次结果已失效"}</span>
             <Button variant="ghost" size="sm" onClick={csv.reset}>重置行选择</Button>
           </div>}
-          <Button variant="primary" size="lg" disabled={!canSubmit} loading={busy} onClick={() => void csv.submit()}>
+          {isSky && <div id={skyWarningId} role="alert" className="rounded-xl bg-[var(--warn-soft)] p-3 leading-relaxed text-[var(--warn)]">
+            <strong className="block">重新导入本账本导出的 CSV 可能重复入账。</strong>
+            已匹配的本账本流水或同一来源的外部单号会跳过。缺少交易编号和外部单号时，即使同日同额也不会自动查重。完整恢复账本请使用 JSON 备份。
+          </div>}
+          <Button variant="primary" size="lg" disabled={!canSubmit} loading={busy} onClick={() => void csv.submit()}
+            aria-describedby={isSky ? skyWarningId : undefined}>
             <Upload size={15} />{csv.result ? `确认导入 (${csv.result.ready_count ?? 0} 笔)` : "导入 CSV"}
           </Button>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--edge)] pt-3">
             <span className="text-xs text-[var(--muted)]">
               {start || end ? `${start || "起"} ~ ${end || "止"}` : month ? `本月 ${month}` : "全部历史"}
             </span>
-            <Button variant="secondary" size="md" loading={exporting} onClick={() => void handleExport()}>
+            <Button variant="secondary" size="md" disabled={busy} loading={exporting} onClick={() => void handleExport()}>
               <Download size={15} /> 导出 sky-ledger.csv
             </Button>
           </div>
+          {exportFailure && <div role="alert" className="text-[var(--danger)]">{exportFailure}</div>}
         </div>
       </div>
     </ResponsiveModal>

@@ -47,7 +47,7 @@ html, body, #root, .app-shell, .app-shell .sky-main, .yearly-report,
   page-break-after: avoid;
 }
 
-.yearly-summary, .yearly-report tr, .yearly-report p {
+.yearly-summary, .yearly-empty, .yearly-report tr, .yearly-report p {
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -78,9 +78,19 @@ html, body, #root, .app-shell, .app-shell .sky-main, .yearly-report,
 }
 
 .yearly-trend > div, .yearly-report .yearly-plot figcaption { margin-bottom: 1mm; }
+.yearly-categories table { margin-top: 1mm; }
 .yearly-report table { font-size: 10pt; line-height: 1.35; border-collapse: collapse; }
 .yearly-report thead { display: table-header-group; font-size: 9pt; }
-.yearly-report th, .yearly-report td { padding: 0.85mm 0; border-bottom: 0.5pt solid #d4d4d4; }
+.yearly-report th, .yearly-report td { padding: 0.5mm 0; border-bottom: 0.5pt solid #d4d4d4; }
 .yearly-report thead th { border-bottom-color: #71717a; }
-.yearly-report tbody tr:first-child { break-before: avoid; }
+
+/* Chromium can ignore break-before outside an already split table. Keep the
+   note in its last row so it prints once, together with the final amounts. */
+.yearly-report p.yearly-note { display: block; margin-top: 3.5mm; }
+.yearly-report tr.yearly-note { display: table-row; }
+.yearly-report .yearly-note td { padding: 3.5mm 0 0; border: 0; }
+.yearly-report tbody tr:first-child, .yearly-categories:last-child tbody tr:nth-last-child(-n+2) {
+  break-before: avoid;
+  page-break-before: avoid;
+}
 `

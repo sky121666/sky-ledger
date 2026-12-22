@@ -10,9 +10,10 @@ import { AmountInputBox } from "./QuickEntryInputs"
 import { QuickEntryDetails } from "./QuickEntryDetails"
 import { QuickPickersSection } from "./QuickEntryPickers"
 import { buildQuickMeta, QuickEntryRefundBanner } from "./QuickEntryRefundBanner"
+import { useQuickReview } from "./QuickEntryReview"
 import { dismissQuickSaved, QuickEntrySaved, showQuickSaved } from "./QuickEntrySaved"
 import { QuickEntryTemplate } from "./QuickEntryTemplate"
-import type { SavedEntry } from "./syncApi"
+import { receiptAccount, type SavedEntry } from "./syncApi"
 import { useQuickDraft, type InitialQuick } from "./useQuickDraft"
 import { useTransactionDelete } from "./useTransactionDelete"
 
@@ -21,6 +22,7 @@ const freqOptions = [{ value: "monthly", label: "每月" }, { value: "weekly", l
 type QuickProps = {
   close: () => void
   initial?: InitialQuick
+  latest?: Transaction
   mode?: QuickMode
   prefillText?: string
   initialAiOpen?: boolean
@@ -44,7 +46,7 @@ export function Quick(props: QuickProps) {
 }
 
 function QuickForm({
-  close, initial = {}, mode = "transactions", prefillText, initialAiOpen, onStartRefund, onSaved,
+  close, initial: seed = {}, latest, mode = "transactions", prefillText, initialAiOpen, onStartRefund, onSaved,
   lastSaved, onContinue, onCorrect, onCorrected, dismissReceipt,
 }: QuickProps & {
   lastSaved?: SavedEntry
@@ -55,20 +57,27 @@ function QuickForm({
 }) {
   const { user, prefs, editTransaction } = useApp()
   const { requestDelete, deleteDialog, deleting } = useTransactionDelete()
-  const draft = useQuickDraft(initial, mode === "transactions")
+  const draft = useQuickDraft(seed, mode === "transactions")
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
-  const { update, formError, setFormError } = draft
+  const { initial, update, formError, setFormError } = draft
   const [submitting, setSubmitting] = useState(false)
   const inFlight = useRef(false)
   const formId = useId()
-  const refundSource = initial.refund_source
   const transaction = mode === "transactions"
   const editing = transaction && initial.id ? initial as Transaction : undefined
   const canKeepOpen = transaction && !initial.id && !isRefund
-  const busy = submitting || deleting
+  const review = useQuickReview({ editing, latest, draft, onChanged: (tx) => {
+    dismissQuickSaved(user, tx)
+    onCorrected?.({
+      transaction: tx, local: false, editId: tx.id, clientKey: tx.client_key || idempotencyKey,
+      amountCents: tx.amount_cents, account: receiptAccount(tx.type, tx.account_name, tx.to_account_name),
+    })
+  } })
+  const { refundSource } = review
+  const busy = submitting || deleting || review.checking
 
   async function submit(keepOpen: boolean) {
-    if (inFlight.current || deleting) return
+    if (inFlight.current || busy || review.blocked) return
     if (editing && editing.id > 0 && !editing.updated_at?.trim()) return setFormError("缺少交易版本，请刷新明细后重试")
     let amountCents: number
     try {
@@ -89,7 +98,7 @@ function QuickForm({
     const saved = await submitQuickEntry({
       mode, editId: initial.id, baseUpdatedAt: initial.updated_at, existing: editing,
       meta: buildQuickMeta({ isRefund, accounts, categories, accountId, toAccountId, categoryId, refundSource, initial }),
-      user, idempotencyKey, onError: setFormError,
+      user, idempotencyKey, onError: review.onError,
       done: (receipt) => {
         if (editing) dismissQuickSaved(user, editing)
         if (draft.first) onSaved?.()
@@ -123,29 +132,29 @@ function QuickForm({
   const emptyNext = !draft.first && !amountRaw.trim()
   const actions = accounts.length ? (
     <div className="grid gap-2">
-      {formError ? (
+      {review.alert ?? (formError ? (
         <p role="alert" className="m-0 max-h-16 overflow-y-auto rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">{formError}</p>
       ) : lastSaved && (
         <QuickEntrySaved key={lastSaved.clientKey} user={user} saved={lastSaved} hidden={prefs.hide_amounts}
           disabled={busy} onEdit={onCorrect} onDismiss={dismissReceipt} />
-      )}
+      ))}
       <div className="flex items-center gap-2">
         {editing && (
           <Tip label="删除交易">
-            <Button variant="danger" size="lg" aria-label="删除交易" disabled={busy}
+            <Button variant="danger" size="lg" aria-label="删除交易" disabled={busy || review.blocked}
               onClick={() => requestDelete(editing, () => { dismissQuickSaved(user, editing); dismissReceipt(); close() })}><Trash2 size={16} /></Button>
           </Tip>
         )}
         {canKeepOpen && (
           <Button variant="soft" size="lg" disabled={busy || emptyNext} onClick={() => void submit(true)}>保存并继续</Button>
         )}
-        <Button variant="primary" size="lg" type="submit" form={formId} loading={submitting} disabled={deleting || emptyNext} className="flex-1">保存</Button>
+        <Button variant="primary" size="lg" type="submit" form={formId} loading={submitting} disabled={busy || review.blocked || emptyNext} className="flex-1">保存</Button>
       </div>
     </div>
   ) : undefined
 
   return (
-    <ResponsiveModal title={title} onClose={() => { if (!busy) close() }} footer={actions} className="w-[min(94vw,520px)]">
+    <ResponsiveModal title={title} onClose={() => { if (!busy) void review.requestClose(close) }} footer={actions} className="w-[min(94vw,520px)]">
       {!accounts.length ? (
         <div className="flex flex-col items-center gap-3 py-8">
           <p className="m-0 text-[13.5px] text-[var(--muted)]">请先创建至少一个账户</p>
@@ -153,7 +162,7 @@ function QuickForm({
         </div>
       ) : (
         <div inert={busy} key={idempotencyKey} className="grid min-w-0 gap-3">
-          <QuickEntryRefundBanner refundSource={refundSource} editingExpense={editing} onStartRefund={onStartRefund} />
+          <QuickEntryRefundBanner refundSource={refundSource} editingExpense={review.expense} onStartRefund={onStartRefund} />
           <form id={formId} className="grid min-w-0 gap-3 md:gap-3.5" onSubmit={(e) => { e.preventDefault(); void submit(false) }}>
             {!isRefund && (
               <div className="flex items-center justify-between gap-2">

@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { api } from "@/platform/bridge"
+import { syncAndroidAppearance } from "@/platform/android"
 import { bookScope, hasSessionMarker, isBookMember, principalId, server, sessionCurrent, sessionVersion } from "@/platform/bookSession"
 import type { AuthStatus, Preferences } from "@/types/api"
 
@@ -177,6 +178,7 @@ export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boo
   } else if (!root.style.colorScheme) {
     root.style.colorScheme = scheme
   }
+  void syncAndroidAppearance(opts.dark, nextTheme)
   if (opts.title) document.title = opts.title
   if (opts.icon !== undefined) {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')

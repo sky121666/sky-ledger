@@ -15,7 +15,7 @@ function Workspace({ detail, refresh }: { detail: Detail; refresh: () => void })
   const toggle = (open: boolean) => { setEditing(open); writer.clear() }
   const exact = [tx.amount_cents, detail.basis_cents, detail.self_cents].every(Number.isSafeInteger)
   return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-    <Card className="gap-3 text-sm">
+    <Card className="gap-3 text-sm max-md:gap-2">
       <div className="flex items-center justify-between gap-2">
         <CardTitle>原支出 #{tx.id}</CardTitle>
         <Button disabled={writer.busy} variant="ghost" size="sm" onClick={refresh}><RefreshCw size={14} />刷新</Button>
@@ -24,7 +24,7 @@ function Workspace({ detail, refresh }: { detail: Detail; refresh: () => void })
       <div className="break-all text-xs text-[var(--muted)]">{tx.occurred_on} · {tx.account_name}{tx.exclude_from_stats && " · 不计统计"}</div>
       <div className="flex flex-wrap justify-between gap-2">支出金额 <MoneyText value={tx.amount_cents} /></div>
       <div className="flex flex-wrap justify-between gap-2">其他退款及报销 <MoneyText value={detail.other_refunded_cents} /></div>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--edge)] pt-3">
+      <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--edge)] pt-3 max-md:pt-2">
         可分摊金额 <MoneyText value={detail.basis_cents} />
       </div>
       {plan && <div className="flex flex-wrap justify-between gap-2">本人承担 <MoneyText value={detail.self_cents} /></div>}

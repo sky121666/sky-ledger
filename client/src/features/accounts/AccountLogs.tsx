@@ -30,7 +30,7 @@ export function AccountLogs({ account }: { account: Account }) {
     if (page !== 1) setPage(1)
   }
   const effectivePage = prevId !== account.id ? 1 : page
-  const { data, isLoading, isFetching } = useAccountLogs(account.id, effectivePage, PAGE_SIZE)
+  const { data, error, isLoading, isFetching } = useAccountLogs(account.id, effectivePage, PAGE_SIZE)
   const showSkeleton = useDelayedFlag(isLoading && !data)
   const dimLogs = useDelayedFlag(isFetching && !!data, 240, 300)
   const liability = isLiabilityType(account.type)
@@ -58,6 +58,8 @@ export function AccountLogs({ account }: { account: Account }) {
         <RowSkeletonList rows={4} />
       ) : isLoading && !data ? (
         <div className="min-h-[216px]" aria-hidden />
+      ) : !data ? (
+        <p className="text-sm text-[var(--muted)]">{error?.message ?? "联网后可查看余额流水"}</p>
       ) : groups.length === 0 ? (
         <EmptyState kind="first-use" size="card" title="暂无余额流水" />
       ) : (

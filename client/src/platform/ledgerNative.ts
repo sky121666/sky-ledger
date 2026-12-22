@@ -1,7 +1,14 @@
 import { Capacitor, registerPlugin } from "@capacitor/core"
 
+export type SaveStatus = "saved" | "shared" | "cancelled"
+type FilePart = { name: string; mimeType: string; base64: string } & (
+  { id?: never } | { id: string; index: number; final: boolean; abort?: boolean }
+)
+
 export const android = Capacitor.getPlatform?.() === "android"
 export const ledgerPlugin = registerPlugin<{
+  saveFile: (args: FilePart) => Promise<{ status: SaveStatus | "pending" }>
+  printPage: (args: { name: string }) => Promise<{ status: "presented" | "cancelled" }>
   setPendingNotificationScope: (args: { scope: string }) => Promise<void>
   peekPendingNotifications: (args: { scope: string }) => Promise<{ scope: string; items: unknown[] }>
   ackPendingNotifications: (args: { scope: string; hashes: string[] }) => Promise<void>

@@ -63,7 +63,7 @@ function TransactionFiles({ id, reset }: { id: number; reset: () => void }) {
       const body = await readFile(id, item)
       if (!mounted.current) return
       if (view && item.mime_type !== "application/pdf") setPreview({ item, body })
-      else saveFile(body, item)
+      else await saveFile(body, item)
     })
   }
 

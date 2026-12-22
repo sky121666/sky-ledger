@@ -7,6 +7,7 @@ import { AuthCardForm } from "./AuthCard"
 import { AuthTray } from "./AuthChrome"
 import { LedgerMark } from "./LedgerMark"
 import { ConnectionForm, LockCard } from "./LockCard"
+import { databaseLabel } from "./api"
 
 export function Connection() {
   return <ConnectionForm />
@@ -39,11 +40,11 @@ export function Identity({
 }) {
   const brandTitle = defaultPreferences.brand_title
   const [retrying, setRetrying] = useState(false)
-  const dbLabel = dbDriver === "postgres" ? "PostgreSQL" : "SQLite"
+  const dbLabel = databaseLabel(dbDriver)
   const initDesc =
     dbDriver === "postgres"
       ? "设置管理员账号，数据持久化保存在 PostgreSQL 服务"
-      : "设置管理员账号，数据保存在本地 SQLite 数据库"
+      : dbDriver === "sqlite" ? "设置管理员账号，数据保存在本地 SQLite 数据库" : "设置管理员账号，开始创建账本"
 
   const handleReconnect = () => {
     if (retrying) return
@@ -61,7 +62,7 @@ export function Identity({
         {initialized === false && (
           <div className="mt-2 flex flex-wrap justify-center gap-1.5">
             <Badge tone="accent">步骤 1/3 · 创建管理员</Badge>
-            {dbDriver && <Badge tone="neutral">{dbLabel}</Badge>}
+            {dbLabel && <Badge tone="neutral">{dbLabel}</Badge>}
             {encryptionEnabled === false && <Badge tone="warn">未加密</Badge>}
           </div>
         )}
@@ -78,7 +79,7 @@ export function Identity({
             {initialized === false ? "创建账本" : initialized === undefined ? "服务未就绪" : "欢迎回来"}
           </h1>
           {initialized === false && <Badge tone="accent">步骤 1/3</Badge>}
-          {initialized === false && dbDriver && <Badge tone="neutral">{dbLabel}</Badge>}
+          {initialized === false && dbLabel && <Badge tone="neutral">{dbLabel}</Badge>}
           {initialized === false && encryptionEnabled === false && <Badge tone="warn">未加密</Badge>}
         </div>
         <p className="m-0 mt-1.5 text-[13px] text-[var(--muted)]">

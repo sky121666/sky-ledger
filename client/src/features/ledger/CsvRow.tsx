@@ -3,7 +3,7 @@ import { MoneyText, Pager } from "@/components/bento"
 import { Badge, Select } from "@/components/ui"
 import { accountKindLabels, txTypeLabels } from "@/core"
 import type { Account } from "@/types/api"
-import type { CsvPreviewRow } from "@/types/csv"
+import type { CsvPreviewRow, CsvSource } from "@/types/csv"
 
 export const csvSources = { wechat: "微信账单", alipay: "支付宝账单", sky: "标准 CSV" }
 const statuses = {
@@ -28,13 +28,14 @@ export function CsvAccountSelect({ accounts, value, label, disabled, resetLabel,
     disabled={disabled} onValueChange={(v) => onChange(Number(v))} options={options} className="[&>span]:truncate" />
 }
 
-export function CsvRow({ row, children }: { row: CsvPreviewRow; children?: ReactNode }) {
+export function CsvRow({ row, source, children }: { row: CsvPreviewRow; source?: CsvSource; children?: ReactNode }) {
+  const existing = source === "sky" && row.status === "existing"
   return (
     <article className="grid min-w-0 gap-1.5 border-t border-[var(--edge)] py-2.5 text-xs leading-relaxed text-[var(--muted)] [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center justify-between gap-1">
         <span>第 {row.line_no} 行 {row.occurred_on}</span>
         <Badge tone={row.status === "account_required" ? "warn" : row.status === "ready" ? "accent" : "neutral"}>
-          {statuses[row.status]}
+          {existing ? "跳过 · 已有记录" : statuses[row.status]}
         </Badge>
       </div>
       {(row.remark || row.type) && (
@@ -45,6 +46,7 @@ export function CsvRow({ row, children }: { row: CsvPreviewRow; children?: React
       )}
       {row.pay_method && <span>支付方式 · {row.pay_method}</span>}
       {row.account_name && <span>{matches[row.account_match]} · {row.account_name} #{row.account_id} · {row.category_name || "未分类"}</span>}
+      {existing && !!row.transaction_id && <span className="font-medium text-[var(--ink)]">已有流水 #{row.transaction_id}</span>}
       {row.reason && <span>{row.reason}</span>}
       {!!row.original_batch_id && <span>原批次 #{row.original_batch_id}</span>}
       {children}
@@ -52,8 +54,9 @@ export function CsvRow({ row, children }: { row: CsvPreviewRow; children?: React
   )
 }
 
-export function CsvRows<T extends CsvPreviewRow>({ rows, renderRow }: {
+export function CsvRows<T extends CsvPreviewRow>({ rows, source, renderRow }: {
   rows: T[]
+  source: CsvSource
   renderRow: (row: T) => ReactNode
 }) {
   const [selected, setSelected] = useState(1)
@@ -63,7 +66,7 @@ export function CsvRows<T extends CsvPreviewRow>({ rows, renderRow }: {
     <div className="min-w-0">
       <div key={page} className="max-h-[42vh] overflow-y-auto overscroll-contain pr-1">
         {rows.slice((page - 1) * size, page * size).map((row) => (
-          <CsvRow key={row.row_key} row={row}>{renderRow(row)}</CsvRow>
+          <CsvRow key={row.row_key} row={row} source={source}>{renderRow(row)}</CsvRow>
         ))}
       </div>
       <Pager page={page} total={rows.length} size={size} onChange={setSelected} />

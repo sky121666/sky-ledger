@@ -1,6 +1,7 @@
 import { client, defaultPreferences, monthISO } from "@/core"
 import {
   applyThemeDom,
+  clearBootSession,
   prefetchPrimaryRoutes,
   readBootPrefs,
   readLastUsername,
@@ -8,11 +9,11 @@ import {
   writeBootPrefs,
   writeLastUsername,
 } from "@/lib/bootCache"
-import { api, connect, server } from "@/platform/bridge"
+import { api, clearAuthSnapshot, clearAuthToken, connect, server, setActiveSyncUser, syncWidgetBundle } from "@/platform/bridge"
 import type { AuthSession, AuthStatus, Preferences } from "@/types/api"
 import { resetSessionDisplay } from "@/features/books"
 import { checkQueue } from "@/platform/ledgerGuard"
-import { withLedgerReplacement } from "@/platform/syncQueue"
+import { clearSyncMemory, withLedgerReplacement } from "@/platform/syncQueue"
 import { isPrimaryBook, principalId, sessionVersion, assertSession } from "@/platform/bookSession"
 import { clearProgress } from "./setupProgress"
 
@@ -85,6 +86,32 @@ export function getSavedServer() {
   return server()
 }
 
+export function databaseLabel(driver?: AuthStatus["db_driver"]) {
+  if (driver === "postgres") return "PostgreSQL"
+  if (driver === "sqlite") return "SQLite"
+}
+
+function environment(status?: AuthStatus) {
+  return {
+    ...(databaseLabel(status?.db_driver) ? { db_driver: status?.db_driver } : {}),
+    ...(typeof status?.encryption_enabled === "boolean" ? { encryption_enabled: status.encryption_enabled } : {}),
+  }
+}
+
+export function clearLocalSession() {
+  setActiveSyncUser(0)
+  clearSyncMemory()
+  clearAuthSnapshot()
+  clearAuthToken()
+  clearBootSession()
+  void syncWidgetBundle(null)
+  void client.cancelQueries({ queryKey: ["status"] })
+  client.setQueryData<AuthStatus>(["status"], prev => ({
+    initialized: prev?.initialized ?? true, authenticated: false, user: null, ...environment(prev),
+  }))
+  client.removeQueries({ predicate: q => q.queryKey[0] !== "status" })
+}
+
 export async function saveServer(url: string) {
   const version = sessionVersion()
   return withLedgerReplacement(async () => {
@@ -113,14 +140,6 @@ export async function submitAuth(
     writeSetupStep("starter")
   }
   onVerified?.()
-  const prevStatus = client.getQueryData<AuthStatus>(["status"])
-  const nextStatus: AuthStatus = {
-    initialized: true,
-    authenticated: true,
-    user: result.user,
-    ...(prevStatus?.db_driver ? { db_driver: prevStatus.db_driver } : {}),
-    ...(typeof prevStatus?.encryption_enabled === "boolean" ? { encryption_enabled: prevStatus.encryption_enabled } : {}),
-  }
   const ym = monthISO()
   const reduced =
     typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -128,12 +147,16 @@ export async function submitAuth(
     reduced || import.meta.env.MODE === "test"
       ? Promise.resolve()
       : new Promise<void>((resolve) => setTimeout(resolve, 120))
-  const [prefRes] = await Promise.allSettled([
+  const [prefRes, statusRes] = await Promise.allSettled([
     client.fetchQuery({ queryKey: ["preferences"], queryFn: () => api("auth/preferences") as Promise<Preferences> }),
+    api("auth/status") as Promise<AuthStatus>,
     client.fetchQuery({ queryKey: [`widgets/bundle?month=${ym}`], queryFn: () => api(`widgets/bundle?month=${ym}`) }),
     pause,
   ])
   assertSession(version)
+  // 登录响应只包含用户和令牌。环境信息取自同一会话的状态接口，断网时仅沿用本站公开字段。
+  const status = statusRes.status === "fulfilled" ? statusRes.value : client.getQueryData<AuthStatus>(["status"])
+  const nextStatus: AuthStatus = { initialized: true, authenticated: true, user: result.user, ...environment(status) }
   if (prefRes.status === "fulfilled" && prefRes.value) {
     const p = prefRes.value
     writeBootPrefs(p)

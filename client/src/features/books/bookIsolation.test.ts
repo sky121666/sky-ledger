@@ -187,3 +187,13 @@ it("原生登录令牌随服务器和身份分开保存，不能带到另一台�
   expect(first.getAuthToken()).toBeNull()
   await expect(first.api("accounts")).rejects.toThrow("已切换")
 })
+
+it("浏览器新标签页不恢复原标签页的子账本", async () => {
+  const web = await tab()
+  web.verifyPrincipal(1)
+  await web.stageBook(family, 1)
+  expect((await tab()).currentBook()).toEqual(family)
+  sessionStorage.clear()
+  expect((await tab()).isPrimaryBook()).toBe(true)
+  expect(JSON.stringify(localStorage)).not.toContain(family.id)
+})

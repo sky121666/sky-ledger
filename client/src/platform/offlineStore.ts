@@ -1,4 +1,4 @@
-import { bookScope } from "./bookSession"
+import { bookScope, currentBook, isBookMember, principalId, queuedBookId, sessionCurrent, sessionVersion } from "./bookSession"
 import type { OutboxItem } from "@/types/api"
 
 const DB_NAME = "sky_ledger_offline_v2"
@@ -119,6 +119,9 @@ export async function getSnapshot<T = unknown>(scope: string, path: string): Pro
   if (mem) return mem.data as T
   const rec = await request<SnapshotRecord | undefined>(SNAPSHOT_STORE, "readonly", (store) => store.get(k)).catch(() => undefined)
   if (generation !== snapshotGeneration(scope)) return undefined
+  // 冷读期间可能已保存新偏好，旧事务不能覆盖新值。
+  const latest = memorySnapshots.get(k)
+  if (latest) return latest.data as T
   if (rec) memorySnapshots.set(k, rec)
   return rec?.data as T | undefined
 }
@@ -147,6 +150,7 @@ export async function clearScopeSnapshots(scope: string): Promise<void> {
 }
 
 export async function deleteSnapshot(scope: string, path: string): Promise<void> {
+  generations.set(scope, snapshotGeneration(scope) + 1)
   const k = keyOf(scope, path)
   memorySnapshots.delete(k)
   await request(SNAPSHOT_STORE, "readwrite", (store) => store.delete(k)).catch(() => undefined)
@@ -160,6 +164,28 @@ function asItems(rows: OutboxRecord[]): OutboxItem[] {
 export async function listOutbox(scope: string): Promise<OutboxItem[]> {
   const rows = await request<OutboxRecord[]>(OUTBOX_STORE, "readonly", (store) => store.index("scope").getAll(scope))
   return asItems(rows)
+}
+
+// 仅遍历去重后的索引键，不读取其他账本的交易、金额或冲突详情。
+export async function otherQueuedBooks(): Promise<string[]> {
+  if (!principalId() || isBookMember() || !sessionCurrent()) return []
+  const version = sessionVersion()
+  const ids = new Set<string>()
+  const remember = (id?: string) => { if (id && id !== currentBook().id) ids.add(id) }
+  try {
+    for (const key of Object.keys(localStorage)) remember(queuedBookId(key, true))
+  } catch { /* 旧版本地存储不可用，继续核对 IndexedDB */ }
+  await transaction<void>(OUTBOX_STORE, "readonly", (store, result, abort) => {
+    const read = store.index("scope").openKeyCursor(null, "nextunique")
+    read.onerror = () => abort(new OfflineStorageError(read.error))
+    read.onsuccess = () => {
+      const cursor = read.result
+      if (!cursor) return result()
+      if (typeof cursor.key === "string") remember(queuedBookId(cursor.key))
+      cursor.continue()
+    }
+  }).catch(() => undefined) // 当前账本的同步状态单独报告本机存储故障。
+  return sessionCurrent() && sessionVersion() === version ? [...ids] : []
 }
 
 // 同一对象仓库的读写事务由 IndexedDB 串行执行，包括其他标签页发起的写入。

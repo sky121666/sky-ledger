@@ -4,8 +4,9 @@ export type ToolModule =
   | { Tool: ComponentType; SubscriptionNotice?: ComponentType }
   | (typeof import("@/features/cards") & { SubscriptionNotice?: never })
 
-// 仅发现工具的公开入口，排除主导航页面和共享功能。
+// 主导航和共享功能的 index.ts 会静态载入，兼有工具页的模块用独立的 tool.ts 公开路由。
 export const modules = import.meta.glob<ToolModule>([
   "../features/*/index.ts",
-  "!../features/{accounts,analytics,budgets,identity,inventory,ledger,liabilities,settings,transactions,widgetLayout,workspace}/index.ts",
+  "!../features/{accounts,analytics,books,budgets,identity,inventory,ledger,liabilities,rules,settings,transactions,widgetLayout,workspace}/index.ts",
+  "../features/*/tool.ts",
 ])

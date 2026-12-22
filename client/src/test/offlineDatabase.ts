@@ -37,6 +37,19 @@ export function stubOfflineDatabase() {
     }
     const store = {
       index: () => ({
+        openKeyCursor: (_range: null, direction: string) => {
+          const req: Request = {}
+          tasks.push(() => {
+            const scopes = [...rows.values()].map(item => item.scope).sort()
+            const keys = direction === "nextunique" ? [...new Set(scopes)] : scopes
+            const advance = () => tasks.push(() => {
+              req.result = keys.length ? { key: keys.shift(), continue: advance } : null
+              req.onsuccess?.()
+            })
+            advance()
+          })
+          return req
+        },
         getAllKeys: (scope: string) => request(() => [...rows.values()].filter((item) => item.scope === scope).map((item) => item.key)),
         getAll: (scope: string) => request(() => {
           if (take("read")) throw new DOMException("read", "UnknownError")

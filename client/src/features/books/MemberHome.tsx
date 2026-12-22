@@ -1,11 +1,12 @@
 import { useLayoutEffect, useState } from "react"
+import { Capacitor } from "@capacitor/core"
 import { useQuery } from "@tanstack/react-query"
 import { LogOut, Plus, RefreshCw } from "lucide-react"
 import { BentoCard, BentoGrid, CleanRow, MoneyText, Pager } from "@/components/bento"
 import { Badge, Button, MonthPicker, useConfirm } from "@/components/ui"
-import { client, invalidateDomainQueries, monthISO, notify, txTypeLabels, useApiQuery } from "@/core"
+import { client, cn, invalidateDomainQueries, monthISO, notify, txTypeLabels, useApiQuery } from "@/core"
 import { api } from "@/platform/bridge"
-import { currentBook } from "@/platform/bookSession"
+import { currentBook, sessionCurrent, sessionVersion } from "@/platform/bookSession"
 import type { AccountsResponse, AuthStatus, BudgetsResponse, TransactionsResponse } from "@/types/api"
 import { roles, useAction } from "./api"
 import { resetSessionDisplay } from "./sessionDisplay"
@@ -29,9 +30,15 @@ export function MemberHome({ user, verified }: { user: number; verified: boolean
     window.dispatchEvent(new Event("expired"))
   }
 
-  const allowed = verified && user === status.data?.user?.id && book.id === currentBook().id && book.role !== "owner"
+  const allowed = verified && status.data?.authenticated && user === status.data.user?.id &&
+    book.id === currentBook().id && book.role !== "owner"
+  // WKWebView 收起键盘后可能保留文档滚动位置。把安全区留在流水的滚动范围外。
   return (
-    <main className="mx-auto min-h-dvh max-w-[1080px] px-4 pt-[calc(env(safe-area-inset-top)+24px)] pb-[calc(env(safe-area-inset-bottom)+36px)] md:px-8">
+    <main className={cn("mx-auto max-w-[1080px] px-4 pb-[calc(env(safe-area-inset-bottom)+36px)] md:px-8",
+      Capacitor.getPlatform?.() === "ios"
+        ? "fixed inset-x-0 top-[env(safe-area-inset-top)] bottom-0 overflow-y-auto overscroll-contain pt-6"
+        : "min-h-dvh pt-[calc(env(safe-area-inset-top)+24px)]",
+    )}>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="m-0 break-all text-2xl font-bold">{book.name}</h1>
@@ -43,12 +50,14 @@ export function MemberHome({ user, verified }: { user: number; verified: boolean
         <Button size="sm" onClick={() => void logout.run(leave)} loading={logout.busy}><LogOut size={15} />退出登录</Button>
       </header>
       {logout.error && <p role="alert" className="text-sm text-[var(--danger)]">{logout.error}</p>}
-      {allowed ? <MemberLedger editor={book.role === "editor"} /> : <p role="status">正在确认家庭账本权限…</p>}
+      {allowed ? <MemberLedger key={`${book.id}:${user}:${book.role}`} editor={book.role === "editor"} />
+        : <p role="status">正在确认家庭账本权限…</p>}
     </main>
   )
 }
 
 function MemberLedger({ editor }: { editor: boolean }) {
+  const [version] = useState(sessionVersion)
   const [month, setMonth] = useState(monthISO)
   const [page, setPage] = useState(1)
   const [adding, setAdding] = useState(false)
@@ -60,6 +69,12 @@ function MemberLedger({ editor }: { editor: boolean }) {
   const monthly = budget.isPlaceholderData ? undefined : budget.data?.monthly
   const error = accounts.error || ledger.error || budget.error
   const changeMonth = (next: string) => { setMonth(next); setPage(1) }
+
+  async function refreshAccounts() {
+    if (!sessionCurrent() || version !== sessionVersion() || currentBook().role !== "editor") return
+    const result = await accounts.refetch()
+    if (result.isSuccess) return result.data.items ?? []
+  }
 
   return (
     <>
@@ -99,13 +114,15 @@ function MemberLedger({ editor }: { editor: boolean }) {
           </CleanRow>
         </BentoCard>
       </BentoGrid>
-      {adding && editor && active.length > 0 && (
-        <MemberEntry accounts={active} close={() => setAdding(false)} saved={date => {
-          setAdding(false)
-          changeMonth(date.slice(0, 7))
-          notify("已保存")
-          void invalidateDomainQueries("transactions")
-        }} />
+      {adding && editor && (
+        <MemberEntry accounts={active} close={() => setAdding(false)}
+          refresh={{ run: refreshAccounts, busy: accounts.isFetching, failed: accounts.isError }}
+          saved={date => {
+            setAdding(false)
+            changeMonth(date.slice(0, 7))
+            notify("已保存")
+            void invalidateDomainQueries("transactions")
+          }} />
       )}
     </>
   )

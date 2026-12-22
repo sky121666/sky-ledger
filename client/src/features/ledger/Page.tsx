@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { FileSpreadsheet, MoreHorizontal, Repeat, StickyNote } from "lucide-react"
 import { BentoCard, MoneyText, PageTopBar, Pager } from "@/components/bento"
@@ -51,7 +51,15 @@ export function Ledger() {
   const queryFilters = useMemo(() => ({ ...filters, q: debouncedQ }), [filters, debouncedQ])
   const { accounts, expenseCats, incomeCats, tags } = useLedgerRefs()
   const allCats = useMemo(() => [...expenseCats, ...incomeCats], [expenseCats, incomeCats])
-  const { data, isLoading, isFetching } = useTransactionsQuery(queryFilters, page)
+  const { data, isLoading, isFetching, isPlaceholderData } = useTransactionsQuery(queryFilters, page)
+  const latest = data?.items?.find((item) => item.id === (editing ?? refundSource)?.id)
+  const pageToShow = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (pageToShow.current === null) return
+    if (pageToShow.current === page && isPlaceholderData) return
+    if (pageToShow.current === page && data) window.scrollTo({ top: 0, behavior: "instant" })
+    pageToShow.current = null
+  }, [page, data, isPlaceholderData])
   const groups = useMemo(() => groupTransactionsByDate(data?.items ?? []), [data?.items])
   const showSkeleton = useDelayedFlag(isLoading && !data)
   const dimList = useDelayedFlag(isFetching && !!data, 240, 300)
@@ -64,6 +72,7 @@ export function Ledger() {
     batch.clearSelection()
   }
   const changePage = (next: number) => {
+    pageToShow.current = next
     setPage(next)
     batch.clearSelection()
   }
@@ -144,9 +153,10 @@ export function Ledger() {
         <Pager page={page} total={data?.total} size={30} onChange={changePage} />
       </BentoCard>
 
-      {editing && <Quick initial={editing} close={() => setEditing(undefined)} onStartRefund={(tx) => { setEditing(undefined); setRefundSource(tx) }} />}
+      {editing && <Quick initial={editing} latest={latest} close={() => setEditing(undefined)} onStartRefund={(tx) => { setEditing(undefined); setRefundSource(tx) }} />}
       {refundSource && (
         <Quick
+          latest={latest}
           initial={{ type: "income", account_id: refundSource.account_id, amount_cents: Math.max(0, refundSource.amount_cents - (refundSource.refunded_cents ?? 0)), remark: `${refundSource.remark || refundSource.category_name || "支出"} 退款`, refund_source: refundSource }}
           close={() => setRefundSource(undefined)}
         />
