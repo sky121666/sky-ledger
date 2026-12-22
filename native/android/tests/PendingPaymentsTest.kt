@@ -2,8 +2,10 @@ import android.content.SharedPreferences
 import com.skyapp.skyledger.notification.PaymentNotificationParser.Payment
 import com.skyapp.skyledger.notification.PendingPayments
 import java.lang.reflect.Proxy
+import org.json.JSONArray
+import org.json.JSONObject
 
-private fun memoryStore(commit: () -> Boolean = { true }): SharedPreferences {
+internal fun memoryStore(commit: () -> Boolean = { true }): SharedPreferences {
     val data = mutableMapOf<String, Any>()
     val editor = Proxy.newProxyInstance(SharedPreferences.Editor::class.java.classLoader,
         arrayOf(SharedPreferences.Editor::class.java)) { self, method, args ->
@@ -90,4 +92,53 @@ fun main() {
     PendingPayments.bind(flaky, "")
     check(commits == 3)
     println("19 payment queue checks passed")
+    checkAmountQueue(a)
+}
+
+private fun checkAmountQueue(scope: String) {
+    val store = memoryStore()
+    PendingPayments.bind(store, scope)
+    val limit = 9_007_199_254_740_991L
+    val key = "queue:$scope"
+    fun add(id: String, cents: Long) {
+        val now = System.currentTimeMillis()
+        PendingPayments.add(store, Payment(cents, "测试商户", id), "fixture", now, now)
+    }
+    fun ids(): List<String> {
+        val items = PendingPayments.peek(store, scope)
+        return (0 until items.length()).map { items.getJSONObject(it).getString("hash") }
+    }
+    val failures = mutableListOf<String>()
+    fun verify(condition: Boolean, label: String) {
+        if (!condition) failures.add(label)
+    }
+
+    add("too-large", limit + 1)
+    add("zero", 0)
+    add("negative", -1)
+    verify(store.getString("seen:$scope", "").isNullOrEmpty(), "invalid amounts poisoned deduplication")
+    add("max", limit)
+    verify(ids() == listOf("max"), "unsafe payment queued or exact limit rejected")
+
+    // 模拟升级前已满的队列。合法项位于头、尾，读取不得代替前端确认。
+    val history = JSONArray()
+    fun old(id: String, cents: Long) {
+        history.put(JSONObject().put("hash", id).put("amount_cents", cents).put("merchant", "测试商户")
+            .put("source", "fixture").put("created_at", "2026-12-22T00:00:00Z"))
+    }
+    old("a", 1)
+    repeat(98) { old("unsafe-$it", limit + 1 + it) }
+    old("b", limit)
+    val raw = history.toString()
+    store.edit().putString(key, raw).apply()
+    verify(ids() == listOf("a", "b"), "historical unsafe amounts exposed to frontend")
+    verify(store.getString(key, null) == raw, "peek rewrote the queue")
+    add("new", 2000)
+    verify(ids() == listOf("a", "b", "new"), "bad history blocked new payment or displaced valid items")
+    PendingPayments.ack(store, scope, setOf("a"))
+    verify(ids() == listOf("b", "new"), "ack lost unrelated valid payments")
+    verify(PendingPayments.peek(store, scope).getJSONObject(0).getLong("amount_cents") == limit,
+        "historical boundary value changed")
+    check(failures.isEmpty()) { failures.joinToString("\n") }
+    println("7 payment amount queue checks passed")
 }

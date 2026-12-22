@@ -1,4 +1,4 @@
-import Capacitor
+@preconcurrency import Capacitor
 import LocalAuthentication
 import UIKit
 import Vision
@@ -8,25 +8,57 @@ import WidgetKit
 public final class LedgerNativeBridge: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LedgerNativeBridge"
     public let jsName = "LedgerWidget"
-    public let pluginMethods: [CAPPluginMethod] = ["syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings"]
-        .compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+    public let pluginMethods: [CAPPluginMethod] = [
+        "syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings", "saveFile", "printPage"
+    ].compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
+
+    private let exports = LedgerExportWriter()
+
+    @objc func saveFile(_ call: CAPPluginCall) {
+        Task { @MainActor [exports, bridge] in
+            do {
+                // NSNumber would otherwise let 0/1 and false/true be used interchangeably.
+                for key in ["index", "final", "abort"] where call.getValue(key) != nil {
+                    guard let number = call.getValue(key) as? NSNumber,
+                          (CFGetTypeID(number) == CFBooleanGetTypeID()) == (key != "index") else {
+                        throw CocoaError(.fileReadCorruptFile)
+                    }
+                }
+                let part = try call.decode(LedgerExportPart.self)
+                switch try await exports.receive(part) {
+                case .pending:
+                    call.resolve(["status": "pending"])
+                case .busy:
+                    call.reject("请等待当前文件导出完成")
+                case .save(let file):
+                    LedgerExportDialogs.shared.save(file, from: bridge?.viewController, call: call)
+                case .abort(let id):
+                    LedgerExportDialogs.shared.abort(id, call: call)
+                }
+            } catch {
+                await exports.discard(call.getString("id"))
+                call.reject("无法准备导出文件，请检查文件内容和可用空间后重试")
+            }
+        }
+    }
+
+    @objc func printPage(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [bridge] in
+            LedgerExportDialogs.shared.printPage(from: bridge?.viewController, webView: bridge?.webView, call: call)
+        }
+    }
 
     @objc func syncWidgetBundle(_ call: CAPPluginCall) {
         guard let url = LedgerSnapshot.url else {
             return call.reject("缺少 json 或 App Group")
         }
         do {
-            if call.getString("json") == "" {
-                if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
-            } else {
-                let data: Data
-                if let json = call.getString("json") { data = Data(json.utf8) }
-                else if let bundle = call.getObject("bundle") {
-                    data = try JSONSerialization.data(withJSONObject: bundle)
-                } else { return call.reject("缺少快照") }
-                let snapshot = try JSONDecoder().decode(LedgerSnapshot.self, from: data)
-                try JSONEncoder().encode(snapshot).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            }
+            let data: Data
+            if let json = call.getString("json") { data = Data(json.utf8) }
+            else if let bundle = call.getObject("bundle") {
+                data = try JSONSerialization.data(withJSONObject: bundle)
+            } else { return call.reject("缺少快照") }
+            try LedgerSnapshot.sync(data, to: url)
             WidgetCenter.shared.reloadAllTimelines()
             call.resolve()
         } catch { call.reject("无法同步小组件", nil, error) }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Matches background colors in client/src/style.css, including explicit app/system theme mismatches. -->
+    <color name="ledger_stone_light">#f2f2ef</color>
+    <color name="ledger_stone_dark">#0b0c0e</color>
+    <color name="ledger_zinc_light">#f1f3f6</color>
+    <color name="ledger_zinc_dark">#08090c</color>
+</resources>

@@ -13,11 +13,16 @@ class PaymentNotificationService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val n = sbn.notification
         if (n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return
-        val extras = n.extras
-        val text = listOfNotNull(extras.getCharSequence(Notification.EXTRA_TITLE),
-            extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
-            .joinToString("\n").take(1024)
-        val payment = PaymentNotificationParser.parse(sbn.packageName, text, "${sbn.key}:${n.`when`}") ?: return
+        val payment = try {
+            val extras = n.extras ?: return
+            val text = listOfNotNull(extras.getCharSequence(Notification.EXTRA_TITLE),
+                extras.getCharSequence(Notification.EXTRA_BIG_TEXT) ?: extras.getCharSequence(Notification.EXTRA_TEXT))
+                .joinToString("\n").take(1024)
+            PaymentNotificationParser.parse(sbn.packageName, text, "${sbn.key}:${n.`when`}")
+        } catch (_: RuntimeException) {
+            // 第三方通知格式异常时只丢弃当前通知，不记录可能含支付信息的原文或异常。
+            return
+        } ?: return
         PendingPayments.add(PendingPayments.prefs(this), payment, sbn.packageName, sbn.postTime, n.`when`)
     }
 }
@@ -37,13 +42,27 @@ object PendingPayments {
     }
 
     // 旧 queue 与 seen 无采集时身份，永不读取或分配给当前登录人。
-    private fun queue(store: SharedPreferences, scope: String) =
-        JSONArray(store.getString("queue:$scope", "[]")!!)
+    private fun queue(store: SharedPreferences, scope: String): JSONArray {
+        val saved = JSONArray(store.getString("queue:$scope", "[]")!!)
+        val items = JSONArray()
+        // 旧版可写入前端无法精确接收的金额。读取不落盘，后续入队或确认时才剔除这些项。
+        for (i in 0 until saved.length()) {
+            val item = saved.getJSONObject(i)
+            val cents = when (val value = item.opt("amount_cents")) {
+                is Int -> value.toLong()
+                is Long -> value
+                else -> continue
+            }
+            if (cents in PaymentNotificationParser.validCents) items.put(item)
+        }
+        return items
+    }
 
     @Synchronized fun add(
         store: SharedPreferences, payment: PaymentNotificationParser.Payment,
         source: String, time: Long, originalTime: Long
     ) {
+        if (payment.cents !in PaymentNotificationParser.validCents) return
         val scope = store.getString("active_scope", null) ?: return
         // 系统可能在切换身份后才投递之前已发布的通知。
         val since = store.getLong("bound_at", Long.MAX_VALUE)

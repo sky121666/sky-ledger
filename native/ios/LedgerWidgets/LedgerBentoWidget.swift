@@ -1,5 +1,4 @@
-import SwiftUI
-import WidgetKit
+import Foundation
 
 // Include this model in both targets.
 struct LedgerSnapshot: Codable {
@@ -8,6 +7,8 @@ struct LedgerSnapshot: Codable {
         let usage_percent, month_progress_percent, days_remaining: Int
         let daily_available_cents: Int64
         let status: String
+
+        var progress: Double { monthly_limit_cents > 0 ? Double(min(100, max(0, usage_percent))) : 0 }
     }
     struct Alerts: Codable {
         let expiring_soon_count, expired_count, restock_count, upcoming_bills_count: Int
@@ -21,23 +22,57 @@ struct LedgerSnapshot: Codable {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.skyapp.skyledger")?
             .appendingPathComponent("widget_bundle_v2.json")
     }
+
+    static func sync(_ data: Data, to url: URL) throws {
+        if data.isEmpty {
+            do { try FileManager.default.removeItem(at: url) }
+            catch CocoaError.fileNoSuchFile {}
+            return
+        }
+        let snapshot = try JSONDecoder().decode(Self.self, from: data)
+        try JSONEncoder().encode(snapshot).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // Atomic replacement creates a new file. Exclude every copy of this temporary cache from backup.
+        var destination = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try destination.setResourceValues(values)
+    }
+
+    static func read(_ url: URL) -> Self? {
+        try? JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+    }
+
+    static func money(_ value: Int64) -> String {
+        let n = value.magnitude
+        return "\(value < 0 ? "-" : "")¥\(n / 100)." + String(format: "%02d", Int(n % 100))
+    }
 }
 
 #if LEDGER_WIDGET
+import SwiftUI
+import WidgetKit
+
 private struct Entry: TimelineEntry {
     let date = Date()
     let snapshot: LedgerSnapshot?
+    let isPreview: Bool
+
+    static var preview: Entry { Entry(snapshot: nil, isPreview: true) }
 }
 
 private struct Provider: TimelineProvider {
-    func placeholder(in context: Context) -> Entry { Entry(snapshot: nil) }
+    func placeholder(in context: Context) -> Entry { .preview }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
-        let snapshot = LedgerSnapshot.url.flatMap { try? Data(contentsOf: $0) }
-            .flatMap { try? JSONDecoder().decode(LedgerSnapshot.self, from: $0) }
-        completion(Entry(snapshot: snapshot))
+        // WidgetKit can retain snapshots across a privacy change or sign-out.
+        completion(.preview)
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        getSnapshot(in: context) { completion(Timeline(entries: [$0], policy: .never)) }
+        guard !context.isPreview else {
+            completion(Timeline(entries: [.preview], policy: .never))
+            return
+        }
+        let snapshot = LedgerSnapshot.url.flatMap(LedgerSnapshot.read)
+        completion(Timeline(entries: [Entry(snapshot: snapshot, isPreview: false)], policy: .never))
     }
 }
 
@@ -49,16 +84,11 @@ private struct Bento: View {
     let quick = URL(string: "skyledger://quick-add")!
     let ai = URL(string: "skyledger://ai-quick-entry")!
 
-    func money(_ value: Int64) -> String {
-        let n = value.magnitude
-        return "\(value < 0 ? "-" : "")¥\(n / 100)." + String(format: "%02d", Int(n % 100))
-    }
-
     func progress(_ b: LedgerSnapshot.Budget) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            Text(b.monthly_limit_cents > 0 ? "剩余 " + money(b.remaining_cents) : "未设置预算")
+            Text(b.monthly_limit_cents > 0 ? "剩余 " + LedgerSnapshot.money(b.remaining_cents) : "未设置预算")
                 .font(.caption).foregroundStyle(.secondary)
-            ProgressView(value: Double(min(100, max(0, b.usage_percent))), total: 100).tint(mint)
+            ProgressView(value: b.progress, total: 100).tint(mint)
         }
     }
 
@@ -74,13 +104,13 @@ private struct Bento: View {
         let alerts = "临期 \(s.alerts.expiring_soon_count)"
         switch family {
         case .accessoryCircular:
-            Gauge(value: Double(min(100, max(0, s.budget.usage_percent))), in: 0...100) {
+            Gauge(value: s.budget.progress, in: 0...100) {
                 Text("预算")
-            } currentValueLabel: { Text("\(s.budget.usage_percent)%") }
+            } currentValueLabel: { Text(s.budget.monthly_limit_cents > 0 ? "\(s.budget.usage_percent)%" : "未设") }
             .gaugeStyle(.accessoryCircular)
         case .accessoryRectangular:
             VStack(alignment: .leading) {
-                Text("今日 " + money(s.today_expense_cents)).bold()
+                Text("今日 " + LedgerSnapshot.money(s.today_expense_cents)).bold()
                 Text(alerts + " · 待还 \(s.alerts.upcoming_bills_count)")
             }
         case .systemMedium:
@@ -88,12 +118,12 @@ private struct Bento: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("本月结余").foregroundStyle(.secondary)
-                        Text(money(s.month_balance_cents)).font(.title2.bold())
+                        Text(LedgerSnapshot.money(s.month_balance_cents)).font(.title2.bold())
                         progress(s.budget)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 6) {
                         Text("今日支出").foregroundStyle(.secondary)
-                        Text(money(s.today_expense_cents)).font(.headline)
+                        Text(LedgerSnapshot.money(s.today_expense_cents)).font(.headline)
                         Text(alerts + " · 待还 \(s.alerts.upcoming_bills_count)").foregroundStyle(mint)
                     }.padding(10).background(card, in: RoundedRectangle(cornerRadius: 14))
                 }
@@ -106,16 +136,39 @@ private struct Bento: View {
                     Spacer()
                     Text(alerts).foregroundStyle(mint).padding(5).background(card, in: Capsule())
                 }
-                Text(money(s.today_expense_cents)).font(.title.bold())
+                Text(LedgerSnapshot.money(s.today_expense_cents)).font(.title.bold())
                 Spacer(minLength: 0)
                 progress(s.budget)
             }
         }
     }
 
+    @ViewBuilder var preview: some View {
+        switch family {
+        case .accessoryCircular:
+            Image(systemName: "wallet.pass").accessibilityLabel("sky账本")
+        case .accessoryRectangular:
+            VStack(alignment: .leading) {
+                Text("今日支出 · 预算").bold()
+                Text("预览不显示金额")
+            }
+        default:
+            VStack(alignment: .leading, spacing: 8) {
+                Label("sky账本", systemImage: "wallet.pass").font(.headline).foregroundStyle(mint)
+                Text(family == .systemMedium ? "本月结余 · 今日支出 · 预算与提醒" : "今日支出 · 预算与提醒")
+                Text("预览不显示金额").foregroundStyle(.secondary)
+                if family == .systemMedium {
+                    HStack { action("＋ 记一笔", quick, true); action("AI 快记", ai, false) }
+                }
+            }
+        }
+    }
+
     var body: some View {
         Group {
-            if let snapshot = entry.snapshot {
+            if entry.isPreview {
+                preview
+            } else if let snapshot = entry.snapshot {
                 content(snapshot).privacySensitive()
             } else {
                 Text("打开 sky账本同步").multilineTextAlignment(.center)

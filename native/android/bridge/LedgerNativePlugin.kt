@@ -2,42 +2,76 @@ package com.skyapp.skyledger.bridge
 
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.print.PrintAttributes
+import android.print.PrintManager
+import android.view.View
+import android.webkit.WebView
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import com.getcapacitor.*
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.skyapp.skyledger.notification.PendingPayments
 import com.skyapp.skyledger.widget.LedgerBentoWidgetProvider
-import org.json.JSONObject
+import com.skyapp.skyledger.widget.LedgerWidgetSnapshot
 
 @CapacitorPlugin(name = "LedgerWidget")
 class LedgerNativePlugin : Plugin() {
+    companion object {
+        private val softwareWebView = needsSoftwareWebView(Build.VERSION.SDK_INT, Build.HARDWARE, Build.PRODUCT)
+        private var prepared = false
+
+        // Software draws can outrun the recorded viewport during a fling. This
+        // process-wide opt-in must precede the first WebView, even on recreation.
+        @JvmStatic fun prepareWebView() {
+            if (!softwareWebView || prepared) return
+            WebView.enableSlowWholeDocumentDraw()
+            prepared = true
+        }
+    }
+
+    private lateinit var documents: DocumentSaver
+
+    override fun load() {
+        if (softwareWebView) {
+            bridge.webView.setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+        }
+        documents = DocumentSaver(bridge)
+    }
+
+    override fun handleOnDestroy() {
+        documents.destroy()
+    }
+
+    @PluginMethod fun saveFile(call: PluginCall) = documents.save(call)
+
+    @PluginMethod fun printPage(call: PluginCall) {
+        val name = call.getString("name")?.takeIf { it.isNotBlank() }
+            ?: return call.reject("缺少打印任务名称")
+        activity.runOnUiThread {
+            try {
+                check(!activity.isFinishing && !activity.isDestroyed)
+                val manager = checkNotNull(activity.getSystemService(PrintManager::class.java))
+                val adapter = bridge.webView.createPrintDocumentAdapter(name)
+                val job = manager.print(name, adapter, PrintAttributes.Builder().build())
+                call.returnStatus(if (job.isCancelled) "cancelled" else "presented")
+            } catch (_: Exception) {
+                call.reject("无法打开系统打印面板")
+            }
+        }
+    }
+
     @PluginMethod fun syncWidgetBundle(call: PluginCall) {
         try {
             val raw = call.getString("json") ?: call.getObject("bundle")?.toString()
                 ?: return call.reject("缺少快照")
-            val store = context.getSharedPreferences("ledger_widget_v2", Context.MODE_PRIVATE).edit()
-            if (raw.isEmpty()) store.remove("widget_bundle_json") else {
-                val src = JSONObject(raw)
-                fun pick(obj: JSONObject, keys: String) = JSONObject().apply {
-                    keys.split(' ').forEach { put(it, obj.get(it)) }
-                }
-                val snapshot = pick(src, "month updated_at today_expense_cents month_income_cents month_expense_cents month_balance_cents")
-                snapshot.put("budget", pick(src.getJSONObject("budget"),
-                    "monthly_limit_cents spent_cents remaining_cents usage_percent month_progress_percent days_remaining daily_available_cents status"))
-                snapshot.put("alerts", pick(src.getJSONObject("alerts"),
-                    "expiring_soon_count expired_count restock_count upcoming_bills_count"))
-                snapshot.getLong("today_expense_cents")
-                store.putString("widget_bundle_json", snapshot.toString())
-            }
-            store.apply()
+            val saved = LedgerWidgetSnapshot.write(LedgerWidgetSnapshot.preferences(context), raw)
             val component = ComponentName(context, LedgerBentoWidgetProvider::class.java)
             val ids = AppWidgetManager.getInstance(context).getAppWidgetIds(component)
             context.sendBroadcast(Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
                 .setComponent(component).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids))
-            call.resolve()
+            if (saved) call.resolve() else call.reject("无法保存小组件快照")
         } catch (e: Exception) { call.reject("无法同步小组件", e) }
     }
 

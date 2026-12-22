@@ -111,7 +111,7 @@ pnpm --dir client exec cap open ios
 pnpm --dir client exec cap open android
 ```
 
-前端或原生源码更新后，重新执行构建和接入脚本。脚本会覆盖从 `native/` 复制的文件，`client/ios/` 和 `client/android/` 不入库。iOS 小组件还需在 Xcode 中配置 Widget Extension、App Groups 与签名，详见 [iOS 接入指南](native/ios/README.md) 和 [Android 接入指南](native/android/README.md)。
+前端或原生源码更新后，重新执行构建和接入脚本。脚本会覆盖从 `native/` 复制的文件，`client/ios/` 和 `client/android/` 不入库。脚本会自动嵌入 iOS 小组件并配置共享组，真机安装前需为两个目标配置签名和 App Groups 授权。详见 [iOS 接入指南](native/ios/README.md) 和 [Android 接入指南](native/android/README.md)。
 
 ## 文档索引
 

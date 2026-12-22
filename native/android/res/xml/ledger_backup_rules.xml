@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="ledger_pending_v2.xml" />
+    <exclude domain="sharedpref" path="ledger_widget_v2.xml" />
+    <exclude domain="root" path="app_webview" />
+</full-backup-content>
