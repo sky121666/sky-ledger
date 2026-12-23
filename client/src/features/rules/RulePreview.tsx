@@ -75,7 +75,7 @@ export function RulePreview({ tx, clearFilter }: { tx: number; clearFilter: () =
               应用所选（{chosen.length}）
             </Button>
           </div>
-          <div className="max-h-[60vh] divide-y divide-[var(--edge)] overflow-y-auto">
+          <div className="max-h-[60vh] space-y-1 overflow-y-auto">
             {rows.map((row) => (
               <label key={row.id} className="flex min-w-0 cursor-pointer items-center gap-3 py-3 text-sm">
                 <input type="checkbox" className="size-4 shrink-0 accent-[var(--accent)]" disabled={blocked}

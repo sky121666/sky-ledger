@@ -1,4 +1,5 @@
 import { useId, useState } from "react"
+import { ChevronDown } from "lucide-react"
 import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select, Switch } from "@/components/ui"
 import type { Category } from "@/types/api"
 import { fieldLabels, modeLabels, type Rule, type RuleInput } from "./api"
@@ -21,9 +22,11 @@ export function RuleEditor({ rule, categories, busy, error, onSave, close }: Pro
   const [category, setCategory] = useState(rule?.category_id)
   const [priority, setPriority] = useState(String(rule?.priority ?? 100))
   const [enabled, setEnabled] = useState(rule?.enabled ?? true)
+  const [advanced, setAdvanced] = useState(field !== "merchant" || priority !== "100" || !enabled)
   const choices = categories.filter((cat) => cat.type === type)
   const selected = choices.find((cat) => cat.id === category) ?? (category ? undefined : choices[0])
   const priorityOK = /^\d+$/.test(priority) && Number(priority) >= 1 && Number(priority) <= 9999
+  const expanded = advanced || !priorityOK
   const valid = selected && !!pattern.trim() && priorityOK && Array.from(pattern.trim()).length <= 120
 
   return (
@@ -40,32 +43,42 @@ export function RuleEditor({ rule, categories, busy, error, onSave, close }: Pro
           onSave({ type, field, mode, pattern, category_id: selected.id, priority: Number(priority), enabled })
         }
       }}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <SegmentedControl value={type} onChange={(v) => { setType(v); if (v !== type) setCategory(undefined) }}
-            items={{ expense: "支出", income: "收入" }} />
-          <label className="flex items-center gap-2 text-sm">启用<Switch checked={enabled} onCheckedChange={setEnabled} aria-label="启用" /></label>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <SegmentedControl value={field} onChange={setField} items={fieldLabels} />
-          <SegmentedControl value={mode} onChange={setMode} items={modeLabels} />
-        </div>
-        <Field label="关键词" error={Array.from(pattern.trim()).length > 120 ? "最多 120 个字" : undefined}>
-          <Input aria-label="关键词" value={pattern} onChange={(e) => setPattern(e.target.value)}
+        <SegmentedControl value={type} onChange={(v) => { setType(v); if (v !== type) setCategory(undefined) }}
+          items={{ expense: "支出", income: "收入" }} />
+        <div className="grid min-w-0 gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor={formId + "-keyword"} className="text-sm font-medium">关键词</label>
+            <SegmentedControl value={mode} onChange={setMode} items={{ contains: modeLabels.contains, exact: modeLabels.exact }} />
+          </div>
+          <Input id={formId + "-keyword"} aria-label="关键词" value={pattern} onChange={(e) => setPattern(e.target.value)}
             placeholder={field === "merchant" ? "例如 星辰咖啡" : "例如 月度通勤卡"} />
-        </Field>
-        <p className="-mt-2 text-xs leading-relaxed text-[var(--muted)]">
-          快记可输入「商户 · 描述」，没有分隔符时两者都按完整备注匹配。忽略大小写和首尾空格。
-        </p>
-        <div className="grid min-w-0 grid-cols-2 gap-3">
-          <Field label="目标分类" error={!choices.length ? "暂无可用分类" : undefined}>
-            <Select value={selected ? String(selected.id) : ""} onValueChange={(v) => setCategory(Number(v))}
-              ariaLabel="目标分类" options={choices.map((cat) => ({ value: String(cat.id), label: cat.name }))} />
-          </Field>
-          <Field label="优先级" error={priorityOK ? undefined : "请输入 1 至 9999 的整数"}>
-            <Input aria-label="优先级" aria-invalid={!priorityOK} value={priority} onChange={(e) => setPriority(e.target.value)} inputMode="numeric" />
-          </Field>
+          {Array.from(pattern.trim()).length > 120 && <span role="alert" className="text-xs text-[var(--danger)]">最多 120 个字</span>}
         </div>
-        <p className="-mt-2 text-xs text-[var(--muted)]">数字越大越优先，同级按创建顺序。保存后只影响新记录。</p>
+        <Field label="目标分类" error={!choices.length ? "暂无可用分类" : undefined}>
+          <Select value={selected ? String(selected.id) : ""} onValueChange={(v) => setCategory(Number(v))}
+            ariaLabel="目标分类" options={choices.map((cat) => ({ value: String(cat.id), label: cat.name }))} />
+        </Field>
+        <div>
+          <button type="button" className="flex w-full items-center justify-between py-2 text-sm font-medium"
+            aria-expanded={expanded} onClick={() => setAdvanced(!expanded)}>
+            高级匹配条件<ChevronDown aria-hidden size={16} className={expanded ? "rotate-180" : ""} />
+          </button>
+          <div className="collapse-grid" data-open={expanded} inert={!expanded}>
+            <div className="collapse-grid-inner">
+              <div className="mt-2 grid gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  匹配字段<SegmentedControl value={field} onChange={setField} items={fieldLabels} />
+                </div>
+                <Field label="优先级" error={priorityOK ? undefined : "请输入 1 至 9999 的整数"}>
+                  <Input aria-label="优先级" aria-invalid={!priorityOK} value={priority} inputMode="numeric"
+                    onChange={(e) => { setAdvanced(true); setPriority(e.target.value) }} />
+                </Field>
+                <p className="text-xs text-[var(--muted)]">数字越大越优先，同级按创建顺序。手选分类优先。</p>
+                <label className="flex items-center justify-between gap-2 text-sm">启用<Switch checked={enabled} onCheckedChange={setEnabled} aria-label="启用" /></label>
+              </div>
+            </div>
+          </div>
+        </div>
       </form>
     </ResponsiveModal>
   )

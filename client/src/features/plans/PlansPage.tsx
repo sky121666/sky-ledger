@@ -11,7 +11,7 @@ const tabs = { rollover: "预算结转", goals: "储蓄目标", subscriptions: "
 export function PlansPage() {
   const [params, setParams] = useSearchParams()
   const { state } = useLocation()
-  const tab = params.get("tab")
+  const tab = params.get("tab") ?? (params.has("month") ? "rollover" : "goals")
   const active = tab === "goals" || tab === "subscriptions" ? tab : "rollover"
   return (
     <>

@@ -77,7 +77,7 @@ export function BankReview({ report, plan, onBack, onSaved }: Props) {
     </div>
     <p className="text-[var(--muted)]">{report.start_on} 至 {report.end_on} · {report.format} · 期间外 {report.outside_count} 行未计入
       {!!report.id && ` · ${new Date(report.created_at).toLocaleString()} 确认`}</p>
-    <div className="grid gap-3 rounded-2xl bg-[var(--slot)] p-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-4 sm:grid-cols-2 lg:grid-cols-4">
       {[
         [report.is_debt ? "银行期末欠款" : "银行期末余额", report.closing_cents],
         ["原账面期末", report.before_cents],
@@ -106,7 +106,7 @@ export function BankReview({ report, plan, onBack, onSaved }: Props) {
     </fieldset>
     {!valid && <span role="alert">金额超出安全范围，请减少补录项</span>}
     {error && <span role="alert" className="text-[var(--danger)]">{error}</span>}
-    {plan && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--edge)] pt-4">
+    {plan && <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
       <span>剩余差额 <MoneyText value={difference} /></span>
       <Button variant="primary" loading={busy} disabled={stale || !valid} onClick={() => void submit()}>确认对账 · 补录 {toCreate.length} 笔</Button>
     </div>}

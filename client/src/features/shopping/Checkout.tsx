@@ -37,7 +37,7 @@ export function Checkout({ accounts, account, choose, categories, draft, patch, 
           </Field>
         </div>
         {!accounts.length && <Link className="underline" to="/accounts">请先添加可用账户</Link>}
-        <div className="flex justify-between border-t border-[var(--edge)] pt-3">
+        <div className="flex justify-between pt-3">
           <span>商品合计</span><strong className="tabular-nums">{formatMoney(total)}</strong>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -60,7 +60,7 @@ export function Checkout({ accounts, account, choose, categories, draft, patch, 
           {reason && <p className="text-[12px] text-[var(--muted)]">{reason}</p>}
         </div>
         {receipt && (
-          <div className="grid gap-2 rounded-xl bg-[var(--slot)] p-3">
+          <div className="grid gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3">
             <div className="text-[12px] text-[var(--muted)]">按分类占比分摊优惠</div>
             {allocations.map((v) => (
               <div key={v.id} className="flex justify-between gap-1">

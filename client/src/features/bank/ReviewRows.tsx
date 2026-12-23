@@ -33,12 +33,12 @@ function Candidates({ line, txs, used, choose }: { line: BankLine, txs: BankTx[]
   const candidates = txs.filter((tx) => !tx.prior_report_id && !used.has(tx.id) && line.type === tx.type &&
     line.amount_cents === tx.amount_cents && Math.abs(date - Date.parse(tx.occurred_on)) <= 3 * 86400000 &&
     txText(tx).toLowerCase().includes(q.trim().toLowerCase()))
-  return <div className="grid gap-2 rounded-xl bg-[var(--slot)] p-3 md:col-span-2">
+  return <div className="grid gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 md:col-span-2">
     <span className="text-xs">仅列出同方向、同金额、相差不超过 3 天且未分配的流水。更换匹配时可先将另一行设为忽略。</span>
     <Input aria-label="搜索可关联流水" placeholder="搜索流水编号、来源或摘要" value={q} onChange={(e) => { setQ(e.target.value); setPage(1) }} />
     {!candidates.length && <span className="text-[var(--muted)]">没有符合条件的可关联流水</span>}
     {candidates.slice((page - 1) * size, page * size).map((tx) => (
-      <button key={tx.id} type="button" className="cursor-pointer rounded-lg bg-[var(--card)] p-2 text-left break-all hover:text-[var(--accent-ink)]"
+      <button key={tx.id} type="button" className="cursor-pointer rounded-[var(--radius-chip)] bg-[var(--card)] p-2 text-left break-all hover:text-[var(--accent-ink)]"
         onClick={() => choose(tx.id)}>关联 {txText(tx)}</button>
     ))}
     <Pager page={page} size={size} total={candidates.length} onChange={setPage} />
@@ -74,7 +74,7 @@ export function ReviewRows({ report, choices, onChange, onRelease }: Props) {
     </div>
     {!!others.length && <span className="text-xs text-[var(--muted)]">账本已有流水仅供核实。对账不会修改或删除这些记录。</span>}
     {!total && <span className="py-4 text-center text-[var(--muted)]">这一组没有记录</span>}
-    <div className="divide-y divide-[var(--edge)]">
+    <div className="space-y-1">
       {filtered.slice(offset, offset + size).map((ln) => {
         const no = ln.line_no
         const action = choices[no]

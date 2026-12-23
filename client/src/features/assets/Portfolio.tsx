@@ -51,7 +51,7 @@ export function Portfolio({ account, book, cash }: AccountContext) {
         </div>
         <p className={hint + " mt-3"}>市值已计入余额，卖出按加权平均成本结转。</p>
       </BentoCard>
-      <BentoCard span={5} title="记录投资">
+      <BentoCard span={5} title={marking ? "更新最新市价" : "记录" + tradeKinds[kind]}>
         <form inert={busy} className={formGrid} onSubmit={async (e) => {
           e.preventDefault()
           if (!enabled) return
@@ -72,12 +72,14 @@ export function Portfolio({ account, book, cash }: AccountContext) {
                 options={open.map((p) => ({ value: p.symbol, label: p.symbol }))} />
             </Field>
           )}
-          <Field label={marking ? "估值日期" : "成交日期"} error={!validDate ? "请在上次估值日与今天之间选择" : undefined}>
-            <DatePicker value={on} onChange={setOn} ariaLabel="投资日期" />
-          </Field>
-          <Field label="每份价格（元）" error={price && !unitPrice ? "请输入正数，最多两位小数" : undefined}>
-            <Input value={price} inputMode="decimal" placeholder="0.00" onChange={(e) => setPrice(e.target.value)} />
-          </Field>
+          <div className={marking ? "grid gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3" : formGrid}>
+            <Field label={marking ? "估值日期" : "成交日期"} error={!validDate ? "请在上次估值日与今天之间选择" : undefined}>
+              <DatePicker value={on} onChange={setOn} ariaLabel="投资日期" />
+            </Field>
+            <Field label="每份价格（元）" error={price && !unitPrice ? "请输入正数，最多两位小数" : undefined}>
+              <Input value={price} inputMode="decimal" placeholder="0.00" onChange={(e) => setPrice(e.target.value)} />
+            </Field>
+          </div>
           {!marking && <>
             <div className="grid grid-cols-2 gap-3">
               <Field label="份额" error={tooMuch ? "卖出超过持仓" : qty && !quantity ? "请输入正数，最多 6 位小数" : undefined}>
@@ -89,9 +91,9 @@ export function Portfolio({ account, book, cash }: AccountContext) {
             </div>
             <CashField cash={cash} value={settlement} set={setCash} />
           </>}
-          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] p-4">
+          <div className={marking ? "px-1" : "rounded-[var(--radius-slot)] bg-[var(--slot)] p-4"}>
             <Figure label={marking ? "更新后市值" : kind === "buy" ? "结算账户付出" : "结算账户收到"} value={net ?? 0} />
-            <p className={hint + " mt-1"}>{net !== undefined && net <= 0 ? "卖出费用须小于成交额" : "仅记录账务，不会发起真实交易。"}</p>
+            {!marking && <p className={hint + " mt-1"}>{net !== undefined && net <= 0 ? "卖出费用须小于成交额" : "仅记录账务，不会发起真实交易。"}</p>}
           </div>
           <WriteError message={error} discard={changed ? () => { reset(); select("buy", "") } : undefined} />
           <Button type="submit" variant="primary" loading={busy} disabled={!enabled}>{marking ? "保存价格" : "记录" + tradeKinds[kind]}</Button>

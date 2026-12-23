@@ -10,7 +10,7 @@ export function ToolHub() {
   const navigate = useNavigate()
   const [query, setQuery] = useState("")
   const matches = searchTools(query)
-  const featured = matches.filter(({ key }) => ["insights", "cards", "plans", "bank"].includes(key))
+  const featured = matches.filter(({ group }) => group === "常用功能")
   const rest = matches.filter((item) => !featured.includes(item))
   const groups = new Set(rest.map((item) => item.group))
 
@@ -33,7 +33,7 @@ export function ToolHub() {
         <div className="grid gap-5">
           <span role="status" className="sr-only">找到 {matches.length} 项功能</span>
           {!!featured.length && (
-            <section aria-label="常用功能" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <section aria-label="常用功能" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
               {featured.map((item) => (
                 <Card key={item.key} className="min-w-0 rounded-[var(--radius-card)] p-1">
                   <ToolLink item={item} query={query} featured />
@@ -63,7 +63,7 @@ function ToolLink({ item, query, featured }: { item: ToolEntry; query: string; f
     <div className="h-full min-w-0 p-0.5">
       <Link to={searchTarget(item, query)} aria-label={label} aria-describedby={`hint-${key}`}
         className={cn("flex h-full gap-3 rounded-[var(--radius-slot)] px-3 py-3.5 no-underline outline-none transition-colors hover:bg-[var(--slot)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] max-md:py-2.5",
-          featured ? "flex-col items-start" : "items-center")}>
+          featured ? "items-center lg:flex-col lg:items-start" : "items-center")}>
         <span className="grid size-10 shrink-0 place-items-center rounded-[var(--radius-slot)] bg-[var(--slot)] text-[var(--ink-secondary)]">
           <Icon size={19} aria-hidden />
         </span>

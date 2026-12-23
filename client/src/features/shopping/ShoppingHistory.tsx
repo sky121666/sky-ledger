@@ -15,7 +15,7 @@ export function ShoppingHistory() {
     <BentoCard title="历史小票" className="mt-4">
       <p className="mb-1 text-xs text-[var(--muted)]">保留保存时的明细。后续修改交易或消耗库存不会改动小票。</p>
       {data.items.map(({ id, transaction_id, active, receipt: r }) => (
-        <details key={id} className="border-b border-[var(--edge)] py-3 text-[13px] last:border-0">
+        <details key={id} className="py-3 text-[13px]">
           <summary className="cursor-pointer break-words">
             <strong className="float-right ml-2 tabular-nums">{formatMoney(r.amount_cents)}</strong>
             {r.occurred_on} · {r.merchant || r.items[0].name} · {r.items.length} 项{!active && " · 交易已删除"}

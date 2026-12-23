@@ -13,7 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function open(tab: string, reads: Record<string, unknown>, save: (path: string, body: Record<string, unknown>) => Response, hidden = false) {
+function open(query: string, reads: Record<string, unknown>, save: (path: string, body: Record<string, unknown>) => Response, hidden = false) {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const writes: unknown[] = []
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
@@ -26,7 +26,7 @@ function open(tab: string, reads: Record<string, unknown>, save: (path: string, 
   render(
     <QueryClientProvider client={client}>
       <AppContext.Provider value={{ prefs: { ...defaults, hide_amounts: hidden }, user: 1, quick: vi.fn(), update: vi.fn() }}>
-        <MemoryRouter initialEntries={[`/tools/plans?tab=${tab}&month=2024-02`]}>
+        <MemoryRouter initialEntries={[`/tools/plans${query}`]}>
           <ConfirmProvider><Tool /></ConfirmProvider>
         </MemoryRouter>
       </AppContext.Provider>
@@ -34,6 +34,15 @@ function open(tab: string, reads: Record<string, unknown>, save: (path: string, 
   )
   return writes
 }
+
+it.each([
+  ["", "储蓄目标"],
+  ["?month=2024-02", "预算结转"],
+  ["?tab=rollover", "预算结转"],
+])("计划入口 %s 默认选中%s", (query, name) => {
+  open(query, {}, () => Response.json({}))
+  expect(screen.getByRole("button", { name, pressed: true })).toBeTruthy()
+})
 
 const preview = {
   month: "2024-02", next_month: "2024-03", preview_token: "snapshot",
@@ -47,7 +56,7 @@ const fill = (name: string, value: string) => fireEvent.change(screen.getByLabel
 
 it("默认不勾选，金额切换遵从隐私设置，取消和预览均不写入，冲突后必须重新核对", async () => {
   const reads = { "rollover?month=2024-02": preview }
-  const writes = open("rollover", reads, () => {
+  const writes = open("?tab=rollover&month=2024-02", reads, () => {
     reads["rollover?month=2024-02"] = { ...preview, preview_token: "fresh" }
     return Response.json({ error: { message: "预算已变化" } }, { status: 409 })
   }, true)
@@ -69,7 +78,7 @@ it("默认不勾选，金额切换遵从隐私设置，取消和预览均不写�
 
 it("确认成功后刷新，已结转项目不能再选择", async () => {
   const reads = { "rollover?month=2024-02": preview }
-  const writes = open("rollover", reads, () => {
+  const writes = open("?tab=rollover&month=2024-02", reads, () => {
     reads["rollover?month=2024-02"] = {
       ...preview, preview_token: "done", items: [{ ...preview.items[0], amount_cents: 0, applied_cents: 30600 }],
     }
@@ -87,7 +96,7 @@ it("确认成功后刷新，已结转项目不能再选择", async () => {
 it("新建目标、输入精确分、完成后撤回并重新开放目标", async () => {
   const reads: Record<string, unknown> = {}
   const goal = { id: 8, name: "旅行", target_cents: 2029, due_on: "", version: 1, entries: [], saved_cents: 0, completed: false }
-  const writes = open("goals", reads, (path, body) => {
+  const writes = open("?tab=goals&month=2024-02", reads, (path, body) => {
     const done = path.endsWith("entries")
     reads.goals = { items: [path === "goals" ? goal : {
       ...goal, version: done ? 2 : 3, saved_cents: done ? 2029 : 0, completed: done,
@@ -124,7 +133,7 @@ it("历史候选需手动核对；提醒、暂停、恢复和取消不生成流�
   const seed = { name: "阅读会员", frequency: "monthly", amount_cents: 2200, anchor_on: "2024-01-31" }
   const reads: Record<string, unknown> = { candidates: { items: [{ ...seed, last_on: "2024-02-29", next_on: "2024-03-31" }] } }
   let version = 0
-  const writes = open("subscriptions", reads, (_, body) => {
+  const writes = open("?tab=subscriptions&month=2024-02", reads, (_, body) => {
     const on = body.status === "active"
     reads.subscriptions = { today: "2024-03-31", items: [{
       ...body, id: 5, remind: on, has_recurring: false, next_on: on ? "2024-03-31" : "", version: ++version,
@@ -164,7 +173,7 @@ it("预算提醒条能进入手工管理，支持没有候选时创建订阅", a
       name: "晨报", id: 2, amount_cents: 1200, frequency: "weekly", status: "active", remind: true, next_on: "2024-01-31",
     }] },
   }
-  const writes = open("rollover", reads, () => Response.json({ ok: true }))
+  const writes = open("?tab=rollover&month=2024-02", reads, () => Response.json({ ok: true }))
   fireEvent.click(await screen.findByRole("link", { name: /续费提醒/ }))
   fireEvent.click(await screen.findByRole("button", { name: "添加订阅" }))
   fill("订阅名称", "晚报")
@@ -184,7 +193,7 @@ it("只汇总活跃订阅并按续费日期展示，跨闰日倒计时", async (
     { ...base, id: 4, name: "周刊", frequency: "weekly", next_on: "2024-02-29" },
     { ...base, id: 5, name: "年刊", frequency: "yearly", next_on: "2024-04-01" },
   ]
-  open("subscriptions", { subscriptions: { today: "2024-02-28", items } }, () => Response.json({}))
+  open("?tab=subscriptions&month=2024-02", { subscriptions: { today: "2024-02-28", items } }, () => Response.json({}))
   expect((await screen.findByText("折合月均")).parentElement?.textContent).toContain("¥5.42")
   expect(screen.getByText("折合年付").parentElement?.textContent).toContain("¥65.00")
   expect(screen.getByText("还有 2 天")).toBeTruthy()

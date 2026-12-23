@@ -25,7 +25,7 @@ export function TransactionPicker({ choose }: { choose: (id: number) => void }) 
         ) : data?.items.length ? data.items.map((tx) => (
           <CleanRow key={tx.id} onClick={() => choose(tx.id)} icon={<EntityIcon name={tx.category_icon} />}
             title={tx.remark || tx.category_name || "未分类"}
-            sub={`${tx.occurred_on} · ${tx.account_name} · ${types[tx.type]} #${tx.id}`}>
+            sub={`${tx.occurred_on} · ${tx.account_name} · ${types[tx.type]}`}>
             <span className="grid gap-0.5 text-right">
               <MoneyText value={tx.amount_cents} className="text-[var(--ink)]" />
               {tx.split_count > 0 && <span className="text-[12px] text-[var(--accent-ink)]">已拆为 {tx.split_count} 项</span>}

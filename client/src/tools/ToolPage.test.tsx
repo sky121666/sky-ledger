@@ -5,7 +5,7 @@ import { cleanup, fireEvent, screen } from "@testing-library/react"
 import type { Account, Transaction } from "@/types/api"
 import { PlanNotice } from "./ToolContent"
 import { AccountShortcuts, ToolShortcuts } from "./Shortcuts"
-import { tools } from "./catalog"
+import { catalog, tools } from "./catalog"
 import { accountTools, readOrigin, toolOrigin, transactionTools } from "./context"
 
 const account: Account = {
@@ -108,4 +108,16 @@ it("按所选统计年份打开年报，预算提醒按需加载，搜索直达�
   }
   fireEvent.change(input, { target: { value: "回收站" } })
   expect(screen.getByRole("link", { name: "交易历史与回收站" }).getAttribute("href")).toBe("/tools/history?tab=trash")
+})
+
+it("常用功能和三个场景各自按序展示，工具无重复", () => {
+  const groups = ["常用功能", "账务核对与整理", "预算、分摊与分析", "资产、账本与安全"]
+  expect(groups.map((name) => catalog.filter(({ group }) => group === name).map(({ key }) => key))).toEqual([
+    ["cards", "bank", "insights"],
+    ["shopping", "files", "rules", "history"],
+    ["plans", "splits", "sharing", "yearly"],
+    ["assets", "books", "devices", "remote"],
+  ])
+  mount()
+  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(tools.map(({ path }) => path))
 })

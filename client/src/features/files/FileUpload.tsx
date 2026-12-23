@@ -33,7 +33,7 @@ export function FileUpload({ data, busy, upload }: Props) {
         <Button disabled={blocked} onClick={() => picker.current?.click()}><FilePlus2 size={16} />选择图片或 PDF</Button>
       </div>
       {file && (
-        <div className="grid gap-2 rounded-xl bg-[var(--slot)] p-3">
+        <div className="grid gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3">
           <div className="flex items-start justify-between gap-2">
             <span className="min-w-0 break-all">{file.name}</span>
             <span className="shrink-0 tabular-nums">{formatSize(file.size)}</span>

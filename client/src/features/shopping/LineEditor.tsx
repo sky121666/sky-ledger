@@ -16,14 +16,14 @@ export function LineEditor({ index, value: l, categories, inventory, change, rem
   const n = index + 1
   const inventoryOptions = () => [
     { value: "0", label: "新建同名物品" },
-    ...inventory.map((i) => ({ value: String(i.id), label: i.name + (i.unit ? " · " + i.unit : "") + " #" + i.id })),
+    ...inventory.map((i) => ({ value: String(i.id), label: i.name + (i.unit ? " · " + i.unit : "") })),
   ]
   function pick(id: number) {
     const match = inventory.find((i) => i.id === id)
     change({ item: id, unit: match?.unit ?? l.unit })
   }
   return (
-    <section aria-label={`第 ${n} 行商品`} className="grid min-w-0 gap-3 border-b border-[var(--edge)] py-4 first:pt-0 last:border-0">
+    <section aria-label={`第 ${n} 行商品`} className="grid min-w-0 gap-3 py-4 first:pt-0">
       <div className="flex items-center gap-2">
         <span className="text-sm font-medium tabular-nums text-[var(--muted)]">{String(n).padStart(2, "0")}</span>
         <Input aria-label={`商品名 ${n}`} value={l.name} maxLength={100} placeholder="商品名称"
@@ -52,7 +52,7 @@ export function LineEditor({ index, value: l, categories, inventory, change, rem
         </Field>
       </div>
       {l.stock && (
-        <div className="grid gap-2 rounded-xl bg-[var(--slot)] p-3 sm:grid-cols-2">
+        <div className="grid gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 sm:grid-cols-2">
           <Field label="入库物品">
             <Select ariaLabel={`入库物品 ${n}`} value={String(l.item)} options={inventoryOptions()} onValueChange={(s) => pick(Number(s))} />
           </Field>

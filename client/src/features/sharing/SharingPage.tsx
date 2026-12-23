@@ -22,16 +22,21 @@ function Workspace({ detail, refresh }: { detail: Detail; refresh: () => void })
   return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
     <Card className="min-w-0 gap-3 text-sm break-all max-md:gap-2">
       <div className="flex items-center justify-between gap-2">
-        <CardTitle>原支出 #{tx.id}</CardTitle>
-        <Button disabled={writer.busy} variant="ghost" size="sm" onClick={refresh}><RefreshCw size={14} />刷新</Button>
+        <CardTitle>{tx.remark || tx.category_name || "未分类"}</CardTitle>
+        <Button disabled={writer.busy} className="shrink-0" variant="ghost" size="sm" onClick={refresh}><RefreshCw size={14} />刷新</Button>
       </div>
-      <div className="break-all text-base font-semibold">{tx.remark || tx.category_name || "未分类"}</div>
       <div className="break-all text-xs text-[var(--muted)]">{tx.occurred_on} · {tx.account_name}{tx.exclude_from_stats && " · 不计统计"}</div>
-      <div className="flex flex-wrap justify-between gap-2">支出金额 <MoneyText value={tx.amount_cents} /></div>
-      <div className="flex flex-wrap justify-between gap-2">其他退款及报销 <MoneyText value={detail.other_refunded_cents} /></div>
-      <div className="flex flex-wrap justify-between gap-2 pt-3 max-md:pt-2">
-        可分摊金额 <MoneyText value={detail.basis_cents} />
-      </div>
+      <dl className="grid gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3">
+        <div className="flex flex-wrap justify-between gap-2">
+          <dt>原支出</dt><dd><MoneyText value={tx.amount_cents} /></dd>
+        </div>
+        <div className="flex flex-wrap justify-between gap-2 text-[var(--muted)]">
+          <dt>其他退款及报销</dt><dd>− <MoneyText value={detail.other_refunded_cents} /></dd>
+        </div>
+        <div className="flex flex-wrap justify-between gap-2 pt-1 font-semibold text-[var(--accent-ink)]">
+          <dt>可分摊金额</dt><dd>= <MoneyText value={detail.basis_cents} /></dd>
+        </div>
+      </dl>
       {plan && <div className="flex flex-wrap justify-between gap-2">本人承担 <MoneyText value={detail.self_cents} /></div>}
       {plan && <>
         <div aria-hidden className="flex h-2 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">

@@ -1,20 +1,11 @@
-import { useState, type FormEvent } from "react"
+import { useState } from "react"
 import { Pencil, Plus, Sparkles } from "lucide-react"
-import { notify, save, useApiList } from "@/core"
+import { notify, useApiList } from "@/core"
 import type { AIProvider } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
-import { Badge, Button, EmptyState, Field, Input, ResponsiveModal, Switch } from "@/components/ui"
-import { providers, testProvider, useDeleteEntry } from "./api"
-import type { ModelDiscoveryKind } from "./api"
-import { AiModelField } from "./AiModelField"
-
-const PRESETS = [
-  { name: "DeepSeek", base_url: "https://api.deepseek.com/v1", model: "deepseek-chat" },
-  { name: "OpenAI", base_url: "https://api.openai.com/v1", model: "gpt-4o-mini" },
-  { name: "硅基流动", base_url: "https://api.siliconflow.cn/v1", model: "Qwen/Qwen2.5-7B-Instruct" },
-  { name: "通义千问", base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus" },
-  { name: "Ollama", base_url: "http://127.0.0.1:11434/v1", model: "qwen2.5:7b" },
-]
+import { Badge, Button, EmptyState } from "@/components/ui"
+import { providers, testProvider } from "./api"
+import { AiProviderModal } from "./AiProviderModal"
 
 function Probe({ id }: { id: number }) {
   const [result, setResult] = useState<Awaited<ReturnType<typeof testProvider>>>()
@@ -50,61 +41,12 @@ function Probe({ id }: { id: number }) {
 export function AiProviderCard({ onConfigured }: { onConfigured?: () => void } = {}) {
   const rows = useApiList<AIProvider>(providers)
   const [editor, show] = useState<Partial<AIProvider>>()
-  const [primary, setPrimary] = useState(false)
-  const [allowDataUpload, setAllowDataUpload] = useState(false)
-  const [allowPrivateIP, setAllowPrivateIP] = useState(false)
-  const [baseURL, setBaseURL] = useState("")
-  const [apiKey, setApiKey] = useState("")
-  const [model, setModel] = useState("")
-  const [modelKind, setModelKind] = useState<ModelDiscoveryKind>("chat")
-  const [formKey, setFormKey] = useState(0)
-  const [saving, setSaving] = useState(false)
-  const remove = useDeleteEntry()
-
-  function open(row?: AIProvider) {
-    show(row ?? {})
-    setPrimary(row?.is_default ?? false)
-    setAllowDataUpload(row?.allow_data_upload ?? false)
-    setAllowPrivateIP(row?.allow_private_ip ?? false)
-    setBaseURL(row?.base_url ?? "")
-    setApiKey("")
-    setModel(row?.model ?? "")
-    setModelKind("chat")
-    setFormKey((k) => k + 1)
-  }
-
-  function applyPreset(preset: (typeof PRESETS)[number]) {
-    show((prev) => ({ ...prev, ...preset }))
-    setBaseURL(preset.base_url)
-    setModel(preset.model)
-    setFormKey((k) => k + 1)
-  }
-
-  const close = () => show(undefined)
-  const target = providers + (editor?.id ? "/" + editor.id : "")
-
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    const body = {
-      ...Object.fromEntries(new FormData(e.currentTarget)),
-      is_default: primary,
-      allow_data_upload: allowDataUpload,
-      allow_private_ip: allowPrivateIP,
-    }
-    if (saving) return
-    setSaving(true)
-    void save(target, body, editor?.id ? "PUT" : "POST", () => {
-      close()
-      if (primary && allowDataUpload) onConfigured?.()
-    }).finally(() => setSaving(false))
-  }
-
   return (
     <>
       {!onConfigured && <BentoCard title="内置引擎">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-slot)] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
               <Sparkles size={18} />
             </span>
             <div className="min-w-0">
@@ -121,13 +63,13 @@ export function AiProviderCard({ onConfigured }: { onConfigured?: () => void } =
       <BentoCard
         title="外部模型"
         action={
-          <Button variant="primary" size="sm" onClick={() => open()}>
+          <Button variant="primary" size="sm" onClick={() => show({})}>
             <Plus size={14} />
             新增
           </Button>
         }
       >
-        <p className="mb-3 rounded-xl bg-[var(--warn-soft)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--warn)]">
+        <p className="mb-3 rounded-[var(--radius-slot)] bg-[var(--warn-soft)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--warn)]">
           开启后，AI 快记和账单分类会把输入文本或图片发送给该服务商。连接 Magpie、Ollama 等本机服务时，还需单独允许内网地址。
         </p>
         {rows.length === 0 ? (
@@ -135,7 +77,7 @@ export function AiProviderCard({ onConfigured }: { onConfigured?: () => void } =
             kind="first-use"
             size="card"
             title="未配置外部服务商"
-            action={<Button variant="ghost" size="sm" onClick={() => open()}>立即添加</Button>}
+            action={<Button variant="ghost" size="sm" onClick={() => show({})}>立即添加</Button>}
           />
         ) : (
           rows.map((row) => (
@@ -150,56 +92,13 @@ export function AiProviderCard({ onConfigured }: { onConfigured?: () => void } =
               sub={[row.model, row.api_key_preview, row.allow_data_upload ? "允许发送账单" : "仅本地解析"].filter(Boolean).join(" · ")}
             >
               <Probe key={[row.id, row.base_url, row.model, row.api_key_preview].join(":")} id={row.id} />
-              <Button variant="icon" size="icon-sm" aria-label={"编辑" + row.name} onClick={() => open(row)}>
+              <Button variant="icon" size="icon-sm" aria-label={"编辑" + row.name} onClick={() => show(row)}>
                 <Pencil size={15} />
               </Button>
             </CleanRow>
           ))
         )}
-        {editor && (
-          <ResponsiveModal title={(editor.id ? "编辑" : "新增") + "服务商"} onClose={close}>
-            {!editor.id && (
-              <div className="mb-3 flex flex-wrap gap-1.5">
-                {PRESETS.map((preset) => (
-                  <Button key={preset.name} variant="soft" size="sm" onClick={() => applyPreset(preset)}>
-                    {preset.name}
-                  </Button>
-                ))}
-              </div>
-            )}
-            <form key={formKey} className="grid gap-3" onSubmit={submit}>
-              <Field label="名称">
-                <Input required name="name" defaultValue={editor.name} />
-              </Field>
-              <Field label="服务地址">
-                <Input required name="base_url" type="url" value={baseURL} onChange={(e) => setBaseURL(e.target.value)} placeholder="https://api.example.com/v1" />
-              </Field>
-              <AiModelField key={formKey} providerId={editor.id} baseUrl={baseURL} apiKey={apiKey} allowPrivateIP={allowPrivateIP} kind={modelKind} onKindChange={setModelKind} value={model} onChange={setModel} resetKey={formKey} />
-              <Field label={editor.id ? "密钥（留空保留）" : "密钥"}>
-                <Input name="api_key" type="password" autoComplete="new-password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
-              </Field>
-              <CleanRow title="默认服务商">
-                <Switch aria-label="默认服务商" checked={primary} onCheckedChange={setPrimary} />
-              </CleanRow>
-              <CleanRow title="允许发送账单内容" sub="关闭后只使用本地解析，不会调用该服务商">
-                <Switch aria-label="允许发送账单内容" checked={allowDataUpload} onCheckedChange={setAllowDataUpload} />
-              </CleanRow>
-              <CleanRow title="允许访问本机或内网地址" sub="仅用于 Magpie、Ollama 等本地服务，高风险地址需明确授权">
-                <Switch aria-label="允许访问本机或内网地址" checked={allowPrivateIP} onCheckedChange={setAllowPrivateIP} />
-              </CleanRow>
-              <div className="flex justify-end gap-2 pt-2">
-                {editor.id && (
-                  <Button disabled={saving} variant="danger" onClick={() => remove(target, editor.name ?? "", close)}>
-                    删除
-                  </Button>
-                )}
-                <Button loading={saving} type="submit" variant="primary">
-                  保存
-                </Button>
-              </div>
-            </form>
-          </ResponsiveModal>
-        )}
+        {editor && <AiProviderModal editor={editor} close={() => show(undefined)} onConfigured={onConfigured} />}
       </BentoCard>
     </>
   )

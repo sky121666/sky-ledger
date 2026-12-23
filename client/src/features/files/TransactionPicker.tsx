@@ -10,7 +10,7 @@ export function FileTransaction({ tx, select }: { tx: Transaction; select?: () =
   return (
     <CleanRow
       title={tx.remark || tx.category_name || txTypeLabels[tx.type]}
-      sub={`${tx.occurred_on} · ${txTypeLabels[tx.type]} · ${tx.account_name} · #${tx.id}`}
+      sub={`${tx.occurred_on} · ${txTypeLabels[tx.type]} · ${tx.account_name}`}
       onClick={select}
     >
       <MoneyText value={tx.amount_cents} />

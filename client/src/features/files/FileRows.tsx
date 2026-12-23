@@ -54,7 +54,7 @@ export function FileRows({ items, busy, open, remove }: Props) {
         const Icon = pdf ? FileText : FileImage
         const name = fileLabel(item)
         return (
-          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] py-2.5 last:border-0">
+          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
             <div className="flex min-w-0 items-center gap-2">
               <Icon size={20} className="shrink-0 text-[var(--muted)]" />
               <div className="min-w-0 text-[14px] font-medium">

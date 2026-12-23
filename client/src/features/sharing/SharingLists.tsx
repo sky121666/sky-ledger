@@ -31,8 +31,8 @@ function ShareList({ select }: { select: (id: number) => void }) {
     <div>
       {query.data?.items.length ? query.data.items.map((row) =>
         <CleanRow key={row.transaction_id} onClick={() => select(row.transaction_id)}
-          title={row.remark || row.category_name || row.account_name}
-          sub={`${modes[row.mode]} · ${row.occurred_on} · #${row.transaction_id}`}>
+          title={row.remark || row.category_name || "未分类"}
+          sub={`${modes[row.mode]} · ${row.occurred_on} · ${row.account_name}`}>
           <div className="text-right text-xs text-[var(--muted)]">
             {row.remaining_cents > 0 && <div>待收 <MoneyText value={row.remaining_cents} className="text-sm text-[var(--accent-ink)]" /></div>}
             已收 <MoneyText value={row.received_cents} />
@@ -60,7 +60,7 @@ function ExpenseList({ select }: { select: (id: number) => void }) {
       {q === search && query.data?.items.length ? query.data.items.map((tx) =>
         <CleanRow key={tx.id} onClick={tx._pending || tx.id <= 0 ? undefined : () => select(tx.id)}
           title={tx.remark || tx.category_name || "未分类"}
-          sub={`${tx.occurred_on} · ${tx.account_name} · #${tx.id}`}>
+          sub={`${tx.occurred_on} · ${tx.account_name}`}>
           <div className="text-right text-sm">
             <MoneyText value={tx.amount_cents} />
             <div className="text-xs text-[var(--muted)]">

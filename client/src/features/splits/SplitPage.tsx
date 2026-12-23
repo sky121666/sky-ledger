@@ -48,7 +48,7 @@ function Selected({ id, choose }: { id: number; choose: Choose }) {
   const choices = categories.data.items.filter((c) => c.type === tx.type)
   return (
     <div className="grid items-start gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-      <BentoCard className="col-span-1" title={`原${types[tx.type]} · #${tx.id}`}>
+      <BentoCard className="col-span-1" title={`原${types[tx.type]}`}>
         <MoneyText value={tx.amount_cents} big className="break-all" />
         <p className="mt-3 mb-1 text-[15px] font-medium break-words">{tx.remark || tx.category_name || "未分类"}</p>
         <div className="grid gap-2 text-[13px] leading-relaxed break-words text-[var(--muted)]">

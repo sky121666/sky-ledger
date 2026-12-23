@@ -13,7 +13,7 @@ export function Allocation({ parts, categories, total }: { parts: Part[]; catego
     return [{ label, amount, opacity: 1 - (i % 5) * 0.16, i }]
   })
   return <div className="min-w-0">
-    <div aria-hidden className="flex h-3 overflow-hidden rounded-[var(--radius-slot)] bg-[var(--slot-hover)]">
+    <div aria-hidden className="flex h-3 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot-hover)]">
       {!hidden && segments.map(({ amount, opacity, i }) =>
         <span key={i} className="bg-[var(--accent)]" style={{ width: amount / total * 100 + "%", opacity }} />)}
     </div>

@@ -81,6 +81,7 @@ async function submit() {
 
 it("图片明确授权后才出站，编辑差额和商品，单笔提交选择的库存，重试复用编号", async () => {
   const { writes, fetch } = setup({ retry: true })
+  expect((await screen.findByLabelText("拍摄小票")).getAttribute("capture")).toBe("environment")
   await photo()
   click("识别商品")
   expect(await screen.findByText(/mock.invalid/)).toBeTruthy()

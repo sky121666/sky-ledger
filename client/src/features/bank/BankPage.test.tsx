@@ -28,13 +28,13 @@ const saved: Report = { ...preview, id: 8, preview_token: undefined, imported: 1
   ] }
 const raw = new TextEncoder().encode("日期,金额,摘要\n20261218,-18.50,咖啡\n20261218,-18.50,另一杯咖啡\n20261218,-18.50,重复")
 
-async function open(mode = "normal") {
+async function upload(mode = "normal") {
   const calls: { path: string, method: string, data?: Record<string, unknown> }[] = []
   vi.stubGlobal("fetch", async (url: string, opts: RequestInit) => {
     const path = url.replace("/api/v1/", "")
     calls.push({ path, method: opts.method!, data: opts.body ? JSON.parse(String(opts.body)) : undefined })
     if (path === "accounts") return Response.json({ items: [{ id: 1, name: "备用卡", type: "bank" }, { id: 2, name: "日常卡", type: "bank" }] })
-    if (path === "bank/inspect") return Response.json(sheet)
+    if (path === "bank/inspect") return Response.json(mode === "missing" ? { ...sheet, columns: { date: 1 } } : sheet)
     if (path === "bank/preview") return Response.json(mode === "invalid" ? { ...preview, preview_token: "" } : preview)
     if (path === "bank/confirm") {
       if (mode === "stale") return Response.json({ error: { message: "预览已过期" } }, { status: 409 })
@@ -48,10 +48,16 @@ async function open(mode = "normal") {
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/tools/bank?account=2"]}>
     <ConfirmProvider><Tool /></ConfirmProvider>
   </MemoryRouter></QueryClientProvider>)
-  await screen.findByText("日常卡 · #2")
+  await screen.findByText("日常卡")
   fireEvent.change(screen.getByLabelText("银行期末余额（元）"), { target: { value: "63" } })
   fireEvent.change(screen.getByLabelText("选择银行账单"), { target: { files: [{ name: "bank.csv", size: raw.length, arrayBuffer: () => raw.buffer }] } })
   await screen.findByText("核对列映射")
+  return calls
+}
+
+async function open(mode = "normal") {
+  const calls = await upload(mode)
+  expect(button(/格式或列识别有误/).getAttribute("aria-expanded")).toBe("false")
   fireEvent.click(button("开始核对"))
   return calls
 }
@@ -114,3 +120,21 @@ it("预览没有凭据或文件超限时拦截", async () => {
   await expect(encodeFile({ size: 4194305 } as File)).rejects.toThrow("4 MiB")
 })
 
+
+it("自动识别缺少金额列时展开映射", async () => {
+  await upload("missing")
+  expect(screen.getByText("核对列映射").closest(".collapse-grid")?.getAttribute("data-open")).toBe("true")
+})
+
+it("更改表头后保持展开，重新识别成功后收起", async () => {
+  const calls = await upload()
+  fireEvent.click(button(/格式或列识别有误/))
+  const header = screen.getByLabelText("表头行号")
+  fireEvent.change(header, { target: { value: "2" } })
+  expect(header.closest(".collapse-grid")?.getAttribute("data-open")).toBe("true")
+  expect(button("开始核对").disabled).toBe(true)
+  fireEvent.click(button("重新识别"))
+  await screen.findByText("核对列映射")
+  expect(calls.filter(({ path }) => path === "bank/inspect").at(-1)?.data?.header_row).toBe(2)
+  expect(button(/格式或列识别有误/).getAttribute("aria-expanded")).toBe("false")
+})

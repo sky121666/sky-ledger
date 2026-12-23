@@ -69,18 +69,15 @@ export function RulesPage() {
             <CardTitle>自动分类</CardTitle>
             <span className="text-xs text-[var(--muted)]">已启用 {active} / {items.length}</span>
           </CardHeader>
-          <p className="text-[13px] leading-relaxed text-[var(--muted)]">
-            快记和账单导入时，手选分类优先。多条规则命中时，优先使用数字较大的规则，同级按创建顺序。
-          </p>
           {rules.isPending ? <p role="status" className="py-4 text-sm">正在加载规则…</p>
             : !items.length && !rules.error ? <EmptyState title="还没有规则" description="例如，把商户名称含「咖啡」的支出自动归到饮品。" />
-            : <ul className="mt-2 grid min-w-0 divide-y divide-[var(--edge)]">
+            : <ul className="mt-2 grid min-w-0 gap-1">
               {items.map((rule) => (
                 <li key={rule.id} className="flex min-w-0 items-center gap-2 py-3">
                   <div className="grid min-w-0 flex-1 gap-1">
                     <div className="text-sm font-medium wrap-anywhere">{rule.pattern}</div>
                     <div className="text-[12.5px] text-[var(--muted)] wrap-anywhere">
-                      {fieldLabels[rule.field]}{modeLabels[rule.mode]} · 优先级 {rule.priority}
+                      {fieldLabels[rule.field]}{modeLabels[rule.mode]}{rule.priority !== 100 && ` · 优先级 ${rule.priority}`}
                     </div>
                     <span className="text-[13px] text-[var(--ink-secondary)] wrap-anywhere">
                       {txTypeLabels[rule.type]} → {rule.category_name}{!rule.enabled && " · 已停用"}
@@ -102,7 +99,6 @@ export function RulesPage() {
             clearFilter={() => { setParams({}); setPreview(true) }} />
           : <Card>
             <CardHeader><CardTitle>历史未分类交易</CardTitle></CardHeader>
-            <p className="text-[13px] leading-relaxed text-[var(--muted)]">预览已有交易，只补上你确认的分类。已拆分交易、转账和关联退款会自动跳过。</p>
             <Button className="mt-4 self-start" variant="soft" disabled={!active || busy} onClick={() => setPreview(true)}>预览匹配结果</Button>
           </Card>}
       </div>

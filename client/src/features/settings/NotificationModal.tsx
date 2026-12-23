@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react"
 import { save } from "@/core"
 import type { NotificationChannel, NotificationChannelType, NotificationEvent } from "@/types/api"
-import { Button, Field, Input, ResponsiveModal } from "@/components/ui"
+import { Button, Field, Input, ResponsiveModal, Select } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import { useDeleteEntry } from "./api"
 import { NotificationChannelFields } from "./NotificationChannelFields"
@@ -90,13 +90,14 @@ export function NotificationModal({
                   return (
                     <button
                       key={id}
+                      aria-pressed={active}
                       type="button"
                       onClick={() => toggleEvent(id)}
                       className={cn(
-                        "cursor-pointer rounded-full border px-3 py-1 text-[12px] font-medium transition-colors",
+                        "cursor-pointer rounded-[var(--radius-chip)] px-3 py-1 text-[12px] font-medium transition-colors",
                         active
-                          ? "border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-                          : "border-[var(--edge)] bg-[var(--slot)]/60 text-[var(--muted)] hover:text-[var(--ink)]",
+                          ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+                          : "bg-[var(--card)] text-[var(--muted)] hover:text-[var(--ink)]",
                       )}
                     >
                       {label}
@@ -107,15 +108,12 @@ export function NotificationModal({
             </div>
 
             <Field label="每日自动推送时间">
-              <select
-                value={hour}
-                onChange={(e) => setHour(Number(e.target.value))}
-                className="h-10 w-full rounded-xl border border-[var(--edge-strong)] bg-[var(--slot)] px-3 text-[13.5px] text-[var(--ink)] outline-none focus:border-[var(--accent)]"
-              >
-                {HOUR_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>{o.label}</option>
-                ))}
-              </select>
+              <Select
+                ariaLabel="每日自动推送时间"
+                value={String(hour)}
+                onValueChange={(value) => setHour(Number(value))}
+                options={HOUR_OPTIONS.map(({ value, label }) => ({ value: String(value), label }))}
+              />
             </Field>
           </div>
         </NotificationAdvancedSection>

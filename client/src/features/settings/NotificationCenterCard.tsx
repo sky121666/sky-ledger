@@ -79,7 +79,7 @@ export function NotificationCenterCard() {
               ariaLabel="添加通知渠道"
               placeholder="添加通知渠道"
               disabled={CHANNEL_ORDER.length === 0}
-              className="h-9 w-[160px] rounded-full text-[12px]"
+              className="h-9 w-[160px] rounded-[var(--radius-slot)] text-[12px]"
               options={CHANNEL_ORDER.map((type) => ({
                 value: type,
                 label: `添加 ${CHANNEL_META[type].short}`,
@@ -92,8 +92,8 @@ export function NotificationCenterCard() {
           </div>
         }
       >
-        <div className="flex items-center gap-3 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/45 p-3.5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+        <div className="flex items-center gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3.5">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-slot)] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
             <Plus size={18} />
           </span>
           <div className="min-w-0">
@@ -126,7 +126,7 @@ export function NotificationCenterCard() {
                 <CleanRow
                   key={ch.id}
                   icon={
-                    <span style={{ "--icon-tint": meta.tint } as CSSProperties} className="entity-icon grid h-9 w-9 place-items-center rounded-[11px]">
+                    <span style={{ "--icon-tint": meta.tint } as CSSProperties} className="entity-icon grid h-9 w-9 place-items-center rounded-[var(--radius-slot)]">
                       <meta.Icon size={16} />
                     </span>
                   }

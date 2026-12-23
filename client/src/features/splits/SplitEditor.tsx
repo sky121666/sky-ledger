@@ -119,8 +119,8 @@ export function SplitEditor({ detail, categories, refresh, choose }: Props) {
         <div role="status" className="grid gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2.5 text-[var(--muted)]">
           {remaining !== null && <div className="flex flex-wrap items-center justify-between gap-1">
             <span>已分配 <MoneyText value={tx.amount_cents - remaining} /></span>
-            {remaining === 0 ? <span className="flex items-center gap-1 text-[var(--accent-ink)]"><Check size={15} />金额已分配完</span>
-              : <span className={remaining < 0 ? "text-[var(--danger)]" : ""}>{remaining < 0 ? "已超出 " : "还剩 "}
+            {remaining === 0 ? <span className="flex items-center gap-1 text-sm font-semibold text-[var(--accent-ink)]"><Check size={15} />金额已分配完</span>
+              : <span className={`text-base font-semibold tabular-nums ${remaining < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}`}>{remaining < 0 ? "已超出 " : "还剩 "}
                 <MoneyText value={Math.abs(remaining)} /></span>}
           </div>}
           {categories.length < 2 ? "同一收支类型至少需要两个分类，请先添加分类。" :
