@@ -1,16 +1,16 @@
 import { useRef, type MouseEvent } from "react"
 import { createPortal } from "react-dom"
 import { Link, NavLink, useLocation } from "react-router-dom"
-import { ChevronDown, LineChart, Plus, Settings, Target } from "lucide-react"
+import { Ellipsis, LayoutDashboard, LineChart, Plus, ReceiptText, Settings, Target, Wallet } from "lucide-react"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, SlidingPill, useSlidingPill } from "@/components/ui"
 import { useApp } from "@/core"
 import { useScrollFold } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
 
 const primaryLinks = [
-  { path: "/", label: "首页" },
-  { path: "/ledger", label: "明细" },
-  { path: "/accounts", label: "账户" },
+  { path: "/", label: "首页", Icon: LayoutDashboard },
+  { path: "/ledger", label: "明细", Icon: ReceiptText },
+  { path: "/accounts", label: "账户", Icon: Wallet },
   { path: "/analytics", label: "统计", desktopOnly: true },
   { path: "/budgets", label: "预算", desktopOnly: true },
 ]
@@ -32,7 +32,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
   const pill = useSlidingPill(navRef, `${pathname}:${isMobile}:${compact}`)
 
   function primaryLink(item: (typeof primaryLinks)[number]) {
-    if (compact) return null
+    if (compact || (isMobile && item.desktopOnly)) return null
     function scrollTop(event: MouseEvent<HTMLAnchorElement>) {
       if (pathname !== item.path || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       event.preventDefault()
@@ -44,6 +44,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
         key={item.path} to={item.path} end={item.path === "/"} onClick={scrollTop}
         className={cn("sky-nav-item no-underline", item.desktopOnly && "sky-desktop-only")}
       >
+        {isMobile && item.Icon && <item.Icon aria-hidden size={19} />}
         {item.label}
       </NavLink>
     )
@@ -72,7 +73,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
         onClick={() => quick()}
         className="sky-mobile-only sky-mobile-quick rounded-full relative z-[1]"
       >
-        <Plus size={20} />
+        <Plus size={24} />
       </Button>
 
       {primaryLinks.slice(2).map(primaryLink)}
@@ -83,8 +84,8 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
             data-active={isMoreActive ? "true" : undefined}
             className="sky-nav-item"
           >
+            <Ellipsis aria-hidden size={19} />
             <span>更多</span>
-            <ChevronDown size={14} className="opacity-70" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={10} className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
             {moreLinks.map(({ path, label, Icon }) => (

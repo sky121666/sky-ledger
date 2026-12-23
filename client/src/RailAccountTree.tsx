@@ -35,7 +35,7 @@ export function RailAccountTree() {
   }
 
   return (
-    <section aria-label="我的账户" className="border-t border-[var(--edge)] pt-4">
+    <section aria-label="我的账户" className="border-t border-[var(--edge)] pt-2">
       <AccountGroup title="资产账户" accounts={visible.filter(acc => !isLiability(acc))} />
       <AccountGroup title="信用与负债" accounts={visible.filter(isLiability)} />
       {items.length > limit && (
@@ -59,7 +59,7 @@ function AccountGroup({ title, accounts }: { title: string; accounts: Account[] 
       key={acc.id}
       to={`/accounts?account_id=${acc.id}`}
       className={cn(
-        "flex h-8 items-center gap-2 rounded-[var(--radius-slot)] px-3 text-[12.5px] no-underline transition-colors",
+        "flex h-7 items-center gap-2 rounded-[var(--radius-chip)] pr-3 pl-5 text-[12.5px] no-underline transition-colors",
         selected === String(acc.id)
           ? "bg-[var(--slot)] text-[var(--ink)]"
           : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
@@ -70,20 +70,20 @@ function AccountGroup({ title, accounts }: { title: string; accounts: Account[] 
         !isLiability(acc) ? "bg-[var(--accent)]" : acc.balance_cents > 0 ? "bg-[var(--warn)]" : "bg-[var(--muted)]/50",
       )} />
       <span className="flex-1 truncate">{acc.name}</span>
-      <MoneyText value={acc.balance_cents} className="shrink-0 text-[12px] text-[var(--ink-secondary)]" />
+      <MoneyText value={acc.balance_cents} className="shrink-0 text-right text-[12px] font-medium tabular-nums text-[var(--ink-secondary)]" />
     </Link>
   ))
 
   return (
-    <div className="mb-2">
+    <div className="mb-1">
       <button
         type="button"
         aria-expanded={expanded}
         onClick={() => setExpanded(open => !open)}
-        className="flex h-7 w-full cursor-pointer items-center justify-between px-3 text-[11.5px] font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
+        className="flex h-7 w-full cursor-pointer items-center gap-1 px-2 text-[11.5px] font-semibold text-[var(--muted)] hover:text-[var(--ink)]"
       >
-        {title}
         <ChevronRight aria-hidden size={13} className={cn("motion-safe:transition-transform", expanded && "rotate-90")} />
+        {title}
       </button>
       {reducedMotion || typeof Element === "undefined" || !Element.prototype.animate ? expanded && links : (
         <div inert={!expanded}>

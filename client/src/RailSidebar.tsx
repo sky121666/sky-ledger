@@ -19,7 +19,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { BrandMark, SyncStatusPill } from "@/components/bento"
-import { Button, Tip } from "@/components/ui"
+import { Button, SlidingPill, Tip, useSlidingPill } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
 
@@ -42,14 +42,16 @@ const RAIL_GROUPS = [
   },
 ] as const
 
-export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenCommand?: () => void }) {
+export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; overlay?: boolean; onOpenCommand?: () => void }) {
   const { prefs, update, quick } = useApp()
   const { pathname } = useLocation()
   const collapsed = Boolean(prefs.rail_collapsed)
+  const navRef = useRef<HTMLElement>(null)
+  const pill = useSlidingPill(navRef, `${pathname}:${collapsed}`)
   const toggleLabel = collapsed ? "展开侧栏" : "收起侧栏"
 
   return (
-    <aside aria-label="侧栏导航" className="sky-rail">
+    <aside aria-label="侧栏导航" className="sky-rail" data-overlay={overlay || undefined}>
       <div className={cn("flex items-center gap-2 px-1", collapsed ? "flex-col gap-2.5" : "justify-between")}>
         <Link to="/" aria-label={prefs.brand_title} className="inline-flex min-w-0 items-center text-[var(--ink)] no-underline">
           <BrandMark collapsed={collapsed} />
@@ -67,7 +69,7 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
         </Tip>
       </div>
 
-      <div className="mt-4 flex flex-col gap-2">
+      <div className="mt-3 flex flex-col gap-1.5">
         <BookSwitcher rail collapsed={collapsed} />
         {collapsed ? (
           <Tip label="快速记一笔" shortcut="N" side="right">
@@ -76,12 +78,12 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
             </Button>
           </Tip>
         ) : (
-          <Button variant="primary" size="md" onClick={() => quick()} className="w-full justify-between rounded-[var(--radius-slot)] px-3.5">
+          <Button variant="primary" size="md" onClick={() => quick()} className="w-full justify-between rounded-[var(--radius-slot)] px-3 text-[13px]">
             <span className="inline-flex items-center gap-2">
               <Plus size={16} />
               <span>记一笔</span>
             </span>
-            <kbd className="rounded-[var(--radius-chip)] bg-white/20 px-1.5 py-0.5 text-[10.5px] font-semibold">N</kbd>
+            <kbd className="rounded-[var(--radius-chip)] border border-[var(--on)]/30 px-1.5 py-0.5 text-[10.5px] font-semibold">N</kbd>
           </Button>
         )}
 
@@ -107,13 +109,13 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
         ))}
       </div>
 
-      <div className="scroll-none mt-5 flex flex-1 flex-col gap-4 overflow-y-auto pb-3">
-        <nav aria-label="主导航" className="relative flex flex-col gap-4">
-          <VerticalIndicator selection={pathname} collapsed={collapsed} />
+      <div className="scroll-none mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-3">
+        <nav ref={navRef} aria-label="主导航" className="relative flex shrink-0 flex-col gap-3">
+          <SlidingPill rect={pill} />
           {RAIL_GROUPS.map((group) => (
-            <div key={group.title} className="flex flex-col gap-1">
+            <div key={group.title} className="flex flex-col gap-0.5">
               {!collapsed && (
-                <div className="px-3 pb-1 text-[11.5px] font-semibold tracking-[0.02em] text-[var(--muted)]">
+                <div className="px-3 py-1 text-[11px] font-semibold tracking-[0.04em] text-[var(--muted)]">
                   {group.title}
                 </div>
               )}
@@ -126,10 +128,10 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
                     aria-current={isActive ? "page" : undefined}
                     aria-label={collapsed ? label : undefined}
                     className={cn(
-                      "relative flex h-10 items-center rounded-[var(--radius-slot)] text-[13.5px] font-medium no-underline transition-colors",
+                      "relative z-[1] flex h-9 items-center rounded-[var(--radius-chip)] text-[13px] font-medium no-underline transition-colors",
                       collapsed ? "mx-auto w-10 justify-center px-0" : "w-full gap-2.5 px-3",
                       isActive
-                        ? "text-[var(--ink)]"
+                        ? "font-semibold text-[var(--accent-ink)]"
                         : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
                     )}
                   >
@@ -145,8 +147,8 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
         {!collapsed && <RailAccountTree />}
       </div>
 
-      <div className="mt-auto flex flex-col gap-2 border-t border-[var(--edge)] pt-3">
-        <div className={cn("flex", collapsed ? "justify-center" : "justify-start")}>
+      <div className="mt-auto flex flex-col gap-2 border-t border-[var(--edge)] pt-2">
+        <div className={cn("flex empty:hidden", collapsed ? "justify-center" : "justify-start")}>
           <SyncStatusPill compact={collapsed} />
         </div>
         <div className={cn("flex items-center", collapsed ? "flex-col gap-1" : "justify-between")}>

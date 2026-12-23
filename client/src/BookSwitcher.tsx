@@ -39,9 +39,9 @@ export function BookSwitcher({ collapsed = false, rail = false }: { collapsed?: 
   }
 
   const style = cn(
-    "inline-flex h-9 items-center justify-center gap-1 rounded-[var(--radius-chip)] px-2 text-xs text-[var(--ink-secondary)]",
-    rail ? "bg-[var(--slot)] hover:bg-[var(--slot-hover)]" : "bg-transparent hover:bg-[var(--slot)]",
-    collapsed ? "mx-auto w-9" : rail ? "w-full justify-start gap-2" : "max-w-40 shrink-0 max-sm:max-w-32",
+    "inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded-[var(--radius-chip)] px-2 text-xs text-[var(--ink-secondary)]",
+    rail ? "border border-[var(--edge)] bg-[var(--card)] text-[13px] font-medium hover:border-[var(--edge-strong)]" : "bg-transparent hover:bg-[var(--slot)]",
+    collapsed ? "mx-auto w-9" : rail ? "w-full justify-start gap-2 px-3" : "max-w-40 max-lg:max-w-28 max-sm:max-w-[32vw]",
   )
   const content = <>
     <BookOpen size={15} className="shrink-0" />

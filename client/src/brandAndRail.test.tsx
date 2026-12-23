@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { TipProvider } from "@/components/ui"
+import { MobileDock } from "./MobileDock"
 import { RailSidebar } from "./RailSidebar"
 import { MemoryRouter } from "react-router-dom"
 import * as books from "@/features/books"
@@ -156,4 +157,27 @@ it("账户树过滤归档账户，前六项同类时给另一组保留一个位�
   expect(tree.getAllByRole("link", { name: /银行卡/ })).toHaveLength(5)
   expect(tree.getByText("信用卡")).toBeTruthy()
   expect(tree.getByRole("link", { name: "全部 7 个账户" }).getAttribute("href")).toBe("/accounts")
+})
+
+it("手机主导航保留五格顺序，中央记一笔直接打开编辑器", () => {
+  const quick = vi.fn()
+  render(
+    <MemoryRouter initialEntries={["/ledger"]}>
+      <AppContext.Provider value={{ user: 1, update: vi.fn(), quick, prefs: defaultPreferences }}>
+        <MobileDock isMobile />
+      </AppContext.Provider>
+    </MemoryRouter>,
+  )
+  const nav = screen.getByRole("navigation", { name: "主导航" })
+  const controls = Array.from(nav.querySelectorAll("a, button"))
+  expect(controls.map(el => el.getAttribute("aria-label") ?? el.textContent)).toEqual(["首页", "明细", "记一笔", "账户", "更多"])
+  expect(controls[1].getAttribute("aria-current")).toBe("page")
+  fireEvent.click(controls[2])
+  expect(quick).toHaveBeenCalledTimes(1)
+  vi.stubGlobal("scrollY", 100)
+  fireEvent.scroll(window)
+  expect(nav.dataset.folded).toBe("true")
+  expect(nav.querySelectorAll("button")).toHaveLength(2)
+  fireEvent.click(within(nav).getByRole("button", { name: "明细" }))
+  expect(nav.querySelectorAll("a, button")).toHaveLength(5)
 })

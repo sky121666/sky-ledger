@@ -5,6 +5,7 @@ import { Button, Tip, buttonVariants } from "@/components/ui"
 import { useApp } from "@/core"
 import { useIsMobile, useIsRailViewport } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
+import { mobile, native } from "@/platform/bookSession"
 import { RailSidebar } from "./RailSidebar"
 import { MobileDock } from "./MobileDock"
 import { BookSwitcher } from "./BookSwitcher"
@@ -20,10 +21,11 @@ export function Navigation({
   const { pathname } = useLocation()
   const isMobile = useIsMobile()
   const isRail = useIsRailViewport() && prefs.nav_mode === "rail"
-  if (isRail) return <RailSidebar dark={dark} onOpenCommand={onOpenCommand} />
+  const overlay = native && !mobile && navigator.userAgent.includes("Macintosh")
+  if (isRail) return <RailSidebar overlay={overlay} dark={dark} onOpenCommand={onOpenCommand} />
 
   return (
-    <div className="sky-header-wrap">
+    <div className="sky-header-wrap" data-overlay={overlay || undefined}>
       <div className="sky-header">
         <div className="flex min-w-0 items-center gap-2">
           <Link to="/" aria-label={prefs.brand_title} className="inline-flex min-w-0 items-center overflow-hidden text-[var(--ink)] no-underline">
@@ -35,7 +37,7 @@ export function Navigation({
 
         <MobileDock isMobile={isMobile} />
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2 max-md:gap-1">
           <SyncStatusPill />
           <div className="flex items-center gap-1">
             <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}>
