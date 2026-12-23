@@ -5,6 +5,7 @@ import { decimal, useApp } from "@/core"
 import { BentoCard, MoneyText } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
 import type { Account, Transaction } from "@/types/api"
+import { StatementVisuals } from "./StatementVisuals"
 import type { Statement } from "./api"
 
 export type RepaymentProps = {
@@ -51,7 +52,9 @@ export function StatementSummary({ bill, account, source, historical, blocked, R
         <span>截至 {bill.as_of}</span>
       </div>
       {!settings.version && <p className="mt-3 text-[13px] text-[var(--warn)]">当前按默认规则估算，请在账单设置中核对日期和最低还款规则。</p>}
-      <dl className="my-4 grid grid-cols-2 gap-3 border-y border-[var(--edge)] py-4">
+      <StatementVisuals bill={bill} hidden={hidden} />
+      <p className="mt-4 text-xs font-medium text-[var(--ink-secondary)]">已出账 − 已还 − 抵扣 = 剩余应还</p>
+      <dl className="mt-2 mb-4 grid grid-cols-2 gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3">
         <Metric label="已出账" value={bill.billed_cents} />
         <Metric label="未出账" value={bill.unbilled_cents} />
         <Metric label="出账后已还" value={bill.paid_cents} />
@@ -84,11 +87,11 @@ export function StatementSummary({ bill, account, source, historical, blocked, R
         </div>
       )}
       <div className="mt-4 text-[12.5px] leading-relaxed text-[var(--muted)]">
-        <p>按已同步流水估算，以银行账单为准。每月 {settings.statement_day} 日出账，{settings.due_day} 日还款。</p>
+        <p>每月 {settings.statement_day} 日出账，{settings.due_day} 日还款。</p>
         <details className="mt-2">
           <summary className="cursor-pointer font-medium text-[var(--ink-secondary)]">账单怎么算</summary>
           <div className="mt-2 grid gap-2">
-            <p>期初欠款 <MoneyText value={settings.opening_cents} /> 替代账户初始余额，叠加之前的流水形成上期结转。账单日当天计入本期，短月取月末，下月恢复原日。还款日取出账后首个约定日。</p>
+            <p>按已同步流水估算，以银行账单为准。期初欠款 <MoneyText value={settings.opening_cents} /> 替代账户初始余额，叠加之前的流水形成上期结转。账单日当天计入本期，短月取月末，下月恢复原日。还款日取出账后首个约定日。</p>
             <p>消费和转出增加欠款，入账冲减欠款。出账后转入先还本期，其他入账先抵本期，本卡未出账消费的关联退款只抵未出账。调账、分期和借贷按账户实际变动计算。</p>
             <p>最低额按已出账的 {decimal(settings.minimum_bps)}% 向上取分，保底 <MoneyText value={settings.minimum_floor_cents} />。本期手填值优先，最多取已出账金额，再扣除已还和抵扣。</p>
             <p>可用额度按信用额度 <MoneyText value={account.credit_limit_cents} /> 减总欠款估算，最低为零。历史账单按当前设置和现有流水重算。</p>

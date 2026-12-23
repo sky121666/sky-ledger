@@ -1,3 +1,4 @@
+import { daysUntil, subscriptionSummary } from "./estimates"
 import { useState } from "react"
 import { Bell, CalendarDays, Plus } from "lucide-react"
 import { todayISO } from "@/core"
@@ -42,6 +43,7 @@ function SubscriptionRow({ sub, today, edit }: { sub: Subscription; today: strin
   const { busy, error, submit } = usePlanWrite()
   const confirm = useConfirm()
   const active = sub.status === "active"
+  const days = daysUntil(today, sub.next_on)
   const cancelled = sub.status === "cancelled"
   async function change(status: Subscription["status"]) {
     if (status === "cancelled" && !await confirm({
@@ -55,7 +57,7 @@ function SubscriptionRow({ sub, today, edit }: { sub: Subscription; today: strin
     }))
   }
   return (
-    <div className="grid gap-2.5 border-b border-[var(--edge)] py-4 text-sm first:pt-0 last:border-0 last:pb-0">
+    <div className="grid gap-2.5 py-4 text-sm break-all first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <strong className="break-all font-medium">{sub.name}</strong>
         <span>{periods[sub.frequency]} <MoneyText value={sub.amount_cents} /></span>
@@ -63,9 +65,11 @@ function SubscriptionRow({ sub, today, edit }: { sub: Subscription; today: strin
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--muted)]">
         {active ? <>
           {sub.remind && <Badge tone="accent"><Bell size={13} />{sub.next_on === today ? "今天续费" : "即将续费"}</Badge>}
+          {days > 0 && <span>还有 {days} 天</span>}
+          {!sub.remind && days === 0 && <span>今天续费</span>}
           <span>下次扣款 {sub.next_on}</span>
           <span>{sub.reminder_days ? `提前 ${sub.reminder_days} 天提醒` : "当天提醒"}</span>
-        </> : <Badge>{cancelled ? "已取消" : "已暂停"}</Badge>}
+        </> : <span>{cancelled ? "已取消" : "已暂停"}</span>}
       </div>
       {sub.has_recurring && <p className="text-xs text-[var(--muted)]">有同名同额的自动周期交易，提醒开关不会停止该交易。</p>}
       {!cancelled && <div className="flex flex-wrap items-center gap-1">
@@ -83,10 +87,9 @@ function Suggestions({ edit }: { edit: (editor: Editor) => void }) {
   if (query.error || !query.data) return <LoadState query={query} />
   return (
     <>
-      <p className="mb-1 text-[13px] text-[var(--muted)]">根据同一账户中备注、金额相同的连续两期支出推算。已设置的周期交易不会重复推荐。</p>
       {!query.data.items.length && <EmptyState size="card" title="暂未发现规律扣款" />}
       {query.data.items.map((row) => (
-        <div key={row.name} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] py-3 last:border-0">
+        <div key={row.name} className="flex flex-wrap items-center justify-between gap-2 py-3">
           <div className="min-w-0 text-sm">
             <div className="break-all font-medium">{row.name} · {periods[row.frequency]} <MoneyText value={row.amount_cents} /></div>
             <p className="mt-1 text-xs text-[var(--muted)]">上次 {row.last_on} · 预计下次 {row.next_on}</p>
@@ -103,16 +106,26 @@ export function Subscriptions() {
   const [editor, edit] = useState<Editor>()
   if (query.error || !query.data) return <LoadState query={query} />
   const { items, today } = query.data
+  const { sorted, annual, monthly, count } = subscriptionSummary(items)
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] text-[var(--muted)]">只在站内提醒续费，不自动记账或扣款。要停止续费，请到服务商处取消。</p>
+      <div className="flex justify-end">
         <Button variant="primary" onClick={() => edit({})}><Plus size={16} />添加订阅</Button>
       </div>
       <BentoGrid>
         <BentoCard span={7} title="我的订阅">
           {!items.length && <EmptyState icon={CalendarDays} title="还没有续费提醒" description="手动添加订阅，或核对历史账单中识别出的规律扣款。" />}
-          {items.map((sub) => <SubscriptionRow key={sub.id} sub={sub} today={today} edit={() => edit({ source: sub })} />)}
+          {count > 0 && <div className="mb-1 grid grid-cols-2 gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 break-all">
+            <div>
+              <p className="mb-1 text-xs text-[var(--muted)]">折合月均</p>
+              <MoneyText value={monthly} big className="text-xl" />
+            </div>
+            <div>
+              <p className="mb-1 text-xs text-[var(--muted)]">折合年付</p>
+              <MoneyText value={annual} big className="text-xl" />
+            </div>
+          </div>}
+          {sorted.map((sub) => <SubscriptionRow key={sub.id} sub={sub} today={today} edit={() => edit({ source: sub })} />)}
         </BentoCard>
         <BentoCard span={5} title="可能的订阅"><Suggestions edit={edit} /></BentoCard>
       </BentoGrid>

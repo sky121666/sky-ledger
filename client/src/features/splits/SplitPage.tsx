@@ -55,11 +55,10 @@ function Selected({ id, choose }: { id: number; choose: Choose }) {
           <span>{tx.occurred_on} · {tx.account_name} · {tx.category_name || "未分类"}</span>
           {tx.exclude_from_stats && <span>这笔交易不计入统计和预算。</span>}
           {!!tx.refunded_cents && (
-            <span className="rounded-xl bg-[var(--slot)] p-3">
+            <span className="rounded-[var(--radius-slot)] bg-[var(--slot)] p-3">
               已退款或报销 <MoneyText value={tx.refunded_cents} />。请分配原支出全额，计入统计的退款会按各分类剩余金额比例冲减。
             </span>
           )}
-          <span>只改变分类统计和预算，账户余额和总收支保持不变。</span>
         </div>
       </BentoCard>
       {hidden && !reveal ? (

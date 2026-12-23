@@ -174,3 +174,20 @@ it("预算提醒条能进入手工管理，支持没有候选时创建订阅", a
     ["subscriptions", "POST", { name: "晚报", amount_cents: 201, frequency: "monthly", anchor_on: todayISO(), status: "active", reminder_days: 3, client_key: expect.any(String) }],
   ]))
 })
+
+it("只汇总活跃订阅并按续费日期展示，跨闰日倒计时", async () => {
+  const base = { status: "active", amount_cents: 100, frequency: "monthly", next_on: "2024-03-01" }
+  const items = [
+    { ...base, id: 1, name: "旧刊", status: "cancelled" },
+    { ...base, id: 2, name: "月刊" },
+    { ...base, id: 3, name: "暂停刊", status: "paused" },
+    { ...base, id: 4, name: "周刊", frequency: "weekly", next_on: "2024-02-29" },
+    { ...base, id: 5, name: "年刊", frequency: "yearly", next_on: "2024-04-01" },
+  ]
+  open("subscriptions", { subscriptions: { today: "2024-02-28", items } }, () => Response.json({}))
+  expect((await screen.findByText("折合月均")).parentElement?.textContent).toContain("¥5.42")
+  expect(screen.getByText("折合年付").parentElement?.textContent).toContain("¥65.00")
+  expect(screen.getByText("还有 2 天")).toBeTruthy()
+  expect(screen.getAllByText(/^(周刊|月刊|年刊|暂停刊|旧刊)$/).map((el) => el.textContent))
+    .toEqual(["周刊", "月刊", "年刊", "暂停刊", "旧刊"])
+})

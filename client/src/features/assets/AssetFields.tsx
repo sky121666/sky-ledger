@@ -6,7 +6,7 @@ import type { Account } from "@/types/api"
 
 export const hint = "text-[13px] leading-relaxed text-[var(--muted)]"
 export const formGrid = "grid min-w-0 gap-4"
-export const rowStyle = "grid min-w-0 gap-1.5 border-b border-[var(--edge)] py-3 text-sm wrap-anywhere last:border-0"
+export const rowStyle = "grid min-w-0 gap-1.5 py-3 text-sm wrap-anywhere"
 
 export function CashField({ cash, value, set }: { cash: Account[]; value: string; set: (s: string) => void }) {
   if (!cash.length) return <p className={hint}>需要另一个资产账户结算。<Link to="/accounts">去添加账户</Link></p>

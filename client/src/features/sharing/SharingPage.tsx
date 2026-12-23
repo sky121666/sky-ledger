@@ -1,3 +1,4 @@
+import { useApp } from "@/core"
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { ArrowLeft, RefreshCw } from "lucide-react"
@@ -10,12 +11,16 @@ import { SharingLists } from "./SharingLists"
 
 function Workspace({ detail, refresh }: { detail: Detail; refresh: () => void }) {
   const { transaction: tx, plan } = detail
+  const hidden = useApp().prefs.hide_amounts
+  const portions = plan ? [
+    ["本人承担", detail.self_cents, 1], ["已收", plan.received_cents, 0.6], ["待收", plan.remaining_cents, 0.25],
+  ] as const : []
   const writer = useShareWrite(tx)
   const [editing, setEditing] = useState(false)
   const toggle = (open: boolean) => { setEditing(open); writer.clear() }
   const exact = [tx.amount_cents, detail.basis_cents, detail.self_cents].every(Number.isSafeInteger)
   return <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-    <Card className="gap-3 text-sm max-md:gap-2">
+    <Card className="min-w-0 gap-3 text-sm break-all max-md:gap-2">
       <div className="flex items-center justify-between gap-2">
         <CardTitle>原支出 #{tx.id}</CardTitle>
         <Button disabled={writer.busy} variant="ghost" size="sm" onClick={refresh}><RefreshCw size={14} />刷新</Button>
@@ -24,10 +29,21 @@ function Workspace({ detail, refresh }: { detail: Detail; refresh: () => void })
       <div className="break-all text-xs text-[var(--muted)]">{tx.occurred_on} · {tx.account_name}{tx.exclude_from_stats && " · 不计统计"}</div>
       <div className="flex flex-wrap justify-between gap-2">支出金额 <MoneyText value={tx.amount_cents} /></div>
       <div className="flex flex-wrap justify-between gap-2">其他退款及报销 <MoneyText value={detail.other_refunded_cents} /></div>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--edge)] pt-3 max-md:pt-2">
+      <div className="flex flex-wrap justify-between gap-2 pt-3 max-md:pt-2">
         可分摊金额 <MoneyText value={detail.basis_cents} />
       </div>
       {plan && <div className="flex flex-wrap justify-between gap-2">本人承担 <MoneyText value={detail.self_cents} /></div>}
+      {plan && <>
+        <div aria-hidden className="flex h-2 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
+          {!hidden && exact && portions.map(([label, amount, opacity]) =>
+            <span key={label} className="bg-[var(--accent)]" style={{ flex: amount, opacity }} />)}
+        </div>
+        <div className="flex flex-wrap gap-3 text-xs text-[var(--muted)]">
+          {portions.map(([label, , opacity]) => <span key={label} className="flex items-center gap-1">
+            <span aria-hidden className="size-2 rounded-full bg-[var(--accent)]" style={{ opacity }} />{label}
+          </span>)}
+        </div>
+      </>}
     </Card>
     {!exact ? <Card role="alert">金额超出安全显示范围，无法操作。</Card>
       : !detail.basis_cents ? <Card>原支出已全部退回，没有可分摊金额。</Card>

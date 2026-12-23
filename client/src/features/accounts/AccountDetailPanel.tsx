@@ -1,8 +1,8 @@
-import { Archive, ArchiveRestore, Pencil, Plus, Scale, Trash2 } from "lucide-react"
+import { Archive, ArchiveRestore, Ellipsis, Pencil, Plus, Scale, Trash2 } from "lucide-react"
 import { accountKindLabels, useApp } from "@/core"
 import type { Account } from "@/types/api"
-import { BentoCard, EntityIcon, MoneyText } from "@/components/bento"
-import { Badge, Button, EmptyState, useConfirm } from "@/components/ui"
+import { BentoCard, EntityIcon, MoneyText, SatinCard } from "@/components/bento"
+import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, useConfirm } from "@/components/ui"
 import { deleteAccount, isLiabilityType, toAccountUpdatePayload, updateAccount } from "./api"
 import { AccountLogs } from "./AccountLogs"
 import { AccountShortcuts } from "@/tools/Shortcuts"
@@ -65,20 +65,20 @@ export function AccountDetailPanel({
 
   return (
     <BentoCard span={7} title={account.name}>
-      <div className="rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/65 p-5">
+      <SatinCard className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">
             <EntityIcon name={account.icon} size="lg" className="bg-[var(--card)] shadow-[var(--shadow-key)]" />
             <div className="flex flex-wrap items-center gap-1.5">
-              <Badge tone="neutral">{kindLabel}</Badge>
-              {liability && <Badge tone="warn">欠款</Badge>}
+              <span className="text-sm text-[var(--muted)]">{kindLabel}</span>
+              {!archived && liability && account.balance_cents > 0 && <Badge tone="warn">欠款</Badge>}
               {archived && <Badge tone="neutral">已归档</Badge>}
             </div>
           </div>
           {account.credit_limit_cents > 0 && (
-            <Badge tone="accent">
+            <span className="text-xs text-[var(--muted)]">
               额度 <MoneyText value={account.credit_limit_cents} />
-            </Badge>
+            </span>
           )}
         </div>
         <div className="mt-5">
@@ -86,9 +86,9 @@ export function AccountDetailPanel({
         </div>
         {liability && account.credit_limit_cents > 0 && (
           <div className="mt-3 grid gap-2 text-[12.5px] text-[var(--ink-secondary)]">
-            <div className="h-2 overflow-hidden rounded-full bg-[var(--edge)]" aria-hidden>
+            <div className="h-2 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot-hover)]" aria-hidden>
               <div
-                className="h-full rounded-full bg-[var(--accent)]"
+                className="h-full rounded-[var(--radius-chip)] bg-[var(--accent)]"
                 style={{ width: `${hidden ? 0 : Math.min(100, Math.max(0, account.balance_cents / account.credit_limit_cents * 100))}%` }}
               />
             </div>
@@ -96,7 +96,7 @@ export function AccountDetailPanel({
           </div>
         )}
         {account.note && <p className="mt-2 mb-0 truncate text-[12.5px] text-[var(--muted)]">{account.note}</p>}
-      </div>
+      </SatinCard>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {liability && account.balance_cents > 0 && !archived && onRepay && (
@@ -110,14 +110,20 @@ export function AccountDetailPanel({
           <Pencil size={14} />
           编辑
         </Button>
-        <Button variant="soft" size="sm" onClick={handleToggleArchive}>
-          {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
-          {archived ? "取消归档" : "归档"}
-        </Button>
-        <Button variant="danger" size="sm" onClick={handleDelete}>
-          <Trash2 size={14} />
-          删除
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="soft" size="sm" aria-label="更多账户操作"><Ellipsis size={16} /></Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="rounded-[var(--radius-slot)]">
+            <DropdownMenuItem onSelect={handleToggleArchive} className="rounded-[var(--radius-chip)]">
+              {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+              {archived ? "取消归档" : "归档"}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={handleDelete} className="rounded-[var(--radius-chip)] text-[var(--danger)]">
+              <Trash2 size={14} />删除
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         <AccountShortcuts account={account} />
       </div>
 

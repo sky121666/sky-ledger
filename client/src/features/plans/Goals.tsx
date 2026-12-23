@@ -1,8 +1,9 @@
+import { daysUntil } from "./estimates"
 import { useState } from "react"
 import { Pencil, PiggyBank, Plus } from "lucide-react"
 import { todayISO } from "@/core"
 import { BentoCard, BentoGrid, MoneyText } from "@/components/bento"
-import { Badge, Button, DatePicker, EmptyState, Field, Input, useConfirm } from "@/components/ui"
+import { Button, DatePicker, EmptyState, Field, Input, useConfirm } from "@/components/ui"
 import { readAmount, usePlanQuery, usePlanWrite, type Goal } from "./api"
 import { Amount, LoadState, PlanForm } from "./PlanForm"
 
@@ -49,6 +50,7 @@ function GoalEditor({ editor, close }: { editor: Editor; close: () => void }) {
 function GoalCard({ goal, edit }: { goal: Goal; edit: (editor: Editor) => void }) {
   const { busy, error, submit } = usePlanWrite()
   const confirm = useConfirm()
+  const days = goal.due_on ? daysUntil(todayISO(), goal.due_on) : null
   const percent = goal.completed ? 100 : Math.min(99, Math.floor(goal.saved_cents / goal.target_cents * 100))
   async function revoke(id: number) {
     if (!await confirm({ title: "撤回这次存入？", description: "这笔金额将从目标进度中扣除，账户余额不变。", confirmLabel: "撤回", destructive: true })) return
@@ -60,20 +62,24 @@ function GoalCard({ goal, edit }: { goal: Goal; edit: (editor: Editor) => void }
     }>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <MoneyText value={goal.saved_cents} big className="break-all" />
-        <Badge tone={goal.completed ? "accent" : "neutral"}>{goal.completed ? "已完成" : `${percent}%`}</Badge>
+        <span className="text-sm text-[var(--accent-ink)]">{goal.completed ? "已完成" : `${percent}%`}</span>
       </div>
-      <div className="my-3 h-2 overflow-hidden rounded-full bg-[var(--slot)]" role="progressbar"
+      <div className="my-3 h-2 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]" role="progressbar"
         aria-label={goal.name} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${percent}%` }} />
+        <div className="h-full rounded-[var(--radius-chip)] bg-[var(--accent)]" style={{ width: `${percent}%` }} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-[var(--muted)]">
         <span>目标 <MoneyText value={goal.target_cents} /> {goal.due_on && ` · ${goal.due_on}`}</span>
         {!goal.completed && <Button variant="accent" size="sm" onClick={() => edit({ kind: "entry", goal })}>记录存入</Button>}
       </div>
+      {!goal.completed && days !== null && <p className="mt-2 text-xs break-all text-[var(--muted)]">
+        {days > 0 ? <>剩余 {days} 天 · 每月需存 <MoneyText value={Math.ceil((goal.target_cents - goal.saved_cents) / Math.max(1, days / 30))} /></>
+          : <>{days === 0 ? "今天到期" : `已逾期 ${-days} 天`} · 还差 <MoneyText value={goal.target_cents - goal.saved_cents} /></>}
+      </p>}
       {goal.entries.length > 0 && <details className="mt-4 text-[13px]">
         <summary className="cursor-pointer">存入记录（{goal.entries.length}）</summary>
         {goal.entries.map((entry) => (
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--edge)] pt-2" key={entry.id}>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2" key={entry.id}>
             <span className="break-all">{entry.occurred_on} {entry.note}</span>
             <span className="flex items-center gap-2">
               <MoneyText value={entry.amount_cents} className={entry.revoked ? "line-through opacity-60" : ""} />
@@ -93,8 +99,7 @@ export function Goals() {
   if (query.error || !query.data) return <LoadState query={query} />
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[13px] text-[var(--muted)]">进度单独记录，不改变账户余额。</p>
+      <div className="flex justify-end">
         <Button variant="primary" onClick={() => edit({ kind: "goal" })}><Plus size={16} />新建目标</Button>
       </div>
       {!query.data.items.length && <EmptyState icon={PiggyBank} title="还没有储蓄目标" description="设置想存下的金额，每存入一笔就能看到离目标还有多远。" />}

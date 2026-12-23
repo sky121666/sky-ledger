@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowRight, CalendarCheck } from "lucide-react"
+import { ArrowRight, CalendarCheck, Check } from "lucide-react"
 import { monthISO } from "@/core"
 import { BentoCard, MoneyText } from "@/components/bento"
 import { Button, EmptyState, MonthPicker, useConfirm } from "@/components/ui"
@@ -36,11 +36,14 @@ function PreviewRows({ data, refresh }: { data: Preview; refresh: () => void }) 
         const ready = row.amount_cents > 0
         const checked = selected.includes(row.budget_id)
         return (
-          <label key={row.budget_id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--edge)] py-4 text-sm">
+          <label key={row.budget_id} className="flex flex-wrap items-center justify-between gap-3 py-4 text-sm break-all has-enabled:cursor-pointer">
             <span className="flex min-w-0 items-center gap-3">
-              <input aria-label={`结转${row.name}`} type="checkbox" className="size-4 shrink-0 accent-[var(--accent)]"
+              <input aria-label={`结转${row.name}`} type="checkbox" className="peer sr-only"
                 disabled={!ready || busy} checked={checked} onChange={(e) => setSelected(e.target.checked
                   ? [...selected, row.budget_id] : selected.filter((id) => id !== row.budget_id))} />
+              <span aria-hidden className="grid size-5 shrink-0 place-items-center rounded-[var(--radius-chip)] bg-[var(--slot-hover)] text-transparent ring-[var(--accent)] ring-offset-2 peer-checked:bg-[var(--accent)] peer-checked:text-[var(--on)] peer-focus-visible:ring-2 peer-disabled:opacity-40">
+                <Check size={12} />
+              </span>
               <span className="grid min-w-0 gap-1">
                 <strong className="truncate font-medium">{row.name}</strong>
                 <span className="flex flex-wrap gap-x-3 text-xs text-[var(--muted)]">

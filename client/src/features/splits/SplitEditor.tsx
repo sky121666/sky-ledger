@@ -1,3 +1,4 @@
+import { Allocation } from "./Allocation"
 import { useState } from "react"
 import { ArrowLeftRight, Check, Plus, Trash2 } from "lucide-react"
 import { useQueryClient } from "@tanstack/react-query"
@@ -114,7 +115,8 @@ export function SplitEditor({ detail, categories, refresh, choose }: Props) {
               <Button size="sm" variant="soft" disabled={busy} onClick={() => update(empty, { amount: decimal(remaining) })}>填入余款</Button>}
           </div>
         </div>
-        <div role="status" className="grid gap-2 rounded-xl bg-[var(--slot)] px-3 py-2.5 text-[var(--muted)]">
+        <Allocation parts={parts} categories={categories} total={tx.amount_cents} />
+        <div role="status" className="grid gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2.5 text-[var(--muted)]">
           {remaining !== null && <div className="flex flex-wrap items-center justify-between gap-1">
             <span>已分配 <MoneyText value={tx.amount_cents - remaining} /></span>
             {remaining === 0 ? <span className="flex items-center gap-1 text-[var(--accent-ink)]"><Check size={15} />金额已分配完</span>

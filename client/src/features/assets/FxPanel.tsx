@@ -71,7 +71,7 @@ export function FxPanel({ account, book, cash, rates, rateId, manage }: Props) {
               </Field>
             )}
             <Field label="备注"><Input maxLength={240} value={memo} onChange={(e) => setMemo(e.target.value)} /></Field>
-            <div className="rounded-2xl bg-[var(--slot)] p-4">
+            <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] p-4">
               <div className="flex flex-wrap justify-between gap-2 text-sm">折合 {rates.base_currency} <MoneyText value={amount} /></div>
               <p className={hint + " mt-2"}>{exchange ? (kind === "exchange" ? "从结算账户转入当前账户。" : "从当前账户转回结算账户，汇差计入净值。") + "兑换不计收支。" : "按笔锁定汇率，直接记入收支，不改变购汇余额。"}</p>
             </div>
@@ -82,8 +82,8 @@ export function FxPanel({ account, book, cash, rates, rateId, manage }: Props) {
       </BentoCard>
       <BentoCard span={7} title="兑换余额与原币记录">
         {Object.values(book.balances).map((b) => (
-          <div key={b.currency} className="mb-3 grid gap-1 rounded-2xl bg-[var(--slot)] p-4 text-sm">
-            <strong>{b.currency} {hidden ? "****" : decimal(b.original_cents)}</strong>
+          <div key={b.currency} className="mb-3 grid gap-1 rounded-[var(--radius-slot)] bg-[var(--slot)] p-4 text-sm">
+            <strong>{b.currency} {hidden ? "••••" : decimal(b.original_cents)}</strong>
             <span className={hint}>成本 <MoneyText value={b.cost_cents} /> · 已实现汇差 <MoneyText value={b.realized_cents} signed /></span>
           </div>
         ))}
@@ -91,7 +91,7 @@ export function FxPanel({ account, book, cash, rates, rateId, manage }: Props) {
         {book.entries.slice(0, limit).map((e) => (
           <div className={rowStyle} key={e.id}>
             <div className="flex flex-wrap justify-between gap-2">
-              <strong>{fxKinds[e.kind]} · {e.currency} {hidden ? "****" : decimal(e.original_cents)}</strong>
+              <strong>{fxKinds[e.kind]} · {e.currency} {hidden ? "••••" : decimal(e.original_cents)}</strong>
               <MoneyText value={e.amount_cents} />
             </div>
             <div className={hint}>{e.occurred_on} · {e.remark}</div>

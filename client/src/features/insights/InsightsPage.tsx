@@ -9,7 +9,10 @@ import { Alerts } from "./Alerts"
 import { Forecast } from "./Forecast"
 
 function ReadState({ error, retry }: { error: Error | null; retry: () => void }) {
-  if (!error) return <p role="status" className="text-sm text-[var(--muted)]">正在读取账本…</p>
+  if (!error) return <div role="status" aria-label="正在读取账本" className="grid h-[28rem] gap-4 motion-safe:animate-pulse">
+    {["w-2/3", "w-full", "w-full", "w-5/6", "w-full"].map((width, i) =>
+      <div key={i} className={`${width} rounded-[var(--radius-card)] bg-[var(--slot)]`} />)}
+  </div>
   return (
     <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm">
       {error.message}<Button onClick={retry}>重试</Button>

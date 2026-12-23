@@ -8,8 +8,8 @@ import { ReceiveDialog } from "./ReceiveDialog"
 function Meter({ received, expected }: { received: number; expected: number }) {
   const percent = received / expected * 100
   return <div role="progressbar" aria-label="收款进度" aria-valuenow={Math.floor(percent)}
-    className="h-2 overflow-hidden rounded-full bg-[var(--slot)]">
-    <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: percent + "%" }} />
+    className="h-2 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
+    <div className="h-full rounded-[var(--radius-chip)] bg-[var(--accent)]" style={{ width: percent + "%" }} />
   </div>
 }
 
@@ -45,21 +45,25 @@ export function ShareProgress({ plan, excluded, writer, edit, refresh }: {
       </div>
       <div className="grid gap-2">
         <span className="text-sm text-[var(--muted)]">剩余待收</span>
-        <MoneyText value={plan.remaining_cents} big />
+        <MoneyText value={plan.remaining_cents} className="break-all" big />
         <Meter received={plan.received_cents} expected={plan.expected_cents} />
         <div className="flex flex-wrap justify-between gap-2 text-xs text-[var(--muted)]">
           <span>已收 <MoneyText value={plan.received_cents} /></span>
           <span>应收 <MoneyText value={plan.expected_cents} /></span>
         </div>
       </div>
-      <div className="divide-y divide-[var(--edge)]">
+      <div className="break-all">
         {plan.participants.map((p) => <div key={p.name} className="flex flex-wrap items-center justify-between gap-2 py-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-[1_1_11rem]">
             <div className="break-all text-sm font-medium">{p.name}</div>
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--muted)]">
               <span>应收 <MoneyText value={p.amount_cents} /></span>
               <span>已收 <MoneyText value={p.received_cents} /></span>
               <span>待收 <MoneyText value={p.remaining_cents} /></span>
+            </div>
+            <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
+              {!prefs.hide_amounts && p.amount_cents > 0 && <div className="h-full bg-[var(--accent)]"
+                style={{ width: `${100 * p.received_cents / p.amount_cents}%` }} />}
             </div>
           </div>
           {p.remaining_cents ? <Button variant="accent" disabled={writer.busy} aria-label={`记录${p.name}的回款`}

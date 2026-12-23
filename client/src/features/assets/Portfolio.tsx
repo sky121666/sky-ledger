@@ -49,7 +49,7 @@ export function Portfolio({ account, book, cash }: AccountContext) {
           <Figure label="未实现收益" value={t.unrealized_cents} signed />
           <Figure label="累计费用" value={t.fees_cents} />
         </div>
-        <p className={hint + " mt-3"}>市值已计入账户余额。每个标的采用最近成交价或手动报价，卖出按加权平均成本结转。</p>
+        <p className={hint + " mt-3"}>市值已计入余额，卖出按加权平均成本结转。</p>
       </BentoCard>
       <BentoCard span={5} title="记录投资">
         <form inert={busy} className={formGrid} onSubmit={async (e) => {
@@ -89,7 +89,7 @@ export function Portfolio({ account, book, cash }: AccountContext) {
             </div>
             <CashField cash={cash} value={settlement} set={setCash} />
           </>}
-          <div className="rounded-2xl bg-[var(--slot)] p-4">
+          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] p-4">
             <Figure label={marking ? "更新后市值" : kind === "buy" ? "结算账户付出" : "结算账户收到"} value={net ?? 0} />
             <p className={hint + " mt-1"}>{net !== undefined && net <= 0 ? "卖出费用须小于成交额" : "仅记录账务，不会发起真实交易。"}</p>
           </div>
@@ -102,12 +102,30 @@ export function Portfolio({ account, book, cash }: AccountContext) {
         {positions.map((p) => (
           <div key={p.symbol} className={rowStyle}>
             <div className="flex flex-wrap justify-between gap-2">
-              <strong>{p.symbol} · {p.quantity_micros ? (hidden ? "****" : scaled(p.quantity_micros, 6)) + " 份" : "已清仓"}</strong>
+              <strong>{p.symbol} · {p.quantity_micros ? (hidden ? "••••" : scaled(p.quantity_micros, 6)) + " 份" : "已清仓"}</strong>
               <MoneyText value={p.market_cents} />
             </div>
+            {p.quantity_micros > 0 && (
+              <div className="flex items-center gap-2 text-xs tabular-nums text-[var(--muted)]">
+                <span>持仓占比</span>
+                <div aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
+                  <div className="h-full bg-[var(--accent)]"
+                    style={{ width: `${hidden || !t.market_cents ? 0 : p.market_cents / t.market_cents * 100}%` }} />
+                </div>
+                <span>{hidden ? "••••" : t.market_cents ? (p.market_cents / t.market_cents * 100).toFixed(1) + "%" : "—"}</span>
+              </div>
+            )}
             <span className={hint}>估值日 {p.valued_on} · 单价 <MoneyText value={p.price_cents} /></span>
             <span className={hint}>成本 <MoneyText value={p.cost_cents} /> · 费用 <MoneyText value={p.fees_cents} /></span>
-            <span className={hint}>已实现 <MoneyText signed value={p.realized_cents} /> · 未实现 <MoneyText signed value={p.unrealized_cents} /></span>
+            <span className={hint}>已实现 <MoneyText signed value={p.realized_cents} /> · 未实现 <MoneyText signed value={p.unrealized_cents} />
+              {p.quantity_micros > 0 && (
+                <strong className={`ml-1 tabular-nums ${hidden || !p.unrealized_cents || !p.cost_cents ? "" :
+                  p.unrealized_cents > 0 ? "text-[var(--income)]" : "text-[var(--danger)]"}`}>
+                  {hidden ? "••••" : p.cost_cents ?
+                    (p.unrealized_cents > 0 ? "+" : "") + (p.unrealized_cents / p.cost_cents * 100).toFixed(2) + "%" : "—"}
+                </strong>
+              )}
+            </span>
             <div className="flex flex-wrap gap-2">
               {(p.quantity_micros ? ["buy", "sell", "price"] as const : ["buy"] as const).map((k) =>
                 <Button key={k} size="sm" disabled={busy} variant="soft" onClick={() => select(k, p.symbol)}>{tradeKinds[k]}</Button>)}
@@ -124,7 +142,7 @@ export function Portfolio({ account, book, cash }: AccountContext) {
             </div>
             <span className={hint}>
               单价 <MoneyText value={e.price_cents} />
-              {e.kind !== "price" && <> · {hidden ? "****" : scaled(e.quantity_micros, 6)} 份 · 费用 <MoneyText value={e.fee_cents} /> · 结算 <MoneyText value={e.amount_cents} /></>}
+              {e.kind !== "price" && <> · {hidden ? "••••" : scaled(e.quantity_micros, 6)} 份 · 费用 <MoneyText value={e.fee_cents} /> · 结算 <MoneyText value={e.amount_cents} /></>}
             </span>
           </div>
         ))}

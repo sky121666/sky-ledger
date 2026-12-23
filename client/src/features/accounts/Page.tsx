@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { accountKindLabels, cn, useApp } from "@/core"
 import { BentoCard, BentoGrid, BentoSkeleton, EntityIcon, MoneyText, PageTopBar } from "@/components/bento"
-import { Badge, Button, EmptyState, Switch, useDelayedFlag } from "@/components/ui"
+import { Button, EmptyState, Switch, useDelayedFlag } from "@/components/ui"
 import { AccountDetailPanel } from "./AccountDetailPanel"
 import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
 import type { Account } from "@/types/api"
@@ -84,25 +84,18 @@ export function Accounts() {
                       aria-pressed={selected}
                       onClick={() => setSelectedId(item.id)}
                       className={cn(
-                        "flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-2xl border px-3 py-2.5 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+                        "flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-3 py-2.5 text-left motion-safe:transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
                         selected
-                          ? "border-[var(--edge-strong)] bg-[var(--slot)] shadow-[var(--shadow-key)]"
-                          : "border-transparent bg-transparent hover:bg-[var(--slot)]/65",
+                          ? "bg-[var(--slot)]"
+                          : "bg-transparent hover:bg-[var(--slot)]/65",
                         archived && "opacity-65",
                       )}
                     >
                       <EntityIcon name={item.icon} size="md" className={selected ? "bg-[var(--card)]" : undefined} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[14px] font-semibold text-[var(--ink)]">{item.name}</div>
-                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                          <Badge tone="neutral" className={selected ? "bg-[var(--card)]" : undefined}>
-                            {accountKindLabels[item.type] ?? item.type}
-                          </Badge>
-                          {archived && (
-                            <Badge tone="neutral" className={selected ? "bg-[var(--card)]" : undefined}>
-                              已归档
-                            </Badge>
-                          )}
+                        <div className="mt-1 text-xs text-[var(--muted)]">
+                          {accountKindLabels[item.type] ?? item.type}{archived && " · 已归档"}
                         </div>
                       </div>
                       <MoneyText
