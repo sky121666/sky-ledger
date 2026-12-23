@@ -1,0 +1,55 @@
+# sky账本 UI 设计标准
+
+## 1. 三层架构
+
+| 层级 | 目录 | 职责 | 依赖规则 |
+|---|---|---|---|
+| 基础控件 | `client/src/components/ui/` | Radix 无障碍原语、`vaul` 抽屉、按钮、弹窗、开关、Tooltip、空态 | 仅依赖第三方库与 `@/lib/*` |
+| 标准区块 | `client/src/components/blocks/` | 可复用的 8 个业务视觉区块（指标卡、排行条、31 天格条、桑基图卡、快记栏、流水行、检查器抽屉、日历热力） | 仅可依赖 `@/components/ui`、`@/lib/*`、`@/types/*` 与第三方库；**严禁导入 `@/core` 或 `@/features/*`**，隐私遮蔽经 `hidden?: boolean` 传入 |
+| 业务页面 | `client/src/features/*` | 组合标准区块与基础控件，接入 TanStack Query 与领域逻辑 | 严禁在页面内手写散装卡片、图表骨架、表格或硬编码色值 |
+
+## 2. 视觉与三端性能基线
+
+- **唯一令牌源**：[style.css](../client/src/style.css)。默认 Stone 浅暖灰 / Zinc 中性底，浅深双色 + 单主色（`emerald` / `indigo` / `mono`），发丝描边 `var(--edge)`，零斜向背景渐变。
+- **材质与 60fps 保护**：正文卡片一律纯实色（`var(--card)` / `var(--slot)`）；`backdrop-filter` 磨砂仅允许出现在手机底栏与弹层遮罩，避免 Android WebView / Windows WebView2 滚动掉帧。
+- **图标与排版**：统一 `lucide-react` `1.75px` 线性图标；所有金额与数字开启 `tabular-nums`，并使用整数分 `*_cents` 经 `formatBlockMoney` 渲染（隐私态显示 `••••`）。
+- **动效与无障碍**：尊重 `prefers-reduced-motion`；滚动数字仅在非测试浏览器环境启用 `@number-flow/react` 并附带 `sr-only` 完整可读文本；全站交互元件支持键盘访问与清晰焦点环。
+- **三端安全区**：桌面保持 macOS Tauri `titleBarStyle: Overlay` 顶部留白，移动端遵守 `env(safe-area-inset-*)` 与底部 5 格导航安全距离。
+
+## 3. 工程门禁红线
+
+由 `node scripts/verify-architecture.mjs` 强制执行：
+
+- `client/src/**/*Page.tsx` ≤ 180 行
+- `client/src/**/*.tsx`（含测试）≤ 220 行
+- `client/src/**/*.ts`（非测试）≤ 280 行
+- `backend/internal/**/*.go`（非测试）≤ 320 行
+- 禁止 `autoFocus`（防移动端弹出软键盘）、禁止 `preserveAspectRatio="none"`（图表使用 Recharts `ResponsiveContainer` 或等比 `viewBox`）、禁止 `window.confirm()` / `confirm()`、禁止循环依赖与跨模块私有导入。
+- 保护 `client/src/platform/`（离线缓存、同步队列与原生桥接）和现有路由、`aria-label`、测试断言契约。
+
+## 4. 参考与许可边界
+
+- **可借鉴并按自有令牌重写**：shadcn/ui、Tremor Raw 金融数据块、Origin UI 组合输入框、Copilot Money 信息密度与钱迹日常记账效率。
+- **禁止直接复制源码**：BoardUI Pro 等付费/编译态 bundle 仅作视觉参考，严禁拷入仓库。
+
+## 5. 8 个标准区块清单（Wave 0）
+
+| 区块 | 文件 | 核心用途 |
+|---|---|---|
+| 指标卡 | `MetricCard.tsx` | 主数值（支持滚轮数字）、涨跌徽章、迷你 Recharts 趋势线、点击下钻 |
+| 排行条 | `BarList.tsx` | 相对榜首归一化的内衬横条，支持金额/占比切换与点击筛选 |
+| 31 天花销格条 | `SpendingTracker.tsx` | 1–31 日圆角竖格（低消费/偏高/零消费/未来/选中），带 Tooltip 与日期回调 |
+| 桑基图卡 | `SankeyFlowCard.tsx` + `sankeyMath.ts` | 等比 SVG 资金流向图，悬停高亮链路、`<1%` 小占比与点击下钻 |
+| 一句话快记栏 | `QuickInputBar.tsx` | 组合式输入框，支持模式切换、实时预判芯片与快捷短语胶囊 |
+| 流水行 | `LedgerItemRow.tsx` | 紧凑交易行，支持勾选框（不冒泡）、微标、彩色分类与对齐金额 |
+| 检查器抽屉 | `InspectorDrawer.tsx` | 桌面右侧 Radix 抽屉、移动端 `vaul` 底部拖拉抽屉 |
+| 日历热力 | `CalendarHeatmap.tsx` | 周一至周日收支热力月历，支持日筛选与再点取消 |
+
+## 6. 实施波次
+
+- **Wave 0**：设计标准文档 + 8 个标准业务区块及单测（本文件对应批次）
+- **Wave 1**：全局外壳（已完成，`1cf5cddc`）
+- **Wave 2**：概览页接入标准区块
+- **Wave 3**：账单页接入流水行、检查器抽屉与日历热力
+- **Wave 4**：资产、预算、药箱页收口
+- **Wave 5**：设置页与全端深浅色视觉验收，完成后清理临时参考原型
