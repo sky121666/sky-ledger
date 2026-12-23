@@ -10,6 +10,7 @@ export function TagAnalyticsCard({ period, monthValue }: { period: AnalyticsPeri
   const [type, setType] = useState<AnalyticsFlowType>("expense")
   const { data, isLoading, isError } = useAnalyticsTags(period, monthValue, type)
   const rows = data?.items ?? []
+  const peak = Math.max(0, ...rows.map(r => Math.max(0, Number(r.percent) || 0)))
 
   const list = useRef<HTMLDivElement>(null)
   const [fade, setFade] = useState(false)
@@ -48,24 +49,20 @@ export function TagAnalyticsCard({ period, monthValue }: { period: AnalyticsPeri
           {isLoading ? "加载中…" : isError ? "标签数据加载失败" : "暂无标签数据"}
         </p>
       )}
-      <div ref={list} className="max-h-96 overflow-y-auto pb-3"
+      <div ref={list} className="flex flex-col gap-1.5 max-h-96 overflow-y-auto pb-3"
         style={fade ? { maskImage: "linear-gradient(to bottom, black calc(100% - 2rem), transparent)" } : undefined}>
         {rows.map((r) => (
           <Link key={r.tag} to={ledgerUrl(r.tag)}
-            className="block rounded-[var(--radius-slot)] px-2 py-2.5 text-sm hover:bg-[var(--slot)] focus-visible:outline-offset-[-2px]">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="truncate text-[var(--muted)]">#{r.tag}</span>
-              <MoneyText value={r.amount_cents} className="max-w-[65%] truncate" />
-            </div>
-            <div className="mt-1 flex items-center gap-3">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
-                <div className="h-full rounded-[var(--radius-chip)] bg-[var(--accent)]"
-                  style={{ width: `${Math.min(100, Math.max(0, r.percent))}%` }} />
-              </div>
-              <span className="text-xs text-[var(--muted)] tabular-nums">
-                {r.tx_count} 笔 · {Number(r.percent).toFixed(1)}%
-              </span>
-            </div>
+            className="relative flex shrink-0 items-center justify-between gap-2 overflow-hidden rounded-[var(--radius-slot)] px-3 py-2.5 text-sm no-underline hover:ring-1 hover:ring-[var(--edge-strong)] focus-visible:outline-offset-[-2px]">
+            <span aria-hidden className="pointer-events-none absolute inset-y-0.5 left-0 rounded-[var(--radius-slot)] bg-[var(--accent-soft)] transition-[width] duration-300"
+              style={{ width: `${peak > 0 && r.percent > 0 ? Math.min(100, (r.percent / peak) * 100) : 0}%` }} />
+            <span className="relative z-[1] flex min-w-0 items-center gap-2">
+              <span className="truncate text-[var(--ink)] font-medium">#{r.tag}</span>
+            </span>
+            <span className="relative z-[1] flex shrink-0 items-center gap-2.5 tabular-nums">
+              <span className="text-xs text-[var(--muted)]">{r.tx_count} 笔 · {Number(r.percent).toFixed(1)}%</span>
+              <MoneyText value={r.amount_cents} />
+            </span>
           </Link>
         ))}
       </div>

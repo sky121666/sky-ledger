@@ -92,7 +92,11 @@ it("闰月按周一对齐，切换年度后重新选择并跳转明细", () => {
   expect(calendarGrid("month", month.monthValue, []).offset).toBe(3)
   const view = render(wrap(<CalendarFlowCard {...month} rows={[point]} />))
   expect(screen.getAllByRole("button")).toHaveLength(29)
+  const day = screen.getAllByRole("button")[28]
+  expect(day.querySelector("svg[aria-hidden='true']")).not.toBeNull()
+  expect(day.textContent).toBe("29")
   fireEvent.click(screen.getByText("29"))
+  expect(screen.getByRole("link", { name: "补记一笔" }).getAttribute("href")).toBe("/ledger?start=2024-02-29&end=2024-02-29&action=quick")
   screen.getByText("2024-02-29 · 3 笔")
   screen.getByText("¥82.50")
   fireEvent.click(screen.getByText("查看当日明细"))

@@ -126,38 +126,32 @@ export function RankList({
   onSelectRow?: (row: CategoryRank, idx: number) => void
 }) {
   const list = limit ? rows.slice(0, limit) : rows
+  const peak = Math.max(0, ...list.map(r => Math.max(0, Number(r.percent) || 0)))
   if (!list.length) return <p className="py-6 text-center text-[13px] text-[var(--muted)]">暂无分类数据</p>
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col gap-1.5">
       {list.map((r, i) => {
         const dimmed = activeIndex !== null && activeIndex !== i
         const inner = (
           <>
-            <EntityIcon name={r.icon} size="sm" />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between gap-2 text-[13.5px]">
-                <span className="truncate font-medium text-[var(--ink)]">{r.name}</span>
-                <span className="flex shrink-0 items-center gap-2.5 tabular-nums">
-                  <span className="w-11 text-right text-[12px] text-[var(--muted)]">{Number(r.percent).toFixed(1)}%</span>
-                  <span className="min-w-[78px] text-right font-semibold text-[var(--ink)]"><MoneyText value={r.amount_cents} /></span>
-                </span>
-              </div>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
-                <div
-                  className="rank-bar-fill h-full rounded-[var(--radius-chip)] transition-all duration-500"
-                  style={{
-                    width: `${Math.min(100, Math.max(0, r.percent))}%`,
-                    "--bar-tint": categoryTint(r),
-                    "--mono-opacity": monoOpacity(i),
-                  } as CSSProperties}
-                />
-              </div>
-            </div>
+            <span aria-hidden className="rank-bar-fill pointer-events-none absolute inset-y-0.5 left-0 rounded-[var(--radius-slot)] transition-all duration-500"
+              style={{
+                width: `${peak > 0 && r.percent > 0 ? Math.min(100, (r.percent / peak) * 100) : 0}%`,
+                "--bar-tint": categoryTint(r),
+                "--mono-opacity": monoOpacity(i),
+              } as CSSProperties}
+            />
+            <span className="relative z-[1] flex w-full items-center gap-3 text-[13.5px]">
+              <EntityIcon name={r.icon} size="sm" />
+              <span className="min-w-0 flex-1 truncate font-medium text-[var(--ink)]">{r.name}</span>
+              <span className="shrink-0 text-right text-xs text-[var(--muted)] tabular-nums">{Number(r.percent).toFixed(1)}%</span>
+              <span className="min-w-[78px] text-right text-[var(--ink)]"><MoneyText value={r.amount_cents} /></span>
+            </span>
           </>
         )
-        const baseCls = cn("flex min-h-[50px] w-full items-center gap-3 py-2 last:pb-0 transition-opacity duration-150", dimmed && "opacity-45")
+        const baseCls = cn("relative overflow-hidden rounded-[var(--radius-slot)] px-2.5 py-2 transition-opacity duration-150", dimmed && "opacity-45")
         return onSelectRow ? (
-          <button type="button" key={r.category_id ?? r.name} onClick={() => onSelectRow(r, i)} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={cn(baseCls, "-mx-2 w-[calc(100%+16px)] cursor-pointer rounded-[var(--radius-slot)] px-2 text-left transition-[background-color,opacity] hover:bg-[var(--slot)]/80")}>
+          <button type="button" key={r.category_id ?? r.name} onClick={() => onSelectRow(r, i)} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={cn(baseCls, "cursor-pointer text-left hover:bg-[var(--slot)]/80 hover:ring-1 hover:ring-[var(--edge-strong)]")}>
             {inner}
           </button>
         ) : (

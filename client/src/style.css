@@ -176,12 +176,16 @@
   color: var(--ink-secondary);
 }
 .rank-bar-fill {
-  background: var(--bar-tint, var(--accent));
-  opacity: 0.9;
+  background: color-mix(in srgb, var(--bar-tint, var(--accent)) 15%, transparent);
+  opacity: 1;
+}
+:root[data-dark="true"] .rank-bar-fill {
+  background: color-mix(in srgb, var(--bar-tint, var(--accent)) 18%, transparent);
+  opacity: 1;
 }
 :root[data-accent="mono"] .rank-bar-fill {
   background: var(--ink);
-  opacity: var(--mono-opacity, 0.72);
+  opacity: calc(var(--mono-opacity, 0.72) * 0.16);
 }
 
 /* Inventory Photo Card Styles */

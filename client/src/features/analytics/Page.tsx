@@ -13,6 +13,7 @@ import {
   type AnalyticsFlowType,
   type AnalyticsPeriod,
 } from "./api"
+import { CashFlowSankeyCard } from "./CashFlowSankeyCard"
 import { CalendarFlowCard } from "./CalendarFlowCard"
 import { NetWorthHistoryCard } from "./NetWorthHistoryCard"
 import { TagAnalyticsCard } from "./TagAnalyticsCard"
@@ -40,7 +41,9 @@ export function Analytics() {
   const { data, isLoading } = useAnalyticsOverview(period, monthValue)
   const trend = useAnalyticsTrend(period, monthValue)
   const trendRows = trend.data?.items ?? []
-  const categoryData = useAnalyticsCategories(period, monthValue, flowType)
+  const expenseCategories = useAnalyticsCategories(period, monthValue, "expense")
+  const incomeCategories = useAnalyticsCategories(period, monthValue, "income")
+  const categoryData = flowType === "income" ? incomeCategories : expenseCategories
   const yearOptions = getYearOptions(monthValue.slice(0, 4))
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
@@ -69,6 +72,12 @@ export function Analytics() {
       ) : (
         <BentoGrid>
           <AnalyticsSummaryRow overview={data} period={period} />
+          <CashFlowSankeyCard
+            incomeRows={incomeCategories.items}
+            expenseRows={expenseCategories.items}
+            period={period}
+            monthValue={monthValue}
+          />
           <TrendBentoCard rows={trendRows} overview={data} />
           <CategoryDonutCard
             rows={categoryData.items}
