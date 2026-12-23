@@ -1,7 +1,7 @@
 import { useId, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { SyncConflictList } from "@/components/bento"
-import { Button } from "@/components/ui"
+import { Button, Card } from "@/components/ui"
 import { DuplicateSuspectList, PendingPaymentList, useDuplicateSuspects, type PendingPaymentsProps } from "@/features/ledger"
 import { useSyncStatus } from "@/platform/syncQueue"
 
@@ -26,7 +26,7 @@ export function WorkspaceTasks({ payments }: { payments?: PendingPaymentsProps }
   }
 
   return (
-    <section aria-label="待处理" className="mt-3 rounded-[18px] border border-[var(--edge)] bg-[var(--card)] px-3 py-2.5">
+    <Card aria-label="待处理" className="mt-3 rounded-[var(--radius-card)] px-3 py-2.5 max-md:px-3 max-md:py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="m-0 px-1 text-[14px] font-semibold text-[var(--ink)]" aria-live="polite">待处理 {total} 项</h2>
         <div className="flex flex-wrap gap-1">
@@ -47,10 +47,10 @@ export function WorkspaceTasks({ payments }: { payments?: PendingPaymentsProps }
         </div>
       </div>
       {groups.map(({ key, content }) => (
-        <div key={key} id={`${id}-${key}`} hidden={expanded !== key} className="mt-2">
-          {opened[key] && content}
+        <div key={key} id={`${id}-${key}`} className="collapse-grid" data-open={expanded === key} inert={expanded !== key} aria-hidden={expanded !== key}>
+          <div className="collapse-grid-inner">{opened[key] && <div className="pt-2">{content}</div>}</div>
         </div>
       ))}
-    </section>
+    </Card>
   )
 }

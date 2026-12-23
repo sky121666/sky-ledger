@@ -1,6 +1,5 @@
 import { Link } from "react-router-dom"
 import { EntityIcon, MoneyText } from "@/components/bento"
-import { Badge } from "@/components/ui"
 import type { WidgetsBundle } from "@/types/api"
 
 export function NetWorthCard({ data }: { data: WidgetsBundle }) {
@@ -14,18 +13,18 @@ export function NetWorthCard({ data }: { data: WidgetsBundle }) {
     <div className="flex flex-1 flex-col justify-between gap-4">
       <MoneyText value={nw?.net_assets_cents} big />
       <div className="flex flex-col gap-2.5">
-        <div className="h-2 overflow-hidden rounded-full bg-[var(--slot)]">
+        <div className="h-2 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
           <div
-            className="h-full rounded-full bg-[var(--accent)] transition-all duration-500"
+            className="h-full rounded-[var(--radius-chip)] bg-[var(--accent)] transition-all duration-500"
             style={{ width: `${assetShare}%` }}
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-[12px] bg-[var(--slot)] px-3 py-2">
+          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2">
             <div className="text-[11.5px] font-medium text-[var(--muted)]">资产</div>
             <MoneyText value={nw?.total_assets_cents} className="mt-0.5 block text-[13.5px] text-[var(--ink)]" />
           </div>
-          <div className="rounded-[12px] bg-[var(--slot)] px-3 py-2">
+          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2">
             <div className="text-[11.5px] font-medium text-[var(--muted)]">负债</div>
             <MoneyText value={nw?.total_liabilities_cents} className="mt-0.5 block text-[13.5px] text-[var(--ink)]" />
           </div>
@@ -41,7 +40,7 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
     return (
       <Link
         to="/accounts"
-        className="inline-flex h-12 items-center justify-center rounded-[14px] bg-[var(--slot)] text-[13.5px] font-medium text-[var(--ink)] no-underline transition-colors hover:bg-[var(--slot-hover)]"
+        className="inline-flex h-12 items-center justify-center rounded-[var(--radius-chip)] bg-[var(--slot)] text-[13.5px] font-medium text-[var(--ink)] no-underline transition-colors hover:bg-[var(--slot-hover)]"
       >
         添加账户
       </Link>
@@ -53,15 +52,15 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
         <Link
           key={acc.id}
           to={`/accounts?account_id=${acc.id}`}
-          className="flex min-w-0 items-center gap-2.5 rounded-[14px] border border-[var(--edge)] bg-[var(--slot)]/75 px-3 py-2.5 no-underline transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]"
+          className="flex min-w-0 items-center gap-2.5 rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2.5 no-underline transition-colors hover:bg-[var(--slot-hover)]"
         >
           <EntityIcon name={acc.icon} size="sm" className="shrink-0 bg-[var(--card)]" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-[12px] font-medium text-[var(--muted)]">{acc.name}</span>
               {acc.is_liability && (
-                <span className="shrink-0 rounded bg-[var(--warn-soft)] px-1 py-px text-[10px] font-medium text-[var(--warn)]">
-                  欠款
+                <span className="shrink-0 text-xs text-[var(--muted)]">
+                  · 欠款
                 </span>
               )}
             </div>
@@ -75,31 +74,23 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
 
 export function InventoryAlertsCard({ data }: { data: WidgetsBundle }) {
   const a = data.alerts
-  const total = (a?.expiring_soon_count ?? 0) + (a?.expired_count ?? 0) + (a?.restock_count ?? 0)
+  const counts = [
+    a?.expiring_soon_count && `临期 ${a.expiring_soon_count}`,
+    a?.expired_count && `过期 ${a.expired_count}`,
+    a?.restock_count && `待买 ${a.restock_count}`,
+  ].filter(Boolean)
   return (
-    <div className="flex flex-1 flex-col justify-between gap-4">
-      <strong className="block text-[clamp(28px,3vw,38px)] leading-[1.15] font-bold tabular-nums tracking-[-0.04em] text-[var(--ink)]">
-        {total}
-      </strong>
-      <div className="flex flex-wrap gap-2">
-        <Badge tone="warn">临期 {a?.expiring_soon_count ?? 0}</Badge>
-        <Badge tone="danger">过期 {a?.expired_count ?? 0}</Badge>
-        <Badge tone="neutral">待买 {a?.restock_count ?? 0}</Badge>
-      </div>
-    </div>
+    <Link to="/inventory" className="text-right text-xs tabular-nums text-[var(--muted)] no-underline hover:underline">
+      {counts.join(" · ") || "暂无提醒"}
+    </Link>
   )
 }
 
 export function LiabilitiesDueCard({ data }: { data: WidgetsBundle }) {
   const a = data.alerts
   return (
-    <div className="flex flex-1 flex-col justify-between gap-4">
-      <MoneyText value={a?.upcoming_bills_cents ?? 0} big />
-      <div>
-        <Badge tone={a?.upcoming_bills_count ? "warn" : "neutral"}>
-          待还 {a?.upcoming_bills_count ?? 0} 笔
-        </Badge>
-      </div>
-    </div>
+    <Link to="/liabilities" className="text-right text-xs tabular-nums wrap-anywhere text-[var(--muted)] no-underline hover:underline">
+      待还 {a?.upcoming_bills_count ?? 0} 笔 · <MoneyText value={a?.upcoming_bills_cents ?? 0} className="text-sm text-[var(--ink)]" />
+    </Link>
   )
 }

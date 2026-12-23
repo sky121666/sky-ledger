@@ -29,6 +29,7 @@ const conflict: OutboxItem = {
 
 function mount(opts: {
   hidden?: boolean
+  delayMonth?: Promise<void>
   budget?: BudgetSummary
   widgets?: WidgetId[]
   payments?: typeof payment[]
@@ -36,6 +37,8 @@ function mount(opts: {
   duplicate?: boolean
 } = {}) {
   const bundle = {
+    month_balance_cents: 65800, month_income_cents: 100000, month_expense_cents: 34200,
+    tx_count: 7, savings_rate_bps: 6580, sparkline_7d: [{ income_cents: 100000, expense_cents: 34200 }],
     month, today_expense_cents: 1234, budget: opts.budget ?? budget, recent_transactions: [tx], updated_at: tx.updated_at,
   }
   client.setQueryData([`widgets/bundle?month=${month}`], bundle)
@@ -48,7 +51,11 @@ function mount(opts: {
     if (path === "transactions/duplicates") return {
       items: duplicate ? [{ transaction: { ...tx, id: 65 }, original: tx, reason: "同日 · 同额" }] : [],
     }
-    if (path.startsWith("widgets/bundle?")) return { ...bundle, month: path.split("=")[1] }
+    if (path.startsWith("widgets/bundle?")) {
+      const requested = path.split("=")[1]
+      if (requested !== month) await opts.delayMonth
+      return { ...bundle, month: requested }
+    }
     if (path.startsWith("transactions?")) return { items: [tx] }
     throw Error(`未知请求 ${path}`)
   })
@@ -90,6 +97,9 @@ it("当天和月预算链接按日期下钻，按用户顺序展示卡片，普�
   const summary = within(screen.getByRole("region", { name: "今日概览" }))
   const day = summary.getByRole("link", { name: /今天花费/ })
   const remaining = summary.getByRole("link", { name: /本月剩余预算/ })
+  expect(summary.getByText("65.8%")).toBeTruthy()
+  expect(summary.getByRole("img", { name: /近 7 日收支/ })).toBeTruthy()
+  expect(summary.getByText("本月结余").textContent).toContain("¥658.00")
   expect(day.textContent).toContain("¥12.34")
   expect(day.getAttribute("href")).toBe(`/ledger?start=${todayISO()}&end=${todayISO()}`)
   expect(remaining.textContent).toContain("¥345.68")
@@ -138,6 +148,8 @@ it("统一计数，分别处理指定支付通知、疑似重复和同步冲突"
 it("隐藏金额时遮盖今日、预算、重复项、冲突双方和支付商户", async () => {
   const { container } = mount({ hidden: true, payments: [payment], duplicate: true, outbox: [conflict] })
   expect(await screen.findByText("待处理 3 项")).toBeTruthy()
+  expect(screen.queryByRole("img", { name: /近 7 日收支/ })).toBeNull()
+  expect(screen.queryByText("65.8%")).toBeNull()
   for (const name of ["支付通知 1", "疑似重复 1", "同步冲突 1"]) {
     fireEvent.click(screen.getByRole("button", { name }))
     expect(container.textContent).not.toMatch(/茶馆|6\.80|12\.34|345\.68|89\.00|192\.00|¥/)
@@ -151,6 +163,7 @@ it("切换到其他月份，查看最近交易并关闭后仍停在选择的月�
   const year = month.slice(0, 4)
   fireEvent.click(screen.getByText(`${year} / ${current}`))
   fireEvent.click(await screen.findByRole("button", { name: `${Number(target)} 月` }))
+  await waitFor(() => expect(screen.getByRole("link", { name: "展开" }).getAttribute("href")).toBe(`/ledger?month=${year}-${target}`))
   fireEvent.click(await screen.findByText("午餐"))
   expect(await screen.findByRole("dialog", { name: "交易详情" })).toBeTruthy()
   expect(api).toHaveBeenCalledWith(`transactions?month=${year}-${target}&page=1&page_size=30`)
@@ -164,4 +177,27 @@ it("处理最后一项后整个入口消失", async () => {
   fireEvent.click(await screen.findByRole("button", { name: "疑似重复 1" }))
   fireEvent.click(screen.getByRole("button", { name: "保留两笔" }))
   await waitFor(() => expect(screen.queryByRole("region", { name: "待处理" })).toBeNull())
+})
+
+it("切月时保留旧卡片但立即隐藏今日入口，响应后展示所选月份的剩余预算", async () => {
+  let release!: () => void
+  const delayMonth = new Promise<void>(resolve => { release = resolve })
+  const { container } = mount({ widgets: ["budget"], delayMonth })
+  const [year, current] = month.split("-")
+  const target = current === "01" ? "02" : "01"
+  fireEvent.click(screen.getByText(`${year} / ${current}`))
+  fireEvent.click(await screen.findByRole("button", { name: `${Number(target)} 月` }))
+  expect(screen.queryByText("今天花费")).toBeNull()
+  expect(screen.getByText("总预算").closest("[inert]")).toBeTruthy()
+  expect(screen.getByText("月进度 60%")).toBeTruthy()
+  release()
+  expect(await screen.findByText("剩余可用")).toBeTruthy()
+  expect(container.textContent?.match(/345\.68/g)).toHaveLength(1)
+  expect(screen.getByRole("link", { name: "展开" }).getAttribute("href")).toBe(`/budgets?month=${year}-${target}`)
+})
+
+it("零提醒保留配置的直达入口", () => {
+  mount({ widgets: ["liabilities_due", "inventory_alerts"] })
+  expect(screen.getByRole("link", { name: /待还 0 笔/ }).getAttribute("href")).toBe("/liabilities")
+  expect(screen.getByRole("link", { name: "暂无提醒" }).getAttribute("href")).toBe("/inventory")
 })

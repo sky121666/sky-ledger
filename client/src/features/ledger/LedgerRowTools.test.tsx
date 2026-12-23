@@ -2,6 +2,9 @@
 import { mount, transaction } from "@/test/toolPage"
 import { expect, it, vi } from "vitest"
 import { fireEvent, screen } from "@testing-library/react"
+import { filtersFromParams } from "./api"
+import { LedgerFilterBar } from "./LedgerFilterBar"
+import { LedgerSummaryStrip } from "./LedgerSummaryStrip"
 import { LedgerRow } from "./LedgerRow"
 
 it("已保存交易的菜单按类型提供二级操作，键盘进入不会误触原行编辑，返回保留原筛选", async () => {
@@ -17,4 +20,46 @@ it("已保存交易的菜单按类型提供二级操作，键盘进入不会误�
   expect(screen.getByTestId("path").textContent).toBe("/tools/sharing?tx=8")
   fireEvent.click(screen.getByRole("link", { name: "返回明细" }))
   expect(screen.getByTestId("path").textContent).toBe("/ledger?tag=travel")
+})
+
+it("多个状态仅突出最高优先级，保留独立标签、退款金额与选择入口", () => {
+  const item = { ...transaction, _pending: true, suspect_of_id: 5, refund_of_id: 3,
+    exclude_from_stats: true, refunded_cents: 10000, tags: ["旅行", "批量整理"] }
+  mount("/ledger", <LedgerRow item={item} checked selectionMode onToggle={vi.fn()} onEdit={vi.fn()} />)
+  const row = screen.getByText("午餐").closest('[role="button"]')!
+  expect(row.textContent).toContain(`${item.category_name} · ${item.account_name}`)
+  expect(row.querySelectorAll(".entity-icon")).toHaveLength(1)
+  expect(screen.getByText("待同步").className).toContain("--warn-soft")
+  for (const text of ["疑似重复", "退款/报销", "不计统计", "#旅行", "#批量整理"]) {
+    expect(screen.getByText(text).className).not.toContain("bg-")
+  }
+  expect(row.textContent).toContain("已退 ¥100.00")
+  expect(screen.getByRole("checkbox", { name: /选择交易/ }).getAttribute("aria-checked")).toBe("true")
+  expect(screen.getByRole("button", { name: /^编辑 / })).toBe(row)
+})
+
+it("高级筛选收起后保留节点并禁用交互，批量选择有独立开关", () => {
+  const toggle = vi.fn()
+  mount("/ledger", <LedgerFilterBar filters={filtersFromParams(new URLSearchParams(), "2026-10")}
+    accounts={[]} categories={[]} tags={[]} onChange={vi.fn()} onReset={vi.fn()}
+    selectionMode={false} onToggleSelection={toggle} />)
+  const filter = screen.getByRole("button", { name: /筛选/ })
+  const batch = screen.getByRole("button", { name: "批量选择", pressed: false })
+  fireEvent.click(batch)
+  expect(toggle).toHaveBeenCalledOnce()
+  fireEvent.click(filter)
+  const amount = screen.getByRole("button", { name: "金额" })
+  fireEvent.click(filter)
+  expect(amount.isConnected).toBe(true)
+  expect(amount.closest("[inert]")?.getAttribute("data-open")).toBe("false")
+  expect(screen.queryByRole("button", { name: "金额" })).toBeNull()
+  expect(document.querySelector("button button")).toBeNull()
+})
+
+it.each([0, 2])("批量操作栏随已选笔数 %i 展开或收起", (selectedCount) => {
+  mount("/ledger", <LedgerSummaryStrip selectedCount={selectedCount} onBatchEdit={vi.fn()}
+    onBatchDelete={vi.fn()} onClearSelection={vi.fn()} />)
+  const edit = screen.getByText(`已选 ${selectedCount} 笔`)
+  expect(edit.closest(".collapse-grid")?.getAttribute("data-open")).toBe(String(selectedCount > 0))
+  expect(Boolean(screen.queryByRole("button", { name: "批量编辑" }))).toBe(selectedCount > 0)
 })

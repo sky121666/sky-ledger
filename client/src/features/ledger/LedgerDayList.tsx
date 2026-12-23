@@ -1,0 +1,77 @@
+import { useMemo } from "react"
+import { MoneyText } from "@/components/bento"
+import { Button, EmptyState, RowSkeletonList, useDelayedFlag } from "@/components/ui"
+import { useApp } from "@/core"
+import { cn } from "@/lib/utils"
+import type { Transaction } from "@/types/api"
+import type { LedgerFilters } from "./api"
+import { LedgerRow } from "./LedgerRow"
+import { groupTransactionsByDate } from "./LedgerSummaryStrip"
+
+export function LedgerDayList({
+  items, isLoading, isFetching, filters, updateFilters, resetFilters,
+  selectedIds, selectionMode, onToggle, onEdit,
+}: {
+  items?: Transaction[]
+  isLoading: boolean
+  isFetching: boolean
+  filters: LedgerFilters
+  updateFilters: (patch: Partial<LedgerFilters>) => void
+  resetFilters: () => void
+  selectedIds: number[]
+  selectionMode: boolean
+  onToggle: (item: Transaction) => void
+  onEdit: (item: Transaction) => void
+}) {
+  const { quick } = useApp()
+  const groups = useMemo(() => groupTransactionsByDate(items ?? []), [items])
+  const showSkeleton = useDelayedFlag(isLoading && !items)
+  const dimList = useDelayedFlag(isFetching && !!items, 240, 300)
+  const hasFilters = Boolean(filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end || filters.min_amount_cents || filters.max_amount_cents)
+  const scopedByTime = Boolean(filters.month || filters.start || filters.end)
+
+  return (
+    <>
+      {showSkeleton ? (
+        <RowSkeletonList rows={6} />
+      ) : isLoading && !items ? (
+        <div className="min-h-[180px]" aria-busy="true" />
+      ) : !items?.length ? (
+        hasFilters ? (
+          <EmptyState
+            kind="no-results"
+            title="没有匹配的交易"
+            description="可调整关键词或清除当前筛选条件"
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                {filters.q && scopedByTime && (
+                  <Button variant="primary" size="sm" className="rounded-[var(--radius-chip)]" onClick={() => updateFilters({ month: "", start: "", end: "" })}>在全部历史中搜索</Button>
+                )}
+                <Button variant="secondary" size="sm" className="rounded-[var(--radius-chip)]" onClick={resetFilters}>清空筛选</Button>
+              </div>
+            }
+          />
+        ) : (
+          <EmptyState kind="first-use" title="本月还没有记账" description="记下第一笔收支，或通过 AI 一句话快速录入" action={<Button variant="primary" size="sm" className="rounded-[var(--radius-chip)]" onClick={() => quick()}>记一笔</Button>} />
+        )
+      ) : (
+        <div className={cn("flex flex-col motion-safe:transition-opacity motion-safe:duration-150", dimList && "opacity-65")}>
+          {groups.map((group) => (
+            <div key={group.date} className="mt-5 first:mt-0">
+              <div className="mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] py-1.5 text-[12px] font-medium text-[var(--muted)]">
+                <span className="tabular-nums">{group.label}</span>
+                <span className="flex shrink-0 items-center gap-3 tabular-nums">
+                  {group.incomeCents > 0 && <span>收 <MoneyText value={group.incomeCents} className="text-[var(--income)]" /></span>}
+                  {group.expenseCents > 0 && <span>支 <MoneyText value={group.expenseCents} className="text-[var(--ink-secondary)]" /></span>}
+                </span>
+              </div>
+              {group.items.map((t) => (
+                <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectionMode} hideDate onToggle={() => onToggle(t)} onEdit={onEdit} />
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}

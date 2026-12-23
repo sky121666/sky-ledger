@@ -10,6 +10,8 @@ import * as bridge from "./platform/bridge"
 import { NetWorthHistoryCard } from "./features/analytics/NetWorthHistoryCard"
 import { TagAnalyticsCard } from "./features/analytics/TagAnalyticsCard"
 import { CalendarFlowCard } from "./features/analytics/CalendarFlowCard"
+import { CategoryDonutCard } from "./features/analytics/CategoryDonutCard"
+import { RoundedBarChart, SmoothAreaChart } from "./components/bento"
 import { calendarGrid } from "./features/analytics/calendarUtils"
 
 const month = { period: "month", monthValue: "2024-02" } as const
@@ -101,7 +103,7 @@ it("闰月按周一对齐，切换年度后重新选择并跳转明细", () => {
   fireEvent.click(screen.getByText("2月"))
   screen.getByText("2024-02 · 3 笔")
   expect(view.container.textContent).not.toMatch(/95|12\.5|82\.5/)
-  expect(screen.getByRole("button", { name: "2024-02 收入 **** 支出 **** 3 笔" }).textContent).toContain("收****支****")
+  expect(screen.getByRole("button", { name: "2024-02 收入 •••• 支出 •••• 结余 •••• 3 笔" }).textContent).toBe("2月")
   expect(screen.getAllByText("••••")).toHaveLength(3)
   fireEvent.click(screen.getByText("查看本月明细"))
   screen.getByText("/ledger?month=2024-02")
@@ -123,12 +125,57 @@ it("当月月初单点截断不展示未来交易余额且期初变动与展示�
   expect(screen.queryByText("¥90.00")).toBeNull()
 })
 
-it("加载期间不展示上一期数据，失败时不误报零收支", () => {
-  const rows = [{ label: "2024-02-01", income_cents: 500, expense_cents: 0 }]
-  const view = render(wrap(<CalendarFlowCard {...month} rows={rows} loading />))
+it("首次加载不展示空网格，失败时不误报零收支", () => {
+  const view = render(wrap(<CalendarFlowCard {...month} rows={[]} loading />))
   screen.getByText("加载中…")
   expect(screen.queryByRole("button")).toBeNull()
   view.rerender(wrap(<CalendarFlowCard {...month} rows={[]} failed />))
   screen.getByText("收支日历加载失败")
   expect(screen.queryByRole("button")).toBeNull()
+})
+
+it("切月时保留旧网格与选中详情，新数据到达后再切换", () => {
+  vi.spyOn(core, "todayISO").mockReturnValue("2024-02-29")
+  const rows = [{ label: "2024-02-29", income_cents: 500, expense_cents: 0 }]
+  const view = render(wrap(<CalendarFlowCard {...month} rows={rows} />))
+  const day = screen.getByRole("button", { current: "date" })
+  fireEvent.click(day)
+  view.rerender(wrap(<CalendarFlowCard period="month" monthValue="2024-03" rows={rows} refreshing />))
+  expect(day.closest('[aria-busy="true"]')?.classList.contains("opacity-60")).toBe(true)
+  expect(view.container.querySelectorAll("button")).toHaveLength(29)
+  screen.getByText("2024-02-29 · — 笔")
+  view.rerender(wrap(<CalendarFlowCard period="month" monthValue="2024-03" rows={[]} />))
+  expect(screen.getAllByRole("button")).toHaveLength(31)
+  expect(screen.queryByText("查看当日明细")).toBeNull()
+})
+
+it("分类环图合并正额尾项，跳过退款并按榜单原序双向联动", () => {
+  const rows = Array.from({ length: 9 }, (_, i) => ({
+    category_id: i + 1, name: `分类${i}`, icon: "tag", amount_cents: i ? 100 : -50, percent: 10, tx_count: 1,
+  }))
+  const view = render(wrap(<CategoryDonutCard {...month} rows={rows} totalCents={750}
+    flowType="expense" onFlowTypeChange={vi.fn()} />))
+  const sectors = () => view.container.querySelectorAll(".recharts-pie-sector")
+  expect(sectors()).toHaveLength(7)
+  fireEvent.mouseEnter(sectors()[0])
+  expect(screen.getAllByText("分类1").length).toBeGreaterThan(1)
+  fireEvent.mouseLeave(sectors()[0])
+  screen.getByText("合计")
+  fireEvent.mouseEnter(screen.getByText("分类8").closest("button")!)
+  expect(sectors()[6].querySelector("path")?.getAttribute("fill-opacity")).toBe("1")
+  fireEvent.mouseEnter(sectors()[6])
+  screen.getByText("合计")
+})
+
+it("趋势图从空态恢复后绘制网格、正均值线和掩码刻度", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 200))
+  const rows = [
+    { label: "2024-02-01", expense_cents: 500, income_cents: 0 },
+    { label: "2024-02-02", expense_cents: 1500, income_cents: 0 },
+  ]
+  const view = render(wrap(<><SmoothAreaChart /><RoundedBarChart /></>))
+  view.rerender(wrap(<><SmoothAreaChart rows={rows} /><RoundedBarChart rows={rows} /></>, true))
+  expect(view.container.querySelectorAll(".recharts-cartesian-grid-horizontal")).toHaveLength(2)
+  expect(view.container.querySelectorAll(".recharts-reference-line-line")).toHaveLength(2)
+  expect(screen.getAllByText("••••").length).toBeGreaterThan(1)
 })

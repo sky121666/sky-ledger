@@ -1,6 +1,6 @@
 import { Pencil, Trash2 } from "lucide-react"
 import { MoneyText } from "@/components/bento"
-import { Button } from "@/components/ui"
+import { Button, Card } from "@/components/ui"
 import type { Transaction } from "@/types/api"
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
@@ -76,7 +76,7 @@ export function LedgerSummaryStrip({
   const net = income - expense
 
   return (
-    <div className="mb-3.5 overflow-hidden rounded-[18px] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]">
+    <Card className="mb-3.5 overflow-hidden rounded-[var(--radius-card)] p-0 max-md:p-0">
       <div className="grid grid-cols-3 divide-x divide-[var(--edge)] py-3.5">
         <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
           <span className="text-[11.5px] font-medium text-[var(--muted)]">收入</span>
@@ -91,22 +91,28 @@ export function LedgerSummaryStrip({
           <MoneyText value={net} signed className="text-[15.5px] font-bold tracking-[-0.02em] text-[var(--ink)] max-sm:text-[14px]" />
         </div>
       </div>
-      {selectedCount > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--edge)] bg-[var(--slot)]/55 px-4 py-2">
-          <span className="text-[12.5px] font-medium tabular-nums text-[var(--muted)]">已选 {selectedCount} 笔</span>
-          <div className="flex items-center gap-1.5">
-            <Button variant="ghost" size="sm" onClick={onClearSelection}>取消</Button>
-            <Button variant="soft" size="sm" onClick={onBatchEdit}>
-              <Pencil size={13} />
-              <span>批量编辑</span>
-            </Button>
-            <Button variant="danger" size="sm" onClick={onBatchDelete}>
-              <Trash2 size={13} />
-              <span>删除所选</span>
-            </Button>
+      <div className="collapse-grid motion-reduce:transition-none" data-open={selectedCount > 0} inert={!selectedCount} aria-hidden={!selectedCount}>
+        <div className="collapse-grid-inner">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--slot)]/55 px-4 py-2">
+            <span className="text-[12.5px] font-medium tabular-nums text-[var(--muted)]">已选 {selectedCount} 笔</span>
+            <div className="flex min-h-8 items-center gap-1.5 [&_button]:rounded-[var(--radius-chip)]">
+              {selectedCount > 0 && (
+                <>
+                  <Button variant="ghost" size="sm" onClick={onClearSelection}>取消</Button>
+                  <Button variant="soft" size="sm" onClick={onBatchEdit}>
+                    <Pencil size={13} />
+                    <span>批量编辑</span>
+                  </Button>
+                  <Button variant="danger" size="sm" onClick={onBatchDelete}>
+                    <Trash2 size={13} />
+                    <span>删除所选</span>
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
-      )}
-    </div>
+      </div>
+    </Card>
   )
 }

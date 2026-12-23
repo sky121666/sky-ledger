@@ -1,10 +1,9 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { FileSpreadsheet, MoreHorizontal, Repeat, StickyNote } from "lucide-react"
-import { BentoCard, MoneyText, PageTopBar, Pager } from "@/components/bento"
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, RowSkeletonList, useDebouncedValue, useDelayedFlag } from "@/components/ui"
+import { BentoCard, PageTopBar, Pager } from "@/components/bento"
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, useDebouncedValue } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
-import { cn } from "@/lib/utils"
 import { LedgerMenuItems } from "@/tools/Shortcuts"
 import type { Transaction } from "@/types/api"
 import { filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
@@ -14,8 +13,8 @@ import { BatchEditModal } from "./BatchEditModal"
 import { CsvModal } from "./CsvModal"
 import { DuplicateSuspectBanner } from "./DuplicateSuspectBanner"
 import { LedgerFilterBar } from "./LedgerFilterBar"
-import { LedgerRow } from "./LedgerRow"
-import { groupTransactionsByDate, LedgerSummaryStrip } from "./LedgerSummaryStrip"
+import { LedgerDayList } from "./LedgerDayList"
+import { LedgerSummaryStrip } from "./LedgerSummaryStrip"
 import { Quick } from "./QuickEntryModal"
 import { TemplatesModal } from "./TemplatesModal"
 
@@ -37,6 +36,12 @@ export function Ledger() {
   const [editing, setEditing] = useState<Transaction | undefined>()
   const batch = useLedgerBatch(setEditing)
   const selectedIds = batch.selectedItems.map((t) => t.id)
+  const [batchOpen, setBatchOpen] = useState(false)
+  const selectionMode = batchOpen || selectedIds.length > 0
+  const exitBatch = () => {
+    setBatchOpen(false)
+    batch.clearSelection()
+  }
   if (prevKey !== paramsKey) {
     setPrevKey(paramsKey)
     setFilters(filtersFromParams(searchParams, monthISO()))
@@ -60,12 +65,6 @@ export function Ledger() {
     if (pageToShow.current === page && data) window.scrollTo({ top: 0, behavior: "instant" })
     pageToShow.current = null
   }, [page, data, isPlaceholderData])
-  const groups = useMemo(() => groupTransactionsByDate(data?.items ?? []), [data?.items])
-  const showSkeleton = useDelayedFlag(isLoading && !data)
-  const dimList = useDelayedFlag(isFetching && !!data, 240, 300)
-  const hasFilters = Boolean(filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end || filters.min_amount_cents || filters.max_amount_cents)
-  const scopedByTime = Boolean(filters.month || filters.start || filters.end)
-
   const updateFilters = (patch: Partial<LedgerFilters>) => {
     setFilters((prev) => ({ ...prev, ...patch }))
     setPage(1)
@@ -89,7 +88,7 @@ export function Ledger() {
       <PageTopBar title="明细">
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button variant="soft" size="sm">
+            <Button variant="soft" size="sm" className="rounded-[var(--radius-chip)]">
               <MoreHorizontal size={15} />
               <span>工具</span>
             </Button>
@@ -106,50 +105,14 @@ export function Ledger() {
         </DropdownMenu>
       </PageTopBar>
 
-      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void batch.remove()} onClearSelection={batch.clearSelection} />
+      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void batch.remove()} onClearSelection={exitBatch} />
       <DuplicateSuspectBanner />
       <BentoCard>
-        <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters} />
-        {showSkeleton ? (
-          <RowSkeletonList rows={6} />
-        ) : isLoading && !data ? (
-          <div className="min-h-[180px]" aria-busy="true" />
-        ) : !data?.items?.length ? (
-          hasFilters ? (
-            <EmptyState
-              kind="no-results"
-              title="没有匹配的交易"
-              description="可调整关键词或清除当前筛选条件"
-              action={
-                <div className="flex flex-wrap justify-center gap-2">
-                  {filters.q && scopedByTime && (
-                    <Button variant="primary" size="sm" onClick={() => updateFilters({ month: "", start: "", end: "" })}>在全部历史中搜索</Button>
-                  )}
-                  <Button variant="secondary" size="sm" onClick={resetFilters}>清空筛选</Button>
-                </div>
-              }
-            />
-          ) : (
-            <EmptyState kind="first-use" title="本月还没有记账" description="记下第一笔收支，或通过 AI 一句话快速录入" action={<Button variant="primary" size="sm" onClick={() => quick()}>记一笔</Button>} />
-          )
-        ) : (
-          <div className={cn("flex flex-col gap-3 transition-opacity duration-150", dimList && "opacity-65")}>
-            {groups.map((group) => (
-              <div key={group.date}>
-                <div className="mb-1 flex items-center justify-between gap-2 rounded-xl bg-[var(--slot)]/75 px-3 py-1.5 text-[12px] font-medium text-[var(--muted)]">
-                  <span className="tabular-nums">{group.label}</span>
-                  <span className="flex shrink-0 items-center gap-3 tabular-nums">
-                    {group.incomeCents > 0 && <span>收 <MoneyText value={group.incomeCents} className="text-[var(--income)]" /></span>}
-                    {group.expenseCents > 0 && <span>支 <MoneyText value={group.expenseCents} className="text-[var(--ink-secondary)]" /></span>}
-                  </span>
-                </div>
-                {group.items.map((t) => (
-                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectedIds.length > 0} hideDate onToggle={() => batch.toggle(t)} onEdit={setEditing} />
-                ))}
-              </div>
-            ))}
-          </div>
-        )}
+        <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters}
+          selectionMode={selectionMode} onToggleSelection={() => selectionMode ? exitBatch() : setBatchOpen(true)} />
+        <LedgerDayList items={data?.items} isLoading={isLoading} isFetching={isFetching}
+          filters={filters} updateFilters={updateFilters} resetFilters={resetFilters}
+          selectedIds={selectedIds} selectionMode={selectionMode} onToggle={batch.toggle} onEdit={setEditing} />
         <Pager page={page} total={data?.total} size={30} onChange={changePage} />
       </BentoCard>
 

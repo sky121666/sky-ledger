@@ -34,8 +34,7 @@ export function NetWorthHistoryCard({ period, monthValue }: { period: AnalyticsP
   const periodChange = data && lastNet !== undefined ? lastNet - data.start_net_cents : data?.change_cents
 
   return (
-    <BentoCard span={7} title="净资产走势" className="min-w-0"
-      action={<span className="text-xs text-[var(--muted)]">不含借贷往来</span>}>
+    <BentoCard span={7} title="净资产走势" className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl value={metric} onChange={setMetric} items={metrics} />
         {active && <span className="text-xs text-[var(--muted)]">{active.label}</span>}

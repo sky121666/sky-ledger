@@ -55,23 +55,28 @@ export function CategoryDonutCard({
         />
       }
     >
-      {rows.some((r) => r.amount_cents > 0) && (
-        <div className="mb-4 flex justify-center">
-          <RoundedDonutChart
+      <div className="flex flex-wrap items-center justify-center gap-4">
+        {rows.some((r) => r.amount_cents > 0) && (
+          <div className="shrink-0">
+            <RoundedDonutChart
+              rows={rows}
+              size={168}
+              activeIndex={hoverIdx}
+              onHoverIndex={setHoverIdx}
+              centerLabel={hoverRow?.name}
+              centerValue={hoverRow?.amount_cents ?? totalCents}
+            />
+          </div>
+        )}
+        <div className="min-w-0 flex-[1_1_260px]">
+          <RankList
             rows={rows}
-            size={168}
             activeIndex={hoverIdx}
-            centerLabel={hoverRow?.name}
-            centerValue={hoverRow?.amount_cents}
+            onHoverIndex={setHoverIdx}
+            onSelectRow={(row) => drillToLedger(row)}
           />
         </div>
-      )}
-      <RankList
-        rows={rows}
-        activeIndex={hoverIdx}
-        onHoverIndex={setHoverIdx}
-        onSelectRow={(row) => drillToLedger(row)}
-      />
+      </div>
     </BentoCard>
   )
 }

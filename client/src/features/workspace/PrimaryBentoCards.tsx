@@ -4,12 +4,9 @@ import {
   budgetStatusMeta,
   CleanRow,
   EntityIcon,
-  MetricHero,
   MoneyText,
   RankList,
-  RingGauge,
   SmoothAreaChart,
-  StatTile,
 } from "@/components/bento"
 import { Badge } from "@/components/ui"
 import { monthISO } from "@/core"
@@ -22,28 +19,18 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
 
   return (
     <div className="flex flex-1 flex-col justify-between gap-4">
-      <MetricHero
-        value={data.month_balance_cents}
-        meta={
-          <div className="grid w-full grid-cols-2 gap-2.5">
-            <Link
-              to={`/ledger?month=${monthQs}&type=income`}
-              className="flex flex-col gap-0.5 rounded-[14px] bg-[var(--slot)]/85 px-3.5 py-2.5 no-underline transition-colors hover:bg-[var(--slot-hover)]"
-            >
-              <span className="text-[11.5px] font-medium text-[var(--muted)]">收入</span>
-              <MoneyText value={data.month_income_cents} className="text-[17px] font-bold tracking-[-0.02em] text-[var(--income)]" />
-            </Link>
-            <Link
-              to={`/ledger?month=${monthQs}&type=expense`}
-              className="flex flex-col gap-0.5 rounded-[14px] bg-[var(--slot)]/85 px-3.5 py-2.5 no-underline transition-colors hover:bg-[var(--slot-hover)]"
-            >
-              <span className="text-[11.5px] font-medium text-[var(--muted)]">支出</span>
-              <MoneyText value={data.month_expense_cents} className="text-[17px] font-bold tracking-[-0.02em] text-[var(--ink)]" />
-            </Link>
-          </div>
-        }
-      />
-
+      <div className="flex flex-wrap gap-x-6 gap-y-2">
+        {(["income", "expense"] as const).map(type => (
+          <Link
+            key={type}
+            to={`/ledger?month=${monthQs}&type=${type}`}
+            className="flex min-w-0 flex-wrap items-baseline gap-2 text-xs text-[var(--muted)] no-underline hover:underline"
+          >
+            {type === "income" ? "收入" : "支出"}
+            <MoneyText value={type === "income" ? data.month_income_cents : data.month_expense_cents} className="text-lg wrap-anywhere text-[var(--ink)]" />
+          </Link>
+        ))}
+      </div>
       <div>
         <div className="mb-1 flex items-center justify-between gap-2 px-1 text-[12px] text-[var(--muted)]">
           <span className="tabular-nums">
@@ -69,7 +56,7 @@ export function BudgetCard({ data }: { data: WidgetsBundle }) {
         <p className="py-2 text-[13.5px] text-[var(--muted)]">未设预算</p>
         <Link
           to={`/budgets?month=${encodeURIComponent(data.month)}`}
-          className="inline-flex h-10 items-center justify-center rounded-[12px] bg-[var(--slot)] px-3 text-[13px] font-medium text-[var(--ink)] no-underline transition-colors hover:bg-[var(--slot-hover)]"
+          className="inline-flex h-10 items-center justify-center rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-[13px] font-medium text-[var(--ink)] no-underline transition-colors hover:bg-[var(--slot-hover)]"
         >
           设置月度预算
         </Link>
@@ -79,31 +66,35 @@ export function BudgetCard({ data }: { data: WidgetsBundle }) {
   const meta = budgetStatusMeta[budget.status] ?? budgetStatusMeta.unset
   const over = budget.remaining_cents < 0
   const current = data.month === monthISO()
-  const tone = budget.status === "over" ? "danger" : budget.status === "near" ? "warn" : "accent"
+  const fill = budget.status === "over" ? "bg-[var(--danger)]" : budget.status === "near" ? "bg-[var(--warn)]" : "bg-[var(--accent)]"
   return (
-    <div className="flex flex-1 flex-col justify-between gap-4">
-      <div className="flex items-center gap-4">
-        <RingGauge
-          size={92}
-          strokeWidth={8.5}
-          percent={budget.usage_percent}
-          pacePercent={budget.month_progress_percent}
-          tone={tone}
-          label={`${budget.usage_percent}%`}
-          sub="已用"
-        />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[12px] font-medium text-[var(--muted)]">{current ? "总预算" : over ? "已超支" : "剩余可用"}</span>
-            <Badge tone={meta.tone}>{meta.label}</Badge>
-          </div>
-          <MoneyText value={current ? limit : Math.abs(budget.remaining_cents)} big className={over && !current ? "mt-1 text-[var(--danger)]" : "mt-1"} />
+    <div className="flex flex-1 flex-col justify-between gap-4 text-xs tabular-nums text-[var(--muted)]">
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span>{current ? "总预算" : over ? "已超支" : "剩余可用"}</span>
+          {budget.status === "near" || budget.status === "over"
+            ? <Badge tone={meta.tone}>{meta.label}</Badge>
+            : <span>{meta.label}</span>}
+        </div>
+        <MoneyText value={current ? limit : Math.abs(budget.remaining_cents)} big
+          className={`mt-1 wrap-anywhere ${over && !current ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
+      </div>
+      <div>
+        <div className="mb-2 flex justify-between">
+          <span>已用 {budget.usage_percent}%</span>
+          <span>月进度 {budget.month_progress_percent}%</span>
+        </div>
+        <div className="relative h-2.5 rounded-[var(--radius-chip)] bg-[var(--slot)]">
+          <div className={`h-full rounded-[var(--radius-chip)] motion-safe:transition-[width] ${fill}`}
+            style={{ width: `${Math.min(100, Math.max(0, budget.usage_percent))}%` }} />
+          <span className="absolute -top-1 h-[18px] w-0.5 rounded-[var(--radius-chip)] bg-[var(--ink)]"
+            style={{ left: `clamp(0px, ${budget.month_progress_percent}%, calc(100% - 2px))` }} />
         </div>
       </div>
-      <div className="grid grid-cols-3 gap-2 max-sm:grid-cols-1">
-        <StatTile label="已花" value={<MoneyText value={budget.spent_cents} />} />
-        {current ? <StatTile label="剩余天数" value={`${budget.days_remaining} 天`} /> : <StatTile label="总预算" value={<MoneyText value={limit} />} />}
-        <StatTile label="日均可用" value={<MoneyText value={budget.daily_available_cents} />} />
+      <div className="flex flex-wrap justify-between gap-2 wrap-anywhere">
+        <span>已花 <MoneyText value={budget.spent_cents} className="text-[var(--ink)]" /></span>
+        {current ? <span>剩余天数 {budget.days_remaining} 天</span> : <span>总预算 <MoneyText value={limit} /></span>}
+        <span>日均可用 <MoneyText value={budget.daily_available_cents} className="text-[var(--ink)]" /></span>
       </div>
     </div>
   )

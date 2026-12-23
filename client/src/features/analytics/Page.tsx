@@ -55,7 +55,7 @@ export function Analytics() {
             onValueChange={(y) => setMonthValue(`${y}${monthValue.slice(4) || "-01"}`)}
             options={yearOptions}
             ariaLabel="选择年份"
-            className="h-9 w-[108px] rounded-full text-[13.5px] font-medium tabular-nums max-md:h-11"
+            className="h-9 w-[108px] rounded-[var(--radius-slot)] text-[13.5px] font-medium tabular-nums max-md:h-11"
           />
         ) : (
           <MonthPicker value={monthValue} onChange={setMonthValue} />
@@ -84,7 +84,8 @@ export function Analytics() {
             period={period}
             monthValue={monthValue}
             rows={trendRows}
-            loading={trend.isPending || trend.isPlaceholderData}
+            loading={trend.isPending && !trend.data}
+            refreshing={trend.isPlaceholderData}
             failed={trend.isError && !trend.data}
           />
         </BentoGrid>

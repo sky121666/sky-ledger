@@ -42,7 +42,9 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
   const [ym, setYm] = useState(currentYm)
   const query = useWorkspaceBundle(ym)
   const { refetch } = query
-  const data = query.data?.month === ym ? query.data : undefined
+  const data = query.data
+  const switching = !!data && data.month !== ym
+  const transition = `motion-safe:transition-opacity motion-safe:duration-200 ${switching ? "opacity-65" : ""}`
   const isLoading = query.isLoading || query.isPlaceholderData
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
@@ -59,9 +61,13 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
         <HubShortcut />
       </PageTopBar>
       {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
-      {data && ym === currentYm && <WorkspaceOverview data={data} />}
+      {data && (
+        <div className={transition} inert={switching}>
+          <WorkspaceOverview data={data} current={data.month === currentYm && ym === currentYm} />
+        </div>
+      )}
       <WorkspaceTasks payments={payments} />
-      {showSkeleton ? (
+      {!data && isLoading && showSkeleton ? (
         <BentoSkeleton />
       ) : isLoading && !data ? (
         <div className="min-h-[360px]" />
@@ -77,18 +83,26 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
           </BentoCard>
         </BentoGrid>
       ) : (
-        <BentoGrid>
-          {prefs.bento_widgets.map((id, i, list) => (
-            <BentoCard
-              key={id}
-              title={WIDGET_TITLES[id]}
-              href={getWidgetHref(id, ym)}
-              span={getWidgetSpan(id, i, list)}
-            >
-              {renderWidget(id, data)}
-            </BentoCard>
-          ))}
-        </BentoGrid>
+        <div className={transition} inert={switching} aria-busy={switching}>
+          <BentoGrid>
+            {prefs.bento_widgets.map((id, i, list) => {
+              const reminder = id === "inventory_alerts" || id === "liabilities_due"
+              const content = renderWidget(id, data)
+              return (
+                <BentoCard
+                  key={id}
+                  title={WIDGET_TITLES[id]}
+                  href={getWidgetHref(id, data.month)}
+                  span={getWidgetSpan(id, i, list)}
+                  className={reminder ? "self-start py-3 max-md:py-3 [&>div:first-child]:mb-0" : undefined}
+                  action={reminder ? content : undefined}
+                >
+                  {reminder ? null : content}
+                </BentoCard>
+              )
+            })}
+          </BentoGrid>
+        </div>
       )}
     </>
   )

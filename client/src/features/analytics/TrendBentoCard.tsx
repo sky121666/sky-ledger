@@ -84,8 +84,8 @@ export function TrendBentoCard({
       ) : (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-medium text-[var(--muted)]">
-            <span className="tabular-nums">{hovered ? hovered.label || hovered.date : "划过柱体查看明细"}</span>
-            <div className="flex items-center gap-4">
+            <span className="tabular-nums">{hovered ? hovered.label || hovered.date : "本期收支"}</span>
+            <div className="flex flex-wrap items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-[var(--income)]" aria-hidden="true" />
                 <span>收入</span>

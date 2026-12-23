@@ -21,11 +21,3 @@ export function calendarGrid(period: AnalyticsPeriod, monthValue: string, rows: 
   })
   return { cells, offset, peak: Math.max(1, ...cells.map((cell) => cell.expense)) }
 }
-
-const compact = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 })
-
-export function compactAmount(cents: number) {
-  if (cents === 0) return "—"
-  if (Math.abs(cents) < 10000) return String(cents / 100)
-  return compact.format(cents / 100)
-}

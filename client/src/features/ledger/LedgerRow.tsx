@@ -1,6 +1,6 @@
-import { Check, Pencil } from "lucide-react"
-import { CleanRow, EntityIcon, MoneyText } from "@/components/bento"
-import { Badge, Button } from "@/components/ui"
+import { Check } from "lucide-react"
+import { EntityIcon, MoneyText } from "@/components/bento"
+import { Badge } from "@/components/ui"
 import { cn, formatMoney, txTypeLabels } from "@/lib/utils"
 import { useApp } from "@/core"
 import { TransactionMenu } from "@/tools/Shortcuts"
@@ -28,104 +28,80 @@ export function LedgerRow({
   const accountText = isTransfer ? `${t.account_name} → ${t.to_account_name}` : t.account_name
   const showBox = checked || selectionMode
   const hidden = useApp().prefs.hide_amounts
-  const links = selectionMode ? [] : transactionTools(t)
+  const links = transactionTools(t)
   const entry = [t.occurred_on, t.remark || t.category_name, accountText, txTypeLabels[t.type], !hidden && formatMoney(t.amount_cents), t.id > 0 ? `编号 ${t.id}` : "待同步"].filter(Boolean).join(" ")
 
+  const states = [
+    t._pending && "待同步",
+    t.suspect_of_id != null && "疑似重复",
+    t.refund_of_id != null && "退款/报销",
+    t.exclude_from_stats && "不计统计",
+  ].filter(Boolean)
+  const [primary, ...secondary] = states
+  const details = [
+    !hideDate && t.occurred_on,
+    t.remark && t.category_name,
+    (t.remark || t.category_name) && accountText,
+    ...(t.tags ?? []).map((tag) => `#${tag}`),
+    ...secondary,
+  ].filter(Boolean)
+
   return (
-    <CleanRow
-      interactiveContainer="div"
-      className="group"
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={`编辑 ${entry}`}
+      className="group [&>button]:rounded-[var(--radius-chip)] -mx-2 flex min-h-[54px] cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-2 py-2.5 text-left hover:bg-[var(--slot)]/75 motion-safe:transition-colors max-sm:gap-2"
       onClick={() => onEdit(t)}
-      icon={
-        <div className="relative flex h-8 w-8 shrink-0 items-center justify-center">
-          <EntityIcon
-            name={t.category_icon || (isTransfer ? "transfer" : "tag")}
-            size="sm"
-            className={cn("transition-opacity duration-150", showBox ? "opacity-0" : "group-hover:opacity-0")}
-          />
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={checked}
-            aria-label={`选择交易 ${entry}`}
-            onClick={(e) => {
-              e.stopPropagation()
-              onToggle(t.id)
-            }}
-            className={cn(
-              "absolute inset-0 m-auto inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-md border transition-opacity duration-150",
-              checked
-                ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on)] opacity-100"
-                : showBox
-                  ? "border-[var(--edge-strong)] bg-[var(--card)] opacity-100 hover:border-[var(--accent)]"
-                  : "border-[var(--edge-strong)] bg-[var(--card)] opacity-0 hover:border-[var(--accent)] group-hover:opacity-100 focus-visible:opacity-100",
-            )}
-          >
-            {checked && <Check size={12} strokeWidth={2.5} />}
-          </button>
-        </div>
-      }
-      title={t.remark || t.category_name || accountText}
-      sub={
-        <span className="flex flex-wrap items-center gap-1.5">
-          {!hideDate && <span className="tabular-nums">{t.occurred_on}</span>}
-          <span>
-            {hideDate
-              ? [t.category_name, accountText].filter(Boolean).join(" · ")
-              : `· ${accountText}`}
-          </span>
-          {t._pending && (
-            <Badge tone="warn" className="px-1.5 py-0 text-[11px]">
-              待同步
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return
+        event.preventDefault()
+        onEdit(t)
+      }}
+    >
+      <EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[14px] font-medium text-[var(--ink)]">{t.remark || t.category_name || accountText}</div>
+        <span className="mt-0.5 flex flex-wrap text-[12px] text-[var(--muted)] items-center gap-y-0.5 whitespace-normal break-all">
+          {primary && (
+            <Badge tone={primary === "待同步" || primary === "疑似重复" ? "warn" : "neutral"}
+              className="mr-1.5 rounded-[var(--radius-chip)] px-1.5 py-0 text-[11px]">
+              {primary}
             </Badge>
           )}
-          {t.refund_of_id != null && (
-            <Badge tone="accent" className="px-1.5 py-0 text-[11px]">
-              退款/报销
-            </Badge>
-          )}
-          {(t.refunded_cents ?? 0) > 0 && (
-            <Badge tone="accent" className="px-1.5 py-0 text-[11px] tabular-nums">
-              已退 <MoneyText value={t.refunded_cents} />
-            </Badge>
-          )}
-          {t.exclude_from_stats && (
-            <Badge tone="neutral" className="px-1.5 py-0 text-[11px]">
-              不计统计
-            </Badge>
-          )}
-          {t.suspect_of_id != null && (
-            <Badge tone="warn" className="px-1.5 py-0 text-[11px]">
-              疑似重复
-            </Badge>
-          )}
-          {t.tags?.slice(0, 3).map((tag) => (
-            <Badge key={tag} tone="neutral" className="px-1.5 py-0 text-[11px]">
-              #{tag}
-            </Badge>
+          {details.map((detail, index) => (
+            <span key={index} className="inline-flex max-w-full">
+              {index > 0 && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
+              <span>{detail}</span>
+            </span>
           ))}
         </span>
-      }
-    >
-      <MoneyText
-        value={amount}
-        signed={!isTransfer}
-        className={isIncome ? "text-[14px] text-[var(--income)]" : "text-[14px] text-[var(--ink)]"}
-      />
-      <Button
-        variant="icon"
-        size="icon-sm"
-        aria-label={`编辑 ${entry}`}
-        title="编辑"
-        className={cn("md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:focus-visible:opacity-100", links.length > 0 && "max-md:hidden")}
-        onClick={(e) => {
-          e.stopPropagation()
-          onEdit(t)
+      </div>
+      <div className="flex shrink-0 flex-col items-end">
+        <MoneyText value={amount} signed={!isTransfer}
+          className={isIncome ? "text-[14px] text-[var(--income)]" : "text-[14px] text-[var(--ink)]"} />
+        {(t.refunded_cents ?? 0) > 0 && (
+          <span className="text-[11px] tabular-nums text-[var(--muted)]">已退 <MoneyText value={t.refunded_cents} /></span>
+        )}
+      </div>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={checked}
+        aria-label={`选择交易 ${entry}`}
+        onClick={(event) => {
+          event.stopPropagation()
+          onToggle(t.id)
         }}
+        className={cn(
+          "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-chip)] border motion-safe:transition-opacity",
+          checked ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on)]" : "border-[var(--edge-strong)] hover:border-[var(--accent)]",
+          showBox ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:hidden",
+        )}
       >
-        <Pencil size={14} />
-      </Button>
+        {checked && <Check size={14} />}
+      </button>
       <TransactionMenu id={t.id} links={links} />
-    </CleanRow>
+    </div>
   )
 }
