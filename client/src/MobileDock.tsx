@@ -1,12 +1,11 @@
 import { useRef, type MouseEvent } from "react"
 import { createPortal } from "react-dom"
 import { Link, NavLink, useLocation } from "react-router-dom"
-import { ChevronDown, CreditCard, LayoutGrid, LineChart, Package, Plus, Settings, Target } from "lucide-react"
+import { ChevronDown, LineChart, Plus, Settings, Target } from "lucide-react"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, SlidingPill, useSlidingPill } from "@/components/ui"
 import { useApp } from "@/core"
 import { useScrollFold } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
-import { hub, tools } from "@/tools/catalog"
 
 const primaryLinks = [
   { path: "/", label: "首页" },
@@ -17,18 +16,10 @@ const primaryLinks = [
 ]
 
 const moreLinks = [
-  { path: "/analytics", label: "统计", Icon: LineChart, mobileOnly: true },
-  { path: "/budgets", label: "预算", Icon: Target, mobileOnly: true },
-  ...(tools.length ? [{ ...hub, Icon: LayoutGrid, mobileOnly: false }] : []),
-  { path: "/liabilities", label: "负债借贷", Icon: CreditCard, mobileOnly: false },
-  { path: "/inventory", label: "物品药箱", Icon: Package, mobileOnly: false },
-  { path: "/settings", label: "设置外观", Icon: Settings, mobileOnly: true },
+  { path: "/analytics", label: "统计", Icon: LineChart },
+  { path: "/budgets", label: "预算", Icon: Target },
+  { path: "/settings", label: "设置外观", Icon: Settings },
 ]
-
-const moreLabels: Record<string, string> = {
-  "/liabilities": "负债",
-  "/inventory": "物品",
-}
 
 export function MobileDock({ isMobile }: { isMobile: boolean }) {
   const { quick } = useApp()
@@ -36,9 +27,8 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
   const navRef = useRef<HTMLElement>(null)
   const { folded, unfold } = useScrollFold(isMobile)
   const compact = isMobile && folded
-  const activePath = pathname.startsWith(`${hub.path}/`) ? hub.path : pathname
-  const active = [...primaryLinks, ...moreLinks].find(({ path }) => path === activePath)
-  const isMoreActive = moreLinks.some(({ path, mobileOnly }) => path === activePath && (isMobile || !mobileOnly))
+  const active = [...primaryLinks, ...moreLinks].find(({ path }) => path === pathname)
+  const isMoreActive = moreLinks.some(({ path }) => path === pathname)
   const pill = useSlidingPill(navRef, `${pathname}:${isMobile}:${compact}`)
 
   function primaryLink(item: (typeof primaryLinks)[number]) {
@@ -71,7 +61,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
       {!compact && <SlidingPill rect={pill} />}
       {compact ? (
         <button type="button" className="sky-nav-item" data-active="true" onClick={unfold}>
-          {active?.label ?? "更多"}
+          {active?.label ?? (pathname.startsWith("/tools") ? "工具" : pathname === "/liabilities" ? "负债" : pathname === "/inventory" ? "物品" : "导航")}
         </button>
       ) : primaryLinks.slice(0, 2).map(primaryLink)}
 
@@ -87,20 +77,17 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
 
       {primaryLinks.slice(2).map(primaryLink)}
 
-      {!compact && (
+      {!compact && isMobile && (
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             data-active={isMoreActive ? "true" : undefined}
             className="sky-nav-item"
           >
             <span>更多</span>
-            {moreLabels[pathname] && (
-              <span className="max-md:hidden text-[var(--muted)]">· {moreLabels[pathname]}</span>
-            )}
             <ChevronDown size={14} className="opacity-70" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={10} className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
-            {moreLinks.filter(({ mobileOnly }) => isMobile || !mobileOnly).map(({ path, label, Icon }) => (
+            {moreLinks.map(({ path, label, Icon }) => (
               <DropdownMenuItem
                 key={path}
                 asChild
@@ -110,7 +97,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
                   to={path}
                   className={cn(
                     "no-underline",
-                    activePath === path && "bg-[var(--slot)] text-[var(--accent-ink)]",
+                    pathname === path && "bg-[var(--slot)] text-[var(--accent-ink)]",
                   )}
                 >
                   <Icon size={15} className="opacity-75" />

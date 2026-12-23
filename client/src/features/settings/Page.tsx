@@ -1,9 +1,8 @@
 import { VerticalIndicator } from "@/RailSidebar"
 import { useSearchParams } from "react-router-dom"
-import { Bell, Database, LayoutGrid, Palette, ShieldCheck, Sparkles, Tags, Webhook } from "lucide-react"
+import { Bell, BookOpen, Database, LayoutGrid, ListFilter, Palette, Puzzle, ShieldCheck, Sparkles, Tags, Webhook } from "lucide-react"
 import { BentoCard, PageTopBar, ScrollFadeRow } from "@/components/bento"
 import { cn } from "@/lib/utils"
-import { ToolShortcuts } from "@/tools/Shortcuts"
 import { WidgetLayoutList } from "@/features/widgetLayout"
 import { AccountSecurityCard } from "./AccountSecurityCard"
 import { AiProviderCard } from "./AiProviderCard"
@@ -11,12 +10,13 @@ import { AppearanceBentoCard } from "./AppearanceBentoCard"
 import { CatalogIconManager } from "./CatalogIconManager"
 import { DuplicateIgnoreRulesCard } from "./DuplicateIgnoreRulesCard"
 import { DataBackupCard } from "./DataBackupCard"
+import { EmbeddedSettingTool, ExtensionsPanel } from "./ExtensionsTab"
 import { NotificationCenterCard } from "./NotificationCenterCard"
 import { WebhookTokenCard } from "./WebhookTokenCard"
 
 export { AiProviderCard }
 
-type SettingsTab = "appearance" | "home" | "catalog" | "ai" | "notifications" | "webhooks" | "data" | "account"
+type SettingsTab = "appearance" | "home" | "catalog" | "rules" | "ai" | "notifications" | "webhooks" | "books" | "data" | "account" | "extensions"
 
 const NAV_GROUPS: Array<{
   title: string
@@ -30,21 +30,24 @@ const NAV_GROUPS: Array<{
     ],
   },
   {
-    title: "记账与智能",
+    title: "记账与规则",
     items: [
       { id: "catalog", label: "分类与标签", Icon: Tags },
+      { id: "rules", label: "自动规则", Icon: ListFilter },
       { id: "ai", label: "AI 快记", Icon: Sparkles },
       { id: "notifications", label: "消息通知", Icon: Bell },
       { id: "webhooks", label: "快捷 Webhook", Icon: Webhook },
     ],
   },
   {
-    title: "数据与账号",
+    title: "账本与安全",
     items: [
+      { id: "books", label: "账本与成员", Icon: BookOpen },
       { id: "data", label: "数据与备份", Icon: Database },
       { id: "account", label: "账号与安全", Icon: ShieldCheck },
     ],
   },
+  { title: "扩展与实验", items: [{ id: "extensions", label: "扩展模块", Icon: Puzzle }] },
 ]
 
 const ALL_ITEMS = NAV_GROUPS.flatMap((g) => g.items)
@@ -72,9 +75,7 @@ export function Settings() {
   }
   return (
     <>
-      <PageTopBar title="设置">
-        <ToolShortcuts items={["books", "devices", "remote"]} />
-      </PageTopBar>
+      <PageTopBar title="设置" />
 
       <div className="mb-4 md:hidden">
         <ScrollFadeRow data-settings-tabs>
@@ -148,16 +149,25 @@ export function Settings() {
             </BentoCard>
           )}
           {tab === "catalog" && <CatalogIconManager />}
+          {tab === "rules" && <EmbeddedSettingTool toolKey="rules" />}
           {tab === "ai" && <AiProviderCard />}
           {tab === "notifications" && <NotificationCenterCard />}
           {tab === "webhooks" && <WebhookTokenCard />}
+          {tab === "books" && <EmbeddedSettingTool toolKey="books" />}
           {tab === "data" && (
             <>
               <DataBackupCard />
               <DuplicateIgnoreRulesCard />
+              <EmbeddedSettingTool toolKey="remote" />
             </>
           )}
-          {tab === "account" && <AccountSecurityCard />}
+          {tab === "account" && (
+            <>
+              <AccountSecurityCard />
+              <EmbeddedSettingTool toolKey="devices" />
+            </>
+          )}
+          {tab === "extensions" && <ExtensionsPanel />}
         </div>
       </div>
     </>

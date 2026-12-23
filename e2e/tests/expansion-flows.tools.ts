@@ -53,7 +53,9 @@ test.describe("360px 功能中心", () => {
   test("从主导航打开全部 15 个入口，搜索 PDF 只保留年度报告", async ({ page, book }) => {
     await page.goto("/#/ledger")
     await page.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "更多" }).tap()
-    await page.getByRole("menuitem", { name: "功能中心" }).tap()
+    await page.getByRole("menuitem", { name: "设置外观" }).tap()
+    await page.getByRole("tab", { name: "扩展模块" }).tap()
+    await page.getByRole("main").getByRole("link", { name: /功能中心/ }).tap()
     const main = page.getByRole("main")
     const links = main.getByRole("link")
     await expect(main.getByRole("heading", { name: "功能中心" })).toBeVisible()

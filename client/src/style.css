@@ -815,3 +815,12 @@
     scale: none !important;
   }
 }
+
+.sky-embedded-tool header {
+  margin-bottom: 12px;
+}
+.sky-embedded-tool header h1 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}

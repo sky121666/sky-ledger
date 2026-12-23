@@ -29,3 +29,11 @@ export function PlansPage() {
     </>
   )
 }
+
+export function EmbeddedPlans() {
+  const [params] = useSearchParams()
+  const tab = params.get("tab")
+  if (tab === "rollover") return <Rollover key={params.get("month")} month={params.get("month")} />
+  if (tab === "subscriptions") return <Subscriptions />
+  return <Goals />
+}

@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react"
 import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar, WorkspaceSyncNotice } from "@/components/bento"
 import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { formatMonthHeading, monthISO, useApp } from "@/core"
-import { HubShortcut } from "@/tools/Shortcuts"
 import type { PendingPaymentsProps } from "@/features/ledger"
 import { WIDGET_TITLES } from "@/features/widgetLayout"
 import type { WidgetId, WidgetsBundle } from "@/types/api"
@@ -54,7 +53,6 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
           </Button>
         )}
         <Layout />
-        <HubShortcut />
       </PageTopBar>
       {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
       {data && (

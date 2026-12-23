@@ -10,6 +10,11 @@ export function PlanNotice() {
   return plans ? <ToolContent entry={plans} slot="SubscriptionNotice" /> : null
 }
 
+export function EmbeddedPlanPanel() {
+  const plans = tools.find((entry) => entry.key === "plans")
+  return plans ? <ToolContent entry={plans} slot="EmbeddedPlans" /> : null
+}
+
 export function ToolContent({ entry, slot = "Tool" }: { entry: ToolEntry; slot?: keyof ToolModule }) {
   const [attempt, setAttempt] = useState(0)
   const View = useMemo(() => lazy<ComponentType>(async () => {
@@ -21,7 +26,7 @@ export function ToolContent({ entry, slot = "Tool" }: { entry: ToolEntry; slot?:
     return { default: loaded[slot] }
   }), [entry, slot, attempt])
   const retry = () => setAttempt((n) => n + 1)
-  const page = slot === "Tool"
+  const page = slot !== "SubscriptionNotice"
   const loading = page && (
     <div role="status" aria-label={`正在加载${entry.label}`}>
       <BentoSkeleton />

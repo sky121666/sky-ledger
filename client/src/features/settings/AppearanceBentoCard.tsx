@@ -2,7 +2,6 @@ import { useApp } from "@/core"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Input, SegmentedControl, Switch } from "@/components/ui"
 import { BrandIconPicker } from "./BrandIconPicker"
-import { InventoryStyleCard } from "./InventoryStyleCard"
 
 const THEME_GROUPS = [
   ["theme", "背景色调", { stone: "暖灰", zinc: "冷灰" }],
@@ -65,8 +64,6 @@ export function AppearanceBentoCard() {
           ))}
         </div>
       </BentoCard>
-
-      <InventoryStyleCard />
     </>
   )
 }

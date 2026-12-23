@@ -1,15 +1,16 @@
 import { useState } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { monthISO } from "@/core"
-import { ToolShortcuts } from "@/tools/Shortcuts"
-import { PlanNotice } from "@/tools/ToolContent"
+import { EmbeddedPlanPanel, PlanNotice } from "@/tools/ToolContent"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
-import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
+import { Button, MonthPicker, SegmentedControl, useDelayedFlag } from "@/components/ui"
 import { useBudgets, useExpenseCategories } from "./api"
 import { BudgetModal, type BudgetEditTarget } from "./BudgetModal"
 import { CategoryBudgetGrid } from "./CategoryBudgetGrid"
 import { MonthlyBudgetCard } from "./MonthlyBudgetCard"
+
+const tabs = { budget: "本月预算", goals: "储蓄目标", subscriptions: "订阅周期", rollover: "预算结转" }
 
 function readMonth(sp: URLSearchParams): string {
   const v = sp.get("month") || ""
@@ -20,10 +21,16 @@ export function Budgets() {
   const [searchParams, setSearchParams] = useSearchParams()
   const monthValue = readMonth(searchParams)
   const [target, setTarget] = useState<BudgetEditTarget | null>(null)
-  const { data, isLoading } = useBudgets(monthValue)
-  const expenseCategories = useExpenseCategories()
-  const categoryItems = data?.categories ?? []
-  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
+  const requested = searchParams.get("tab")
+  const tab = requested === "goals" || requested === "subscriptions" || requested === "rollover" ? requested : "budget"
+
+  const setTab = (next: keyof typeof tabs) => {
+    const qs = new URLSearchParams(searchParams)
+    if (next === "budget") qs.delete("tab")
+    else qs.set("tab", next)
+    setTarget(null)
+    setSearchParams(qs, { replace: true })
+  }
 
   const setMonthValue = (next: string) => {
     const qs = new URLSearchParams(searchParams)
@@ -34,25 +41,36 @@ export function Budgets() {
   return (
     <>
       <PageTopBar title="预算">
-        <ToolShortcuts items={["plans"]} month={monthValue} />
-        <MonthPicker value={monthValue} onChange={setMonthValue} />
-        <Button variant="primary" onClick={() => setTarget({ kind: "category" })}>
-          <Plus size={15} />
-          添加分类预算
-        </Button>
+        <SegmentedControl<keyof typeof tabs> items={tabs} value={tab} onChange={setTab} />
+        {tab === "budget" && (
+          <>
+            <MonthPicker value={monthValue} onChange={setMonthValue} />
+            <Button variant="primary" onClick={() => setTarget({ kind: "category" })}>
+              <Plus size={15} />
+              添加分类预算
+            </Button>
+          </>
+        )}
       </PageTopBar>
-      <nav aria-label="预算计划" className="mb-3 flex flex-wrap gap-2">
-        {[
-          ["预算结转", `rollover&month=${monthValue}`],
-          ["储蓄目标", "goals"],
-          ["订阅管理", "subscriptions"],
-        ].map(([label, target]) => (
-          <Link key={label} to={`/tools/plans?tab=${target}`}
-            className="inline-flex h-9 items-center rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-xs font-medium text-[var(--ink-secondary)] no-underline hover:text-[var(--accent-ink)]">
-            {label}
-          </Link>
-        ))}
-      </nav>
+      {tab === "budget" ? (
+        <BudgetPanel monthValue={monthValue} target={target} setTarget={setTarget} />
+      ) : <EmbeddedPlanPanel />}
+    </>
+  )
+}
+
+function BudgetPanel({ monthValue, target, setTarget }: {
+  monthValue: string
+  target: BudgetEditTarget | null
+  setTarget: (target: BudgetEditTarget | null) => void
+}) {
+  const { data, isLoading } = useBudgets(monthValue)
+  const expenseCategories = useExpenseCategories()
+  const categoryItems = data?.categories ?? []
+  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
+
+  return (
+    <>
       <PlanNotice />
 
       {showSkeleton ? (

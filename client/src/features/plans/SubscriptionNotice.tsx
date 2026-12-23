@@ -8,7 +8,7 @@ export function SubscriptionNotice() {
   if (!due?.length) return null
   const first = due[0]
   return (
-    <Link to="/tools/plans?tab=subscriptions"
+    <Link to={{ search: "?tab=subscriptions" }}
       className="mb-4 flex min-w-0 items-center gap-2 rounded-xl bg-[var(--accent-soft)] p-3 text-sm text-[var(--accent-ink)]">
       <BellRing size={17} className="shrink-0" />
       <span className="shrink-0">{due.length} 项续费提醒</span>

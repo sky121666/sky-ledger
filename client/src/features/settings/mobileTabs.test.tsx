@@ -8,6 +8,11 @@ vi.mock("./DataBackupCard", () => ({ DataBackupCard: () => <div>备份与恢复<
 vi.mock("./DuplicateIgnoreRulesCard", () => ({ DuplicateIgnoreRulesCard: () => null }))
 vi.mock("./AppearanceBentoCard", () => ({ AppearanceBentoCard: () => null }))
 
+vi.mock("./ExtensionsTab", () => ({
+  EmbeddedSettingTool: () => null,
+  ExtensionsPanel: () => <a href="#/tools">功能中心</a>,
+}))
+
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
@@ -27,7 +32,12 @@ function mockLayout(width = 320) {
 }
 
 function settings(key: number) {
-  return <MemoryRouter initialEntries={["/settings?tab=data"]}><Settings key={key} /></MemoryRouter>
+  return (
+    <MemoryRouter initialEntries={["/settings?tab=data"]}>
+      <a href="#outside">外链</a>
+      <Settings key={key} />
+    </MemoryRouter>
+  )
 }
 
 const row = () => screen.getByRole("tablist", { name: "设置分组" }).parentElement!
@@ -55,15 +65,15 @@ it("切换分组只修正横向遮挡，不抢焦点或重排已经可见的选�
   const viewport = row()
   viewport.scrollLeft = 55
   viewport.scrollTop = 13
-  const link = screen.getAllByRole("link")[0]
+  const link = screen.getByRole("link", { name: "外链" })
   link.focus()
   const appearance = screen.getByRole("tab", { name: "外观与显示" })
   fireEvent.click(appearance)
   expect(appearance.getBoundingClientRect().left).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().left)
-  viewport.scrollLeft = 510
+  viewport.scrollLeft = 730
   fireEvent.click(screen.getByRole("tab", { name: "数据与备份" }))
   expect(backup()).toBeTruthy()
-  expect(viewport.scrollLeft).toBe(510)
+  expect(viewport.scrollLeft).toBe(730)
   expect(viewport.scrollTop).toBe(13)
   expect(document.activeElement).toBe(link)
 })
@@ -72,4 +82,11 @@ it("桌面端隐藏分组栏时不滚动", () => {
   mockLayout(0)
   render(settings(1))
   expect(row().scrollLeft).toBe(0)
+})
+
+it("切换到扩展模块后显示功能中心入口", () => {
+  render(settings(1))
+  expect(screen.queryByRole("link", { name: "功能中心" })).toBeNull()
+  fireEvent.click(screen.getByRole("tab", { name: "扩展模块" }))
+  expect(screen.getByRole("link", { name: "功能中心" }).getAttribute("href")).toBe("#/tools")
 })

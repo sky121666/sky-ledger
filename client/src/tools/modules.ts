@@ -1,8 +1,8 @@
 import type { ComponentType } from "react"
 
 export type ToolModule =
-  | { Tool: ComponentType; SubscriptionNotice?: ComponentType }
-  | (typeof import("@/features/cards") & { SubscriptionNotice?: never })
+  | { Tool: ComponentType; SubscriptionNotice?: ComponentType; EmbeddedPlans?: ComponentType }
+  | (typeof import("@/features/cards") & { SubscriptionNotice?: never; EmbeddedPlans?: never })
 
 // 主导航和共享功能的 index.ts 会静态载入，兼有工具页的模块用独立的 tool.ts 公开路由。
 export const modules = import.meta.glob<ToolModule>([

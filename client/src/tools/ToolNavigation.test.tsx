@@ -6,20 +6,26 @@ import { CommandPalette } from "@/components/bento/CommandPalette"
 import { client } from "@/core"
 import { Navigation } from "@/Navigation"
 
-it.each([390, 1024])("宽度 %i 的更多菜单保留旧入口、记一笔和功能中心", async (width) => {
+const primaryLinks = ["首页", "明细", "账户", "统计", "预算"]
+const extensionLinks = ["负债借贷", "物品药箱", "功能中心"]
+
+it.each([390, 1024])("宽度 %i 的主导航按屏幕大小展示常用入口", async (width) => {
   viewport(width)
   const quick = mount("/", <Navigation dark={false} />)
   const nav = within(screen.getByRole("navigation", { name: "主导航" }))
-  expect(nav.getByRole("link", { name: "明细" })).toBeTruthy()
-  if (width < 768) {
-    fireEvent.click(nav.getByRole("button", { name: "记一笔" }))
-    expect(quick).toHaveBeenCalledTimes(1)
+  if (width === 1024) {
+    expect(nav.getAllByRole("link")).toHaveLength(5)
+    for (const name of primaryLinks) expect(nav.getByRole("link", { name })).toBeTruthy()
+    expect(nav.queryByRole("button", { name: "更多" })).toBeNull()
+    return
   }
+  expect(nav.getByRole("link", { name: "明细" })).toBeTruthy()
+  fireEvent.click(nav.getByRole("button", { name: "记一笔" }))
+  expect(quick).toHaveBeenCalledTimes(1)
   fireEvent.keyDown(nav.getByRole("button", { name: "更多" }), { key: "Enter" })
-  expect(await screen.findByRole("menuitem", { name: "负债借贷" })).toBeTruthy()
-  expect(!!screen.queryByRole("menuitem", { name: "统计" })).toBe(width < 768)
-  fireEvent.click(screen.getByRole("menuitem", { name: "功能中心" }))
-  expect(screen.getByRole("heading", { name: "功能中心" })).toBeTruthy()
+  const menu = within(await screen.findByRole("menu"))
+  for (const name of ["统计", "预算", "设置外观"]) expect(menu.getByRole("menuitem", { name })).toBeTruthy()
+  for (const name of extensionLinks) expect(menu.queryByRole("menuitem", { name })).toBeNull()
 })
 
 it("手机下滑后按下加号不会提前展开导航，点击当前页才展开", () => {
@@ -39,15 +45,25 @@ it("手机下滑后按下加号不会提前展开导航，点击当前页才展�
   expect(nav.getByRole("link", { name: "明细" })).toBeTruthy()
 })
 
-it("侧栏可以跳转功能中心", () => {
+it("侧栏主导航只展示常用页面和设置外观", () => {
   mount("/", <Navigation dark={false} />, true)
-  expect(screen.getByRole("link", { name: "功能中心" }).getAttribute("href")).toBe("/tools")
+  const nav = within(screen.getByRole("navigation", { name: "主导航" }))
+  expect(nav.getAllByRole("link")).toHaveLength(6)
+  for (const name of [...primaryLinks, "设置外观"]) expect(nav.getByRole("link", { name })).toBeTruthy()
+  for (const name of extensionLinks) expect(nav.queryByRole("link", { name })).toBeNull()
 })
 
 it("命令搜索可以直接跳转 S3 备份，不抢占为金额快记", async () => {
   for (const key of ["accounts", "categories?type=expense", "categories?type=income"]) client.setQueryData([key], { items: [] })
   mount("/settings?tab=data", <CommandPalette open onOpenChange={vi.fn()} onQuickAdd={vi.fn()} dark={false} />)
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "s3" } })
+  const input = screen.getByRole("combobox")
+  expect(screen.queryByText("功能中心")).toBeNull()
+  expect(screen.queryByText("物品药箱")).toBeNull()
+  fireEvent.change(input, { target: { value: "物品" } })
+  expect(await screen.findByRole("option", { name: "物品药箱" })).toBeTruthy()
+  fireEvent.change(input, { target: { value: "功能中心" } })
+  expect(await screen.findByRole("option", { name: "功能中心" })).toBeTruthy()
+  fireEvent.change(input, { target: { value: "s3" } })
   expect(screen.queryByText(/AI 识别记账/)).toBeNull()
   fireEvent.click(await screen.findByRole("option", { name: "远程备份" }))
   await screen.findByText("已打开 remote")

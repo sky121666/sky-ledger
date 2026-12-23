@@ -32,9 +32,12 @@ const NAV_ITEMS = [
   ["/accounts", "账户", Wallet],
   ["/analytics", "统计", LineChart],
   ["/budgets", "预算", Target],
+  ["/settings", "设置外观", Settings],
+] as const
+
+const SEARCH_ITEMS = [
   ["/liabilities", "负债借贷", CreditCard],
   ["/inventory", "物品药箱", Package],
-  ["/settings", "设置外观", Settings],
 ] as const
 
 export function CommandPalette({
@@ -173,15 +176,19 @@ export function CommandPalette({
                     <span>{label}</span>
                   </Command.Item>
                 ))}
-                {tools.length > 0 && (
+              </Command.Group>
+              {q && (
+                <Command.Group heading={hub.label}>
+                  {SEARCH_ITEMS.map(([path, label, Icon]) => (
+                    <Command.Item key={path} onSelect={() => go(path)}>
+                      <Icon size={16} className="text-[var(--muted)]" />
+                      <span>{label}</span>
+                    </Command.Item>
+                  ))}
                   <Command.Item onSelect={() => go(hub.path)} keywords={["工具", "全部功能"]}>
                     <LayoutGrid size={16} className="text-[var(--muted)]" />
                     <span>{hub.label}</span>
                   </Command.Item>
-                )}
-              </Command.Group>
-              {q && tools.length > 0 && (
-                <Command.Group heading={hub.label}>
                   {tools.map((item) => (
                     <Command.Item key={item.key} value={item.label} keywords={[item.key, item.group, item.hint, ...item.aliases.split(" ")]} onSelect={() => go(searchTarget(item, q))}>
                       <item.Icon size={16} className="text-[var(--muted)]" />

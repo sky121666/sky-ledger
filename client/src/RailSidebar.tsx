@@ -2,14 +2,11 @@ import { useLayoutEffect, useRef } from "react"
 import { BookSwitcher } from "./BookSwitcher"
 import { Link, useLocation } from "react-router-dom"
 import {
-  CreditCard,
   Eye,
   EyeOff,
   LayoutDashboard,
-  LayoutGrid,
   LineChart,
   Moon,
-  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -24,7 +21,6 @@ import { BrandMark, SyncStatusPill } from "@/components/bento"
 import { Button, Tip } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
-import { hub, tools } from "@/tools/catalog"
 
 const RAIL_GROUPS = [
   {
@@ -38,11 +34,8 @@ const RAIL_GROUPS = [
     ],
   },
   {
-    title: "资产与系统",
+    title: "系统",
     items: [
-      { path: "/liabilities", label: "负债借贷", Icon: CreditCard },
-      { path: "/inventory", label: "物品药箱", Icon: Package },
-      ...(tools.length ? [{ ...hub, Icon: LayoutGrid }] : []),
       { path: "/settings", label: "设置外观", Icon: Settings },
     ],
   },
