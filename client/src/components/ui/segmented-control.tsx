@@ -85,7 +85,7 @@ export function SegmentedControl<T extends string>({
   const ref = useRef<HTMLDivElement>(null)
   const rect = useSlidingPill(ref, `${value}:${Object.keys(items).length}`, '[aria-pressed="true"]')
   return (
-    <div ref={ref} className={cn("sky-nav-group flex-wrap", className)}>
+    <div ref={ref} className={cn("sky-nav-group sky-segmented flex-wrap", className)}>
       <SlidingPill rect={rect} />
       {(Object.entries(items) as Array<[T, string]>).map(([id, label]) => (
         <button
@@ -97,7 +97,7 @@ export function SegmentedControl<T extends string>({
         >
           <span>{label}</span>
           {typeof counts?.[id] === "number" && (
-            <span className="rounded-full bg-black/5 px-1.5 py-px text-[11px] font-semibold tabular-nums dark:bg-white/10">
+            <span className="rounded-[var(--radius-chip)] bg-black/5 px-1.5 py-px text-[11px] font-semibold tabular-nums dark:bg-white/10">
               {counts[id]}
             </span>
           )}

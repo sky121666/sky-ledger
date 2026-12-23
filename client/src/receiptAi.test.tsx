@@ -118,7 +118,7 @@ it("拖入小票后遵守隐藏金额偏好，支持手动查看，移除图片�
   expect(screen.getByText("已选小票图片（已遮蔽）")).toBeTruthy()
   fireEvent.click(screen.getByText("识别"))
   await screen.findByText("AI 视觉")
-  expect(screen.getByText("****")).toBeTruthy()
+  expect(screen.getByText("••••")).toBeTruthy()
   expect(screen.getByText("识别摘要已隐藏")).toBeTruthy()
   expect(document.body.textContent).not.toContain("31.89")
   expect(document.body.textContent).not.toContain("小票31.89.png")

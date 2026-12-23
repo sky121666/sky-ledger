@@ -1,16 +1,11 @@
-import { useRef, type PointerEvent, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Button, Card, CardHeader, CardTitle, Skeleton, Tip } from "@/components/ui"
+import { Button, Card, CardHeader, CardTitle, Tip } from "@/components/ui"
 
-export function BentoGrid({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={cn("bento-grid mt-4 grid grid-cols-12 gap-4 max-md:gap-3", className)}>
-      {children}
-    </div>
-  )
-}
+export { BentoGrid, BentoSkeleton } from "./BentoSkeleton"
+export { SatinCard } from "./SatinCard"
 
 export function BentoCard({
   title,
@@ -53,7 +48,7 @@ export function BentoCard({
                 <Link
                   to={href}
                   aria-label="展开"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]"
                 >
                   <ArrowUpRight size={15} />
                 </Link>
@@ -108,8 +103,8 @@ export function CleanRow({
       } : undefined}
       onClick={onClick}
       className={cn(
-        "relative flex min-h-[54px] w-full items-center gap-3 border-b border-[var(--edge)] py-2.5 text-left last:border-b-0",
-        onClick && "cursor-pointer before:pointer-events-none before:absolute before:inset-x-[-8px] before:inset-y-[3px] before:rounded-xl before:transition-colors hover:before:bg-[var(--slot)]/75",
+        "relative flex min-h-[54px] w-full items-center gap-3 py-2.5 text-left",
+        onClick && "cursor-pointer before:pointer-events-none before:absolute before:inset-x-[-8px] before:inset-y-[3px] before:rounded-[var(--radius-slot)] before:transition-colors hover:before:bg-[var(--slot)]/75",
         className,
       )}
     >
@@ -120,57 +115,6 @@ export function CleanRow({
       </div>
       {children && <div className="relative z-[1] flex shrink-0 items-center gap-2">{children}</div>}
     </Tag>
-  )
-}
-
-export function SatinCard({ children, className }: { children: ReactNode; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const reset = () => {
-    const el = ref.current
-    if (!el) return
-    el.style.setProperty("--rx", "0deg")
-    el.style.setProperty("--ry", "0deg")
-    el.style.setProperty("--sheen", "0")
-  }
-  const onMove = (e: PointerEvent<HTMLDivElement>) => {
-    const el = ref.current
-    if (!el || e.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return
-    const b = el.getBoundingClientRect()
-    const px = Math.min(1, Math.max(0, (e.clientX - b.left) / b.width))
-    const py = Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))
-    el.style.setProperty("--rx", `${((0.5 - py) * 5).toFixed(2)}deg`)
-    el.style.setProperty("--ry", `${((px - 0.5) * 6).toFixed(2)}deg`)
-    el.style.setProperty("--gx", `${(px * 100).toFixed(1)}%`)
-    el.style.setProperty("--gy", `${(py * 100).toFixed(1)}%`)
-    el.style.setProperty("--sheen", "1")
-  }
-  return (
-    <div ref={ref} className={cn("satin-card", className)} onPointerMove={onMove} onPointerLeave={reset}>
-      {children}
-    </div>
-  )
-}
-
-export function BentoSkeleton({ compact = false }: { compact?: boolean }) {
-  return (
-    <BentoGrid>
-      <div className={compact ? "col-span-12" : "col-span-7 max-md:col-span-12"}>
-        <Skeleton className="h-[250px] rounded-[22px]" />
-      </div>
-      {!compact && (
-        <div className="col-span-5 max-md:col-span-12">
-          <Skeleton className="h-[250px] rounded-[22px]" />
-        </div>
-      )}
-      <div className={compact ? "col-span-12" : "col-span-5 max-md:col-span-12"}>
-        <Skeleton className="h-[210px] rounded-[22px]" />
-      </div>
-      {!compact && (
-        <div className="col-span-7 max-md:col-span-12">
-          <Skeleton className="h-[210px] rounded-[22px]" />
-        </div>
-      )}
-    </BentoGrid>
   )
 }
 
@@ -188,7 +132,7 @@ export function Pager({
   if (!total || total <= size) return null
   const pages = Math.ceil(total / size)
   return (
-    <div className="mt-4 flex items-center justify-between border-t border-[var(--edge)] pt-3">
+    <div className="mt-4 flex items-center justify-between pt-3">
       <Button variant="ghost" size="sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>
         <ChevronLeft size={15} />
         上一页

@@ -35,15 +35,17 @@ export function MoneyText({ value, big = false, signed = false, className }: { v
   }, [valid, value, fullStr])
 
   return (
-    <strong className={cn("font-semibold tabular-nums tracking-[-0.025em]", big ? "block text-[clamp(28px,3vw,40px)] leading-[1.16] font-bold tracking-[-0.04em]" : "inline text-[inherit]", className)}>
-      {hidden ? "****" : !valid ? "—" : (
+    <strong className={cn("font-semibold tabular-nums tracking-[-0.025em] transition-opacity duration-[140ms]", hidden && "font-mono opacity-60", big ? "block text-[clamp(28px,3vw,40px)] leading-[1.16] font-bold tracking-[-0.04em]" : "inline text-[inherit]", className)}>
+      {hidden ? "••••" : !valid ? "—" : (
         <>
           {value < 0 ? "−" : signed && value > 0 ? "+" : ""}
           {big ? (
             <>
-              <span className="mr-[0.05em] text-[0.76em] font-semibold opacity-80">¥</span>
-              <RollingPart text={intPart} offset={0} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
-              <span className="text-[0.84em] font-semibold opacity-88">
+              <span className="mr-[0.05em] text-[0.56em] opacity-50 align-baseline">¥</span>
+              <span className="text-[1em] font-bold">
+                <RollingPart text={intPart} offset={0} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
+              </span>
+              <span className="text-[0.66em] opacity-50 font-semibold">
                 .<RollingPart text={decPart} offset={intPart.length + 1} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
               </span>
             </>
@@ -88,14 +90,16 @@ export function BudgetTrack({ data, progress }: { data: Pick<BudgetSummary, "rem
           <div className="mb-0.5 text-[11.5px] font-medium text-[var(--muted)]">{over ? "已超支" : "剩余可用"}</div>
           <MoneyText value={Math.abs(data.remaining_cents)} big className={over ? "text-[var(--danger)]" : undefined} />
         </div>
-        <Badge tone={meta.tone}>已用 {data.usage_percent}%</Badge>
+        {data.status === "normal"
+          ? <span className="text-xs tabular-nums text-[var(--muted)]">已用 {data.usage_percent}%</span>
+          : <Badge tone={meta.tone}>已用 {data.usage_percent}%</Badge>}
       </div>
       <div className="relative pt-1">
-        <div className="h-2.5 overflow-hidden rounded-full bg-[var(--slot)]">
-          <div className={cn("h-full rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]", barColor)} style={{ width: `${Math.min(100, Math.max(0, data.usage_percent))}%` }} />
+        <div className="h-2.5 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
+          <div className={cn("h-full rounded-[var(--radius-chip)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]", barColor)} style={{ width: `${Math.min(100, Math.max(0, data.usage_percent))}%` }} />
         </div>
         {typeof progress === "number" && (
-          <div className="pointer-events-none absolute top-0 h-4 w-[2px] rounded-full bg-[var(--ink)]/55" style={{ left: `clamp(0px, ${Math.min(100, Math.max(0, progress))}%, calc(100% - 2px))` }} title={`月进度 ${progress}%`} />
+          <div className="pointer-events-none absolute top-0 h-4 w-[2px] rounded-[var(--radius-chip)] bg-[var(--ink)]/55" style={{ left: `clamp(0px, ${Math.min(100, Math.max(0, progress))}%, calc(100% - 2px))` }} title={`月进度 ${progress}%`} />
         )}
       </div>
       <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted)]">
@@ -137,9 +141,9 @@ export function RankList({
                   <span className="min-w-[78px] text-right font-semibold text-[var(--ink)]"><MoneyText value={r.amount_cents} /></span>
                 </span>
               </div>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[var(--slot)]">
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
                 <div
-                  className="rank-bar-fill h-full rounded-full transition-all duration-500"
+                  className="rank-bar-fill h-full rounded-[var(--radius-chip)] transition-all duration-500"
                   style={{
                     width: `${Math.min(100, Math.max(0, r.percent))}%`,
                     "--bar-tint": resolveIconColor(r.icon),
@@ -150,9 +154,9 @@ export function RankList({
             </div>
           </>
         )
-        const baseCls = cn("flex min-h-[50px] w-full items-center gap-3 border-b border-[var(--edge)] py-2 last:border-b-0 last:pb-0 transition-opacity duration-150", dimmed && "opacity-45")
+        const baseCls = cn("flex min-h-[50px] w-full items-center gap-3 py-2 last:pb-0 transition-opacity duration-150", dimmed && "opacity-45")
         return onSelectRow ? (
-          <button type="button" key={r.category_id ?? r.name} onClick={() => onSelectRow(r, i)} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={cn(baseCls, "-mx-2 w-[calc(100%+16px)] cursor-pointer rounded-xl border-b-0 px-2 text-left transition-[background-color,opacity] hover:bg-[var(--slot)]/80")}>
+          <button type="button" key={r.category_id ?? r.name} onClick={() => onSelectRow(r, i)} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={cn(baseCls, "-mx-2 w-[calc(100%+16px)] cursor-pointer rounded-[var(--radius-slot)] px-2 text-left transition-[background-color,opacity] hover:bg-[var(--slot)]/80")}>
             {inner}
           </button>
         ) : (

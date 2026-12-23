@@ -110,5 +110,5 @@ it("拒绝操作类问题时停止，隐藏金额覆盖证据、月报、预测�
   fireEvent.click(screen.getByRole("button", { name: "查账" }))
   await screen.findByText(/本地解析 ·/)
   expect(document.body.textContent).not.toContain("¥")
-  expect(document.body.textContent).toContain("****")
+  expect(document.body.textContent).toContain("••••")
 })

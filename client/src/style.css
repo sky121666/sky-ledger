@@ -2,10 +2,10 @@
 @source "./";
 
 :root {
-  --bg: #f2f2ef;
+  --bg: #f4f3ef;
   --card: #ffffff;
-  --slot: #f3f3f0;
-  --slot-hover: #e7e6e1;
+  --slot: #ebe9e2;
+  --slot-hover: #e2dfd7;
   --ink: #141413;
   --ink-secondary: #4e4a46;
   --muted: #706b65;
@@ -31,7 +31,6 @@
   --key-bot: #f6f5f2;
   --radius-modal: 24px;
   --radius-card: 20px;
-  --radius-panel: 14px;
   --radius-slot: 12px;
   --radius-chip: 8px;
   --ease-out: cubic-bezier(0, 0, 0.58, 1);
@@ -52,10 +51,10 @@
 }
 
 :root[data-theme="zinc"] {
-  --bg: #f1f3f6;
+  --bg: #f3f3f5;
   --card: #ffffff;
-  --slot: #eff1f4;
-  --slot-hover: #e3e7ed;
+  --slot: #e8e8eb;
+  --slot-hover: #dddde1;
   --ink: #111317;
   --ink-secondary: #4b5563;
   --muted: #6b7280;
@@ -66,16 +65,16 @@
 }
 
 :root[data-dark="true"] {
-  --bg: #0b0c0e;
-  --card: #131518;
-  --slot: #1b1e23;
-  --slot-hover: #252930;
+  --bg: #100f0e;
+  --card: #1d1c1a;
+  --slot: #2b2926;
+  --slot-hover: #393632;
   --ink: #f5f7fa;
   --ink-secondary: #c9d0da;
   --muted: #8b95a5;
   --edge: rgba(255, 255, 255, 0.085);
   --edge-strong: rgba(255, 255, 255, 0.16);
-  --glass: rgba(19, 21, 24, 0.84);
+  --glass: rgba(29, 28, 26, 0.84);
   --glass-edge: rgba(255, 255, 255, 0.09);
   --shadow-card: inset 0 1px 0 var(--glass-edge), 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 38px -14px rgba(0, 0, 0, 0.55);
   --shadow-pop: 0 20px 56px -12px rgba(0, 0, 0, 0.7);
@@ -97,14 +96,14 @@
 }
 
 :root[data-dark="true"][data-theme="zinc"] {
-  --bg: #08090c;
-  --card: #111317;
-  --slot: #191c22;
-  --slot-hover: #232730;
+  --bg: #0d0d10;
+  --card: #1a1a1e;
+  --slot: #28282d;
+  --slot-hover: #36363c;
   --ink: #f8fafc;
   --ink-secondary: #cbd5e1;
   --muted: #94a3b8;
-  --glass: rgba(17, 19, 23, 0.84);
+  --glass: rgba(26, 26, 30, 0.84);
   --key-top: #21252d;
   --key-bot: #171a20;
 }
@@ -131,20 +130,9 @@
   --on: var(--card);
 }
 
-.entity-icon {
-  background: color-mix(in srgb, var(--icon-tint, var(--ink)) 12%, var(--card));
-  color: var(--icon-tint, var(--ink));
-  border: 1px solid color-mix(in srgb, var(--icon-tint, var(--ink)) 20%, transparent);
-}
-:root[data-dark="true"] .entity-icon {
-  background: color-mix(in srgb, var(--icon-tint, var(--ink)) 18%, var(--card));
-  color: color-mix(in srgb, var(--icon-tint, var(--ink)) 82%, #fff 18%);
-  border-color: color-mix(in srgb, var(--icon-tint, var(--ink)) 28%, transparent);
-}
-:root[data-accent="mono"] .entity-icon {
+:where(.entity-icon) {
   background: var(--slot);
-  color: var(--ink);
-  border-color: var(--edge);
+  color: var(--ink-secondary);
 }
 .rank-bar-fill {
   background: var(--bar-tint, var(--accent));
@@ -328,7 +316,6 @@
   border: 1px solid var(--edge);
   box-shadow: 0 2px 8px rgba(28, 25, 23, 0.06), inset 0 1px 0 var(--glass-edge);
   transition: transform 180ms var(--ease-out-strong), width 180ms var(--ease-out-strong), height 180ms var(--ease-out-strong);
-  will-change: transform, width;
   pointer-events: none;
   z-index: 0;
 }
@@ -362,29 +349,62 @@
   }
 }
 
-/* Satin Micro-tilt */
+.sky-nav-group.sky-segmented {
+  border: 0;
+  border-radius: var(--radius-slot);
+}
+.sky-segmented > :is(.sky-nav-item, .sliding-pill) {
+  border: 0;
+  border-radius: var(--radius-chip);
+}
+.sky-segmented > .sliding-pill {
+  transition-property: transform, width, height;
+  transition-duration: 220ms;
+  transition-timing-function: var(--spring-panel);
+}
+
 .satin-card {
   position: relative;
   overflow: hidden;
   padding: 18px;
-  border-radius: var(--radius-panel);
-  background: var(--slot);
-  border: 1px solid var(--edge);
-  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
-  transition: transform 220ms var(--ease);
-  will-change: transform;
 }
-.satin-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: var(--sheen, 0);
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.44), transparent 56%);
-  transition: opacity 240ms var(--ease);
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .satin-card {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 220ms var(--ease);
+  }
+  .satin-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: var(--sheen, 0);
+    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.44), transparent 56%);
+    transition: opacity 240ms var(--ease);
+  }
+  :root[data-dark="true"] .satin-card::after {
+    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.12), transparent 56%);
+  }
 }
-:root[data-dark="true"] .satin-card::after {
-  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.12), transparent 56%);
+
+.bento-card-anim {
+  animation: bento-enter 180ms var(--ease-out-strong) both;
+}
+@keyframes bento-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.collapse-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--ease-out-strong);
+}
+.collapse-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.collapse-grid-inner {
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Skeleton Shimmer */
@@ -415,7 +435,7 @@
   transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, var(--radix-tooltip-content-transform-origin, top center))));
 }
 .sky-popover-anim:is([data-state="open"], :not([data-state])) {
-  animation: menu-enter 150ms var(--ease-out-strong) both, fade-in 100ms var(--ease-out) both;
+  animation: menu-enter 220ms var(--ease-overshoot) both, fade-in 100ms var(--ease-out) both;
 }
 .sky-popover-anim[data-state="closed"] {
   animation: menu-exit 130ms var(--ease-in) both;
@@ -430,7 +450,7 @@
   animation: fade-out 80ms var(--ease-in) both;
 }
 .sky-dialog-anim {
-  animation: panel-enter 165ms var(--ease-out-strong) both, fade-in 120ms var(--ease-out) both;
+  animation: panel-spring 220ms var(--spring-panel) both, fade-in 110ms var(--ease-out) both;
 }
 .sky-fade-anim {
   animation: fade-in var(--duration-sm) var(--ease-out) both;
@@ -458,7 +478,7 @@
   from { transform: translateY(-4px) scale(0.96, 0.88); }
   to { transform: translateY(0) scale(1); }
 }
-@keyframes panel-enter {
+@keyframes panel-spring {
   from { transform: translateY(6px) scale(0.985); }
   to { transform: translateY(0) scale(1); }
 }
@@ -497,7 +517,7 @@
   height: 18px;
   min-width: 18px;
   padding: 0 4px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
   border: 1px solid var(--edge-strong);
   background: var(--card);
   font-size: 10.5px;
@@ -580,7 +600,7 @@
   align-items: center;
   gap: 10px;
   padding: 9px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-slot);
   font-size: 13.5px;
   cursor: pointer;
   color: var(--ink);

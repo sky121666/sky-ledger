@@ -28,8 +28,7 @@ export function EmptyState({
         : size === "card" ? "justify-center gap-2.5 py-5" : "min-h-[54px] gap-2 py-2", className)}
     >
       <span
-        className={cn("grid shrink-0 place-items-center text-[var(--muted)]", page ? "size-12 rounded-2xl" : "size-8 rounded-xl")}
-        style={{ background: "color-mix(in srgb, var(--muted) 8%, var(--slot))" }}
+        className={cn("grid shrink-0 place-items-center rounded-[var(--radius-slot)] bg-[var(--slot)] text-[var(--muted)]", page ? "size-12" : "size-8")}
       >
         <Icon aria-hidden size={page ? 24 : 16} />
       </span>

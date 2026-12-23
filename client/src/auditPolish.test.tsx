@@ -69,7 +69,7 @@ it("无备注时显示账户且遵守隐藏金额偏好", () => {
   client.setQueryData([rulesPath], { items: [{ ...rule, remark: "" }] })
   mount(<DuplicateIgnoreRulesCard />, true)
   expect(screen.getByText("同账户无备注：现金")).toBeTruthy()
-  expect(screen.getByText("****")).toBeTruthy()
+  expect(screen.getByText("••••")).toBeTruthy()
   expect(document.body.textContent).not.toContain("31.89")
 })
 

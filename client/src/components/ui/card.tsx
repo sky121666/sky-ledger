@@ -6,7 +6,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
     <section
       data-slot="card"
       className={cn(
-        "bento-card-anim flex min-w-0 flex-col rounded-[20px] border border-[var(--edge)] bg-[var(--card)] p-5 shadow-[var(--shadow-card)] max-md:rounded-[18px] max-md:p-4",
+        "bento-card-anim flex min-w-0 flex-col rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-5 shadow-[var(--shadow-card)] max-md:p-4",
         className,
       )}
       {...props}

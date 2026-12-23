@@ -54,7 +54,7 @@ it("隐藏金额同时遮蔽账单、退款来源和编辑提示中的所有金�
     <QuickEntryRefundBanner editingExpense={tx} onStartRefund={vi.fn()} />
   </>, true))
   expect(container.textContent).not.toMatch(/123\.45|23\.45|100\.00|¥/)
-  expect(screen.getAllByText("****")).toHaveLength(7)
+  expect(screen.getAllByText("••••")).toHaveLength(7)
 })
 
 it("明细行独立响应回车与空格，子控件不会触发行编辑", () => {

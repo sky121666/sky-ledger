@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { cn } from "@/lib/utils"
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div data-slot="skeleton" className={cn("skeleton-shimmer rounded-xl", className)} />
+  return <div data-slot="skeleton" className={cn("skeleton-shimmer rounded-[var(--radius-card)]", className)} />
 }
 
 export function useDelayedFlag(active: boolean, delayMs = 260, minShowMs = 420) {
@@ -35,15 +35,15 @@ export function useDebouncedValue<T>(value: T, delayMs = 200): T {
 
 export function RowSkeletonList({ rows = 5, className }: { rows?: number; className?: string }) {
   return (
-    <div data-slot="row-skeleton-list" aria-hidden className={cn("skeleton-shimmer", className)}>
+    <div data-slot="row-skeleton-list" aria-hidden className={cn("skeleton-shimmer rounded-[var(--radius-card)]", className)}>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="flex h-[54px] items-center gap-3">
-          <div className="size-9 rounded-xl bg-[var(--slot)]" />
+          <div className="size-9 rounded-[var(--radius-slot)] bg-[var(--slot)]" />
           <div className="flex-1 space-y-1.5">
-            <div className={cn("h-3 rounded-full bg-[var(--slot)]", ["w-2/5", "w-1/2", "w-1/3"][i % 3])} />
-            <div className={cn("h-2 rounded-full bg-[var(--slot)]", i % 2 ? "w-1/4" : "w-1/3")} />
+            <div className={cn("h-3 rounded-[var(--radius-chip)] bg-[var(--slot)]", ["w-2/5", "w-1/2", "w-1/3"][i % 3])} />
+            <div className={cn("h-2 rounded-[var(--radius-chip)] bg-[var(--slot)]", i % 2 ? "w-1/4" : "w-1/3")} />
           </div>
-          <div className="h-3 w-16 rounded-full bg-[var(--slot)]" />
+          <div className="h-3 w-16 rounded-[var(--radius-chip)] bg-[var(--slot)]" />
         </div>
       ))}
     </div>

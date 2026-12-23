@@ -60,7 +60,7 @@ it("品牌默认 sky账本、三态切换与全局金额遮罩", () => {
       <MoneyText value={123456} />
     </AppContext.Provider>,
   )
-  expect(container.textContent).toBe("家用****")
+  expect(container.textContent).toBe("家用••••")
   expect(container.querySelector("svg")).toBeNull()
 })
 

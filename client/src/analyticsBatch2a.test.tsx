@@ -55,7 +55,7 @@ it("净资产走势切换末点指标，并保留净资产期初变动", async (
     screen.getByText("+¥5.00")
   }
   view.rerender(wrap(<NetWorthHistoryCard {...month} />, true))
-  expect(screen.getAllByText("****")).toHaveLength(2)
+  expect(screen.getAllByText("••••")).toHaveLength(2)
 })
 
 it("标签分析保留负净额、编码标签，并按月份或全年筛选账本", async () => {
@@ -101,7 +101,8 @@ it("闰月按周一对齐，切换年度后重新选择并跳转明细", () => {
   fireEvent.click(screen.getByText("2月"))
   screen.getByText("2024-02 · 3 笔")
   expect(view.container.textContent).not.toMatch(/95|12\.5|82\.5/)
-  expect(screen.getAllByText("****")).toHaveLength(3)
+  expect(screen.getByRole("button", { name: "2024-02 收入 **** 支出 **** 3 笔" }).textContent).toContain("收****支****")
+  expect(screen.getAllByText("••••")).toHaveLength(3)
   fireEvent.click(screen.getByText("查看本月明细"))
   screen.getByText("/ledger?month=2024-02")
 })

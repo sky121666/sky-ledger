@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react"
 import {
   ArrowLeftRight,
   Banknote,
@@ -152,15 +151,13 @@ export function EntityIcon({
   className?: string
 }) {
   const Icon = resolveIcon(name || "")
-  const color = resolveIconColor(name || "")
-  const box = size === "sm" ? "h-8 w-8 rounded-[10px]" : size === "lg" ? "h-11 w-11 rounded-[14px]" : "h-9 w-9 rounded-[11px]"
+  const box = size === "sm" ? "h-8 w-8" : size === "lg" ? "h-11 w-11" : "h-9 w-9"
   const px = size === "sm" ? 15 : size === "lg" ? 20 : 17
   return (
     <span
-      style={{ "--icon-tint": color } as CSSProperties}
-      className={cn("entity-icon inline-flex shrink-0 items-center justify-center", box, className)}
+      className={cn("entity-icon inline-flex rounded-[var(--radius-slot)] bg-[var(--slot)] text-[var(--ink-secondary)] shrink-0 items-center justify-center", box, className)}
     >
-      <Icon size={px} />
+      <Icon size={px} strokeWidth={1.75} />
     </span>
   )
 }
