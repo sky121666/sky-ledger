@@ -1,6 +1,7 @@
 import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts"
 import { useApp } from "@/core"
+import { categoryTint, donutData, monoOpacity } from "./chartPalette"
 import { formatMoney } from "@/lib/utils"
 import type { CategoryRank, TrendPoint } from "@/types/api"
 
@@ -178,19 +179,8 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
   centerLabel?: string
   centerValue?: number
 }) {
-  const hidden = useApp().prefs.hide_amounts
-  const { data, total } = useMemo(() => {
-    const data: { name: string; value: number; index: number | null }[] = []
-    let total = 0, other = 0
-    rows.forEach(({ name, amount_cents: value }, index) => {
-      total += value
-      if (value <= 0) return
-      if (data.length < 6) data.push({ name, value, index })
-      else other += value
-    })
-    if (other) data.push({ name: "其他", value: other, index: null })
-    return { data, total }
-  }, [rows])
+  const { hide_amounts: hidden, accent } = useApp().prefs
+  const { data, total } = useMemo(() => donutData(rows), [rows])
   const active = activeIndex === null || !(rows[activeIndex]?.amount_cents > 0)
     ? -1 : data.findIndex(d => d.index === activeIndex || d.index === null)
   if (!data.length) return null
@@ -201,8 +191,8 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
           onMouseEnter={(_, i) => onHoverIndex?.(data[i]?.index ?? null)}
           onMouseLeave={() => onHoverIndex?.(null)}>
           {data.map((d, i) => (
-            <Cell key={d.index ?? "other"} fill="var(--accent)"
-              fillOpacity={active === i ? 1 : (0.94 - i * 0.13) * (active < 0 ? 1 : 0.4)} />
+            <Cell key={d.index ?? "other"} fill={accent === "mono" ? "var(--ink)" : categoryTint(d.index === null ? null : rows[d.index])}
+              fillOpacity={active === i ? 1 : (accent === "mono" ? monoOpacity(d.index ?? i) : 0.9) * (active < 0 ? 1 : 0.4)} />
           ))}
         </Pie>
         <Tooltip isAnimationActive={false} content={<ChartTooltipBox />} />

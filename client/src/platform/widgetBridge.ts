@@ -4,7 +4,7 @@ import { ledgerPlugin } from "./ledgerNative"
 
 function unavailable(error: unknown) {
   const detail = error as { code?: string; message?: string } | null
-  return detail?.code === "UNIMPLEMENTED" || /not implemented|unimplemented/i.test(detail?.message ?? String(error))
+  return detail?.code === "UNIMPLEMENTED" || /not implemented|unimplemented|app\s*group/i.test(detail?.message ?? String(error))
 }
 
 export function createWidgetSync(activeUser: () => number) {

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import {
   ArrowLeftRight,
   Banknote,
@@ -95,45 +96,45 @@ const aliases: Record<string, string> = {
 }
 
 const CATEGORY_TONES: Record<string, string> = {
-  utensils: "#ea580c",
-  coffee: "#ea580c",
-  car: "#0284c7",
-  bus: "#0284c7",
-  fuel: "#0284c7",
-  plane: "#0284c7",
-  home: "#4f46e5",
-  zap: "#4f46e5",
-  wifi: "#4f46e5",
-  phone: "#4f46e5",
-  smartphone: "#4f46e5",
-  "shopping-bag": "#d97706",
-  "shopping-cart": "#d97706",
-  shirt: "#d97706",
-  "paw-print": "#d97706",
-  gift: "#d97706",
-  stethoscope: "#e11d48",
-  pill: "#e11d48",
-  heart: "#e11d48",
-  dumbbell: "#e11d48",
-  "gamepad-2": "#7c3aed",
-  film: "#7c3aed",
-  music: "#7c3aed",
-  "book-open": "#7c3aed",
-  "graduation-cap": "#7c3aed",
-  briefcase: "#059669",
-  "trending-up": "#059669",
-  wallet: "#059669",
-  banknote: "#059669",
-  landmark: "#059669",
-  coins: "#059669",
-  "credit-card": "#475569",
-  transfer: "#475569",
-  tag: "#475569",
+  utensils: "#b45309",
+  coffee: "#b45309",
+  car: "#3b6998",
+  bus: "#3b6998",
+  fuel: "#3b6998",
+  plane: "#3b6998",
+  home: "#52589e",
+  zap: "#52589e",
+  wifi: "#52589e",
+  phone: "#52589e",
+  smartphone: "#52589e",
+  "shopping-bag": "#a16207",
+  "shopping-cart": "#a16207",
+  shirt: "#a16207",
+  "paw-print": "#a16207",
+  gift: "#a16207",
+  stethoscope: "#b0445e",
+  pill: "#b0445e",
+  heart: "#b0445e",
+  dumbbell: "#b0445e",
+  "gamepad-2": "#6d4c8d",
+  film: "#6d4c8d",
+  music: "#6d4c8d",
+  "book-open": "#6d4c8d",
+  "graduation-cap": "#6d4c8d",
+  briefcase: "#15803d",
+  "trending-up": "#15803d",
+  wallet: "#15803d",
+  banknote: "#15803d",
+  landmark: "#15803d",
+  coins: "#15803d",
+  "credit-card": "#57534e",
+  transfer: "#57534e",
+  tag: "#57534e",
 }
 
 export function resolveIconColor(name = ""): string {
   const clean = name.replace(/\ufe0f/g, "")
-  return CATEGORY_TONES[aliases[clean] || clean] || "#475569"
+  return CATEGORY_TONES[aliases[clean] || clean] || "#57534e"
 }
 
 export function resolveIcon(name = "") {
@@ -155,7 +156,8 @@ export function EntityIcon({
   const px = size === "sm" ? 15 : size === "lg" ? 20 : 17
   return (
     <span
-      className={cn("entity-icon inline-flex rounded-[var(--radius-slot)] bg-[var(--slot)] text-[var(--ink-secondary)] shrink-0 items-center justify-center", box, className)}
+      style={{ "--icon-tint": resolveIconColor(name) } as CSSProperties}
+      className={cn("entity-icon inline-flex rounded-[var(--radius-slot)] bg-[var(--slot)] shrink-0 items-center justify-center", box, className)}
     >
       <Icon size={px} strokeWidth={1.75} />
     </span>

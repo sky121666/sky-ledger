@@ -7,8 +7,8 @@
     <meta name="apple-mobile-web-app-title" content="sky账本" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f2ef" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0b0c0e" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f3ef" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#100f0e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -19,11 +19,28 @@
     />
     <title>sky账本</title>
     <style>
-      html { background: #f2f2ef; color: #141413; }
-      html[data-theme="zinc"] { background: #f1f3f6; color: #111317; }
-      html[data-dark="true"] { background: #0b0c0e; color: #f5f7fa; }
-      html[data-dark="true"][data-theme="zinc"] { background: #08090c; color: #f8fafc; }
+      html { background: var(--boot-bg); --boot-bg: #f4f3ef; color: #141413; }
+      html[data-theme="zinc"] { --boot-bg: #f3f3f5; color: #111317; }
+      html[data-dark="true"] { --boot-bg: #100f0e; color: #f5f7fa; }
+      html[data-dark="true"][data-theme="zinc"] { --boot-bg: #0d0d10; color: #f8fafc; }
     </style>
+    <script>
+      (() => {
+        const root = document.documentElement
+        const key = "sky_boot_surface"
+        let surface
+        try { surface = sessionStorage.getItem(key) } catch {}
+        if (surface === "zinc" || surface === "zinc-dark") root.dataset.theme = "zinc"
+        root.dataset.dark = String(surface ? surface.endsWith("-dark") : matchMedia("(prefers-color-scheme: dark)").matches)
+        function syncSurface() {
+          const color = getComputedStyle(root).getPropertyValue("--boot-bg").trim()
+          document.querySelectorAll('meta[name="theme-color"]').forEach(meta => { meta.content = color })
+          try { sessionStorage.setItem(key, root.dataset.theme + (root.dataset.dark === "true" ? "-dark" : "")) } catch {}
+        }
+        syncSurface()
+        new MutationObserver(syncSurface).observe(root, { attributeFilter: ["data-theme", "data-dark"] })
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -3,7 +3,7 @@ import { Toaster } from "sonner"
 import { useIsMobile } from "@/lib/useScrollFold"
 
 const toastClass =
-  "rounded-[16px] border border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-pop)] text-[13.5px] font-medium"
+  "rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-pop)] text-[13.5px] font-medium"
 
 export function AppToaster() {
   const mobile = useIsMobile()

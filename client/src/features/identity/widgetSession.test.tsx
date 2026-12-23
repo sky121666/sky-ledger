@@ -115,7 +115,7 @@ it("普通写入失败时不重试也不触发清除告警", async () => {
   expect(warn).not.toHaveBeenCalled()
 })
 
-it.each([{ code: "UNIMPLEMENTED" }, Error("not implemented")])("未实现插件不重试也不告警", async error => {
+it.each([{ code: "UNIMPLEMENTED" }, Error("not implemented"), Error("缺少 json 或 App Group")])("插件不可用时不重试也不告警 %s", async error => {
   const { log, warn } = watchFailure()
   ios.syncWidgetBundle.mockRejectedValueOnce(error)
   await syncWidgetBundle(null)

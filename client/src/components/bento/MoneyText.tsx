@@ -3,7 +3,8 @@ import { useApp } from "@/core"
 import { cn, decimal } from "@/lib/utils"
 import type { BudgetStatus, BudgetSummary, CategoryRank } from "@/types/api"
 import { Badge } from "@/components/ui"
-import { EntityIcon, resolveIconColor } from "./EntityIcon"
+import { EntityIcon } from "./EntityIcon"
+import { categoryTint, monoOpacity } from "./chartPalette"
 
 function RollingPart({ text, offset, fullLen, prevStr, value, rollCls }: { text: string; offset: number; fullLen: number; prevStr: string; value: number; rollCls: string }) {
   return (
@@ -20,6 +21,7 @@ function RollingPart({ text, offset, fullLen, prevStr, value, rollCls }: { text:
 export function MoneyText({ value, big = false, signed = false, className }: { value?: number | null; big?: boolean; signed?: boolean; className?: string }) {
   const hidden = useApp().prefs.hide_amounts
   const valid = typeof value === "number" && Number.isSafeInteger(value)
+  const sign = valid && value < 0 ? "−" : valid && signed && value > 0 ? "+" : ""
   const absStr = valid ? decimal(Math.abs(value)).replace(/\B(?=(\d{3})+\.)/g, ",") : ""
   const [intPart, decPart = "00"] = valid ? absStr.split(".") : ["", ""]
   const fullStr = valid ? `${intPart}.${decPart}` : ""
@@ -38,10 +40,9 @@ export function MoneyText({ value, big = false, signed = false, className }: { v
     <strong className={cn("font-semibold tabular-nums tracking-[-0.025em] transition-opacity duration-[140ms]", hidden && "font-mono opacity-60", big ? "block text-[clamp(28px,3vw,40px)] leading-[1.16] font-bold tracking-[-0.04em]" : "inline text-[inherit]", className)}>
       {hidden ? "••••" : !valid ? "—" : (
         <>
-          {value < 0 ? "−" : signed && value > 0 ? "+" : ""}
           {big ? (
             <>
-              <span className="mr-[0.05em] text-[0.56em] opacity-50 align-baseline">¥</span>
+              <span className="mr-[0.06em] text-[0.62em] font-semibold opacity-65 align-baseline">{sign}¥</span>
               <span className="text-[1em] font-bold">
                 <RollingPart text={intPart} offset={0} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
               </span>
@@ -50,7 +51,7 @@ export function MoneyText({ value, big = false, signed = false, className }: { v
               </span>
             </>
           ) : (
-            <>¥{intPart}.{decPart}</>
+            <>{sign}¥{intPart}.{decPart}</>
           )}
         </>
       )}
@@ -146,8 +147,8 @@ export function RankList({
                   className="rank-bar-fill h-full rounded-[var(--radius-chip)] transition-all duration-500"
                   style={{
                     width: `${Math.min(100, Math.max(0, r.percent))}%`,
-                    "--bar-tint": resolveIconColor(r.icon),
-                    "--mono-opacity": String(Math.max(0.28, 0.92 - i * 0.14)),
+                    "--bar-tint": categoryTint(r),
+                    "--mono-opacity": monoOpacity(i),
                   } as CSSProperties}
                 />
               </div>

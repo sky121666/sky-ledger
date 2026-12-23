@@ -58,6 +58,7 @@ export function ResponsiveModal({
             style={drawerStyle}
             className={cn(
               "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[var(--radius-modal)] border-t border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none",
+              "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-24! after:bg-[var(--card)]!",
               !footer && "pb-[calc(18px+env(safe-area-inset-bottom))]",
             )}
           >

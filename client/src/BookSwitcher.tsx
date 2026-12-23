@@ -40,7 +40,7 @@ export function BookSwitcher({ collapsed = false, rail = false }: { collapsed?: 
 
   const style = cn(
     "inline-flex h-9 items-center justify-center gap-1 rounded-[var(--radius-chip)] bg-[var(--slot)] px-2 text-xs text-[var(--ink-secondary)]",
-    collapsed ? "mx-auto w-9" : rail ? "w-full justify-start gap-2" : "max-w-28 shrink-0 max-lg:max-w-24",
+    collapsed ? "mx-auto w-9" : rail ? "w-full justify-start gap-2" : "max-w-40 shrink-0 max-sm:max-w-32",
   )
   const content = <>
     <BookOpen size={15} className="shrink-0" />

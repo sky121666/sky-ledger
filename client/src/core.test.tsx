@@ -4,7 +4,7 @@ import { render } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { Car, Tag, Utensils } from "lucide-react"
 import { cents, decimal, evalMoneyCents, hasArithmeticOp, AppContext, defaults } from "./core"
-import { resolveIcon, MoneyText, BrandMark } from "./components/bento"
+import { resolveIcon, MoneyText, BrandMark, RankList, RoundedDonutChart } from "./components/bento"
 import { record, flush } from "./platform/bridge"
 import "@/test/coreUi"
 
@@ -36,6 +36,34 @@ it("图标兼容旧分类与未知回退", () => {
   expect(resolveIcon("🚗")).toBe(Car)
   expect(resolveIcon("🍽️")).toBe(Utensils)
   expect(resolveIcon("unknown")).toBe(Tag)
+})
+
+it("环图跳过退款后仍与对应排行和图标同色，单色模式沿用原排名透明度", () => {
+  const rows = ["car", "🍽️", "home"].map((icon, i) => ({
+    icon, category_id: i + 1, name: icon, amount_cents: i ? 100 : -50, percent: 50,
+  }))
+  const charts = <><RankList rows={rows} /><RoundedDonutChart rows={rows} /></>
+  const { container, rerender } = render(charts)
+  const sector = () => container.querySelector(".recharts-pie-sector path")
+  const tint = container.querySelectorAll<HTMLElement>(".rank-bar-fill")[1].style
+  expect(tint.getPropertyValue("--bar-tint")).toBe("#b45309")
+  expect(container.querySelectorAll<HTMLElement>(".entity-icon")[1].style.getPropertyValue("--icon-tint")).toBe("#b45309")
+  expect(sector()?.getAttribute("fill")).toBe("#b45309")
+  rerender(<AppContext.Provider value={{ user: 1, update: vi.fn(), quick: vi.fn(), prefs: { ...defaults, accent: "mono" } }}>
+    {charts}
+  </AppContext.Provider>)
+  expect(sector()?.getAttribute("fill")).toBe("var(--ink)")
+  expect(sector()?.getAttribute("fill-opacity")).toBe(tint.getPropertyValue("--mono-opacity"))
+})
+
+it("大号金额将正负号与币种合并，滚动时保留完整金额", () => {
+  const { container, rerender } = render(<MoneyText big signed value={-123456} />)
+  expect(container.textContent).toBe("−¥1,234.56")
+  expect(container.querySelector("strong > span")?.textContent).toBe("−¥")
+  rerender(<MoneyText big signed value={123457} />)
+  expect(container.textContent).toBe("+¥1,234.57")
+  expect(container.querySelector("strong > span")?.textContent).toBe("+¥")
+  expect(container.querySelector(".digit-roll-up")?.textContent).toBe("7")
 })
 
 it("品牌默认 sky账本、三态切换与全局金额遮罩", () => {
