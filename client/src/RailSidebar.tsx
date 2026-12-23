@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react"
+import { RailAccountTree } from "./RailAccountTree"
 import { BookSwitcher } from "./BookSwitcher"
 import { Link, useLocation } from "react-router-dom"
 import {
@@ -106,40 +107,43 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
         ))}
       </div>
 
-      <nav aria-label="主导航" className="relative scroll-none mt-5 flex flex-1 flex-col gap-4 overflow-y-auto pb-3">
-        <VerticalIndicator selection={pathname} collapsed={collapsed} />
-        {RAIL_GROUPS.map((group) => (
-          <div key={group.title} className="flex flex-col gap-1">
-            {!collapsed && (
-              <div className="px-3 pb-1 text-[11.5px] font-semibold tracking-[0.02em] text-[var(--muted)]">
-                {group.title}
-              </div>
-            )}
-            {group.items.map(({ path, label, Icon }) => {
-              const isActive = path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`)
-              const link = (
-                <Link
-                  key={path}
-                  to={path}
-                  aria-current={isActive ? "page" : undefined}
-                  aria-label={collapsed ? label : undefined}
-                  className={cn(
-                    "relative flex h-10 items-center rounded-[var(--radius-slot)] text-[13.5px] font-medium no-underline transition-colors",
-                    collapsed ? "mx-auto w-10 justify-center px-0" : "w-full gap-2.5 px-3",
-                    isActive
-                      ? "text-[var(--ink)]"
-                      : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
-                  )}
-                >
-                  <Icon size={16} className={isActive ? "text-[var(--accent-ink)]" : "text-[var(--muted)]"} />
-                  {!collapsed && <span className="truncate">{label}</span>}
-                </Link>
-              )
-              return collapsed ? <Tip key={path} label={label} side="right">{link}</Tip> : link
-            })}
-          </div>
-        ))}
-      </nav>
+      <div className="scroll-none mt-5 flex flex-1 flex-col gap-4 overflow-y-auto pb-3">
+        <nav aria-label="主导航" className="relative flex flex-col gap-4">
+          <VerticalIndicator selection={pathname} collapsed={collapsed} />
+          {RAIL_GROUPS.map((group) => (
+            <div key={group.title} className="flex flex-col gap-1">
+              {!collapsed && (
+                <div className="px-3 pb-1 text-[11.5px] font-semibold tracking-[0.02em] text-[var(--muted)]">
+                  {group.title}
+                </div>
+              )}
+              {group.items.map(({ path, label, Icon }) => {
+                const isActive = path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`)
+                const link = (
+                  <Link
+                    key={path}
+                    to={path}
+                    aria-current={isActive ? "page" : undefined}
+                    aria-label={collapsed ? label : undefined}
+                    className={cn(
+                      "relative flex h-10 items-center rounded-[var(--radius-slot)] text-[13.5px] font-medium no-underline transition-colors",
+                      collapsed ? "mx-auto w-10 justify-center px-0" : "w-full gap-2.5 px-3",
+                      isActive
+                        ? "text-[var(--ink)]"
+                        : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
+                    )}
+                  >
+                    <Icon size={16} className={isActive ? "text-[var(--accent-ink)]" : "text-[var(--muted)]"} />
+                    {!collapsed && <span className="truncate">{label}</span>}
+                  </Link>
+                )
+                return collapsed ? <Tip key={path} label={label} side="right">{link}</Tip> : link
+              })}
+            </div>
+          ))}
+        </nav>
+        {!collapsed && <RailAccountTree />}
+      </div>
 
       <div className="mt-auto flex flex-col gap-2 pt-3">
         <div className={cn("flex", collapsed ? "justify-center" : "justify-start")}>

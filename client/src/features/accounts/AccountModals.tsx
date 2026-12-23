@@ -22,6 +22,7 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
   const isEdit = Boolean(account)
   const [name, setName] = useState(account?.name ?? "")
   const [type, setType] = useState<AccountType>(account?.type ?? "bank")
+  const showCreditLimit = type === "credit" || (isEdit && (account?.credit_limit_cents ?? 0) > 0)
   const [icon, setIcon] = useState(account?.icon ?? "landmark")
   const [initialRaw, setInitialRaw] = useState("0.00")
   const [limitRaw, setLimitRaw] = useState(account ? decimal(account.credit_limit_cents ?? 0) : "0.00")
@@ -35,7 +36,7 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
     if (!cleanName) return setError("请输入账户名称")
     let limitCents = 0, initialCents = 0
     try {
-      limitCents = evalMoneyCents(limitRaw || "0")
+      if (showCreditLimit) limitCents = evalMoneyCents(limitRaw || "0")
       if (limitCents < 0) throw Error("额度不能为负数")
       if (!isEdit) {
         initialCents = evalMoneyCents(initialRaw || "0")
@@ -77,17 +78,19 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
             <IconPicker value={icon} onChange={setIcon} ariaLabel="账户图标" />
           </Field>
         </div>
-        <div className={isEdit ? "grid gap-3" : "grid grid-cols-2 gap-3 max-sm:grid-cols-1"}>
+        <div className={isEdit || !showCreditLimit ? "grid gap-3 empty:hidden" : "grid grid-cols-2 gap-3 max-sm:grid-cols-1"}>
           {!isEdit && (
             <Field label={isLiabilityType(type) ? "初始欠款" : "初始余额"}>
               <Input value={initialRaw} onChange={(e) => setInitialRaw(e.target.value)} inputMode="decimal" placeholder="0.00" />
               {parsePreview(initialRaw) && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{parsePreview(initialRaw)}</span>}
             </Field>
           )}
-          <Field label="信用额度">
-            <Input value={limitRaw} onChange={(e) => setLimitRaw(e.target.value)} inputMode="decimal" placeholder="0.00" />
-            {parsePreview(limitRaw) && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{parsePreview(limitRaw)}</span>}
-          </Field>
+          {showCreditLimit && (
+            <Field label="信用额度">
+              <Input value={limitRaw} onChange={(e) => setLimitRaw(e.target.value)} inputMode="decimal" placeholder="0.00" />
+              {parsePreview(limitRaw) && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{parsePreview(limitRaw)}</span>}
+            </Field>
+          )}
         </div>
         <Field label="备注">
           <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="可选" />

@@ -46,6 +46,10 @@ function row(page: Page, remark: string) {
   return page.getByRole("main").getByRole("button").filter({ has: page.getByText(remark, { exact: true }) })
 }
 
+function accountRow(page: Page, name: string) {
+  return page.getByRole("group", { name: "账户列表" }).getByRole("button").filter({ has: page.getByText(name, { exact: true }) })
+}
+
 async function openTool(page: Page, label: string) {
   await page.goto("/#/tools")
   await page.getByRole("main").getByRole("link", { name: label, exact: true }).click()
@@ -106,7 +110,7 @@ test("信用卡 · 账单日后消费单列，部分还款同步更新最低额�
   const cutoff = Number(as_of.slice(-2)) <= 10 ? "15" : "1"
   await create(page, "transactions", { ...expense(card, 1234, "出账后车费"), occurred_on: as_of })
   await page.goto(`/#/accounts?account_id=${card}`)
-  await expect(row(page, "旅行信用卡")).toContainText("¥112.35")
+  await expect(accountRow(page, "旅行信用卡")).toContainText("¥112.35")
   await page.getByRole("link", { name: "信用卡账单", exact: true }).click()
   await expect(page).toHaveURL(`/#/tools/cards?account=${card}`)
   await page.getByRole("button", { name: "账单设置" }).click()
@@ -136,8 +140,8 @@ test("信用卡 · 账单日后消费单列，部分还款同步更新最低额�
   await expect(metric("总欠款")).toHaveText("¥108.10")
   await expect(metric("可用额度")).toHaveText("¥191.90")
   await page.getByRole("link", { name: "核对账户与信用额度" }).click()
-  await expect(row(page, "旅行信用卡")).toContainText("¥108.10")
-  await expect(row(page, bank.name)).toContainText("¥95.75")
+  await expect(accountRow(page, "旅行信用卡")).toContainText("¥108.10")
+  await expect(accountRow(page, bank.name)).toContainText("¥95.75")
   expect(await read(page, "transactions")).toMatchObject({
     total: 2, items: expect.arrayContaining([expect.objectContaining({
       type: "transfer", account_id: from, to_account_id: card, amount_cents: 425,
@@ -195,7 +199,7 @@ test("多账本 · 同编号交易在家庭账本修改，切回主账本断网�
   await expect(entry).toContainText("−¥28.60")
   await expect(row(page, mainEntry)).toHaveCount(0)
   await page.goto("/#/accounts")
-  await expect(row(page, "家庭卡")).toContainText("¥271.40")
+  await expect(accountRow(page, "家庭卡")).toContainText("¥271.40")
   await page.getByRole("link", { name: /暖阳之家.*管理/ }).click()
   await page.getByRole("button", { name: "切换到主账本" }).click()
   await expect(page.getByRole("button", { name: `切换到${family}` })).toBeEnabled()
@@ -216,7 +220,7 @@ test("多账本 · 同编号交易在家庭账本修改，切回主账本断网�
   await expect(row(page, mainEntry)).toContainText("−¥12.50")
   await expect(entry).toHaveCount(0)
   await page.goto("/#/accounts")
-  await expect(row(page, bank.name)).toContainText("¥87.50")
+  await expect(accountRow(page, bank.name)).toContainText("¥87.50")
   expect(await read(page, "transactions")).toMatchObject({ total: 1, items: [{ id: transactionId, amount_cents: 1250 }] })
   expect(await read(page, "transactions", bookId)).toMatchObject({ total: 1, items: [{ id: transactionId, amount_cents: 2860 }] })
 })
@@ -329,8 +333,8 @@ test.describe("窄屏", () => {
     await page.getByRole("alertdialog", { name: "删除这笔交易？" }).getByRole("button", { name: "删除", exact: true }).tap()
     await expect(page.getByText("本月还没有记账", { exact: true })).toBeVisible()
     await page.goto("/#/accounts")
-    await expect(row(page, bank.name)).toContainText("¥100.00")
-    await expect(row(page, "零钱包")).toContainText("¥5.00")
+    await expect(accountRow(page, bank.name)).toContainText("¥100.00")
+    await expect(accountRow(page, "零钱包")).toContainText("¥5.00")
 
     await openTool(page, "交易历史与回收站")
     await page.getByRole("button", { name: "回收站", exact: true }).tap()
@@ -349,8 +353,8 @@ test.describe("窄屏", () => {
     await expect(entry).toContainText("¥21.40")
     await expect(page.getByText("结余 · 共 1 笔", { exact: true })).toBeVisible()
     await page.goto("/#/accounts")
-    await expect(row(page, bank.name)).toContainText("¥78.60")
-    await expect(row(page, "零钱包")).toContainText("¥26.40")
+    await expect(accountRow(page, bank.name)).toContainText("¥78.60")
+    await expect(accountRow(page, "零钱包")).toContainText("¥26.40")
   })
 })
 
@@ -387,7 +391,7 @@ test("交易历史 · 预览后另一端改价，旧回滚被拒，重新核对�
   await page.goto("/#/ledger")
   await expect(entry).toContainText("−¥12.60")
   await page.goto("/#/accounts")
-  await expect(row(page, bank.name)).toContainText("¥87.40")
+  await expect(accountRow(page, bank.name)).toContainText("¥87.40")
 })
 
 function csv(...lines: string[]) {
@@ -439,7 +443,7 @@ test("银行导入 · 拦截非法日期，带空行 CSV 与下载的 XLSX 模�
   expect(await read(page, "transactions")).toMatchObject({ total: 0 })
   expect(await read(page, "bank/reports")).toMatchObject({ total: 0 })
   await page.goto("/#/accounts")
-  await expect(row(page, "出行卡")).toContainText("¥0.00")
+  await expect(accountRow(page, "出行卡")).toContainText("¥0.00")
 })
 
 test("银行对账 · 手动区分同额手记、微信和支付宝，只补录漏记项，重传和解除均不重复扣款", async ({ page }) => {
@@ -452,7 +456,7 @@ test("银行对账 · 手动区分同额手记、微信和支付宝，只补录�
   const bill = csv(`${date},支出,18.50,代扣一,B01`, `${date},支出,18.50,代扣二,B02`,
     `${date},支出,18.50,代扣三,B03`, `${date},支出,6.35,停车费,B04`)
   await page.goto("/#/accounts")
-  await expect(row(page, bank.name)).toContainText("¥44.50")
+  await expect(accountRow(page, bank.name)).toContainText("¥44.50")
   await page.getByRole("link", { name: "银行账单与对账" }).click()
   await expect(page).toHaveURL(`/#/tools/bank?account=${account}`)
   await previewBank(page, bill, "38.15")
@@ -506,5 +510,5 @@ test("银行对账 · 手动区分同额手记、微信和支付宝，只补录�
   await expect(page.getByText("结余 · 共 4 笔", { exact: true })).toBeVisible()
   expect(await read(page, "transactions")).toMatchObject({ total: 4, expense_cents: 6185 })
   await page.goto("/#/accounts")
-  await expect(row(page, bank.name)).toContainText("¥38.15")
+  await expect(accountRow(page, bank.name)).toContainText("¥38.15")
 })

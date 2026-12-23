@@ -37,7 +37,7 @@ export function AccountLogs({ account }: { account: Account }) {
   const groups = groupLogsByDate(data?.items ?? [])
 
   return (
-    <div className="mt-5">
+    <div className="mt-5 lg:mt-0">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="m-0 text-[13.5px] font-semibold text-[var(--ink-secondary)]">余额流水</h3>

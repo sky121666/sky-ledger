@@ -1,9 +1,10 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
-import { accountKindLabels, cn, useApp } from "@/core"
-import { BentoCard, BentoGrid, BentoSkeleton, EntityIcon, MoneyText, PageTopBar } from "@/components/bento"
-import { Button, EmptyState, Switch, useDelayedFlag } from "@/components/ui"
+import { useApp } from "@/core"
+import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
+import { Button, EmptyState, useDelayedFlag } from "@/components/ui"
+import { AccountWall } from "./AccountWall"
 import { AccountDetailPanel } from "./AccountDetailPanel"
 import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
 import type { Account } from "@/types/api"
@@ -24,6 +25,7 @@ export function Accounts() {
     if (paramAccountId > 0) setSelectedId(paramAccountId)
   }
   const [includeArchived, setIncludeArchived] = useState(false)
+  const [entryDraft, setEntryDraft] = useState<{ type: "expense" | "transfer"; account_id: number } | null>(null)
   const [repay, setRepay] = useState<Account | null>(null)
   const [modal, setModal] = useState<ModalMode>(null)
   const { data, error, isLoading, isFetching, refetch } = useAccounts(includeArchived)
@@ -54,63 +56,26 @@ export function Accounts() {
         />
       ) : (
         <BentoGrid>
-          <NetWorthBanner netWorth={data.net_worth} accounts={items} />
-
-          <BentoCard
-            span={5}
-            title="我的账户"
-            action={
-              <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-[var(--muted)] select-none">
-                <span>含归档</span>
-                <Switch
-                  checked={includeArchived}
-                  onCheckedChange={setIncludeArchived}
-                  aria-label="包含归档账户"
-                />
-              </label>
-            }
-          >
-            {items.length === 0 ? (
-              <EmptyState kind="first-use" size="card" title="暂无账户" className="py-10" />
-            ) : (
-              <div className={cn("flex flex-col gap-1.5 transition-opacity duration-150", dimList && "opacity-70")}>
-                {items.map((item) => {
-                  const selected = activeAccount?.id === item.id
-                  const archived = Boolean(item.is_archived)
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => setSelectedId(item.id)}
-                      className={cn(
-                        "flex min-h-[60px] w-full cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-3 py-2.5 text-left motion-safe:transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
-                        selected
-                          ? "bg-[var(--slot)]"
-                          : "bg-transparent hover:bg-[var(--slot)]/65",
-                        archived && "opacity-65",
-                      )}
-                    >
-                      <EntityIcon name={item.icon} size="md" className={selected ? "bg-[var(--card)]" : undefined} />
-                      <div className="min-w-0 flex-1">
-                        <div className="truncate text-[14px] font-semibold text-[var(--ink)]">{item.name}</div>
-                        <div className="mt-1 text-xs text-[var(--muted)]">
-                          {accountKindLabels[item.type] ?? item.type}{archived && " · 已归档"}
-                        </div>
-                      </div>
-                      <MoneyText
-                        value={item.balance_cents}
-                        className="shrink-0 text-[14px] text-[var(--ink)]"
-                      />
-                    </button>
-                  )
-                })}
-              </div>
-            )}
-          </BentoCard>
+          <NetWorthBanner
+            netWorth={data.net_worth}
+            accounts={items}
+            activeAccountId={activeAccount?.id}
+            onSelectAccount={items.length > 1 ? setSelectedId : undefined}
+          />
+          <AccountWall
+            accounts={items}
+            activeAccountId={activeAccount?.id}
+            onSelectAccount={setSelectedId}
+            includeArchived={includeArchived}
+            onIncludeArchivedChange={setIncludeArchived}
+            dimmed={dimList}
+          />
 
           <AccountDetailPanel
             account={activeAccount}
+            onQuick={acc => setEntryDraft({ type: "expense", account_id: acc.id })}
+            onTransfer={acc => setEntryDraft({ type: "transfer", account_id: acc.id })}
+            canTransfer={items.some(a => !a.is_archived && a.id !== activeAccount?.id)}
             onRepay={setRepay}
             onEdit={() => setModal("edit")}
             onAdjust={() => setModal("adjust")}
@@ -120,6 +85,7 @@ export function Accounts() {
         </BentoGrid>
       )}
 
+      {entryDraft && <Quick initial={entryDraft} close={() => setEntryDraft(null)} />}
       {repay && (
         <Quick
           close={() => setRepay(null)}

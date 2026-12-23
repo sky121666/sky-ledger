@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { TipProvider } from "@/components/ui"
+import { RailSidebar } from "./RailSidebar"
 import { MemoryRouter } from "react-router-dom"
 import * as books from "@/features/books"
 import { BookSwitcher } from "./BookSwitcher"
@@ -93,4 +96,64 @@ it("打开切换菜单才加载账本，切换受阻时保留菜单与错误", a
   expect((await screen.findByRole("alert")).textContent).toBe("仍有待同步记录")
   expect(change).toHaveBeenCalledWith("a".repeat(32), expect.any(Function))
   expect(screen.getByRole("menuitem", { name: "管理账本" }).getAttribute("href")).toBe("/tools/books")
+})
+
+const bank = { id: 1, name: "工资卡", type: "bank", balance_cents: 123456 }
+const credit = { id: 2, name: "信用卡", type: "credit", balance_cents: 7890 }
+
+function renderRail(items: (typeof bank & { is_archived?: boolean })[]) {
+  const client = new QueryClient()
+  client.setQueryData(["accounts?include_archived=false"], { items })
+  const view = (overrides = {}) => (
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/accounts?account_id=2"]}>
+        <AppContext.Provider value={{ user: 1, update: vi.fn(), quick: vi.fn(), prefs: { ...defaultPreferences, ...overrides } }}>
+          <TipProvider><RailSidebar dark={false} /></TipProvider>
+        </AppContext.Provider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  )
+  const { rerender } = render(view())
+  return (prefs: Partial<typeof defaultPreferences>) => rerender(view(prefs))
+}
+
+it("账户树独立于六项主导航，支持分组折叠、账户定位、金额遮蔽与收起侧栏", () => {
+  const setPrefs = renderRail([bank, credit])
+  const nav = within(screen.getByRole("navigation", { name: "主导航" }))
+  expect(nav.getAllByRole("link")).toHaveLength(6)
+  const tree = within(screen.getByRole("region", { name: "我的账户" }))
+  const assets = tree.getByRole("button", { name: "资产账户" })
+  const debts = tree.getByRole("button", { name: "信用与负债" })
+  expect(tree.getByRole("link", { name: /工资卡/ }).getAttribute("href")).toBe("/accounts?account_id=1")
+  const card = tree.getByRole("link", { name: /信用卡/ })
+  expect(card.getAttribute("href")).toBe("/accounts?account_id=2")
+  expect(card.getAttribute("aria-current")).toBeNull()
+  expect(card.classList.contains("bg-[var(--slot)]")).toBe(true)
+  expect(tree.getByText("¥1,234.56")).toBeTruthy()
+  expect(tree.getByText("¥78.90")).toBeTruthy()
+
+  fireEvent.click(assets)
+  expect(assets.getAttribute("aria-expanded")).toBe("false")
+  expect(tree.queryByText("工资卡")).toBeNull()
+  expect(debts.getAttribute("aria-expanded")).toBe("true")
+  fireEvent.click(assets)
+  expect(assets.getAttribute("aria-expanded")).toBe("true")
+  expect(tree.getByText("工资卡")).toBeTruthy()
+
+  setPrefs({ hide_amounts: true })
+  expect(tree.getAllByText("••••")).toHaveLength(2)
+  expect(tree.queryByText("¥78.90")).toBeNull()
+  setPrefs({ rail_collapsed: true })
+  expect(screen.queryByRole("region", { name: "我的账户" })).toBeNull()
+  expect(nav.getAllByRole("link")).toHaveLength(6)
+})
+
+it("账户树过滤归档账户，前六项同类时给另一组保留一个位置", () => {
+  const banks = Array.from({ length: 6 }, (_, i) => ({ ...bank, id: i + 3, name: `银行卡${i}` }))
+  renderRail([{ ...bank, is_archived: true }, ...banks, credit])
+  const tree = within(screen.getByRole("region", { name: "我的账户" }))
+  expect(tree.queryByText("工资卡")).toBeNull()
+  expect(tree.getAllByRole("link", { name: /银行卡/ })).toHaveLength(5)
+  expect(tree.getByText("信用卡")).toBeTruthy()
+  expect(tree.getByRole("link", { name: "全部 7 个账户" }).getAttribute("href")).toBe("/accounts")
 })

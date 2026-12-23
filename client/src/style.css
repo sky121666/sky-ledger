@@ -658,7 +658,7 @@
 /* Rail Layout (Desktop >= 960px, unified with useIsRailViewport) */
 @media (min-width: 960px) {
   .rail-shell {
-    --rail-w: 232px;
+    --rail-w: 244px;
     padding-left: var(--rail-w);
     transition: padding-left 200ms var(--ease-out-strong);
   }
