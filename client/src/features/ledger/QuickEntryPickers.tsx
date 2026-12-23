@@ -20,7 +20,7 @@ export function CategoryIconGrid({
   return (
     <div role="group" aria-label="分类" className="min-w-0">
       {/* 两行各 68px（图标 32、间距 4、文字 20、内边距 12），另留 6px 行距和上下各 1px 选中环。 */}
-      <div className="grid max-h-36 min-w-0 auto-rows-[4.25rem] grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain p-px md:max-h-none md:auto-rows-auto md:grid-cols-5 md:overflow-visible">
+      <div className="grid max-h-36 min-w-0 auto-rows-[4.25rem] grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain p-px md:max-h-none md:auto-rows-auto md:overflow-visible">
         {categories.map((cat) => {
           const active = selectedId === cat.id
           return (

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { BentoCard, MoneyText } from "@/components/bento"
 import { SegmentedControl } from "@/components/ui"
@@ -10,6 +10,23 @@ export function TagAnalyticsCard({ period, monthValue }: { period: AnalyticsPeri
   const [type, setType] = useState<AnalyticsFlowType>("expense")
   const { data, isLoading, isError } = useAnalyticsTags(period, monthValue, type)
   const rows = data?.items ?? []
+
+  const list = useRef<HTMLDivElement>(null)
+  const [fade, setFade] = useState(false)
+
+  useLayoutEffect(() => {
+    const node = list.current
+    if (!node) return
+    const update = () => setFade(node.scrollHeight - node.clientHeight - node.scrollTop > 1)
+    update()
+    node.addEventListener("scroll", update, { passive: true })
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update)
+    observer?.observe(node)
+    return () => {
+      node.removeEventListener("scroll", update)
+      observer?.disconnect()
+    }
+  }, [data])
 
   function ledgerUrl(tag: string) {
     const params = new URLSearchParams({ tag })
@@ -31,7 +48,8 @@ export function TagAnalyticsCard({ period, monthValue }: { period: AnalyticsPeri
           {isLoading ? "加载中…" : isError ? "标签数据加载失败" : "暂无标签数据"}
         </p>
       )}
-      <div className="max-h-96 overflow-y-auto pb-3">
+      <div ref={list} className="max-h-96 overflow-y-auto pb-3"
+        style={fade ? { maskImage: "linear-gradient(to bottom, black calc(100% - 2rem), transparent)" } : undefined}>
         {rows.map((r) => (
           <Link key={r.tag} to={ledgerUrl(r.tag)}
             className="block rounded-[var(--radius-slot)] px-2 py-2.5 text-sm hover:bg-[var(--slot)] focus-visible:outline-offset-[-2px]">

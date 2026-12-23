@@ -665,6 +665,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("已退 ¥100.00")).toBeVisible()
 
     // 批量编辑追加标签
+    await page.getByRole("button", { name: "批量选择" }).click()
     for (const row of [origRow, exclRow]) {
       await row.hover()
       const checkbox = row.getByRole("checkbox", { name: /选择交易/ })

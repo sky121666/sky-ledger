@@ -98,8 +98,8 @@ export function Inventory() {
       <BentoGrid className={cn("transition-opacity duration-150", dimGrid && "opacity-70")}>
         {showSkeleton ? (
           <>
-            <Skeleton className="col-span-6 h-[188px] rounded-[22px] max-md:col-span-12" />
-            <Skeleton className="col-span-6 h-[188px] rounded-[22px] max-md:col-span-12" />
+            <Skeleton className="col-span-6 h-[188px] rounded-[var(--radius-card)] max-md:col-span-12" />
+            <Skeleton className="col-span-6 h-[188px] rounded-[var(--radius-card)] max-md:col-span-12" />
           </>
         ) : !data ? (
           isLoading ? <div className="col-span-12 h-[188px]" aria-hidden /> : null

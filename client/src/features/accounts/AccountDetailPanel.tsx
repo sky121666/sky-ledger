@@ -46,6 +46,7 @@ export function AccountDetailPanel({
 
   const archived = Boolean(account.is_archived)
   const liability = isLiabilityType(account.type)
+  const canRepay = liability && account.balance_cents > 0 && !archived && onRepay
   const kindLabel = accountKindLabels[account.type] ?? account.type
 
   const handleToggleArchive = () => {
@@ -99,22 +100,21 @@ export function AccountDetailPanel({
       </SatinCard>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        {liability && account.balance_cents > 0 && !archived && onRepay && (
+        {canRepay && (
           <Button variant="primary" size="sm" onClick={() => onRepay(account)}>去还款</Button>
         )}
-        <Button variant="secondary" size="sm" onClick={onAdjust}>
+        <Button variant={canRepay ? "secondary" : "primary"} size="sm" onClick={onAdjust}>
           <Scale size={14} />
           校准
-        </Button>
-        <Button variant="secondary" size="sm" onClick={onEdit}>
-          <Pencil size={14} />
-          编辑
         </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="soft" size="sm" aria-label="更多账户操作"><Ellipsis size={16} /></Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="rounded-[var(--radius-slot)]">
+            <DropdownMenuItem onSelect={onEdit} className="rounded-[var(--radius-chip)]">
+              <Pencil size={14} />编辑
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={handleToggleArchive} className="rounded-[var(--radius-chip)]">
               {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
               {archived ? "取消归档" : "归档"}
@@ -124,6 +124,8 @@ export function AccountDetailPanel({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+      </div>
+      <div className="mt-2 empty:hidden [&_a]:bg-transparent [&_a]:px-2 [&_a]:text-[var(--muted)] [&_a:hover]:bg-[var(--slot)] [&_a:hover]:text-[var(--ink)]">
         <AccountShortcuts account={account} />
       </div>
 

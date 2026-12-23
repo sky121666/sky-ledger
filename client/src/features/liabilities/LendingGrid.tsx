@@ -8,8 +8,8 @@ export function LendingGrid({ open }: { open: OpenEditor }) {
   if (showSkeleton) {
     return (
       <>
-        <Skeleton className="col-span-6 h-[210px] rounded-[22px] max-md:col-span-12" />
-        <Skeleton className="col-span-6 h-[210px] rounded-[22px] max-md:col-span-12" />
+        <Skeleton className="col-span-6 h-[210px] rounded-[var(--radius-card)] max-md:col-span-12" />
+        <Skeleton className="col-span-6 h-[210px] rounded-[var(--radius-card)] max-md:col-span-12" />
       </>
     )
   }

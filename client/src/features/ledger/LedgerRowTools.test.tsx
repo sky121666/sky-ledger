@@ -22,6 +22,30 @@ it("已保存交易的菜单按类型提供二级操作，键盘进入不会误�
   expect(screen.getByTestId("path").textContent).toBe("/ledger?tag=travel")
 })
 
+it("普通行不挂载复选框，点击和键盘均可编辑", () => {
+  const edit = vi.fn()
+  mount("/ledger", <LedgerRow item={transaction} checked={false} onToggle={vi.fn()} onEdit={edit} />)
+  const row = screen.getByRole("button", { name: /^编辑 / })
+  fireEvent.mouseEnter(row)
+  expect(row.querySelector('[role="checkbox"]')).toBeNull()
+  fireEvent.click(row)
+  for (const key of ["Enter", " "]) fireEvent.keyDown(row, { key })
+  expect(edit).toHaveBeenCalledTimes(3)
+  expect(edit).toHaveBeenCalledWith(transaction)
+})
+
+it.each([true, false])("批量模式或已有勾选时可独立切换选择，批量模式 %s", (selectionMode) => {
+  const toggle = vi.fn()
+  const edit = vi.fn()
+  mount("/ledger", <LedgerRow item={transaction} checked={!selectionMode} selectionMode={selectionMode}
+    onToggle={toggle} onEdit={edit} />)
+  const box = screen.getByRole("checkbox", { name: /选择交易/, checked: !selectionMode })
+  fireEvent.click(box)
+  expect(toggle).toHaveBeenCalledWith(transaction.id)
+  expect(edit).not.toHaveBeenCalled()
+  expect(document.querySelector("button button")).toBeNull()
+})
+
 it("多个状态仅突出最高优先级，保留独立标签、退款金额与选择入口", () => {
   const item = { ...transaction, _pending: true, suspect_of_id: 5, refund_of_id: 3,
     exclude_from_stats: true, refunded_cents: 10000, tags: ["旅行", "批量整理"] }

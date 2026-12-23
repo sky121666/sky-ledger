@@ -1,5 +1,9 @@
 import { Link } from "react-router-dom"
-import { EntityIcon, MoneyText } from "@/components/bento"
+import { ArrowUpRight } from "lucide-react"
+import { CardTitle, Tip } from "@/components/ui"
+import { WIDGET_TITLES } from "@/features/widgetLayout"
+import { getWidgetHref } from "./api"
+import { BentoCard, EntityIcon, MoneyText } from "@/components/bento"
 import type { WidgetsBundle } from "@/types/api"
 
 export function NetWorthCard({ data }: { data: WidgetsBundle }) {
@@ -72,7 +76,12 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
   )
 }
 
-export function InventoryAlertsCard({ data }: { data: WidgetsBundle }) {
+export function ReminderCard({ id, span, data }: {
+  id: "inventory_alerts" | "liabilities_due"
+  span: number
+  data: WidgetsBundle
+}) {
+  const href = getWidgetHref(id, data.month)
   const a = data.alerts
   const counts = [
     a?.expiring_soon_count && `临期 ${a.expiring_soon_count}`,
@@ -80,17 +89,19 @@ export function InventoryAlertsCard({ data }: { data: WidgetsBundle }) {
     a?.restock_count && `待买 ${a.restock_count}`,
   ].filter(Boolean)
   return (
-    <Link to="/inventory" className="text-right text-xs tabular-nums text-[var(--muted)] no-underline hover:underline">
-      {counts.join(" · ") || "暂无提醒"}
-    </Link>
-  )
-}
-
-export function LiabilitiesDueCard({ data }: { data: WidgetsBundle }) {
-  const a = data.alerts
-  return (
-    <Link to="/liabilities" className="text-right text-xs tabular-nums wrap-anywhere text-[var(--muted)] no-underline hover:underline">
-      待还 {a?.upcoming_bills_count ?? 0} 笔 · <MoneyText value={a?.upcoming_bills_cents ?? 0} className="text-sm text-[var(--ink)]" />
-    </Link>
+    <BentoCard span={span} className="flex-row items-center gap-2 self-start py-3 max-md:py-3">
+      <CardTitle className="shrink-0">{WIDGET_TITLES[id]}</CardTitle>
+      <Link to={href} className="min-w-0 flex-1 py-2 text-right text-sm tabular-nums wrap-anywhere text-[var(--muted)] hover:underline">
+        {id === "inventory_alerts" ? counts.join(" · ") || "暂无提醒" : (
+          <>待还 {a?.upcoming_bills_count ?? 0} 笔 · <MoneyText value={a?.upcoming_bills_cents ?? 0} className="text-[var(--ink)]" /></>
+        )}
+      </Link>
+      <Tip label="查看详情">
+        <Link to={href} aria-label="展开"
+          className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] hover:bg-[var(--slot)]">
+          <ArrowUpRight size={15} />
+        </Link>
+      </Tip>
+    </BentoCard>
   )
 }

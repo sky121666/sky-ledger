@@ -9,18 +9,18 @@ import type { WidgetId, WidgetsBundle } from "@/types/api"
 import { getWidgetHref, getWidgetSpan, useWorkspaceBundle } from "./api"
 import { Layout } from "./LayoutDrawer"
 import { BudgetCard, MonthlyFlowCard, RecentCard, SpendingCard } from "./PrimaryBentoCards"
-import { AccountsCard, InventoryAlertsCard, LiabilitiesDueCard, NetWorthCard } from "./SecondaryBentoCards"
+import { AccountsCard, ReminderCard, NetWorthCard } from "./SecondaryBentoCards"
 import { WorkspaceOverview } from "./WorkspaceOverview"
 import { WorkspaceTasks } from "./WorkspaceTasks"
 
 export { Layout }
 
-function renderWidget(id: WidgetId, data: WidgetsBundle): ReactNode {
+function renderWidget(id: Exclude<WidgetId, "inventory_alerts" | "liabilities_due">, data: WidgetsBundle, switching: boolean): ReactNode {
   switch (id) {
     case "monthly_flow":
       return <MonthlyFlowCard data={data} />
     case "budget":
-      return <BudgetCard data={data} />
+      return <BudgetCard data={data} switching={switching} />
     case "spending":
       return <SpendingCard data={data} />
     case "recent":
@@ -29,10 +29,6 @@ function renderWidget(id: WidgetId, data: WidgetsBundle): ReactNode {
       return <NetWorthCard data={data} />
     case "accounts":
       return <AccountsCard data={data} />
-    case "inventory_alerts":
-      return <InventoryAlertsCard data={data} />
-    case "liabilities_due":
-      return <LiabilitiesDueCard data={data} />
   }
 }
 
@@ -86,18 +82,13 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
         <div className={transition} inert={switching} aria-busy={switching}>
           <BentoGrid>
             {prefs.bento_widgets.map((id, i, list) => {
-              const reminder = id === "inventory_alerts" || id === "liabilities_due"
-              const content = renderWidget(id, data)
+              const span = getWidgetSpan(id, i, list)
+              if (id === "inventory_alerts" || id === "liabilities_due") {
+                return <ReminderCard key={id} id={id} span={span} data={data} />
+              }
               return (
-                <BentoCard
-                  key={id}
-                  title={WIDGET_TITLES[id]}
-                  href={getWidgetHref(id, data.month)}
-                  span={getWidgetSpan(id, i, list)}
-                  className={reminder ? "self-start py-3 max-md:py-3 [&>div:first-child]:mb-0" : undefined}
-                  action={reminder ? content : undefined}
-                >
-                  {reminder ? null : content}
+                <BentoCard key={id} title={WIDGET_TITLES[id]} href={getWidgetHref(id, data.month)} span={span}>
+                  {renderWidget(id, data, switching)}
                 </BentoCard>
               )
             })}

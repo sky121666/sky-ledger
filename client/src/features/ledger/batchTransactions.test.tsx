@@ -61,6 +61,8 @@ function setup(action = "", hidden = false) {
 
 it.each(["delete", "update"])("批量 %s 在刷新后保留勾选时版本，展示冲突前后并清除选择", async (action) => {
   const { request } = setup()
+  await screen.findByText("午餐")
+  fireEvent.click(screen.getByRole("button", { name: "批量选择" }))
   fireEvent.click(await screen.findByRole("checkbox", { name: /午餐/ }))
   fireEvent.click(screen.getByRole("checkbox", { name: /车费/ }))
   const key = request.mock.calls.find(([path]) => path.startsWith("transactions?"))![0]

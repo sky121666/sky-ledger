@@ -30,48 +30,32 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
   const hidden = useApp().prefs.hide_amounts
   return (
     <section aria-label={current ? "今日概览" : "月度概览"} className="border-b border-[var(--edge)] px-1 py-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 text-xs text-[var(--muted)]">
-        <div className="min-w-0 flex-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 md:gap-x-8 lg:gap-x-12 text-xs text-[var(--muted)]">
+        <div className="min-w-0 max-w-full max-md:flex-[1_1_50%]">
           {current ? "本月结余" : "月结余"}
           <MoneyText big value={data.month_balance_cents} className="mt-1 text-[clamp(32px,5vw,52px)] wrap-anywhere text-[var(--ink)]" />
         </div>
-        {!hidden && <WeeklyPulse rows={data.sparkline_7d ?? []} />}
-        <div className="flex flex-wrap gap-x-5 gap-y-2 tabular-nums max-md:w-full">
+        {current && <TodayLink data={data} />}
+        <div className="flex flex-wrap gap-x-5 gap-y-2 tabular-nums max-md:flex-[1_1_14rem]">
           {([["收入", data.month_income_cents], ["支出", data.month_expense_cents]] as const).map(([label, amount]) => (
             <div key={label}>{label}<MoneyText value={amount} className="mt-1 block text-base wrap-anywhere text-[var(--ink)]" /></div>
           ))}
           <div>储蓄率<strong className="mt-1 block text-base text-[var(--ink)]">{hidden ? "••••" : `${((data.savings_rate_bps ?? 0) / 100).toFixed(1)}%`}</strong></div>
           <div>笔数<strong className="mt-1 block text-base text-[var(--ink)]">{data.tx_count ?? 0}</strong></div>
         </div>
+        {!hidden && <WeeklyPulse rows={data.sparkline_7d ?? []} />}
       </div>
-      {current && <DailyLinks data={data} />}
     </section>
   )
 }
 
-function DailyLinks({ data }: { data: WidgetsBundle }) {
+function TodayLink({ data }: { data: WidgetsBundle }) {
   const today = todayISO()
-  const budget = data.budget
-  const unset = !budget || budget.status === "unset"
-  const over = !unset && budget.remaining_cents < 0
-  const linkStyle = "flex min-w-0 flex-col gap-1 rounded-[var(--radius-slot)] px-3 py-2.5 text-[var(--ink)] no-underline transition-colors hover:bg-[var(--slot)]"
-  const labelStyle = "flex items-center gap-1 text-[12.5px] font-medium text-[var(--muted)]"
-  const moneyStyle = "text-[clamp(18px,4.7vw,26px)] leading-tight font-bold wrap-anywhere"
-
   return (
-    <div className="-mx-3 mt-2 grid grid-cols-2">
-      <Link to={`/ledger?start=${today}&end=${today}`} className={linkStyle}>
-        <span className={labelStyle}>今天花费 <ArrowUpRight size={13} /></span>
-        <MoneyText value={data.today_expense_cents} className={moneyStyle} />
-      </Link>
-      <Link to={`/budgets?month=${data.month}`} className={linkStyle}>
-        <span className={labelStyle}>{over ? "本月已超支" : "本月剩余预算"} <ArrowUpRight size={13} /></span>
-        {unset ? (
-          <span className="text-[15px] font-semibold text-[var(--accent-ink)]">尚未设置</span>
-        ) : (
-          <MoneyText value={Math.abs(budget.remaining_cents)} className={over ? `${moneyStyle} text-[var(--danger)]` : moneyStyle} />
-        )}
-      </Link>
-    </div>
+    <Link to={`/ledger?start=${today}&end=${today}`}
+      className="flex min-w-0 flex-col gap-1 rounded-[var(--radius-slot)] px-3 py-2.5 no-underline transition-colors hover:bg-[var(--slot)]">
+      <span className="flex items-center gap-1 font-medium text-[var(--muted)]">今天花费 <ArrowUpRight size={13} /></span>
+      <MoneyText value={data.today_expense_cents} className="text-[clamp(18px,4.7vw,26px)] leading-tight font-bold wrap-anywhere text-[var(--ink)]" />
+    </Link>
   )
 }

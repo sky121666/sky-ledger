@@ -60,7 +60,7 @@ it("隐藏金额同时遮蔽账单、退款来源和编辑提示中的所有金�
 it("明细行独立响应回车与空格，子控件不会触发行编辑", () => {
   const edit = vi.fn()
   const toggle = vi.fn()
-  const { container } = render(wrap(<LedgerRow item={tx} checked={false} onEdit={edit} onToggle={toggle} />))
+  const { container } = render(wrap(<LedgerRow item={tx} checked={false} selectionMode onEdit={edit} onToggle={toggle} />))
   expect(container.querySelector("button button")).toBeNull()
   const row = screen.getByText("午餐").closest('[role="button"]')!
   expect(row.getAttribute("tabindex")).toBe("0")

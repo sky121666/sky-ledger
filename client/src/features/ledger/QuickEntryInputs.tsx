@@ -30,7 +30,7 @@ export function QuickDateRow({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="w-[138px] shrink-0">
-        <DatePicker value={value} onChange={onChange} ariaLabel="业务日期" />
+        <DatePicker value={value} onChange={onChange} ariaLabel="业务日期" className="h-9 rounded-[var(--radius-slot)] border-transparent max-md:h-9" />
       </div>
       {([["今天", today], ["昨天", yesterday]] as const).map(([label, iso]) => (
         <button
@@ -54,7 +54,7 @@ export function QuickDateRow({
         onChange={(e) => onRemarkChange(e.target.value)}
         placeholder="备注（选填）"
         aria-label="备注"
-        className="h-9 min-w-[140px] flex-1 text-[13.5px]"
+        className="h-9 min-w-[140px] flex-1 rounded-[var(--radius-slot)] border-transparent text-[13.5px] max-md:h-9"
       />
     </div>
   )
@@ -130,7 +130,7 @@ export function TagChipPicker({
           }}
           placeholder="+ 标签"
           aria-label="标签"
-          className="h-7 w-24 rounded-[var(--radius-slot)] px-2.5 text-[12px]"
+          className="h-7 w-24 rounded-[var(--radius-slot)] border-transparent px-2.5 text-[12px] max-md:h-7"
         />
         {draft.trim() && (
           <Button
@@ -138,7 +138,7 @@ export function TagChipPicker({
             size="icon-sm"
             aria-label="确认标签"
             onClick={() => addDraft(draft)}
-            className="h-7 w-7"
+            className="h-7 w-7 rounded-[var(--radius-chip)] max-md:h-7 max-md:w-7"
           >
             <Plus size={13} />
           </Button>

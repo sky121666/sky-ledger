@@ -41,7 +41,7 @@ export function LedgerFilterBar({
   const typeLabel = filters.type ? txTypeLabels[filters.type as keyof typeof txTypeLabels] || "类型" : "类型"
 
   return (
-    <div className="mb-4 [&_button]:rounded-[var(--radius-chip)] [&_button]:border-transparent [&_input]:rounded-[var(--radius-slot)]">
+    <div className="mb-4 [&_input]:rounded-[var(--radius-slot)]">
       <div className="flex flex-wrap items-center gap-2">
         <SearchPillInput
           value={filters.q}
@@ -62,23 +62,25 @@ export function LedgerFilterBar({
         >
           全部时间
         </Button>
-        <FilterChip label={typeLabel} active={Boolean(filters.type)} onClear={() => onChange({ type: "" })}>
-          {(close) => (
-            <OptionList
-              value={filters.type}
-              onSelect={(type) => {
-                onChange({ type })
-                close()
-              }}
-              options={[
-                { value: "", label: "全部类型" },
-                { value: "expense", label: "支出" },
-                { value: "income", label: "收入" },
-                { value: "transfer", label: "转账" },
-              ]}
-            />
-          )}
-        </FilterChip>
+        <div className="contents [&>button]:rounded-[var(--radius-chip)] [&>button]:border-transparent">
+          <FilterChip label={typeLabel} active={Boolean(filters.type)} onClear={() => onChange({ type: "" })}>
+            {(close) => (
+              <OptionList
+                value={filters.type}
+                onSelect={(type) => {
+                  onChange({ type })
+                  close()
+                }}
+                options={[
+                  { value: "", label: "全部类型" },
+                  { value: "expense", label: "支出" },
+                  { value: "income", label: "收入" },
+                  { value: "transfer", label: "转账" },
+                ]}
+              />
+            )}
+          </FilterChip>
+        </div>
         <Button
           variant={showSecondary ? "accent" : "soft"}
           size="sm"

@@ -45,7 +45,7 @@ export function LedgerAdvancedFilters({ filters, accounts, categories, tags, onC
   const dateLabel = filters.start || filters.end ? `${filters.start || "起"} ~ ${filters.end || "止"}` : "日期"
 
   return (
-    <div className="flex flex-wrap items-center gap-2 pt-2">
+    <div className="flex flex-wrap items-center gap-2 pt-2 [&>button]:rounded-[var(--radius-chip)] [&>button]:border-transparent">
       <FilterChip label={accountLabel} active={Boolean(filters.account_id)} onClear={() => onChange({ account_id: "" })}>
         {(close) => (
           <OptionList

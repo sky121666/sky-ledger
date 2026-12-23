@@ -38,20 +38,15 @@ export function LedgerRow({
     t.exclude_from_stats && "不计统计",
   ].filter(Boolean)
   const [primary, ...secondary] = states
-  const details = [
-    !hideDate && t.occurred_on,
-    t.remark && t.category_name,
-    (t.remark || t.category_name) && accountText,
-    ...(t.tags ?? []).map((tag) => `#${tag}`),
-    ...secondary,
-  ].filter(Boolean)
+  const extras = [...(t.tags ?? []).map((tag) => `#${tag}`), ...secondary]
+  const mobileTitle = "max-lg:order-first max-lg:w-full max-lg:truncate max-lg:text-[14px] max-lg:font-medium max-lg:text-[var(--ink)]"
 
   return (
     <div
       role="button"
       tabIndex={0}
       aria-label={`编辑 ${entry}`}
-      className="group [&>button]:rounded-[var(--radius-chip)] -mx-2 flex min-h-[54px] cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-2 py-2.5 text-left hover:bg-[var(--slot)]/75 motion-safe:transition-colors max-sm:gap-2"
+      className="[&>button]:rounded-[var(--radius-chip)] -mx-2 flex min-h-[54px] cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-2 py-2.5 text-left hover:bg-[var(--slot)]/75 motion-safe:transition-colors max-sm:gap-2"
       onClick={() => onEdit(t)}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return
@@ -60,47 +55,60 @@ export function LedgerRow({
       }}
     >
       <EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[14px] font-medium text-[var(--ink)]">{t.remark || t.category_name || accountText}</div>
-        <span className="mt-0.5 flex flex-wrap text-[12px] text-[var(--muted)] items-center gap-y-0.5 whitespace-normal break-all">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center break-all text-[12px] text-[var(--muted)] lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)] lg:items-center lg:gap-4">
+        <div className="contents lg:block lg:min-w-0">
+          <span className={cn("lg:block lg:truncate lg:text-[14px] lg:font-medium lg:text-[var(--ink)]", t.remark ? mobileTitle : "max-lg:hidden")}>{t.remark || txTypeLabels[t.type]}</span>
           {primary && (
             <Badge tone={primary === "待同步" || primary === "疑似重复" ? "warn" : "neutral"}
               className="mr-1.5 rounded-[var(--radius-chip)] px-1.5 py-0 text-[11px]">
               {primary}
             </Badge>
           )}
-          {details.map((detail, index) => (
+          {!hideDate && <span>{t.occurred_on}<span aria-hidden="true" className="whitespace-pre lg:hidden"> · </span></span>}
+        </div>
+        <span className={cn("lg:text-[13px]", !t.remark && t.category_name && mobileTitle)}>
+          {t.category_name}
+        </span>
+        {t.category_name && accountText && (
+          <span className={t.remark ? "contents" : "hidden lg:contents"}>
+            <span aria-hidden="true" className="whitespace-pre lg:sr-only">{" · "}</span>
+          </span>
+        )}
+        <div className="contents lg:block">
+          <span className={cn("lg:block lg:text-[13px] lg:text-[var(--ink-secondary)]", !t.remark && !t.category_name && mobileTitle)}>{accountText}</span>
+          {extras.map((detail, index) => (
             <span key={index} className="inline-flex max-w-full">
-              {index > 0 && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
+              <span aria-hidden="true" className={cn("whitespace-pre", index === 0 && (t.remark || t.category_name ? "lg:hidden" : "hidden"))}>{" · "}</span>
               <span>{detail}</span>
             </span>
           ))}
-        </span>
+        </div>
       </div>
-      <div className="flex shrink-0 flex-col items-end">
+      <div className="flex shrink-0 flex-col items-end lg:min-w-28">
         <MoneyText value={amount} signed={!isTransfer}
           className={isIncome ? "text-[14px] text-[var(--income)]" : "text-[14px] text-[var(--ink)]"} />
         {(t.refunded_cents ?? 0) > 0 && (
           <span className="text-[11px] tabular-nums text-[var(--muted)]">已退 <MoneyText value={t.refunded_cents} /></span>
         )}
       </div>
-      <button
-        type="button"
-        role="checkbox"
-        aria-checked={checked}
-        aria-label={`选择交易 ${entry}`}
-        onClick={(event) => {
-          event.stopPropagation()
-          onToggle(t.id)
-        }}
-        className={cn(
-          "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-chip)] border motion-safe:transition-opacity",
-          checked ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on)]" : "border-[var(--edge-strong)] hover:border-[var(--accent)]",
-          showBox ? "opacity-100" : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:hidden",
-        )}
-      >
-        {checked && <Check size={14} />}
-      </button>
+      {showBox && (
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={checked}
+          aria-label={`选择交易 ${entry}`}
+          onClick={(event) => {
+            event.stopPropagation()
+            onToggle(t.id)
+          }}
+          className={cn(
+            "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-chip)] border",
+            checked ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on)]" : "border-[var(--edge-strong)] hover:border-[var(--accent)]",
+          )}
+        >
+          {checked && <Check size={14} />}
+        </button>
+      )}
       <TransactionMenu id={t.id} links={links} />
     </div>
   )

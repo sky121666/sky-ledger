@@ -15,6 +15,9 @@ import type { Transaction, TrendPoint, WidgetsBundle } from "@/types/api"
 
 export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
   const [hovered, setHovered] = useState<TrendPoint | null>(null)
+  const rows = data.sparkline_7d ?? []
+  const average = (field: "income_cents" | "expense_cents") =>
+    rows.length ? Math.round(rows.reduce((sum, row) => sum + row[field], 0) / rows.length) : null
   const monthQs = encodeURIComponent(data.month)
 
   return (
@@ -26,8 +29,8 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
             to={`/ledger?month=${monthQs}&type=${type}`}
             className="flex min-w-0 flex-wrap items-baseline gap-2 text-xs text-[var(--muted)] no-underline hover:underline"
           >
-            {type === "income" ? "收入" : "支出"}
-            <MoneyText value={type === "income" ? data.month_income_cents : data.month_expense_cents} className="text-lg wrap-anywhere text-[var(--ink)]" />
+            近 7 天日均{type === "income" ? "收入" : "支出"}
+            <MoneyText value={average(type === "income" ? "income_cents" : "expense_cents")} className="text-lg wrap-anywhere text-[var(--ink)]" />
           </Link>
         ))}
       </div>
@@ -40,20 +43,18 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
             <MoneyText value={hovered.expense_cents} className="font-semibold text-[var(--chart-expense)]" />
           )}
         </div>
-        <SmoothAreaChart rows={data.sparkline_7d} field="expense_cents" height={124} color="var(--chart-expense)" onHoverPoint={setHovered} />
+        <SmoothAreaChart rows={rows} field="expense_cents" height={124} color="var(--chart-expense)" onHoverPoint={setHovered} />
       </div>
     </div>
   )
 }
 
-export function BudgetCard({ data }: { data: WidgetsBundle }) {
+export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching: boolean }) {
   const budget = data.budget
-  if (!budget) return null
-  const limit = budget.limit_cents ?? budget.monthly_limit_cents ?? 0
-  if (budget.status === "unset") {
+  if (!budget || budget.status === "unset") {
     return (
       <div className="flex flex-1 flex-col justify-between gap-5">
-        <p className="py-2 text-[13.5px] text-[var(--muted)]">未设预算</p>
+        <p className="py-2 text-[13.5px] text-[var(--muted)]">尚未设置</p>
         <Link
           to={`/budgets?month=${encodeURIComponent(data.month)}`}
           className="inline-flex h-10 items-center justify-center rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-[13px] font-medium text-[var(--ink)] no-underline transition-colors hover:bg-[var(--slot-hover)]"
@@ -63,6 +64,7 @@ export function BudgetCard({ data }: { data: WidgetsBundle }) {
       </div>
     )
   }
+  const limit = budget.limit_cents ?? budget.monthly_limit_cents ?? 0
   const meta = budgetStatusMeta[budget.status] ?? budgetStatusMeta.unset
   const over = budget.remaining_cents < 0
   const current = data.month === monthISO()
@@ -71,13 +73,16 @@ export function BudgetCard({ data }: { data: WidgetsBundle }) {
     <div className="flex flex-1 flex-col justify-between gap-4 text-xs tabular-nums text-[var(--muted)]">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span>{current ? "总预算" : over ? "已超支" : "剩余可用"}</span>
-          {budget.status === "near" || budget.status === "over"
+          <div className="min-w-0">
+            <span>{switching && `${data.month} · `}{over ? "已超支" : "剩余可用"}</span>
+            <MoneyText value={Math.abs(budget.remaining_cents)} big
+              className={`mt-1 wrap-anywhere ${over ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
+          </div>
+          {!over && (budget.status === "near"
             ? <Badge tone={meta.tone}>{meta.label}</Badge>
-            : <span>{meta.label}</span>}
+            : <span>{meta.label}</span>)}
         </div>
-        <MoneyText value={current ? limit : Math.abs(budget.remaining_cents)} big
-          className={`mt-1 wrap-anywhere ${over && !current ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
+        {current && <div className="mt-1"><span>总预算</span> <MoneyText value={limit} /></div>}
       </div>
       <div>
         <div className="mb-2 flex justify-between">

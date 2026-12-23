@@ -97,14 +97,14 @@ it("当天和月预算链接按日期下钻，按用户顺序展示卡片，普�
   const { container } = mount({ widgets: ["recent", "budget"], outbox: [pending] })
   const summary = within(screen.getByRole("region", { name: "今日概览" }))
   const day = summary.getByRole("link", { name: /今天花费/ })
-  const remaining = summary.getByRole("link", { name: /本月剩余预算/ })
+  const card = screen.getByRole("heading", { name: "本月预算" }).closest("section")!
   expect(summary.getByText("65.8%")).toBeTruthy()
   expect(summary.getByRole("img", { name: /近 7 日收支/ })).toBeTruthy()
   expect(summary.getByText("本月结余").textContent).toContain("¥658.00")
   expect(day.textContent).toContain("¥12.34")
   expect(day.getAttribute("href")).toBe(`/ledger?start=${todayISO()}&end=${todayISO()}`)
-  expect(remaining.textContent).toContain("¥345.68")
-  expect(remaining.getAttribute("href")).toBe(`/budgets?month=${month}`)
+  expect(card.textContent).toContain("剩余可用¥345.68")
+  expect(within(card).getByRole("link", { name: "展开" }).getAttribute("href")).toBe(`/budgets?month=${month}`)
   expect(container.textContent?.match(/345\.68/g)).toHaveLength(1)
   expect(screen.getAllByRole("heading", { level: 2 }).map((node) => node.textContent)).toEqual(["最近交易", "本月预算"])
   expect(screen.getByText(/分类排行和提醒沿用/)).toBeTruthy()
@@ -113,12 +113,12 @@ it("当天和月预算链接按日期下钻，按用户顺序展示卡片，普�
 })
 
 it.each([
-  ["unset", 0, "尚未设置"],
-  ["over", -1022, "本月已超支¥10.22"],
-  ["normal", 0, "本月剩余预算¥0.00"],
+  ["unset", 0, "尚未设置"], ["over", -1022, "已超支¥10.22"], ["normal", 0, "剩余可用¥0.00"],
 ] as const)("区分预算状态 %s", (status, remaining_cents, expected) => {
-  mount({ budget: { ...budget, status, remaining_cents } })
-  expect(screen.getByRole("region", { name: "今日概览" }).textContent?.replace(/\s/g, "")).toContain(expected)
+  const { container } = mount({ widgets: ["budget"], budget: { ...budget, status, remaining_cents } })
+  const card = screen.getByRole("heading", { name: "本月预算" }).closest("section")!
+  expect(card.textContent?.replace(/\s/g, "")).toContain(expected)
+  expect(container.textContent?.split(expected.replace(/^(已超支|剩余可用)/, ""))).toHaveLength(2)
 })
 
 it("统一计数，分别处理指定支付通知、疑似重复和同步冲突", async () => {
