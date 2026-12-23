@@ -1,3 +1,4 @@
+import { MotionConfig } from "motion/react"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { HashRouter, Navigate, Route, Routes, useMatch } from "react-router-dom"
@@ -211,9 +212,9 @@ function App() {
 if (typeof document !== "undefined") document.addEventListener("touchstart", () => {}, { passive: true })
 
 createRoot(document.getElementById("root")!).render(
-  <QueryClientProvider client={client}>
-    <HashRouter>
-      <App />
-    </HashRouter>
-  </QueryClientProvider>,
+  <MotionConfig reducedMotion="user">
+    <QueryClientProvider client={client}>
+      <HashRouter><App /></HashRouter>
+    </QueryClientProvider>
+  </MotionConfig>,
 )

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { ChevronRight } from "lucide-react"
+import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { MoneyText } from "@/components/bento"
@@ -48,9 +49,30 @@ export function RailAccountTree() {
 
 function AccountGroup({ title, accounts }: { title: string; accounts: Account[] }) {
   const [expanded, setExpanded] = useState(true)
+  const reducedMotion = useReducedMotion()
   const { pathname, search } = useLocation()
   const selected = pathname === "/accounts" && new URLSearchParams(search).get("account_id")
   if (!accounts.length) return null
+
+  const links = accounts.map(acc => (
+    <Link
+      key={acc.id}
+      to={`/accounts?account_id=${acc.id}`}
+      className={cn(
+        "flex h-8 items-center gap-2 rounded-[var(--radius-slot)] px-3 text-[12.5px] no-underline transition-colors",
+        selected === String(acc.id)
+          ? "bg-[var(--slot)] text-[var(--ink)]"
+          : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
+      )}
+    >
+      <span aria-hidden className={cn(
+        "size-1.5 shrink-0 rounded-full",
+        !isLiability(acc) ? "bg-[var(--accent)]" : acc.balance_cents > 0 ? "bg-[var(--warn)]" : "bg-[var(--muted)]/50",
+      )} />
+      <span className="flex-1 truncate">{acc.name}</span>
+      <MoneyText value={acc.balance_cents} className="shrink-0 text-[12px] text-[var(--ink-secondary)]" />
+    </Link>
+  ))
 
   return (
     <div className="mb-2">
@@ -63,25 +85,23 @@ function AccountGroup({ title, accounts }: { title: string; accounts: Account[] 
         {title}
         <ChevronRight aria-hidden size={13} className={cn("motion-safe:transition-transform", expanded && "rotate-90")} />
       </button>
-      {expanded && accounts.map(acc => (
-        <Link
-          key={acc.id}
-          to={`/accounts?account_id=${acc.id}`}
-          className={cn(
-            "flex h-8 items-center gap-2 rounded-[var(--radius-slot)] px-3 text-[12.5px] no-underline transition-colors",
-            selected === String(acc.id)
-              ? "bg-[var(--slot)] text-[var(--ink)]"
-              : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
-          )}
-        >
-          <span aria-hidden className={cn(
-            "size-1.5 shrink-0 rounded-full",
-            !isLiability(acc) ? "bg-[var(--accent)]" : acc.balance_cents > 0 ? "bg-[var(--warn)]" : "bg-[var(--muted)]/50",
-          )} />
-          <span className="flex-1 truncate">{acc.name}</span>
-          <MoneyText value={acc.balance_cents} className="shrink-0 text-[12px] text-[var(--ink-secondary)]" />
-        </Link>
-      ))}
+      {reducedMotion || typeof Element === "undefined" || !Element.prototype.animate ? expanded && links : (
+        <div inert={!expanded}>
+          <AnimatePresence initial={false}>
+            {expanded && (
+              <motion.div
+                className="overflow-hidden"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {links}
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      )}
     </div>
   )
 }

@@ -2,15 +2,15 @@ import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { useApp } from "@/core"
-import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
+import { BentoSkeleton, PageTopBar } from "@/components/bento"
 import { Button, EmptyState, useDelayedFlag } from "@/components/ui"
-import { AccountWall } from "./AccountWall"
+import { AccountSidebarList } from "./AccountSidebarList"
 import { AccountDetailPanel } from "./AccountDetailPanel"
 import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
 import type { Account } from "@/types/api"
 import { Quick } from "@/features/ledger"
 import { isLiabilityType, useAccounts } from "./api"
-import { NetWorthBanner } from "./NetWorthBanner"
+import { AccountOverviewCanvas } from "./AccountOverviewCanvas"
 
 type ModalMode = "create" | "edit" | "adjust" | null
 
@@ -20,9 +20,14 @@ export function Accounts() {
   const paramAccountId = Number(searchParams.get("account_id")) || 0
   const [prevParamId, setPrevParamId] = useState(paramAccountId)
   const [selectedId, setSelectedId] = useState(paramAccountId)
+  const [mode, setMode] = useState<"overview" | "detail">("detail")
+  function selectAccount(id: number) {
+    setSelectedId(id)
+    setMode("detail")
+  }
   if (prevParamId !== paramAccountId) {
     setPrevParamId(paramAccountId)
-    if (paramAccountId > 0) setSelectedId(paramAccountId)
+    if (paramAccountId > 0) selectAccount(paramAccountId)
   }
   const [includeArchived, setIncludeArchived] = useState(false)
   const [entryDraft, setEntryDraft] = useState<{ type: "expense" | "transfer"; account_id: number } | null>(null)
@@ -55,34 +60,35 @@ export function Accounts() {
           secondaryAction={includeArchived && <Button onClick={() => setIncludeArchived(false)}>仅看未归档账户</Button>}
         />
       ) : (
-        <BentoGrid>
-          <NetWorthBanner
+        <div className="grid min-h-[calc(100dvh-132px)] grid-cols-1 overflow-hidden rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] lg:grid-cols-[312px_minmax(0,1fr)]">
+          <AccountSidebarList
+            mode={mode}
+            onOverview={() => setMode("overview")}
             netWorth={data.net_worth}
             accounts={items}
             activeAccountId={activeAccount?.id}
-            onSelectAccount={items.length > 1 ? setSelectedId : undefined}
-          />
-          <AccountWall
-            accounts={items}
-            activeAccountId={activeAccount?.id}
-            onSelectAccount={setSelectedId}
+            onSelectAccount={selectAccount}
             includeArchived={includeArchived}
             onIncludeArchivedChange={setIncludeArchived}
             dimmed={dimList}
           />
 
-          <AccountDetailPanel
-            account={activeAccount}
-            onQuick={acc => setEntryDraft({ type: "expense", account_id: acc.id })}
-            onTransfer={acc => setEntryDraft({ type: "transfer", account_id: acc.id })}
-            canTransfer={items.some(a => !a.is_archived && a.id !== activeAccount?.id)}
-            onRepay={setRepay}
-            onEdit={() => setModal("edit")}
-            onAdjust={() => setModal("adjust")}
-            onCreate={() => setModal("create")}
-            onDeleted={() => setSelectedId(0)}
-          />
-        </BentoGrid>
+          {mode === "overview" ? (
+            <AccountOverviewCanvas accounts={items} netWorth={data.net_worth} onSelectAccount={selectAccount} />
+          ) : (
+            <AccountDetailPanel
+              account={activeAccount}
+              onQuick={acc => setEntryDraft({ type: "expense", account_id: acc.id })}
+              onTransfer={acc => setEntryDraft({ type: "transfer", account_id: acc.id })}
+              canTransfer={items.some(a => !a.is_archived && a.id !== activeAccount?.id)}
+              onRepay={setRepay}
+              onEdit={() => setModal("edit")}
+              onAdjust={() => setModal("adjust")}
+              onCreate={() => setModal("create")}
+              onDeleted={() => setSelectedId(0)}
+            />
+          )}
+        </div>
       )}
 
       {entryDraft && <Quick initial={entryDraft} close={() => setEntryDraft(null)} />}

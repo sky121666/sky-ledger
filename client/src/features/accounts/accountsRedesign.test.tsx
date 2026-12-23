@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react"
 import { afterEach, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter } from "react-router-dom"
 import { AppContext, defaults } from "@/core"
@@ -10,8 +10,9 @@ import type { Account } from "@/types/api"
 import { AccountBalanceChart } from "./AccountBalanceChart"
 import { AccountDetailPanel } from "./AccountDetailPanel"
 import { AccountFormModal } from "./AccountModals"
-import { AccountWall } from "./AccountWall"
-import { NetWorthBanner } from "./NetWorthBanner"
+import { AccountSidebarList } from "./AccountSidebarList"
+import { AccountOverviewCanvas } from "./AccountOverviewCanvas"
+import { Accounts } from "./Page"
 import * as api from "./api"
 
 const bank: Account = {
@@ -22,11 +23,11 @@ const credit: Account = { ...bank, id: 2, name: "旅行卡", type: "credit", bal
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 const scroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView")
 
-function wrap(children: ReactNode, hidden = false) {
+function wrap(children: ReactNode, hidden = false, path = "/accounts") {
   return (
     <QueryClientProvider client={client}>
       <AppContext.Provider value={{ user: 1, update: vi.fn(), quick: vi.fn(), prefs: { ...defaults, hide_amounts: hidden } }}>
-        <MemoryRouter>{children}</MemoryRouter>
+        <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter>
       </AppContext.Provider>
     </QueryClientProvider>
   )
@@ -41,24 +42,48 @@ afterEach(() => {
   else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView")
 })
 
-it("净资产分段和图例可选择账户，隐私模式遮蔽负债率和占比", () => {
-  const select = vi.fn()
-  const netWorth = { total_assets_cents: 8000, total_liabilities_cents: 2000, net_assets_cents: 6000 }
-  const banner = <NetWorthBanner netWorth={netWorth} accounts={[bank, credit]} activeAccountId={1} onSelectAccount={select} />
-  const view = render(wrap(banner))
-  screen.getByText("负债率 25.0%")
-  const buttons = screen.getAllByRole("button", { name: /工资卡/, pressed: true })
-  expect(buttons).toHaveLength(2)
-  buttons.forEach(button => fireEvent.click(button))
-  expect(select.mock.calls).toEqual([[1], [1]])
-  view.rerender(wrap(banner, true))
-  screen.getByText("负债率 ••")
-  expect(view.container.textContent).not.toMatch(/%|¥/)
+const netWorth = { total_assets_cents: 8000, total_liabilities_cents: 2000, net_assets_cents: 6000 }
+const accounts = [bank, credit]
+
+it("账户页默认展示详情，净资产入口、构成分段和负债明细切换右栏", async () => {
+  vi.spyOn(bridge, "api").mockImplementation(async path => path.startsWith("accounts?")
+    ? { items: accounts, net_worth: netWorth } : { items: [] })
+  render(wrap(<Accounts />))
+  await screen.findByRole("heading", { name: "工资卡" })
+  const overview = (pressed: boolean) => screen.getByRole("button", { name: /净资产/, pressed })
+  fireEvent.click(overview(false))
+  overview(true)
+  const composition = within(screen.getByRole("region", { name: "资产构成" }))
+  fireEvent.click(composition.getByRole("button", { name: "工资卡" }))
+  screen.getByRole("heading", { name: "工资卡" })
+  fireEvent.click(overview(false))
+  const debts = within(screen.getByRole("region", { name: "负债明细" }))
+  fireEvent.click(debts.getByRole("button", { name: /旅行卡/ }))
+  screen.getByRole("heading", { name: "旅行卡" })
+  screen.getByRole("button", { name: /旅行卡/, pressed: true })
 })
 
-it("钱包按资产与负债筛选，隐藏金额时清空额度条", () => {
-  const wall = <AccountWall accounts={[bank, credit]} onSelectAccount={vi.fn()} includeArchived={false} onIncludeArchivedChange={vi.fn()} />
-  const view = render(wrap(wall))
+it("账户深链优先选中 URL 指定的信用卡", async () => {
+  vi.spyOn(bridge, "api").mockImplementation(async path => path.startsWith("accounts?")
+    ? { items: accounts, net_worth: netWorth } : { items: [] })
+  render(wrap(<Accounts />, false, "/accounts?account_id=2"))
+  await screen.findByRole("heading", { name: "旅行卡" })
+  screen.getByRole("button", { name: /旅行卡/, pressed: true })
+})
+
+it("总览隐私模式遮蔽金额、负债率、分段和权重", () => {
+  const view = render(wrap(<AccountOverviewCanvas accounts={accounts} netWorth={netWorth} onSelectAccount={vi.fn()} />, true))
+  screen.getByText("负债率 ••")
+  expect(view.container.textContent).not.toMatch(/%|¥/)
+  expect(within(screen.getByRole("region", { name: "资产构成" })).queryAllByRole("button")).toHaveLength(0)
+  expect(Array.from(view.container.querySelectorAll<HTMLElement>('[style*="width"]'), el => el.style.width)).toEqual(["0%", "0%"])
+})
+
+it("侧栏按资产与负债筛选，隐藏金额时清空额度条和负债率", () => {
+  const sidebar = <AccountSidebarList mode="detail" onOverview={vi.fn()} netWorth={netWorth}
+    accounts={accounts} onSelectAccount={vi.fn()} includeArchived={false} onIncludeArchivedChange={vi.fn()} />
+  const view = render(wrap(sidebar))
+  screen.getByText("负债率 25.0%")
   screen.getByText("资产账户")
   screen.getByText("信用与负债")
   fireEvent.click(screen.getByText("资产"))
@@ -68,13 +93,14 @@ it("钱包按资产与负债筛选，隐藏金额时清空额度条", () => {
   screen.getByText("已用 20%")
   const width = () => screen.getByRole("button", { name: /旅行卡/ }).querySelector<HTMLElement>('[style*="width"]')?.style.width
   expect(width()).toBe("20%")
-  view.rerender(wrap(wall, true))
+  view.rerender(wrap(sidebar, true))
   expect(width()).toBe("0%")
   screen.getByText("已用 ••")
+  screen.getByText("负债率 ••")
 })
 
 it("同日取最大流水 ID，按日末余额绘制曲线并显示净变动", async () => {
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 500, 156))
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 500, 196))
   const items = [
     { id: 3, occurred_on: "2026-12-03", balance_after_cents: 8000 },
     { id: 2, occurred_on: "2026-12-01", balance_after_cents: 6500 },
@@ -107,6 +133,7 @@ it("储蓄卡优先记账，信用卡欠款优先还款，走势与流水共用�
   fireEvent.click(screen.getByText("转账"))
   expect(props.onTransfer).toHaveBeenCalledWith(bank)
   view.rerender(wrap(<AccountDetailPanel account={credit} {...props} />))
+  await screen.findByRole("button", { name: "去还款" })
   expect(primary().textContent).toBe("去还款")
   fireEvent.click(primary())
   expect(props.onRepay).toHaveBeenCalledWith(credit)

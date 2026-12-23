@@ -60,7 +60,7 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
             size="icon-sm"
             aria-label={toggleLabel}
             onClick={() => update({ rail_collapsed: !collapsed })}
-            className="h-8 w-8 shrink-0 text-[var(--muted)] hover:text-[var(--ink)]"
+            className="h-8 w-8 shrink-0 rounded-[var(--radius-slot)] text-[var(--muted)] hover:text-[var(--ink)]"
           >
             {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
           </Button>
@@ -71,12 +71,12 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
         <BookSwitcher rail collapsed={collapsed} />
         {collapsed ? (
           <Tip label="快速记一笔" shortcut="N" side="right">
-            <Button variant="primary" size="icon" aria-label="记一笔" onClick={() => quick()} className="mx-auto h-10 w-10">
+            <Button variant="primary" size="icon" aria-label="记一笔" onClick={() => quick()} className="mx-auto h-10 w-10 rounded-[var(--radius-slot)]">
               <Plus size={18} />
             </Button>
           </Tip>
         ) : (
-          <Button variant="primary" size="md" onClick={() => quick()} className="w-full justify-between px-3.5">
+          <Button variant="primary" size="md" onClick={() => quick()} className="w-full justify-between rounded-[var(--radius-slot)] px-3.5">
             <span className="inline-flex items-center gap-2">
               <Plus size={16} />
               <span>记一笔</span>
@@ -87,7 +87,7 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
 
         {onOpenCommand && (collapsed ? (
           <Tip label="搜索与命令面板" shortcut="⌘K" side="right">
-            <Button variant="icon" size="icon-sm" aria-label="搜索与命令面板" onClick={onOpenCommand} className="mx-auto h-9 w-9 bg-[var(--slot)]/75">
+            <Button variant="icon" size="icon-sm" aria-label="搜索与命令面板" onClick={onOpenCommand} className="mx-auto h-9 w-9 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)]">
               <Search size={16} />
             </Button>
           </Tip>
@@ -96,7 +96,7 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
             type="button"
             onClick={onOpenCommand}
             aria-label="搜索与命令面板"
-            className="flex h-9 w-full cursor-pointer items-center justify-between rounded-[var(--radius-slot)] bg-[var(--slot)]/75 px-3 text-[12.5px] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
+            className="flex h-9 w-full cursor-pointer items-center justify-between rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)] px-3 hover:border-[var(--edge-strong)] text-[12.5px] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
           >
             <span className="inline-flex items-center gap-2">
               <Search size={14} />
@@ -145,7 +145,7 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
         {!collapsed && <RailAccountTree />}
       </div>
 
-      <div className="mt-auto flex flex-col gap-2 pt-3">
+      <div className="mt-auto flex flex-col gap-2 border-t border-[var(--edge)] pt-3">
         <div className={cn("flex", collapsed ? "justify-center" : "justify-start")}>
           <SyncStatusPill compact={collapsed} />
         </div>
@@ -153,12 +153,12 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
           {!collapsed && <span className="pl-1 text-[11.5px] text-[var(--muted)]">快捷显示</span>}
           <div className={cn("flex items-center gap-0.5 rounded-[var(--radius-slot)] bg-[var(--slot)]/65 p-0.5", collapsed && "flex-col")}>
             <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} side={collapsed ? "right" : "top"}>
-              <Button variant="icon" size="icon-sm" className="h-8 w-8" aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} onClick={() => update({ hide_amounts: !prefs.hide_amounts })}>
+              <Button variant="icon" size="icon-sm" className="h-8 w-8 rounded-[var(--radius-chip)]" aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} onClick={() => update({ hide_amounts: !prefs.hide_amounts })}>
                 {prefs.hide_amounts ? <EyeOff size={16} /> : <Eye size={16} />}
               </Button>
             </Tip>
             <Tip label="切换明暗" side={collapsed ? "right" : "top"}>
-              <Button variant="icon" size="icon-sm" className="h-8 w-8" aria-label="切换明暗" onClick={() => update({ color_mode: dark ? "light" : "dark" })}>
+              <Button variant="icon" size="icon-sm" className="h-8 w-8 rounded-[var(--radius-chip)]" aria-label="切换明暗" onClick={() => update({ color_mode: dark ? "light" : "dark" })}>
                 {dark ? <Sun size={16} /> : <Moon size={16} />}
               </Button>
             </Tip>
@@ -195,7 +195,7 @@ export function VerticalIndicator({ selection, collapsed = false }: { selection:
     return () => observer.disconnect()
   }, [selection, collapsed])
   return <span aria-hidden ref={ref} className={cn(
-    "pointer-events-none absolute inset-x-0 top-0 rounded-[var(--radius-slot)] bg-[var(--card)] opacity-0 shadow-[var(--shadow-key)] motion-safe:transition-[transform,height,opacity] motion-safe:duration-200",
+    "pointer-events-none absolute inset-x-0 top-0 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)] opacity-0 shadow-[var(--shadow-card)] motion-safe:transition-[transform,height,opacity] motion-safe:duration-200",
     collapsed && "mx-auto w-10",
   )} />
 }

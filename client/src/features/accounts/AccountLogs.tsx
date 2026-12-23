@@ -37,7 +37,7 @@ export function AccountLogs({ account }: { account: Account }) {
   const groups = groupLogsByDate(data?.items ?? [])
 
   return (
-    <div className="mt-5 lg:mt-0">
+    <div className="w-full">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h3 className="m-0 text-[13.5px] font-semibold text-[var(--ink-secondary)]">余额流水</h3>
@@ -67,7 +67,7 @@ export function AccountLogs({ account }: { account: Account }) {
           {groups.map((group) => (
             <div key={group.date}>
               <div className="mb-1 text-[12px] font-medium tabular-nums text-[var(--muted)]">{group.date}</div>
-              <div>
+              <div className="divide-y divide-[var(--edge)]">
                 {group.rows.map((row) => {
                   const isGoodDelta = liability ? row.delta_cents < 0 : row.delta_cents > 0
                   const title =

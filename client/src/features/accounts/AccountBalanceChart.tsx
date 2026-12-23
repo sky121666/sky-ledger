@@ -23,12 +23,12 @@ export function AccountBalanceChart({ account }: { account: Account }) {
   if (!data || isPlaceholderData) return null
   const rows = closingBalances(data.items)
   if (rows.length < 2) {
-    return <p className="mt-5 text-xs text-[var(--muted)]">记入多日流水后展示余额走势</p>
+    return <p className="text-xs text-[var(--muted)]">记入多日流水后展示余额走势</p>
   }
   const liability = isLiabilityType(account.type)
   const delta = rows[rows.length - 1].balance_cents - rows[0].balance_cents
   return (
-    <section className="mt-5 w-full">
+    <section className="w-full">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-[13.5px] font-semibold text-[var(--ink-secondary)]">{liability ? "欠款走势" : "余额走势"}</h3>
         <span className="rounded-full bg-[var(--slot)] px-2 py-1 text-xs tabular-nums">
@@ -39,7 +39,7 @@ export function AccountBalanceChart({ account }: { account: Account }) {
         rows={rows}
         field="balance_cents"
         autoDomain
-        height={156}
+        height={196}
         color={liability ? "var(--warn)" : "var(--accent)"}
         seriesLabel={liability ? "欠款" : "余额"}
       />
