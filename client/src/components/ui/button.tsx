@@ -8,7 +8,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "btn-primary-key rounded-full",
+        primary: "btn-primary-key rounded-xl",
         secondary: "btn-keycap rounded-xl",
         soft: "rounded-xl bg-[var(--slot)] text-[var(--ink)] hover:bg-[var(--slot-hover)] active:scale-[0.98]",
         ghost: "rounded-xl text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] active:scale-[0.98]",

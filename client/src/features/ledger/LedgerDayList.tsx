@@ -56,8 +56,19 @@ export function LedgerDayList({
         )
       ) : (
         <div className={cn("flex flex-col motion-safe:transition-opacity motion-safe:duration-150", dimList && "opacity-65")}>
-          {groups.map((group) => (
-            <div key={group.date} className="mt-5 first:mt-0">
+          {!isLoading && (
+            <div className="mb-1 hidden items-center gap-3 border-b border-[var(--edge)] pb-2 text-[11.5px] font-medium text-[var(--muted)] lg:flex">
+              <span aria-hidden className="h-8 w-8 shrink-0" />
+              <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.4fr)] gap-x-4">
+                <span>交易</span><span>分类</span><span>账户</span>
+              </div>
+              <span className="min-w-28 shrink-0 text-right">金额</span>
+              {(selectionMode || selectedIds.length > 0) && <span aria-hidden className="size-6 shrink-0" />}
+              <span aria-hidden className="size-7 shrink-0" />
+            </div>
+          )}
+          {groups.map((group, index) => (
+            <div key={group.date} className={index > 0 ? "mt-5" : undefined}>
               <div className="mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] py-1.5 text-[12px] font-medium text-[var(--muted)]">
                 <span className="tabular-nums">{group.label}</span>
                 <span className="flex shrink-0 items-center gap-3 tabular-nums">
@@ -65,9 +76,11 @@ export function LedgerDayList({
                   {group.expenseCents > 0 && <span>支 <MoneyText value={group.expenseCents} className="text-[var(--ink-secondary)]" /></span>}
                 </span>
               </div>
-              {group.items.map((t) => (
-                <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectionMode} hideDate onToggle={() => onToggle(t)} onEdit={onEdit} />
-              ))}
+              <div className="divide-y divide-[var(--edge)]/55">
+                {group.items.map((t) => (
+                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectionMode} hideDate onToggle={() => onToggle(t)} onEdit={onEdit} />
+                ))}
+              </div>
             </div>
           ))}
         </div>

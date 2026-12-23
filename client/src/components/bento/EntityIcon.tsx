@@ -95,46 +95,56 @@ const aliases: Record<string, string> = {
   "💼": "briefcase",
 }
 
-const CATEGORY_TONES: Record<string, string> = {
-  utensils: "#b45309",
-  coffee: "#b45309",
-  car: "#3b6998",
-  bus: "#3b6998",
-  fuel: "#3b6998",
-  plane: "#3b6998",
-  home: "#52589e",
-  zap: "#52589e",
-  wifi: "#52589e",
-  phone: "#52589e",
-  smartphone: "#52589e",
-  "shopping-bag": "#a16207",
-  "shopping-cart": "#a16207",
-  shirt: "#a16207",
-  "paw-print": "#a16207",
-  gift: "#a16207",
-  stethoscope: "#b0445e",
-  pill: "#b0445e",
-  heart: "#b0445e",
-  dumbbell: "#b0445e",
-  "gamepad-2": "#6d4c8d",
-  film: "#6d4c8d",
-  music: "#6d4c8d",
-  "book-open": "#6d4c8d",
-  "graduation-cap": "#6d4c8d",
-  briefcase: "#15803d",
-  "trending-up": "#15803d",
-  wallet: "#15803d",
-  banknote: "#15803d",
-  landmark: "#15803d",
-  coins: "#15803d",
-  "credit-card": "#57534e",
-  transfer: "#57534e",
-  tag: "#57534e",
+type CategoryTone = "amber" | "blue" | "indigo" | "ochre" | "rose" | "purple" | "emerald" | "neutral"
+
+const CATEGORY_TONES: Record<string, CategoryTone> = {
+  utensils: "amber",
+  coffee: "amber",
+  car: "blue",
+  bus: "blue",
+  fuel: "blue",
+  plane: "blue",
+  home: "indigo",
+  zap: "indigo",
+  wifi: "indigo",
+  phone: "indigo",
+  smartphone: "indigo",
+  "shopping-bag": "ochre",
+  "shopping-cart": "ochre",
+  shirt: "ochre",
+  "paw-print": "ochre",
+  gift: "ochre",
+  stethoscope: "rose",
+  pill: "rose",
+  heart: "rose",
+  dumbbell: "rose",
+  "gamepad-2": "purple",
+  film: "purple",
+  music: "purple",
+  "book-open": "purple",
+  "graduation-cap": "purple",
+  briefcase: "emerald",
+  "trending-up": "emerald",
+  wallet: "emerald",
+  banknote: "emerald",
+  landmark: "emerald",
+  coins: "emerald",
+  "credit-card": "neutral",
+  transfer: "neutral",
+  tag: "neutral",
 }
 
-export function resolveIconColor(name = ""): string {
+function resolveTone(name = ""): CategoryTone {
   const clean = name.replace(/\ufe0f/g, "")
-  return CATEGORY_TONES[aliases[clean] || clean] || "#57534e"
+  return CATEGORY_TONES[aliases[clean] || clean] || "neutral"
+}
+
+export function resolveIconColor(name?: string) {
+  return `var(--tone-${resolveTone(name)})`
+}
+
+export function resolveIconBg(name?: string) {
+  return `var(--tone-${resolveTone(name)}-bg)`
 }
 
 export function resolveIcon(name = "") {
@@ -156,8 +166,8 @@ export function EntityIcon({
   const px = size === "sm" ? 15 : size === "lg" ? 20 : 17
   return (
     <span
-      style={{ "--icon-tint": resolveIconColor(name) } as CSSProperties}
-      className={cn("entity-icon inline-flex rounded-[var(--radius-slot)] bg-[var(--slot)] shrink-0 items-center justify-center", box, className)}
+      style={{ "--icon-tint": resolveIconColor(name), "--icon-bg": resolveIconBg(name) } as CSSProperties}
+      className={cn("entity-icon inline-flex rounded-[var(--radius-slot)] shrink-0 items-center justify-center", box, className)}
     >
       <Icon size={px} strokeWidth={1.75} />
     </span>

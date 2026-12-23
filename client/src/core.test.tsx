@@ -46,9 +46,10 @@ it("环图跳过退款后仍与对应排行和图标同色，单色模式沿用�
   const { container, rerender } = render(charts)
   const sector = () => container.querySelector(".recharts-pie-sector path")
   const tint = container.querySelectorAll<HTMLElement>(".rank-bar-fill")[1].style
-  expect(tint.getPropertyValue("--bar-tint")).toBe("#b45309")
-  expect(container.querySelectorAll<HTMLElement>(".entity-icon")[1].style.getPropertyValue("--icon-tint")).toBe("#b45309")
-  expect(sector()?.getAttribute("fill")).toBe("#b45309")
+  expect(tint.getPropertyValue("--bar-tint")).toBe("var(--tone-amber)")
+  expect(container.querySelectorAll<HTMLElement>(".entity-icon")[1].style.getPropertyValue("--icon-tint")).toBe("var(--tone-amber)")
+  expect(container.querySelectorAll<HTMLElement>(".entity-icon")[1].style.getPropertyValue("--icon-bg")).toBe("var(--tone-amber-bg)")
+  expect(sector()?.getAttribute("fill")).toBe("var(--tone-amber)")
   rerender(<AppContext.Provider value={{ user: 1, update: vi.fn(), quick: vi.fn(), prefs: { ...defaults, accent: "mono" } }}>
     {charts}
   </AppContext.Provider>)

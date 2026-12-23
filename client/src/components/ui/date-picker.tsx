@@ -121,7 +121,7 @@ export function MonthPicker({
         <button
           type="button"
           className={cn(
-            "btn-keycap inline-flex h-9 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[13.5px] font-medium tabular-nums max-md:h-11",
+            "btn-keycap inline-flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-chip)] px-3.5 text-[13.5px] font-medium tabular-nums max-md:h-11",
             className,
           )}
         >

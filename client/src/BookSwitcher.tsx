@@ -39,7 +39,8 @@ export function BookSwitcher({ collapsed = false, rail = false }: { collapsed?: 
   }
 
   const style = cn(
-    "inline-flex h-9 items-center justify-center gap-1 rounded-[var(--radius-chip)] bg-[var(--slot)] px-2 text-xs text-[var(--ink-secondary)]",
+    "inline-flex h-9 items-center justify-center gap-1 rounded-[var(--radius-chip)] px-2 text-xs text-[var(--ink-secondary)]",
+    rail ? "bg-[var(--slot)] hover:bg-[var(--slot-hover)]" : "bg-transparent hover:bg-[var(--slot)]",
     collapsed ? "mx-auto w-9" : rail ? "w-full justify-start gap-2" : "max-w-40 shrink-0 max-sm:max-w-32",
   )
   const content = <>
@@ -52,7 +53,7 @@ export function BookSwitcher({ collapsed = false, rail = false }: { collapsed?: 
     const info = <span className={style} title={name}>{content}</span>
     return collapsed ? <Tip label={`${name} · ${role}`} side="right">{info}</Tip> : info
   }
-  const trigger = <DropdownMenuTrigger aria-label={`切换账本，当前${name}`} className={cn(style, "cursor-pointer hover:bg-[var(--slot-hover)]")}>
+  const trigger = <DropdownMenuTrigger aria-label={`切换账本，当前${name}`} className={cn(style, "cursor-pointer")}>
     {content}
   </DropdownMenuTrigger>
   return (

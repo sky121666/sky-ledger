@@ -22,29 +22,18 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
 
   return (
     <div className="flex flex-1 flex-col justify-between gap-4">
-      <div className="flex flex-wrap gap-x-6 gap-y-2">
-        {(["income", "expense"] as const).map(type => (
-          <Link
-            key={type}
-            to={`/ledger?month=${monthQs}&type=${type}`}
-            className="flex min-w-0 flex-wrap items-baseline gap-2 text-xs text-[var(--muted)] no-underline hover:underline"
-          >
-            近 7 天日均{type === "income" ? "收入" : "支出"}
-            <MoneyText value={average(type === "income" ? "income_cents" : "expense_cents")} className="text-lg wrap-anywhere text-[var(--ink)]" />
-          </Link>
-        ))}
+      <div className="flex min-h-[48px] items-end justify-between gap-3 text-xs text-[var(--muted)]">
+        <Link to={`/ledger?month=${monthQs}&type=expense`} className="min-w-0 no-underline hover:underline">
+          {hovered ? `${hovered.date || hovered.label} 当日支出` : "近 7 天日均支出"}
+          <MoneyText value={hovered ? hovered.expense_cents : average("expense_cents")}
+            className="mt-1 block text-2xl leading-7 wrap-anywhere text-[var(--ink)]" />
+        </Link>
+        <Link to={`/ledger?month=${monthQs}&type=income`} className="min-w-0 text-right no-underline hover:underline">
+          近 7 天日均收入
+          <MoneyText value={average("income_cents")} className="mt-1 block text-base wrap-anywhere text-[var(--income)]" />
+        </Link>
       </div>
-      <div>
-        <div className="mb-1 flex items-center justify-between gap-2 px-1 text-[12px] text-[var(--muted)]">
-          <span className="tabular-nums">
-            {hovered ? `${hovered.date || hovered.label} 支出` : "近 7 日支出"}
-          </span>
-          {hovered && (
-            <MoneyText value={hovered.expense_cents} className="font-semibold text-[var(--chart-expense)]" />
-          )}
-        </div>
-        <SmoothAreaChart rows={rows} field="expense_cents" height={124} color="var(--chart-expense)" onHoverPoint={setHovered} />
-      </div>
+      <SmoothAreaChart rows={rows} field="expense_cents" height={124} color="var(--chart-expense)" onHoverPoint={setHovered} />
     </div>
   )
 }

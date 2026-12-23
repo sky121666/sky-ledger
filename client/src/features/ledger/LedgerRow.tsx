@@ -55,18 +55,18 @@ export function LedgerRow({
       }}
     >
       <EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center break-all text-[12px] text-[var(--muted)] lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,2fr)] lg:items-center lg:gap-4">
-        <div className="contents lg:block lg:min-w-0">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center break-all text-[12px] text-[var(--muted)] lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center lg:gap-x-4 lg:gap-y-0.5">
+        <div className={cn("contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-center lg:gap-1.5", !extras.length && "lg:row-span-2")}>
           <span className={cn("lg:block lg:truncate lg:text-[14px] lg:font-medium lg:text-[var(--ink)]", t.remark ? mobileTitle : "max-lg:hidden")}>{t.remark || txTypeLabels[t.type]}</span>
           {primary && (
             <Badge tone={primary === "待同步" || primary === "疑似重复" ? "warn" : "neutral"}
-              className="mr-1.5 rounded-[var(--radius-chip)] px-1.5 py-0 text-[11px]">
+              className="max-lg:mr-1.5 lg:shrink-0 rounded-[var(--radius-chip)] px-1.5 py-0 text-[11px]">
               {primary}
             </Badge>
           )}
-          {!hideDate && <span>{t.occurred_on}<span aria-hidden="true" className="whitespace-pre lg:hidden"> · </span></span>}
+          {!hideDate && <span className="lg:shrink-0">{t.occurred_on}<span aria-hidden="true" className="whitespace-pre lg:hidden"> · </span></span>}
         </div>
-        <span className={cn("lg:text-[13px]", !t.remark && t.category_name && mobileTitle)}>
+        <span className={cn("lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-center lg:truncate lg:text-[13px] lg:text-[var(--ink-secondary)]", !t.remark && t.category_name && mobileTitle)}>
           {t.category_name}
         </span>
         {t.category_name && accountText && (
@@ -74,15 +74,19 @@ export function LedgerRow({
             <span aria-hidden="true" className="whitespace-pre lg:sr-only">{" · "}</span>
           </span>
         )}
-        <div className="contents lg:block">
-          <span className={cn("lg:block lg:text-[13px] lg:text-[var(--ink-secondary)]", !t.remark && !t.category_name && mobileTitle)}>{accountText}</span>
-          {extras.map((detail, index) => (
-            <span key={index} className="inline-flex max-w-full">
-              <span aria-hidden="true" className={cn("whitespace-pre", index === 0 && (t.remark || t.category_name ? "lg:hidden" : "hidden"))}>{" · "}</span>
-              <span>{detail}</span>
-            </span>
-          ))}
-        </div>
+        <span className={cn("lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:self-center lg:truncate lg:text-[13px] lg:text-[var(--ink-secondary)]", !t.remark && !t.category_name && mobileTitle)}>
+          {accountText}
+        </span>
+        {extras.length > 0 && (
+          <div className="contents lg:col-start-1 lg:row-start-2 lg:flex lg:min-w-0 lg:flex-wrap lg:items-center lg:text-[11.5px] lg:text-[var(--muted)]">
+            {extras.map((detail, index) => (
+              <span key={index} className="inline-flex max-w-full">
+                <span aria-hidden="true" className={cn("whitespace-pre", index === 0 && (t.remark || t.category_name ? "lg:hidden" : "hidden"))}>{" · "}</span>
+                <span>{detail}</span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
       <div className="flex shrink-0 flex-col items-end lg:min-w-28">
         <MoneyText value={amount} signed={!isTransfer}
@@ -109,6 +113,7 @@ export function LedgerRow({
           {checked && <Check size={14} />}
         </button>
       )}
+      {!links.length && <span aria-hidden className="hidden size-7 shrink-0 lg:block" />}
       <TransactionMenu id={t.id} links={links} />
     </div>
   )

@@ -58,7 +58,7 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
           to={`/accounts?account_id=${acc.id}`}
           className="flex min-w-0 items-center gap-2.5 rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2.5 no-underline transition-colors hover:bg-[var(--slot-hover)]"
         >
-          <EntityIcon name={acc.icon} size="sm" className="shrink-0 bg-[var(--card)]" />
+          <EntityIcon name={acc.icon} size="sm" />
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-[12px] font-medium text-[var(--muted)]">{acc.name}</span>

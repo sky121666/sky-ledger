@@ -80,7 +80,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
         size="icon"
         aria-label="记一笔"
         onClick={() => quick()}
-        className="sky-mobile-only sky-mobile-quick relative z-[1]"
+        className="sky-mobile-only sky-mobile-quick rounded-full relative z-[1]"
       >
         <Plus size={20} />
       </Button>

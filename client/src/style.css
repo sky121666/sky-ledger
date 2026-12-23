@@ -13,14 +13,30 @@
   --edge-strong: rgba(20, 20, 19, 0.16);
   --glass: rgba(255, 255, 255, 0.84);
   --glass-edge: rgba(255, 255, 255, 0.9);
-  --shadow-card: inset 0 1px 0 var(--glass-edge), 0 1px 3px rgba(20, 20, 19, 0.045), 0 10px 28px -12px rgba(20, 20, 19, 0.07);
+  --shadow-card: 0 1px 2px rgba(20, 20, 19, 0.04), 0 1px 1px rgba(20, 20, 19, 0.025);
   --shadow-pop: inset 0 1px 0 var(--glass-edge), 0 18px 48px -12px rgba(20, 20, 19, 0.16), 0 2px 8px rgba(20, 20, 19, 0.06);
   --shadow-key: inset 0 1px 0 rgba(255, 255, 255, 0.92), inset 0 -1px 0 rgba(20, 20, 19, 0.06), 0 1px 2px rgba(20, 20, 19, 0.05);
-  --accent: #0d8a63;
-  --accent-soft: rgba(13, 138, 99, 0.1);
-  --accent-ink: #076b4c;
+  --accent: #0f8a64;
+  --accent-soft: rgba(15, 138, 100, 0.1);
+  --accent-ink: #0a6b4d;
   --income: #059669;
   --income-soft: rgba(5, 150, 105, 0.11);
+  --tone-amber: #b45309;
+  --tone-amber-bg: rgba(217, 119, 6, 0.11);
+  --tone-blue: #2563a8;
+  --tone-blue-bg: rgba(37, 99, 168, 0.10);
+  --tone-indigo: #4f46a5;
+  --tone-indigo-bg: rgba(79, 70, 165, 0.10);
+  --tone-ochre: #a16207;
+  --tone-ochre-bg: rgba(161, 98, 7, 0.11);
+  --tone-rose: #be3b5b;
+  --tone-rose-bg: rgba(190, 59, 91, 0.10);
+  --tone-purple: #7c4daf;
+  --tone-purple-bg: rgba(124, 77, 175, 0.10);
+  --tone-emerald: #15803d;
+  --tone-emerald-bg: rgba(21, 128, 61, 0.11);
+  --tone-neutral: #57534e;
+  --tone-neutral-bg: var(--slot);
   --chart-expense: #3f3c38;
   --danger: #e11d48;
   --danger-soft: rgba(225, 29, 72, 0.1);
@@ -66,46 +82,62 @@
 }
 
 :root[data-dark="true"] {
-  --bg: #100f0e;
-  --card: #1d1c1a;
-  --slot: #2b2926;
-  --slot-hover: #393632;
-  --ink: #f5f7fa;
-  --ink-secondary: #c9d0da;
-  --muted: #8b95a5;
-  --edge: rgba(255, 255, 255, 0.085);
-  --edge-strong: rgba(255, 255, 255, 0.16);
-  --glass: rgba(29, 28, 26, 0.84);
-  --glass-edge: rgba(255, 255, 255, 0.09);
-  --shadow-card: inset 0 1px 0 var(--glass-edge), 0 1px 2px rgba(0, 0, 0, 0.4), 0 16px 38px -14px rgba(0, 0, 0, 0.55);
+  --bg: #111110;
+  --card: #181817;
+  --slot: #242321;
+  --slot-hover: #2f2e2b;
+  --ink: #f5f5f4;
+  --ink-secondary: #d6d3d1;
+  --muted: #96918b;
+  --edge: rgba(255, 255, 255, 0.08);
+  --edge-strong: rgba(255, 255, 255, 0.14);
+  --glass: rgba(17, 17, 16, 0.86);
+  --glass-edge: rgba(255, 255, 255, 0.055);
+  --shadow-card: inset 0 1px 0 var(--glass-edge), 0 1px 1px rgba(0, 0, 0, 0.24);
   --shadow-pop: inset 0 1px 0 var(--glass-edge), 0 20px 56px -12px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.28);
   --shadow-key: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.28);
-  --accent: #2dd498;
-  --accent-soft: rgba(45, 212, 152, 0.14);
+  --accent: #0e8a64;
+  --accent-soft: rgba(16, 185, 129, 0.14);
   --accent-ink: #6ee7b7;
   --income: #34d399;
-  --income-soft: rgba(52, 211, 153, 0.15);
+  --income-soft: rgba(52, 211, 153, 0.14);
+  --tone-amber: #fbbf24;
+  --tone-amber-bg: rgba(245, 158, 11, 0.14);
+  --tone-blue: #60a5fa;
+  --tone-blue-bg: rgba(59, 130, 246, 0.15);
+  --tone-indigo: #a5b4fc;
+  --tone-indigo-bg: rgba(99, 102, 241, 0.16);
+  --tone-ochre: #f5b841;
+  --tone-ochre-bg: rgba(234, 179, 8, 0.14);
+  --tone-rose: #fda4af;
+  --tone-rose-bg: rgba(244, 63, 94, 0.15);
+  --tone-purple: #c4b5fd;
+  --tone-purple-bg: rgba(139, 92, 246, 0.16);
+  --tone-emerald: #6ee7b7;
+  --tone-emerald-bg: rgba(16, 185, 129, 0.15);
+  --tone-neutral: #a8a29e;
+  --tone-neutral-bg: var(--slot);
   --chart-expense: #d6d3cd;
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, 0.14);
   --warn: #fbbf24;
   --warn-soft: rgba(251, 191, 36, 0.14);
-  --on: #042419;
+  --on: #ffffff;
   --key-top: #23272e;
   --key-bot: #191c21;
   color-scheme: dark;
 }
 
 :root[data-dark="true"][data-theme="zinc"] {
-  --bg: #0d0d10;
+  --bg: #0f0f11;
   --chart-expense: #cbd5e1;
-  --card: #1a1a1e;
-  --slot: #28282d;
-  --slot-hover: #36363c;
+  --card: #17171a;
+  --slot: #242429;
+  --slot-hover: #303037;
   --ink: #f8fafc;
   --ink-secondary: #cbd5e1;
   --muted: #94a3b8;
-  --glass: rgba(26, 26, 30, 0.84);
+  --glass: rgba(15, 15, 17, 0.86);
   --key-top: #21252d;
   --key-bot: #171a20;
 }
@@ -119,10 +151,10 @@
 }
 :root[data-dark="true"][data-accent="indigo"] {
   --chart-expense: #cbd5e1;
-  --accent: #a5b4fc;
-  --accent-soft: rgba(165, 180, 252, 0.14);
-  --accent-ink: #c7d2fe;
-  --on: #1e1b4b;
+  --accent: #5249e8;
+  --accent-soft: rgba(129, 140, 248, 0.16);
+  --accent-ink: #a5b4fc;
+  --on: #ffffff;
 }
 :root[data-accent="mono"],
 :root[data-dark="true"][data-accent="mono"] {
@@ -136,10 +168,11 @@
 }
 
 :where(.entity-icon) {
-  background: var(--slot);
+  background: var(--icon-bg, var(--slot));
   color: var(--icon-tint, var(--ink-secondary));
 }
 :root[data-accent="mono"] :where(.entity-icon) {
+  background: var(--slot);
   color: var(--ink-secondary);
 }
 .rank-bar-fill {
@@ -558,11 +591,11 @@
   box-shadow: inset 0 1px 2px rgba(28, 25, 23, 0.14);
 }
 .btn-primary-key {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, #fff 8%), color-mix(in srgb, var(--accent) 92%, #000 8%));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 88%, #fff 12%), color-mix(in srgb, var(--accent) 92%, #000 8%));
   color: var(--on);
   border: 1px solid color-mix(in srgb, var(--accent) 72%, #000 28%);
   text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.14);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 1px 2px rgba(0, 0, 0, 0.12), 0 4px 12px -3px color-mix(in srgb, var(--accent) 42%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.18);
 }
 .btn-primary-key:active:not(:disabled) {
   transform: translateY(1px);
@@ -738,6 +771,23 @@
   }
 }
 @media (min-width: 768px) {
+  .sky-nav-group.sky-main-nav {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    border-radius: 0;
+    gap: 4px;
+  }
+  .sky-nav-group.sky-main-nav > .sliding-pill {
+    border-radius: var(--radius-chip);
+    background: var(--slot);
+    border: 0;
+    box-shadow: none;
+  }
+  .sky-nav-group.sky-main-nav > .sky-nav-item {
+    border-radius: var(--radius-chip);
+    padding: 0 12px;
+  }
   .sky-mobile-only {
     display: none !important;
   }

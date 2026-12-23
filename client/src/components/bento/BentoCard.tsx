@@ -64,8 +64,8 @@ export function BentoCard({
 
 export function PageTopBar({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <header className="mb-5 flex flex-wrap items-center justify-between gap-3 max-md:mt-2 max-md:mb-3.5">
-      <h1 className="m-0 text-[26px] font-bold tracking-[-0.035em] text-[var(--ink)] max-md:text-[22px]">{title}</h1>
+    <header className="mb-4 flex flex-wrap items-center justify-between gap-3 max-md:mt-2">
+      <h1 className="m-0 text-[22px] font-semibold tracking-[-0.025em] text-[var(--ink)] max-md:text-[20px]">{title}</h1>
       <div className="flex flex-wrap items-center gap-2">{children}</div>
     </header>
   )

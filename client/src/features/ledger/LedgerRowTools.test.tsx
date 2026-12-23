@@ -3,6 +3,7 @@ import { mount, transaction } from "@/test/toolPage"
 import { expect, it, vi } from "vitest"
 import { fireEvent, screen } from "@testing-library/react"
 import { filtersFromParams } from "./api"
+import { LedgerDayList } from "./LedgerDayList"
 import { LedgerFilterBar } from "./LedgerFilterBar"
 import { LedgerSummaryStrip } from "./LedgerSummaryStrip"
 import { LedgerRow } from "./LedgerRow"
@@ -60,6 +61,29 @@ it("多个状态仅突出最高优先级，保留独立标签、退款金额与�
   expect(row.textContent).toContain("已退 ¥100.00")
   expect(screen.getByRole("checkbox", { name: /选择交易/ }).getAttribute("aria-checked")).toBe("true")
   expect(screen.getByRole("button", { name: /^编辑 / })).toBe(row)
+})
+
+it("桌面列头与明细对应，标签和次级状态位于交易标题下方", () => {
+  const item = { ...transaction, tags: ["旅行"], suspect_of_id: 5, refund_of_id: 3, exclude_from_stats: true }
+  mount("/ledger", <LedgerDayList items={[item]} isLoading={false} isFetching={false}
+    filters={filtersFromParams(new URLSearchParams(), "2026-10")} updateFilters={vi.fn()} resetFilters={vi.fn()}
+    selectedIds={[item.id]} selectionMode onToggle={vi.fn()} onEdit={vi.fn()} />)
+  const header = screen.getByText("交易").closest(".hidden")!
+  expect(header.classList.contains("lg:flex")).toBe(true)
+  expect(header.textContent).toBe("交易分类账户金额")
+  const row = screen.getByRole("button", { name: /^编辑 / })
+  expect(row.textContent).toContain(`${item.category_name} · ${item.account_name}`)
+  expect(row.querySelector("button button")).toBeNull()
+  const title = screen.getByText("午餐").parentElement!
+  const extras = screen.getByText("#旅行").parentElement!.parentElement!
+  expect(title.className).toContain("lg:col-start-1")
+  expect(title.className).toContain("lg:row-start-1")
+  expect(title.contains(screen.getByText("疑似重复"))).toBe(true)
+  expect(extras.className).toContain("lg:col-start-1")
+  expect(extras.className).toContain("lg:row-start-2")
+  expect(extras.contains(screen.getByText("退款/报销"))).toBe(true)
+  expect(screen.getByText(item.category_name).className).toContain("lg:col-start-2")
+  expect(screen.getByText(item.account_name).className).toContain("lg:col-start-3")
 })
 
 it("高级筛选收起后保留节点并禁用交互，批量选择有独立开关", () => {

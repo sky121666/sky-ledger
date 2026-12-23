@@ -2,7 +2,7 @@ import type { CategoryRank } from "@/types/api"
 import { resolveIconColor } from "./EntityIcon"
 
 export function categoryTint(row: CategoryRank | null) {
-  if (!row || row.name === "其他") return "#8c857b"
+  if (!row || row.name === "其他") return "var(--tone-neutral)"
   return resolveIconColor(row.icon)
 }
 

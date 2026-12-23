@@ -1,7 +1,7 @@
 import type { WidgetId } from "@/types/api"
 
 export const WIDGET_TITLES: Record<WidgetId, string> = {
-  monthly_flow: "本月结余",
+  monthly_flow: "近 7 日收支",
   budget: "本月预算",
   spending: "支出去向",
   recent: "最近交易",
