@@ -2,14 +2,14 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
   budgetStatusMeta,
-  CleanRow,
   EntityIcon,
   MoneyText,
-  RankList,
   SmoothAreaChart,
 } from "@/components/bento"
+import { categoryTint, monoOpacity } from "@/components/bento/chartPalette"
+import { BarList, formatBlockMoney, LedgerItemRow } from "@/components/blocks"
 import { Badge } from "@/components/ui"
-import { monthISO } from "@/core"
+import { monthISO, useApp } from "@/core"
 import { RecentTransactionDetail } from "@/features/transactions"
 import type { Transaction, TrendPoint, WidgetsBundle } from "@/types/api"
 
@@ -21,8 +21,8 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
   const monthQs = encodeURIComponent(data.month)
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-4">
-      <div className="flex min-h-[48px] items-end justify-between gap-3 text-xs text-[var(--muted)]">
+    <div className="flex flex-1 flex-col justify-between gap-3">
+      <div className="flex items-end justify-between gap-3 border-b border-[var(--edge)] pb-3 text-xs text-[var(--muted)]">
         <Link to={`/ledger?month=${monthQs}&type=expense`} className="min-w-0 no-underline hover:underline">
           {hovered ? `${hovered.date || hovered.label} 当日支出` : "近 7 天日均支出"}
           <MoneyText value={hovered ? hovered.expense_cents : average("expense_cents")}
@@ -42,11 +42,11 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
   const budget = data.budget
   if (!budget || budget.status === "unset") {
     return (
-      <div className="flex flex-1 flex-col justify-between gap-5">
+      <div className="flex flex-1 flex-col justify-between gap-3">
         <p className="py-2 text-[13.5px] text-[var(--muted)]">尚未设置</p>
         <Link
           to={`/budgets?month=${encodeURIComponent(data.month)}`}
-          className="inline-flex h-10 items-center justify-center rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-[13px] font-medium text-[var(--ink)] no-underline transition-colors hover:bg-[var(--slot-hover)]"
+          className="inline-flex h-10 items-center justify-center rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-[13px] font-medium text-[var(--ink)] no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
         >
           设置月度预算
         </Link>
@@ -59,7 +59,7 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
   const current = data.month === monthISO()
   const fill = budget.status === "over" ? "bg-[var(--danger)]" : budget.status === "near" ? "bg-[var(--warn)]" : "bg-[var(--accent)]"
   return (
-    <div className="flex flex-1 flex-col justify-between gap-4 text-xs tabular-nums text-[var(--muted)]">
+    <div className="flex flex-1 flex-col justify-between gap-3 text-xs tabular-nums text-[var(--muted)]">
       <div>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
@@ -85,7 +85,7 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
             style={{ left: `clamp(0px, ${budget.month_progress_percent}%, calc(100% - 2px))` }} />
         </div>
       </div>
-      <div className="flex flex-wrap justify-between gap-2 wrap-anywhere">
+      <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--edge)] pt-3 wrap-anywhere">
         <span>已花 <MoneyText value={budget.spent_cents} className="text-[var(--ink)]" /></span>
         {current ? <span>剩余天数 {budget.days_remaining} 天</span> : <span>总预算 <MoneyText value={limit} /></span>}
         <span>日均可用 <MoneyText value={budget.daily_available_cents} className="text-[var(--ink)]" /></span>
@@ -96,45 +96,71 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
 
 export function SpendingCard({ data }: { data: WidgetsBundle }) {
   const nav = useNavigate()
+  const { prefs } = useApp()
+  const items = (data.top_categories ?? []).slice(0, 5).map((row, index) => ({
+    id: String(row.category_id ?? ""),
+    label: row.name,
+    icon: <EntityIcon name={row.icon} size="sm" />,
+    valueCents: row.amount_cents,
+    sharePct: row.percent,
+    color: prefs.accent === "mono"
+      ? `color-mix(in srgb, var(--ink) ${monoOpacity(index) * 100}%, transparent)`
+      : categoryTint(row),
+  }))
   return (
-    <RankList
-      rows={data.top_categories}
-      limit={5}
-      onSelectRow={(r) => {
+    <BarList
+      className="border-0 bg-transparent p-0 shadow-none max-md:p-0"
+      items={items}
+      emptyText="暂无分类数据"
+      hidden={prefs.hide_amounts}
+      allowModeToggle
+      onSelect={({ id }) => {
         const qs = new URLSearchParams({ month: data.month })
-        if (r.category_id) qs.set("category_id", String(r.category_id))
-        nav(`/ledger?${qs.toString()}`)
+        if (id) qs.set("category_id", id)
+        nav(`/ledger?${qs}`)
       }}
     />
   )
 }
 
 export function RecentCard({ data }: { data: WidgetsBundle }) {
+  const { prefs } = useApp()
   const [selected, setSelected] = useState<Partial<Transaction>>()
-  const rows = data.recent_transactions || []
+  const rows = data.recent_transactions ?? []
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col divide-y divide-[var(--edge)]">
       {!rows.length && <p className="py-8 text-center text-[13px] text-[var(--muted)]">暂无交易</p>}
       {rows.map((t, idx) => {
-        const isTransfer = t.type === "transfer"
-        const isIncome = t.type === "income"
-        const displayAmount = t.type === "expense" && t.amount_cents != null ? -t.amount_cents : t.amount_cents
-        const title = t.remark || t.category_name || (isTransfer ? `${t.account_name || "转出账户"} → ${t.to_account_name || "转入账户"}` : "未命名")
-        const sub = [t.occurred_on, t.account_name].filter(Boolean).join(" · ")
+        const transfer = t.type === "transfer"
+        const title = t.remark || t.category_name || (transfer ? `${t.account_name || "转出账户"} → ${t.to_account_name || "转入账户"}` : "未命名")
+        const subtitle = [t.occurred_on, t.account_name].filter(Boolean).join(" · ")
+        const icon = <EntityIcon name={t.category_icon || (transfer ? "transfer" : "tag")} size="sm" />
+        // LedgerItemRow 强制显示收支符号，转账需保持中性且整行可点击。
+        if (t.type === "transfer" || t.amount_cents == null) return (
+          <button key={t.id ?? idx} type="button" onClick={() => setSelected(t)}
+            className="flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] px-2 py-2.5 text-left text-sm text-[var(--ink)] hover:bg-[var(--slot)]">
+            {icon}
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-medium">{title}</span>
+              <span className="mt-1 block truncate text-xs text-[var(--muted)]">{subtitle}</span>
+            </span>
+            <span className="max-w-[52%] truncate font-medium tabular-nums">
+              {formatBlockMoney(t.amount_cents, { hidden: prefs.hide_amounts })}
+            </span>
+          </button>
+        )
         return (
-          <CleanRow
+          <LedgerItemRow
             key={t.id ?? idx}
-            icon={<EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />}
+            icon={icon}
             title={title}
-            sub={sub}
+            subtitle={subtitle}
+            amountCents={t.amount_cents}
+            type={t.refund_of_id ? "refund" : t.type}
+            badges={t.refund_of_id ? [{ label: "退款" }] : t.refunded_cents ? [{ label: "已退" }] : undefined}
+            hidden={prefs.hide_amounts}
             onClick={() => setSelected(t)}
-          >
-            <MoneyText
-              value={displayAmount}
-              signed={!isTransfer}
-              className={isIncome ? "text-[14px] text-[var(--income)]" : "text-[14px] text-[var(--ink)]"}
-            />
-          </CleanRow>
+          />
         )
       })}
       {selected && <RecentTransactionDetail month={data.month} preview={selected} close={() => setSelected(undefined)} />}

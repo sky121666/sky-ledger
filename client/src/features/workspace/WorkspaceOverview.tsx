@@ -26,27 +26,27 @@ function WeeklyPulse({ rows }: { rows: TrendPoint[] }) {
   )
 }
 
-const cell = "min-w-0 border-[var(--edge)] px-5 py-3 text-[12px] text-[var(--muted)] max-md:px-3"
+const cell = "min-w-0 border-[var(--edge)] px-4 py-2.5 text-xs text-[var(--muted)] max-md:px-3"
 const metric = "mt-1 block text-[17px] font-semibold tabular-nums wrap-anywhere"
 
 export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; current: boolean }) {
   const hidden = useApp().prefs.hide_amounts
   return (
     <section aria-label={current ? "今日概览" : "月度概览"}
-      className="mb-4 overflow-hidden rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]">
-      <div className="flex flex-wrap items-end justify-between gap-4 px-5 py-4 max-md:px-4">
+      className="mb-3 overflow-hidden rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]">
+      <div className="flex flex-wrap items-end justify-between gap-3 px-4 py-3">
         <div className="min-w-0 max-w-full text-[12px] font-medium text-[var(--muted)]">
           {current ? "本月结余" : "月结余"}
           <MoneyText big value={data.month_balance_cents} className="mt-1 text-[clamp(30px,3.6vw,42px)] wrap-anywhere text-[var(--ink)]" />
         </div>
-        <div className="flex items-end gap-5">
+        <div className="flex items-end gap-4">
           <div className="text-right text-[12px] text-[var(--muted)] tabular-nums">
             笔数<strong className="mt-0.5 block text-[17px] font-semibold text-[var(--ink)]">{data.tx_count ?? 0}</strong>
           </div>
           {!hidden && <WeeklyPulse rows={data.sparkline_7d ?? []} />}
         </div>
       </div>
-      <div className={`grid border-t border-[var(--edge)] bg-[var(--slot)]/25 ${current ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"}`}>
+      <div className={`grid border-t border-[var(--edge)] bg-[var(--slot)] ${current ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"}`}>
         <div className={`${cell} border-r`}>
           收入<MoneyText value={data.month_income_cents} className={`${metric} text-[var(--income)]`} />
         </div>
@@ -66,8 +66,8 @@ function TodayLink({ data }: { data: WidgetsBundle }) {
   const today = todayISO()
   return (
     <Link to={`/ledger?start=${today}&end=${today}`}
-      className={`${cell} no-underline transition-colors hover:bg-[var(--slot)]/55 max-md:border-t`}>
-      <span className="flex items-center gap-1">今天花费 <ArrowUpRight size={13} /></span>
+      className={`${cell} no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)] max-md:border-t`}>
+      <span className="flex items-center gap-1">今天花费 <ArrowUpRight size={13} strokeWidth={1.75} /></span>
       <MoneyText value={data.today_expense_cents} className={`${metric} text-[var(--ink)]`} />
     </Link>
   )

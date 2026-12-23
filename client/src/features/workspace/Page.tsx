@@ -10,6 +10,7 @@ import { Layout } from "./LayoutDrawer"
 import { BudgetCard, MonthlyFlowCard, RecentCard, SpendingCard } from "./PrimaryBentoCards"
 import { AccountsCard, ReminderCard, NetWorthCard } from "./SecondaryBentoCards"
 import { WorkspaceOverview } from "./WorkspaceOverview"
+import { WorkspaceQuickBar } from "./WorkspaceQuickBar"
 import { WorkspaceTasks } from "./WorkspaceTasks"
 
 export { Layout }
@@ -55,6 +56,7 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
         <Layout />
       </PageTopBar>
       {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
+      <WorkspaceQuickBar />
       {data && (
         <div className={transition} inert={switching}>
           <WorkspaceOverview data={data} current={data.month === currentYm && ym === currentYm} />

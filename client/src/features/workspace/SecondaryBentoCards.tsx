@@ -14,23 +14,23 @@ export function NetWorthCard({ data }: { data: WidgetsBundle }) {
   const assetShare = total > 0 ? Math.min(100, Math.round((assets / total) * 100)) : 100
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-4">
+    <div className="flex flex-1 flex-col justify-between gap-3">
       <MoneyText value={nw?.net_assets_cents} big />
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2">
         <div className="h-2 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
           <div
-            className="h-full rounded-[var(--radius-chip)] bg-[var(--accent)] transition-all duration-500"
+            className="h-full rounded-[var(--radius-chip)] bg-[var(--accent)] motion-safe:transition-[width]"
             style={{ width: `${assetShare}%` }}
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2">
+          <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] px-3 py-2">
             <div className="text-[11.5px] font-medium text-[var(--muted)]">资产</div>
-            <MoneyText value={nw?.total_assets_cents} className="mt-0.5 block text-[13.5px] text-[var(--ink)]" />
+            <MoneyText value={nw?.total_assets_cents} className="mt-0.5 block wrap-anywhere text-[13.5px] text-[var(--ink)]" />
           </div>
-          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2">
+          <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] px-3 py-2">
             <div className="text-[11.5px] font-medium text-[var(--muted)]">负债</div>
-            <MoneyText value={nw?.total_liabilities_cents} className="mt-0.5 block text-[13.5px] text-[var(--ink)]" />
+            <MoneyText value={nw?.total_liabilities_cents} className="mt-0.5 block wrap-anywhere text-[13.5px] text-[var(--ink)]" />
           </div>
         </div>
       </div>
@@ -44,19 +44,19 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
     return (
       <Link
         to="/accounts"
-        className="inline-flex h-12 items-center justify-center rounded-[var(--radius-chip)] bg-[var(--slot)] text-[13.5px] font-medium text-[var(--ink)] no-underline transition-colors hover:bg-[var(--slot-hover)]"
+        className="inline-flex h-11 items-center justify-center rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] text-[13.5px] font-medium text-[var(--ink)] no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
       >
         添加账户
       </Link>
     )
   }
   return (
-    <div className="grid grid-cols-2 gap-2.5 max-sm:grid-cols-1">
+    <div className="grid grid-cols-2 gap-2 max-sm:grid-cols-1">
       {list.map((acc) => (
         <Link
           key={acc.id}
           to={`/accounts?account_id=${acc.id}`}
-          className="flex min-w-0 items-center gap-2.5 rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2.5 no-underline transition-colors hover:bg-[var(--slot-hover)]"
+          className="flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] px-3 py-2 no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
         >
           <EntityIcon name={acc.icon} size="sm" />
           <div className="min-w-0 flex-1">
@@ -89,7 +89,7 @@ export function ReminderCard({ id, span, data }: {
     a?.restock_count && `待买 ${a.restock_count}`,
   ].filter(Boolean)
   return (
-    <BentoCard span={span} className="flex-row items-center gap-2 self-start py-3 max-md:py-3">
+    <BentoCard span={span} className="flex-row items-center gap-2 self-start py-2 max-md:py-2">
       <CardTitle className="shrink-0">{WIDGET_TITLES[id]}</CardTitle>
       <Link to={href} className="min-w-0 flex-1 py-2 text-right text-sm tabular-nums wrap-anywhere text-[var(--muted)] hover:underline">
         {id === "inventory_alerts" ? counts.join(" · ") || "暂无提醒" : (
@@ -99,7 +99,7 @@ export function ReminderCard({ id, span, data }: {
       <Tip label="查看详情">
         <Link to={href} aria-label="展开"
           className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] hover:bg-[var(--slot)]">
-          <ArrowUpRight size={15} />
+          <ArrowUpRight size={15} strokeWidth={1.75} />
         </Link>
       </Tip>
     </BentoCard>
