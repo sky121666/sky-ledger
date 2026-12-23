@@ -6,16 +6,22 @@ import type { TrendPoint, WidgetsBundle } from "@/types/api"
 
 function WeeklyPulse({ rows }: { rows: TrendPoint[] }) {
   if (!rows.length) return null
-  const peak = Math.max(1, ...rows.flatMap(row => [Math.abs(row.income_cents), Math.abs(row.expense_cents)]))
-  const height = (value: number) => Math.max(1, Math.round(Math.abs(value) / peak * 18))
+  const expensePeak = Math.max(1, ...rows.map(row => Math.abs(row.expense_cents)))
   return (
-    <div role="img" aria-label="近 7 日收支，上方收入，下方支出" className="flex h-10 shrink-0 items-center gap-1">
-      {rows.map((row, i) => (
-        <div key={row.date ?? i} className="grid w-2 grid-rows-[18px_18px] gap-0.5">
-          <span className="self-end rounded-[var(--radius-chip)] bg-[var(--accent)]" style={{ height: height(row.income_cents) }} />
-          <span className="rounded-[var(--radius-chip)] bg-[var(--muted)]/60" style={{ height: height(row.expense_cents) }} />
-        </div>
-      ))}
+    <div role="img" aria-label="近 7 日收支，圆点为收入，柱高为支出" className="flex h-10 shrink-0 items-center gap-1">
+      {rows.map((row, i) => {
+        const expense = Math.abs(row.expense_cents)
+        const hasIncome = Math.abs(row.income_cents) > 0
+        const height = expense ? Math.max(4, Math.round(expense / expensePeak * 28)) : 2
+        return (
+          <div key={row.date ?? i} className="grid w-2 grid-rows-[6px_28px] gap-0.5"
+            title={hasIncome ? [row.date, "有收入"].filter(Boolean).join(" · ") : row.date}>
+            {hasIncome && <span data-pulse-income="true" className="size-1.5 justify-self-center rounded-full bg-[var(--accent)]" />}
+            <span data-pulse-expense="true" style={{ height }}
+              className={`row-start-2 self-end rounded-[var(--radius-chip)] ${expense ? "bg-[var(--muted)]/60" : "bg-[var(--slot-hover)]"}`} />
+          </div>
+        )
+      })}
     </div>
   )
 }

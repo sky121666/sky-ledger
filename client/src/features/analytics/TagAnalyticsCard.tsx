@@ -31,7 +31,7 @@ export function TagAnalyticsCard({ period, monthValue }: { period: AnalyticsPeri
           {isLoading ? "加载中…" : isError ? "标签数据加载失败" : "暂无标签数据"}
         </p>
       )}
-      <div className="max-h-96 overflow-y-auto">
+      <div className="max-h-96 overflow-y-auto pb-3">
         {rows.map((r) => (
           <Link key={r.tag} to={ledgerUrl(r.tag)}
             className="block rounded-[var(--radius-slot)] px-2 py-2.5 text-sm hover:bg-[var(--slot)] focus-visible:outline-offset-[-2px]">

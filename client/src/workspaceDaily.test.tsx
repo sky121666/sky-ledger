@@ -8,7 +8,7 @@ import { AppContext, client, defaults, monthISO, todayISO } from "./core"
 import { Workspace } from "./features/workspace"
 import * as bridge from "./platform/bridge"
 import * as sync from "./platform/syncQueue"
-import type { BudgetSummary, OutboxItem, Transaction, WidgetId } from "./types/api"
+import type { BudgetSummary, OutboxItem, Transaction, TrendPoint, WidgetId } from "./types/api"
 
 const month = monthISO()
 const tx: Transaction = {
@@ -28,6 +28,7 @@ const conflict: OutboxItem = {
 }
 
 function mount(opts: {
+  sparkline?: TrendPoint[]
   hidden?: boolean
   delayMonth?: Promise<void>
   budget?: BudgetSummary
@@ -38,7 +39,7 @@ function mount(opts: {
 } = {}) {
   const bundle = {
     month_balance_cents: 65800, month_income_cents: 100000, month_expense_cents: 34200,
-    tx_count: 7, savings_rate_bps: 6580, sparkline_7d: [{ income_cents: 100000, expense_cents: 34200 }],
+    tx_count: 7, savings_rate_bps: 6580, sparkline_7d: opts.sparkline ?? [{ income_cents: 100000, expense_cents: 34200 }],
     month, today_expense_cents: 1234, budget: opts.budget ?? budget, recent_transactions: [tx], updated_at: tx.updated_at,
   }
   client.setQueryData([`widgets/bundle?month=${month}`], bundle)
@@ -200,4 +201,17 @@ it("零提醒保留配置的直达入口", () => {
   mount({ widgets: ["liabilities_due", "inventory_alerts"] })
   expect(screen.getByRole("link", { name: /待还 0 笔/ }).getAttribute("href")).toBe("/liabilities")
   expect(screen.getByRole("link", { name: "暂无提醒" }).getAttribute("href")).toBe("/inventory")
+})
+
+it("高额工资仅标记收入日，支出柱按支出峰值缩放", () => {
+  const sparkline = [30000, 0, 15000, 0, 0, 0, 0].map((expense_cents, i) => ({
+    date: `${month}-0${i + 1}`, expense_cents, income_cents: i === 1 ? 1850000 : 0,
+  }))
+  mount({ sparkline })
+  const pulse = screen.getByRole("img", { name: /近 7 日收支/ })
+  const bars = pulse.querySelectorAll<HTMLElement>('[data-pulse-expense="true"]')
+  expect(Array.from(bars, bar => bar.style.height)).toEqual(["28px", "2px", "14px", "2px", "2px", "2px", "2px"])
+  const dots = pulse.querySelectorAll('[data-pulse-income="true"]')
+  expect(dots).toHaveLength(1)
+  expect(pulse.children[1].contains(dots[0])).toBe(true)
 })
