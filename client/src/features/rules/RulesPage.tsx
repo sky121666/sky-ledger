@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Pencil, Plus, Trash2 } from "lucide-react"
-import { Badge, Button, Card, CardHeader, CardTitle, EmptyState, Switch, useConfirm } from "@/components/ui"
+import { PageTopBar } from "@/components/bento"
+import { Button, Card, CardHeader, CardTitle, EmptyState, Switch, useConfirm } from "@/components/ui"
 import { client, notify, txTypeLabels, useApiQuery } from "@/core"
 import type { Category } from "@/types/api"
 import { deleteRule, fieldLabels, modeLabels, saveRule, type Rule } from "./api"
@@ -54,10 +55,9 @@ export function RulesPage() {
 
   return (
     <div className="grid min-w-0 gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-xl font-semibold tracking-tight">商户分类规则</h1>
+      <PageTopBar title="商户分类规则">
         <Button variant="primary" disabled={!ready} onClick={() => open("new")}><Plus size={16} />新建规则</Button>
-      </div>
+      </PageTopBar>
       {(rules.error || categories.error) && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--danger)]">
         {rules.error?.message || categories.error?.message}
         <Button variant="soft" onClick={() => { void rules.refetch(); void categories.refetch() }}>重试</Button>
@@ -67,7 +67,7 @@ export function RulesPage() {
         <Card>
           <CardHeader>
             <CardTitle>自动分类</CardTitle>
-            <Badge tone={active ? "accent" : "neutral"}>已启用 {active} / {items.length}</Badge>
+            <span className="text-xs text-[var(--muted)]">已启用 {active} / {items.length}</span>
           </CardHeader>
           <p className="text-[13px] leading-relaxed text-[var(--muted)]">
             快记和账单导入时，手选分类优先。多条规则命中时，优先使用数字较大的规则，同级按创建顺序。

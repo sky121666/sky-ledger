@@ -1,11 +1,10 @@
-import { useMemo, useRef, useState, type Ref } from "react"
+import { useState, type Ref } from "react"
 import { Plus, X } from "lucide-react"
 import { Button, DatePicker, Input } from "@/components/ui"
-import { evalMoneyCents, formatMoney, hasArithmeticOp, todayISO } from "@/core"
+import { todayISO } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Tag } from "@/types/api"
 import { parseTags } from "./api"
-import { MobileExpressionControls } from "./MobileExpressionControls"
 
 function yesterdayISO(): string {
   const d = new Date()
@@ -40,7 +39,7 @@ export function QuickDateRow({
           aria-pressed={value === iso}
           onClick={() => onChange(iso)}
           className={cn(
-            "h-9 shrink-0 cursor-pointer rounded-xl px-2.5 text-[12px] font-medium transition-colors",
+            "h-9 shrink-0 cursor-pointer rounded-[var(--radius-chip)] px-2.5 text-[12px] font-medium motion-safe:transition-colors",
             value === iso
               ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]"
               : "bg-[var(--slot)] text-[var(--muted)] hover:text-[var(--ink)]",
@@ -57,68 +56,6 @@ export function QuickDateRow({
         aria-label="备注"
         className="h-9 min-w-[140px] flex-1 text-[13.5px]"
       />
-    </div>
-  )
-}
-
-export function AmountInputBox({
-  value,
-  onChange,
-}: {
-  value: string
-  onChange: (value: string) => void
-}) {
-  const inputRef = useRef<HTMLInputElement>(null)
-  const preview = useMemo(() => {
-    if (!hasArithmeticOp(value)) return null
-    try {
-      return { ok: true as const, text: formatMoney(evalMoneyCents(value)) }
-    } catch {
-      return { ok: false as const, text: "算式无效" }
-    }
-  }, [value])
-
-  const insertOperator = (operator: "+" | "-") => {
-    const input = inputRef.current
-    const start = input?.selectionStart ?? value.length
-    const end = input?.selectionEnd ?? value.length
-    const next = `${value.slice(0, start)}${operator}${value.slice(end)}`
-    onChange(next)
-    input?.focus()
-    window.requestAnimationFrame(() => {
-      inputRef.current?.focus()
-      const caret = start + operator.length
-      inputRef.current?.setSelectionRange(caret, caret)
-    })
-  }
-
-  return (
-    <div className="rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/65 px-4 py-2.5 md:py-3">
-      <div className="flex items-baseline gap-1.5">
-        <span className="text-[24px] font-medium text-[var(--muted)]">¥</span>
-        <input
-          ref={inputRef}
-          inputMode="decimal"
-          enterKeyHint="done"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="0.00"
-          aria-label="金额（元）"
-          className="w-full min-w-0 bg-transparent text-[40px] leading-[1.1] font-bold tracking-[-0.04em] tabular-nums text-[var(--ink)] outline-none placeholder:text-[var(--muted)]/45"
-        />
-      </div>
-      <MobileExpressionControls value={value} onInsert={insertOperator} />
-      {preview && (
-        <div
-          className={`mt-1.5 inline-flex rounded-full px-2.5 py-0.5 text-[12px] font-semibold tabular-nums ${
-            preview.ok
-              ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]"
-              : "bg-[var(--danger-soft)] text-[var(--danger)]"
-          }`}
-        >
-          {preview.ok ? `= ${preview.text}` : preview.text}
-        </div>
-      )}
     </div>
   )
 }
@@ -156,7 +93,7 @@ export function TagChipPicker({
           variant="accent"
           size="sm"
           onClick={() => toggle(name)}
-          className="h-7 rounded-full px-2.5 text-[12px]"
+          className="h-7 rounded-[var(--radius-chip)] px-2.5 text-[12px]"
         >
           <span>#{name}</span>
           <X size={11} />
@@ -169,7 +106,7 @@ export function TagChipPicker({
           variant="soft"
           size="sm"
           onClick={() => toggle(tag.name)}
-          className="h-7 rounded-full px-2.5 text-[12px] text-[var(--muted)]"
+          className="h-7 rounded-[var(--radius-chip)] px-2.5 text-[12px] text-[var(--muted)]"
         >
           #{tag.name}
         </Button>
@@ -193,7 +130,7 @@ export function TagChipPicker({
           }}
           placeholder="+ 标签"
           aria-label="标签"
-          className="h-7 w-24 rounded-full px-2.5 text-[12px]"
+          className="h-7 w-24 rounded-[var(--radius-slot)] px-2.5 text-[12px]"
         />
         {draft.trim() && (
           <Button

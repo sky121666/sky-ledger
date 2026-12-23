@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
-import { cleanup, render } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { MemoryRouter } from "react-router-dom"
+import * as books from "@/features/books"
+import { BookSwitcher } from "./BookSwitcher"
 import { AppContext, defaultPreferences } from "./core"
 import { BrandMark } from "./components/bento"
 import { readBootPrefs, writeBootPrefs } from "./lib/bootCache"
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   localStorage.clear()
 })
 
@@ -67,4 +72,25 @@ it("bootCache 兼容旧偏好缓存并持久化 brand_icon 与 rail_collapsed", 
   writeBootPrefs({ ...defaultPreferences, brand_icon: "piggy-bank", rail_collapsed: true })
   expect(readBootPrefs()?.brand_icon).toBe("piggy-bank")
   expect(readBootPrefs()?.rail_collapsed).toBe(true)
+})
+
+it("打开切换菜单才加载账本，切换受阻时保留菜单与错误", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  const list = vi.spyOn(books, "listBooks").mockResolvedValue({
+    current_id: "main",
+    items: [
+      { id: "main", name: "主账本", role: "owner", kind: "personal" },
+      { id: "a".repeat(32), name: "差旅", role: "owner", kind: "work" },
+    ],
+  })
+  const change = vi.spyOn(books, "switchBook").mockRejectedValue(Error("仍有待同步记录"))
+  render(<MemoryRouter><BookSwitcher /></MemoryRouter>)
+  expect(list).not.toHaveBeenCalled()
+  fireEvent.keyDown(screen.getByRole("button", { name: /切换账本/ }), { key: "Enter" })
+  const item = await screen.findByRole("menuitem", { name: /差旅/ })
+  expect(list).toHaveBeenCalledTimes(1)
+  fireEvent.click(item)
+  expect((await screen.findByRole("alert")).textContent).toBe("仍有待同步记录")
+  expect(change).toHaveBeenCalledWith("a".repeat(32), expect.any(Function))
+  expect(screen.getByRole("menuitem", { name: "管理账本" }).getAttribute("href")).toBe("/tools/books")
 })

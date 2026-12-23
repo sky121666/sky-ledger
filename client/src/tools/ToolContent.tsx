@@ -1,4 +1,5 @@
 import { Component, lazy, Suspense, useMemo, useState, type ComponentType, type ReactNode } from "react"
+import { BentoSkeleton } from "@/components/bento"
 import { Button, EmptyState } from "@/components/ui"
 import { Quick } from "@/features/ledger"
 import { tools, type ToolEntry } from "./catalog"
@@ -21,7 +22,11 @@ export function ToolContent({ entry, slot = "Tool" }: { entry: ToolEntry; slot?:
   }), [entry, slot, attempt])
   const retry = () => setAttempt((n) => n + 1)
   const page = slot === "Tool"
-  const loading = page && <div role="status" className="py-12 text-center text-sm text-[var(--muted)]">正在加载{entry.label}…</div>
+  const loading = page && (
+    <div role="status" aria-label={`正在加载${entry.label}`}>
+      <BentoSkeleton />
+    </div>
+  )
   const failure = page ? (
     <EmptyState kind="failed" title="暂时无法打开此功能" description="请重试，或刷新页面后重新打开。"
       action={<Button onClick={retry}>重试</Button>} />

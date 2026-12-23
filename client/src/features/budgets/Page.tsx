@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { monthISO } from "@/core"
 import { ToolShortcuts } from "@/tools/Shortcuts"
@@ -41,6 +41,18 @@ export function Budgets() {
           添加分类预算
         </Button>
       </PageTopBar>
+      <nav aria-label="预算计划" className="mb-3 flex flex-wrap gap-2">
+        {[
+          ["预算结转", `rollover&month=${monthValue}`],
+          ["储蓄目标", "goals"],
+          ["订阅管理", "subscriptions"],
+        ].map(([label, target]) => (
+          <Link key={label} to={`/tools/plans?tab=${target}`}
+            className="inline-flex h-9 items-center rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-xs font-medium text-[var(--ink-secondary)] no-underline hover:text-[var(--accent-ink)]">
+            {label}
+          </Link>
+        ))}
+      </nav>
       <PlanNotice />
 
       {showSkeleton ? (

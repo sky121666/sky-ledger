@@ -105,3 +105,22 @@ it("设置链接可直接定位 AI 快记服务商", async () => {
   expect(screen.getByRole("tab", { selected: true }).textContent).toBe("AI 快记")
   expect(await screen.findByText("外部模型")).toBeTruthy()
 })
+
+it("AI 回填仅高亮变化的金额与账户，保留手选分类并自动清除高亮", async () => {
+  mount({ category_id: 3 }, false, true)
+  const draft = {
+    type: "expense", amount_cents: 2800, occurred_on: "2026-12-18", remark: "午饭",
+    suggested_account_id: 2, suggested_category_id: 4, suggested_tags: [],
+  }
+  fetchMock.mockResolvedValueOnce(Response.json({ source: "ai", draft }))
+  fireEvent.change(screen.getByPlaceholderText("例如：昨天午饭 28 元"), { target: { value: "午饭 28" } })
+  fireEvent.click(button("识别"))
+  expect(await screen.findByText("待填入")).toBeTruthy()
+  fireEvent.click(button("回填"))
+  const highlighted = () => document.querySelectorAll('[data-highlighted="true"]')
+  expect(highlighted()).toHaveLength(2)
+  expect(highlighted()[0].contains(screen.getByLabelText("金额（元）"))).toBe(true)
+  expect(highlighted()[1]).toBe(button("现金"))
+  expect(button("餐饮").getAttribute("aria-pressed")).toBe("true")
+  await waitFor(() => expect(highlighted()).toHaveLength(0))
+})

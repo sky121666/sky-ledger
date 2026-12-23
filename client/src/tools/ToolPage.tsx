@@ -26,7 +26,7 @@ function ToolFrame({ entry }: { entry: ToolEntry }) {
   const [origin] = useState(() => readOrigin(state))
   const params = new URLSearchParams(search)
   const clean = cleanContext(params)
-  const linkStyle = buttonVariants({ variant: "ghost", size: "sm", className: "no-underline max-md:h-11" })
+  const linkStyle = buttonVariants({ variant: "ghost", size: "sm", className: "rounded-[var(--radius-chip)] no-underline max-md:h-11" })
   return (
     <>
       <nav aria-label="功能导航" className="mb-3 -ml-2 flex flex-wrap items-center gap-1 print:hidden">

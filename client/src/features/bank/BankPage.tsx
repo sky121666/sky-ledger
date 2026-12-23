@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronRight, History, Plus } from "lucide-react"
-import { MoneyText, Pager } from "@/components/bento"
+import { MoneyText, PageTopBar, Pager } from "@/components/bento"
 import { Button, Card, CardTitle } from "@/components/ui"
 import { useApiQuery } from "@/core"
 import type { Account } from "@/types/api"
@@ -26,7 +26,7 @@ function BankHistory({ saved, onSaved }: { saved?: Report, onSaved: (value?: Rep
     {!id && list.data && <>
       {!list.data.items.length && <span className="text-[var(--muted)]">还没有确认过的对账记录</span>}
       {list.data.items.map((row) => (
-        <button key={row.id} type="button" className="flex cursor-pointer items-center justify-between gap-2 rounded-xl bg-[var(--slot)] p-3 text-left hover:bg-[var(--slot-hover)]"
+        <button key={row.id} type="button" className="flex cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 text-left hover:bg-[var(--slot-hover)]"
           onClick={() => setId(row.id)}>
           <div className="grid gap-1 break-all">
             <strong>#{row.id} · {row.account_name}</strong>
@@ -51,12 +51,11 @@ export function BankPage() {
   const initial = Number(params.get("account")) || (accounts.length === 1 ? accounts[0].id : 0)
 
   return <div className="grid min-w-0 gap-4 text-[13.5px]">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-xl font-semibold">银行对账中心</h1>
+    <PageTopBar title="银行对账中心">
       {!plan && <Button variant="soft" onClick={() => { setSaved(undefined); setHistory(!history) }}>
         {history ? <><Plus size={16} />新建对账</> : <><History size={16} />对账记录</>}
       </Button>}
-    </div>
+    </PageTopBar>
     {history ? <BankHistory saved={saved} onSaved={setSaved} /> : <>
       <div hidden={!!plan}>
         {query.isLoading && <span role="status">正在读取账户…</span>}

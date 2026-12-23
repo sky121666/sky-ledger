@@ -1,17 +1,18 @@
 import { useId, useRef, useState } from "react"
 import { Link } from "react-router-dom"
-import { Trash2 } from "lucide-react"
-import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select, Tip } from "@/components/ui"
+import { QuickEntryFooter } from "./QuickEntryFooter"
+import { useAiFeedback } from "./AiStagePreview"
+import { Field, Input, ResponsiveModal, SegmentedControl, Select } from "@/components/ui"
 import { evalMoneyCents, txTypeLabels, useApp } from "@/core"
 import type { RecurringItem, Transaction, TxType } from "@/types/api"
 import { AiRecognizeBar } from "./AiRecognizeBar"
 import { submitQuickEntry, type QuickMode } from "./api"
-import { AmountInputBox } from "./QuickEntryInputs"
+import { AmountFocalInput } from "./AmountFocalInput"
 import { QuickEntryDetails } from "./QuickEntryDetails"
 import { QuickPickersSection } from "./QuickEntryPickers"
 import { buildQuickMeta, QuickEntryRefundBanner } from "./QuickEntryRefundBanner"
 import { useQuickReview } from "./QuickEntryReview"
-import { dismissQuickSaved, QuickEntrySaved, showQuickSaved } from "./QuickEntrySaved"
+import { dismissQuickSaved, showQuickSaved } from "./QuickEntrySaved"
 import { QuickEntryTemplate } from "./QuickEntryTemplate"
 import { receiptAccount, type SavedEntry } from "./syncApi"
 import { useQuickDraft, type InitialQuick } from "./useQuickDraft"
@@ -58,6 +59,7 @@ function QuickForm({
   const { user, prefs, editTransaction } = useApp()
   const { requestDelete, deleteDialog, deleting } = useTransactionDelete()
   const draft = useQuickDraft(seed, mode === "transactions")
+  const { changed, applyAI } = useAiFeedback(draft)
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
   const { initial, update, formError, setFormError } = draft
   const [submitting, setSubmitting] = useState(false)
@@ -131,26 +133,10 @@ function QuickForm({
   const title = initial.id ? (isRefund ? "编辑退款 / 报销" : "编辑交易") : isRefund ? "退款 / 报销" : transaction ? "记一笔" : mode === "templates" ? "新建模板" : "周期记账"
   const emptyNext = !draft.first && !amountRaw.trim()
   const actions = accounts.length ? (
-    <div className="grid gap-2">
-      {review.alert ?? (formError ? (
-        <p role="alert" className="m-0 max-h-16 overflow-y-auto rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">{formError}</p>
-      ) : lastSaved && (
-        <QuickEntrySaved key={lastSaved.clientKey} user={user} saved={lastSaved} hidden={prefs.hide_amounts}
-          disabled={busy} onEdit={onCorrect} onDismiss={dismissReceipt} />
-      ))}
-      <div className="flex items-center gap-2">
-        {editing && (
-          <Tip label="删除交易">
-            <Button variant="danger" size="lg" aria-label="删除交易" disabled={busy || review.blocked}
-              onClick={() => requestDelete(editing, () => { dismissQuickSaved(user, editing); dismissReceipt(); close() })}><Trash2 size={16} /></Button>
-          </Tip>
-        )}
-        {canKeepOpen && (
-          <Button variant="soft" size="lg" disabled={busy || emptyNext} onClick={() => void submit(true)}>保存并继续</Button>
-        )}
-        <Button variant="primary" size="lg" type="submit" form={formId} loading={submitting} disabled={busy || review.blocked || emptyNext} className="flex-1">保存</Button>
-      </div>
-    </div>
+    <QuickEntryFooter alert={review.alert} blocked={review.blocked} formError={formError} lastSaved={lastSaved}
+      busy={busy} onCorrect={onCorrect} dismissReceipt={dismissReceipt} emptyNext={emptyNext} submitting={submitting} formId={formId}
+      onContinue={canKeepOpen ? () => void submit(true) : undefined}
+      onDelete={editing && (() => requestDelete(editing, () => { dismissQuickSaved(user, editing); dismissReceipt(); close() }))} />
   ) : undefined
 
   return (
@@ -163,17 +149,20 @@ function QuickForm({
       ) : (
         <div inert={busy} key={idempotencyKey} className="grid min-w-0 gap-3">
           <QuickEntryRefundBanner refundSource={refundSource} editingExpense={review.expense} onStartRefund={onStartRefund} />
-          <form id={formId} className="grid min-w-0 gap-3 md:gap-3.5" onSubmit={(e) => { e.preventDefault(); void submit(false) }}>
+          <form id={formId} className="grid min-w-0 gap-3 md:gap-3.5" onSubmit={(e) => { e.preventDefault(); if (e.target === e.currentTarget) void submit(false) }}>
             {!isRefund && (
               <div className="flex items-center justify-between gap-2">
                 <SegmentedControl<TxType> value={type} items={txTypeLabels} onChange={draft.changeType} />
                 {canKeepOpen && <QuickEntryTemplate onApply={draft.applyTemplate} />}
-                {mode === "recurring" && <Select value={draft.frequency} onValueChange={(v) => update({ frequency: v as RecurringItem["frequency"] })} options={freqOptions} ariaLabel="周期" className="h-9 w-[108px] rounded-full" />}
+                {mode === "recurring" && <Select value={draft.frequency} onValueChange={(v) => update({ frequency: v as RecurringItem["frequency"] })} options={freqOptions} ariaLabel="周期" className="h-9 w-[108px] rounded-[var(--radius-chip)]" />}
               </div>
             )}
             {!transaction && <Field label="名称"><Input value={draft.name} onChange={(e) => update({ name: e.target.value })} placeholder="如：房租 / 咖啡" /></Field>}
-            <AmountInputBox value={amountRaw} onChange={(value) => update({ amountRaw: value })} />
-            <QuickPickersSection
+            <AmountFocalInput highlighted={changed?.amount} value={amountRaw} onChange={(value) => update({ amountRaw: value })} />
+            {transaction && !isRefund && (
+              <AiRecognizeBar initialExpanded={draft.first && initialAiOpen} initialText={draft.first ? prefillText : ""} onApply={applyAI} />
+            )}
+            <QuickPickersSection highlightedCategory={changed?.category} highlightedAccount={changed?.account}
               type={type} accounts={accounts} categories={isRefund ? [] : categories}
               accountId={accountId} toAccountId={toAccountId} categoryId={categoryId}
               onAccountChange={(id) => update({ accountId: id })} onToAccountChange={(id) => update({ toAccountId: id })}
@@ -191,9 +180,6 @@ function QuickForm({
               excludeFromStats={draft.excludeFromStats} onExcludeChange={transaction ? (excludeFromStats) => update({ excludeFromStats }) : undefined}
             />
           </form>
-          {transaction && !isRefund && (
-            <AiRecognizeBar initialExpanded={draft.first && initialAiOpen} initialText={draft.first ? prefillText : ""} onApply={draft.applyAI} />
-          )}
         </div>
       )}
       {deleteDialog}

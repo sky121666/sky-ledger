@@ -93,11 +93,11 @@ export function ResponsiveModal({
             if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus({ preventScroll: true })
           }}
           className={cn(
-            "sky-dialog-anim fixed top-1/2 left-1/2 z-50 max-h-[88dvh] w-[min(94vw,496px)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[var(--radius-modal)] border border-[var(--edge)] bg-[var(--card)] p-6 shadow-[var(--shadow-pop)] outline-none",
+            "sky-dialog-anim fixed top-1/2 left-1/2 z-50 flex max-h-[88dvh] w-[min(94vw,496px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-modal)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none",
             className,
           )}
         >
-          <div className="mb-4 flex items-center justify-between gap-2">
+          <div className="shrink-0 flex items-center justify-between gap-2 px-6 pt-6 pb-4">
             <Dialog.Title className="m-0 text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
               {title}
             </Dialog.Title>
@@ -107,8 +107,10 @@ export function ResponsiveModal({
               </Button>
             </Dialog.Close>
           </div>
-          {children}
-          {footer && <div className="mt-4">{footer}</div>}
+          <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-6", footer ? "pb-2" : "pb-6")}>
+            {children}
+          </div>
+          {footer && <div className="shrink-0 bg-[var(--card)] px-6 pt-3 pb-6">{footer}</div>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

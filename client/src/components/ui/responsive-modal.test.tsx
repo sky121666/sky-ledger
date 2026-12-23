@@ -126,3 +126,22 @@ it.each([["android", true], ["ios", false]] as const)("%s 带底栏=%s 保持原
   expect(drawer.style.bottom).toBe("436px")
   expect(drawer.style.maxHeight).toBe("min(92dvh, 420px)")
 })
+
+it("桌面弹窗底栏位于滚动正文外，保存可提交正文中的表单", () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false, addEventListener() {}, removeEventListener() {},
+  }))
+  const submit = vi.fn()
+  render(
+    <ResponsiveModal title="记一笔" onClose={vi.fn()} footer={<button form="entry" type="submit">保存</button>}>
+      <form id="entry" aria-label="交易" onSubmit={event => { event.preventDefault(); submit() }} />
+    </ResponsiveModal>,
+  )
+  const form = screen.getByRole("form", { name: "交易" })
+  const save = screen.getByRole<HTMLButtonElement>("button", { name: "保存" })
+  expect(form.closest(".overflow-y-auto")).not.toBeNull()
+  expect(save.closest(".overflow-y-auto")).toBeNull()
+  expect(save.form).toBe(form)
+  fireEvent.click(save)
+  expect(submit).toHaveBeenCalledOnce()
+})

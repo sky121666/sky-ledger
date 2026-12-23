@@ -3,20 +3,22 @@ import { Button } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import type { Account, Category, TxType } from "@/types/api"
 
+const feedback = "motion-safe:transition-colors data-[highlighted=true]:bg-[var(--accent)]/25 motion-reduce:transition-none"
+
 export function CategoryIconGrid({
   categories,
+  highlighted,
   selectedId,
   onSelect,
 }: {
   categories: Category[]
+  highlighted?: boolean
   selectedId: number | null
   onSelect: (id: number) => void
 }) {
   if (!categories.length) return null
-  const selected = categories.find((item) => item.id === selectedId)
   return (
-    <div role="group" aria-label="分类" className="grid min-w-0 gap-1.5">
-      <span className="truncate text-[12px] font-medium text-[var(--muted)]">分类 · {selected?.name || "未分类"}</span>
+    <div role="group" aria-label="分类" className="min-w-0">
       {/* 两行各 68px（图标 32、间距 4、文字 20、内边距 12），另留 6px 行距和上下各 1px 选中环。 */}
       <div className="grid max-h-36 min-w-0 auto-rows-[4.25rem] grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain p-px md:max-h-none md:auto-rows-auto md:grid-cols-5 md:overflow-visible">
         {categories.map((cat) => {
@@ -25,11 +27,13 @@ export function CategoryIconGrid({
             <Button
               key={cat.id}
               aria-pressed={active}
+              data-highlighted={active && highlighted}
               size="sm"
               variant="ghost"
               onClick={() => onSelect(cat.id)}
               className={cn(
-                "h-auto min-w-0 flex-col gap-1 rounded-xl px-1 py-1.5 text-[12px] font-medium md:gap-1.5 md:rounded-2xl md:py-2",
+                "h-auto min-w-0 flex-col gap-1 rounded-[var(--radius-slot)] px-1 py-1.5 text-[12px] font-medium md:gap-1.5 md:py-2",
+                feedback,
                 active
                   ? "bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent)]/40 hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
                   : "bg-[var(--slot)]/60 text-[var(--ink-secondary)] hover:bg-[var(--slot)]",
@@ -52,21 +56,26 @@ export function CategoryIconGrid({
 export function AccountChips({
   label,
   accounts,
+  highlighted,
   selectedId,
   onSelect,
   disabledId,
 }: {
   label: string
   accounts: Account[]
+  highlighted?: boolean
   selectedId: number | null
   onSelect: (id: number) => void
   disabledId?: number | null
 }) {
   return (
     <div role="group" aria-label={label} className="grid min-w-0 gap-1.5">
-      <span className="truncate text-[12px] font-medium text-[var(--muted)]">
-        {label} · {accounts.find((item) => item.id === selectedId)?.name || "请选择"}
-      </span>
+      {label.startsWith("转") && (
+        <span className="text-[11px] font-medium text-[var(--muted)]">
+          <span aria-hidden="true">{label}</span>
+          <span className="sr-only">{label} · {accounts.find((item) => item.id === selectedId)?.name || "请选择"}</span>
+        </span>
+      )}
       <div className="flex gap-1.5 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible md:pb-0">
         {accounts.map((acc) => {
           const active = selectedId === acc.id
@@ -74,11 +83,12 @@ export function AccountChips({
             <Button
               key={acc.id}
               aria-pressed={active}
+              data-highlighted={active && highlighted}
               variant={active ? "accent" : "soft"}
               size="sm"
               disabled={disabledId === acc.id}
               onClick={() => onSelect(acc.id)}
-              className={cn("shrink-0 rounded-full px-3", active && "ring-1 ring-[var(--accent)]/35")}
+              className={cn(feedback, "shrink-0 rounded-[var(--radius-chip)] px-3", active && "ring-1 ring-[var(--accent)]/35")}
             >
               {acc.name}
             </Button>
@@ -90,6 +100,7 @@ export function AccountChips({
 }
 
 export function QuickPickersSection({
+  highlightedCategory, highlightedAccount,
   type,
   accounts,
   categories,
@@ -100,6 +111,8 @@ export function QuickPickersSection({
   onToAccountChange,
   onCategoryChange,
 }: {
+  highlightedCategory?: boolean
+  highlightedAccount?: boolean
   type: TxType
   accounts: Account[]
   categories: Category[]
@@ -114,7 +127,7 @@ export function QuickPickersSection({
     <>
       {type === "transfer" ? (
         <div className="grid min-w-0 gap-3">
-          <AccountChips label="转出账户" accounts={accounts} selectedId={accountId} onSelect={onAccountChange} />
+          <AccountChips highlighted={highlightedAccount} label="转出账户" accounts={accounts} selectedId={accountId} onSelect={onAccountChange} />
           <AccountChips
             label="转入账户"
             accounts={accounts}
@@ -125,8 +138,8 @@ export function QuickPickersSection({
         </div>
       ) : (
         <>
-          <CategoryIconGrid categories={categories} selectedId={categoryId} onSelect={onCategoryChange} />
-          <AccountChips label={type === "expense" ? "付款账户" : "收款账户"} accounts={accounts} selectedId={accountId} onSelect={onAccountChange} />
+          <CategoryIconGrid highlighted={highlightedCategory} categories={categories} selectedId={categoryId} onSelect={onCategoryChange} />
+          <AccountChips highlighted={highlightedAccount} label={type === "expense" ? "付款账户" : "收款账户"} accounts={accounts} selectedId={accountId} onSelect={onAccountChange} />
         </>
       )}
     </>

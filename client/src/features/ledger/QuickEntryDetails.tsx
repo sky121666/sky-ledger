@@ -40,7 +40,9 @@ export function QuickEntryDetails({
   useEffect(() => {
     if (!mobile || !expanded) return
     // 抽屉正文高度已扣除固定底栏与键盘。只挪动该容器，不滚动背景页面或主动唤起键盘。
-    const frame = window.requestAnimationFrame(() => {
+    let cancelled = false
+    const positionRemark = () => {
+      if (cancelled) return
       const field = remarkRef.current
       const body = field?.closest<HTMLElement>('[data-slot="dialog-content"] > .overflow-y-auto')
       if (!field || !body) return
@@ -49,8 +51,17 @@ export function QuickEntryDetails({
       const padding = Math.min(12, Math.max(0, (visible.height - target.height) / 2))
       const delta = target.bottom + padding - visible.bottom
       if (delta > 0) body.scrollTop += delta
+    }
+    const frame = window.requestAnimationFrame(() => {
+      // 展开首帧可滚动高度仍为零，过早写入 scrollTop 会被浏览器截断。
+      const transitions = remarkRef.current?.closest(".collapse-grid")?.getAnimations?.()
+      if (transitions?.length) void Promise.allSettled(transitions.map((item) => item.finished)).then(positionRemark)
+      else positionRemark()
     })
-    return () => window.cancelAnimationFrame(frame)
+    return () => {
+      cancelled = true
+      window.cancelAnimationFrame(frame)
+    }
   }, [expanded, mobile])
   const today = todayISO()
   const summary = [
@@ -64,7 +75,7 @@ export function QuickEntryDetails({
       <QuickDateRow value={occurredOn} onChange={onDateChange} remark={remark} remarkRef={remarkRef} onRemarkChange={onRemarkChange} />
       <TagChipPicker existingTags={existingTags} selected={tags} onChange={onTagsChange} />
       {onExcludeChange && (
-        <label className="flex items-center justify-between gap-3 rounded-xl bg-[var(--slot)]/70 px-3 py-2 text-[12.5px]">
+        <label className="flex items-center justify-between gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)]/70 px-3 py-2 text-[12.5px]">
           <span className="font-medium text-[var(--ink-secondary)]">不计入收支统计</span>
           <Switch checked={Boolean(excludeFromStats)} onCheckedChange={onExcludeChange} aria-label="不计入收支统计" />
         </label>
@@ -74,19 +85,23 @@ export function QuickEntryDetails({
   return (
     <>
       {!mobile ? fields : (
-        <>
+        <div className="min-w-0">
           <button
             type="button"
             aria-expanded={expanded}
             onClick={() => setExpanded((value) => !value)}
-            className="flex min-h-10 w-full items-center justify-between rounded-xl bg-[var(--slot)] px-3 text-left text-[12.5px] font-medium text-[var(--muted)] outline-none transition-colors hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            className="flex min-h-10 w-full items-center justify-between rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-left text-[12.5px] font-medium text-[var(--muted)] outline-none motion-safe:transition-colors hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             <span>{expanded ? "收起更多设置" : "更多设置"}</span>
             <span className="ml-3 min-w-0 truncate text-[11.5px] font-normal text-[var(--muted)]/80">{summary}</span>
-            <ChevronDown size={15} className={cn("ml-2 shrink-0 transition-transform", expanded && "rotate-180")} />
+            <ChevronDown size={15} className={cn("ml-2 shrink-0 motion-safe:transition-transform", expanded && "rotate-180")} />
           </button>
-          {expanded && <div className="mt-2 rounded-xl border border-[var(--edge)] bg-[var(--slot)]/45 p-2.5">{fields}</div>}
-        </>
+          <div className="collapse-grid motion-reduce:transition-none" data-open={expanded}>
+            <div className="collapse-grid-inner">
+              {expanded && <div className="mt-2 rounded-[var(--radius-slot)] bg-[var(--slot)]/65 p-2.5">{fields}</div>}
+            </div>
+          </div>
+        </div>
       )}
     </>
   )

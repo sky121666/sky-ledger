@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef } from "react"
+import { BookSwitcher } from "./BookSwitcher"
 import { Link, useLocation } from "react-router-dom"
 import {
   CreditCard,
@@ -72,6 +74,7 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
       </div>
 
       <div className="mt-4 flex flex-col gap-2">
+        <BookSwitcher rail collapsed={collapsed} />
         {collapsed ? (
           <Tip label="快速记一笔" shortcut="N" side="right">
             <Button variant="primary" size="icon" aria-label="记一笔" onClick={() => quick()} className="mx-auto h-10 w-10">
@@ -84,13 +87,13 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
               <Plus size={16} />
               <span>记一笔</span>
             </span>
-            <kbd className="rounded bg-white/20 px-1.5 py-0.5 text-[10.5px] font-semibold">N</kbd>
+            <kbd className="rounded-[var(--radius-chip)] bg-white/20 px-1.5 py-0.5 text-[10.5px] font-semibold">N</kbd>
           </Button>
         )}
 
         {onOpenCommand && (collapsed ? (
           <Tip label="搜索与命令面板" shortcut="⌘K" side="right">
-            <Button variant="icon" size="icon-sm" aria-label="搜索与命令面板" onClick={onOpenCommand} className="mx-auto h-9 w-9 border border-[var(--edge)] bg-[var(--slot)]/75">
+            <Button variant="icon" size="icon-sm" aria-label="搜索与命令面板" onClick={onOpenCommand} className="mx-auto h-9 w-9 bg-[var(--slot)]/75">
               <Search size={16} />
             </Button>
           </Tip>
@@ -99,7 +102,7 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
             type="button"
             onClick={onOpenCommand}
             aria-label="搜索与命令面板"
-            className="flex h-9 w-full cursor-pointer items-center justify-between rounded-xl border border-[var(--edge)] bg-[var(--slot)]/75 px-3 text-[12.5px] text-[var(--muted)] transition-colors hover:border-[var(--edge-strong)] hover:text-[var(--ink)]"
+            className="flex h-9 w-full cursor-pointer items-center justify-between rounded-[var(--radius-slot)] bg-[var(--slot)]/75 px-3 text-[12.5px] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
           >
             <span className="inline-flex items-center gap-2">
               <Search size={14} />
@@ -110,7 +113,8 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
         ))}
       </div>
 
-      <nav aria-label="主导航" className="scroll-none mt-5 flex flex-1 flex-col gap-4 overflow-y-auto pb-3">
+      <nav aria-label="主导航" className="relative scroll-none mt-5 flex flex-1 flex-col gap-4 overflow-y-auto pb-3">
+        <VerticalIndicator selection={pathname} collapsed={collapsed} />
         {RAIL_GROUPS.map((group) => (
           <div key={group.title} className="flex flex-col gap-1">
             {!collapsed && (
@@ -127,11 +131,11 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
                   aria-current={isActive ? "page" : undefined}
                   aria-label={collapsed ? label : undefined}
                   className={cn(
-                    "flex h-10 items-center rounded-xl border text-[13.5px] font-medium no-underline transition-colors",
+                    "relative flex h-10 items-center rounded-[var(--radius-slot)] text-[13.5px] font-medium no-underline transition-colors",
                     collapsed ? "mx-auto w-10 justify-center px-0" : "w-full gap-2.5 px-3",
                     isActive
-                      ? "border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-key)]"
-                      : "border-transparent text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
+                      ? "text-[var(--ink)]"
+                      : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
                   )}
                 >
                   <Icon size={16} className={isActive ? "text-[var(--accent-ink)]" : "text-[var(--muted)]"} />
@@ -144,13 +148,13 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
         ))}
       </nav>
 
-      <div className="mt-auto flex flex-col gap-2 border-t border-[var(--edge)] pt-3">
+      <div className="mt-auto flex flex-col gap-2 pt-3">
         <div className={cn("flex", collapsed ? "justify-center" : "justify-start")}>
           <SyncStatusPill compact={collapsed} />
         </div>
         <div className={cn("flex items-center", collapsed ? "flex-col gap-1" : "justify-between")}>
           {!collapsed && <span className="pl-1 text-[11.5px] text-[var(--muted)]">快捷显示</span>}
-          <div className={cn("flex items-center gap-0.5 rounded-full border border-[var(--edge)] bg-[var(--slot)]/65 p-0.5", collapsed && "flex-col")}>
+          <div className={cn("flex items-center gap-0.5 rounded-[var(--radius-slot)] bg-[var(--slot)]/65 p-0.5", collapsed && "flex-col")}>
             <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} side={collapsed ? "right" : "top"}>
               <Button variant="icon" size="icon-sm" className="h-8 w-8" aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} onClick={() => update({ hide_amounts: !prefs.hide_amounts })}>
                 {prefs.hide_amounts ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -166,4 +170,35 @@ export function RailSidebar({ dark, onOpenCommand }: { dark: boolean; onOpenComm
       </div>
     </aside>
   )
+}
+
+export function VerticalIndicator({ selection, collapsed = false }: { selection: string; collapsed?: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const marker = ref.current
+    const container = marker?.parentElement
+    if (!marker || !container) return
+    const active = container.querySelector<HTMLElement>('[aria-current="page"]')
+    if (!active) {
+      marker.style.opacity = "0"
+      return
+    }
+    const measure = () => {
+      const row = active.getBoundingClientRect()
+      const top = row.top - container.getBoundingClientRect().top + container.scrollTop
+      marker.style.transform = `translateY(${top}px)`
+      marker.style.height = `${row.height}px`
+      marker.style.opacity = row.height ? "1" : "0"
+    }
+    measure()
+    if (typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(measure)
+    observer.observe(container)
+    observer.observe(active)
+    return () => observer.disconnect()
+  }, [selection, collapsed])
+  return <span aria-hidden ref={ref} className={cn(
+    "pointer-events-none absolute inset-x-0 top-0 rounded-[var(--radius-slot)] bg-[var(--card)] opacity-0 shadow-[var(--shadow-key)] motion-safe:transition-[transform,height,opacity] motion-safe:duration-200",
+    collapsed && "mx-auto w-10",
+  )} />
 }

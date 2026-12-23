@@ -1,3 +1,4 @@
+import { VerticalIndicator } from "@/RailSidebar"
 import { useSearchParams } from "react-router-dom"
 import { Bell, Database, LayoutGrid, Palette, ShieldCheck, Sparkles, Tags, Webhook } from "lucide-react"
 import { BentoCard, PageTopBar, ScrollFadeRow } from "@/components/bento"
@@ -89,10 +90,10 @@ export function Settings() {
                   aria-selected={active}
                   onClick={() => setTab(id)}
                   className={cn(
-                    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors",
+                    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-chip)] px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors",
                     active
-                      ? "border-[var(--ink)]/15 bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-key)]"
-                      : "border-[var(--edge)] bg-[var(--slot)]/75 text-[var(--muted)]",
+                      ? "bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-key)]"
+                      : "bg-[var(--slot)]/75 text-[var(--muted)]",
                   )}
                 >
                   <Icon size={14} />
@@ -109,6 +110,7 @@ export function Settings() {
           aria-label="设置导航"
           className="sticky top-[84px] flex w-[212px] shrink-0 flex-col gap-5 max-md:hidden"
         >
+          <VerticalIndicator selection={tab} />
           {NAV_GROUPS.map((group) => (
             <div key={group.title} className="flex flex-col gap-1">
               <div className="px-3 pb-1 text-[11.5px] font-semibold tracking-[0.02em] text-[var(--muted)]">
@@ -123,9 +125,9 @@ export function Settings() {
                     aria-current={active ? "page" : undefined}
                     onClick={() => setTab(id)}
                     className={cn(
-                      "flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-transparent px-3 text-left text-[13.5px] font-medium transition-colors",
+                      "relative flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-slot)] px-3 text-left text-[13.5px] font-medium transition-colors",
                       active
-                        ? "border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-key)]"
+                        ? "text-[var(--ink)]"
                         : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
                     )}
                   >
