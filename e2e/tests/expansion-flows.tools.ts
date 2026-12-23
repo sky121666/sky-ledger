@@ -12,7 +12,7 @@ const entries: [string, string, (main: Locator) => Locator][] = [
   ["rules", "商户分类规则", (m) => m.getByRole("button", { name: "新建规则" })],
   ["splits", "一笔多分类", (m) => m.getByText(sample)],
   ["sharing", "报销与 AA 分摊", (m) => m.getByRole("button").filter({ hasText: sample })],
-  ["plans", "预算与储蓄计划", (m) => m.getByRole("checkbox", { name: "结转月度总预算" })],
+  ["plans", "预算与储蓄计划", (m) => m.getByRole("button", { name: "新建目标" })],
   ["insights", "智能查账与月报", (m) => m.getByText(/1 笔交易 · 0 笔退款/)],
   ["yearly", "年度报告", (m) => m.getByRole("table", { name: "支出分类" }).getByRole("cell", { name: "12.34" })],
   ["assets", "多币种与持仓", (m) => m.getByRole("button", { name: "添加汇率" })],
@@ -94,6 +94,12 @@ test.describe("360px 功能中心", () => {
       const content = ready(main)
       await expect(content).toBeVisible()
       await expect(content).toBeEnabled()
+      if (key === "plans") {
+        await main.getByRole("button", { name: "预算结转" }).tap()
+        const rollover = main.getByRole("checkbox", { name: "结转月度总预算" })
+        await expect(rollover).toBeVisible()
+        await expect(rollover).toBeEnabled()
+      }
       if (key === "remote") {
         // 临时服务使用 HTTP，凭据表单必须保持关闭。
         await expect(main.locator('input[type="password"]')).toHaveCount(0)
