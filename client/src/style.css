@@ -51,6 +51,7 @@
   --radius-chip: 7px;
   --ease-out: cubic-bezier(0, 0, 0.58, 1);
   --ease-out-strong: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --ease-in: cubic-bezier(0.42, 0, 1, 1);
   --ease-in-out: cubic-bezier(0.42, 0, 0.58, 1);
   --ease-overshoot: cubic-bezier(0.2, 1.45, 0.35, 1);
@@ -276,7 +277,7 @@
 .scroll-none::-webkit-scrollbar { display: none; }
 
 @supports (corner-shape: superellipse(1.25)) {
-  :where(.sky-squircle, [data-slot="card"], [data-slot="dialog-content"], .satin-card, .sky-popover-anim) {
+  :where(.sky-squircle, [data-slot="card"], [data-slot="dialog-content"], [data-slot="drawer-content"], .satin-card, .sky-popover-anim) {
     corner-shape: superellipse(1.25);
   }
   :where(.rounded-full, .sky-nav-group, .sky-nav-item, .sliding-pill) {
@@ -293,8 +294,8 @@
   padding-top: env(safe-area-inset-top);
   background: transparent;
   border-bottom: 0;
-  backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 /* 玻璃效果独立绘制，避免 iOS Safari 状态栏采样冻结。 */
 .sky-header-wrap::before {
@@ -304,8 +305,8 @@
   z-index: -1;
   pointer-events: none;
   background: var(--glass);
-  backdrop-filter: blur(22px) saturate(165%);
-  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
   border-bottom: 1px solid var(--edge);
 }
 .sky-header,
@@ -404,7 +405,6 @@
   justify-content: center;
   gap: 5px;
   cursor: pointer;
-  transition: color 180ms var(--ease);
   border: 0;
   background: transparent;
 }
@@ -459,6 +459,11 @@
 .bento-card-anim {
   animation: bento-enter 180ms var(--ease-out-strong) both;
 }
+:where(.grid) > .bento-card-anim:nth-child(2) { animation-delay: 25ms; }
+:where(.grid) > .bento-card-anim:nth-child(3) { animation-delay: 50ms; }
+:where(.grid) > .bento-card-anim:nth-child(4) { animation-delay: 75ms; }
+:where(.grid) > .bento-card-anim:nth-child(5) { animation-delay: 100ms; }
+:where(.grid) > .bento-card-anim:nth-child(6) { animation-delay: 125ms; }
 @keyframes bento-enter {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
@@ -501,40 +506,93 @@
 
 /* Popover / Menu / Dialog Elastic Entry */
 .sky-popover-anim {
+  --pop-x: 0px;
+  --pop-y: -6px;
+  --pop-exit-x: 0px;
+  --pop-exit-y: -4px;
+  --pop-sx: 0.97;
+  --pop-sy: 0.92;
   transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, var(--radix-tooltip-content-transform-origin, top center))));
 }
+.sky-popover-anim[data-side="top"] {
+  --pop-y: 6px;
+  --pop-exit-y: 4px;
+}
+.sky-popover-anim:is([data-side="left"], [data-side="right"]) {
+  --pop-x: 6px;
+  --pop-y: 0px;
+  --pop-exit-x: 4px;
+  --pop-exit-y: 0px;
+  --pop-sx: 0.92;
+  --pop-sy: 0.97;
+}
+.sky-popover-anim[data-side="right"] {
+  --pop-x: -6px;
+  --pop-exit-x: -4px;
+}
 .sky-popover-anim:is([data-state="open"], :not([data-state])) {
-  animation: menu-enter 220ms var(--ease-overshoot) both, fade-in 100ms var(--ease-out) both;
+  animation: menu-enter 200ms var(--ease-out-strong) both, fade-in 100ms var(--ease-out) both;
 }
 .sky-popover-anim[data-state="closed"] {
-  animation: menu-exit 130ms var(--ease-in) both;
+  animation: menu-exit 120ms var(--ease-in) both;
 }
 .sky-tooltip-anim {
+  --tip-x: 0px;
+  --tip-y: -4px;
   transform-origin: var(--radix-tooltip-content-transform-origin, top center);
 }
+.sky-tooltip-anim[data-side="top"] { --tip-y: 4px; }
+.sky-tooltip-anim[data-side="left"] { --tip-x: 4px; --tip-y: 0px; }
+.sky-tooltip-anim[data-side="right"] { --tip-x: -4px; --tip-y: 0px; }
 .sky-tooltip-anim:is([data-state="delayed-open"], [data-state="instant-open"]) {
-  animation: tooltip-in 140ms var(--ease-out-strong) both;
+  animation: tooltip-in 130ms var(--ease-out-strong) both;
 }
 .sky-tooltip-anim[data-state="closed"] {
-  animation: fade-out 80ms var(--ease-in) both;
+  animation: fade-out 70ms var(--ease-in) both;
 }
 .sky-dialog-anim {
-  animation: panel-spring 220ms var(--spring-panel) both, fade-in 110ms var(--ease-out) both;
+  animation: panel-enter 220ms var(--ease-out-strong) both, fade-in 110ms var(--ease-out) both;
 }
 .sky-fade-anim {
   animation: fade-in var(--duration-sm) var(--ease-out) both;
 }
 .sky-dialog-anim[data-state="closed"] {
-  animation: panel-exit 140ms var(--ease-in) both;
+  animation: panel-exit 130ms var(--ease-in) both;
 }
 .sky-fade-anim[data-state="closed"] {
   animation: fade-out 140ms var(--ease-in) both;
 }
+.sky-cmd-anim {
+  animation: cmd-enter 120ms var(--ease-out-strong) both, fade-in 80ms var(--ease-out) both;
+}
+.sky-cmd-anim[data-state="closed"] {
+  animation: cmd-exit 90ms var(--ease-in) both;
+}
+.sky-drawer-anim {
+  animation: drawer-in-right 260ms var(--ease-drawer) both;
+}
+.sky-drawer-anim[data-state="closed"] {
+  animation: drawer-out-right 180ms var(--ease-in) both;
+}
+@keyframes cmd-enter {
+  from { transform: translateY(4px) scale(0.985); }
+  to { transform: translateY(0) scale(1); }
+}
+@keyframes cmd-exit {
+  to { opacity: 0; transform: translateY(2px) scale(0.99); }
+}
+@keyframes drawer-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes drawer-out-right {
+  to { transform: translateX(100%); }
+}
 @keyframes menu-exit {
-  to { opacity: 0; transform: translateY(-3px) scale(0.96); }
+  to { opacity: 0; transform: translate(var(--pop-exit-x), var(--pop-exit-y)) scale(0.96); }
 }
 @keyframes tooltip-in {
-  from { opacity: 0; transform: translateY(-2px) scale(0.97); }
+  from { opacity: 0; transform: translate(var(--tip-x), var(--tip-y)); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 @keyframes panel-exit {
@@ -544,11 +602,11 @@
   to { opacity: 0; }
 }
 @keyframes menu-enter {
-  from { transform: translateY(-4px) scale(0.96, 0.88); }
+  from { transform: translate(var(--pop-x), var(--pop-y)) scale(var(--pop-sx), var(--pop-sy)); }
   to { transform: translateY(0) scale(1); }
 }
-@keyframes panel-spring {
-  from { transform: translateY(6px) scale(0.985); }
+@keyframes panel-enter {
+  from { transform: translateY(8px) scale(0.97); }
   to { transform: translateY(0) scale(1); }
 }
 @keyframes fade-in {
@@ -634,19 +692,21 @@
   border: 1px solid #141413;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px -8px rgba(20, 20, 19, 0.45);
 }
-.btn-auth-primary:hover:not(:disabled) {
-  background: #262624;
-  border-color: #262624;
-}
 :root[data-dark="true"] .btn-auth-primary {
   background: #f5f7fa;
   color: #0b0c0e;
   border-color: #f5f7fa;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 22px -10px rgba(0, 0, 0, 0.7);
 }
-:root[data-dark="true"] .btn-auth-primary:hover:not(:disabled) {
-  background: #e2e8f0;
-  border-color: #e2e8f0;
+@media (hover: hover) {
+  .btn-auth-primary:hover:not(:disabled) {
+    background: #262624;
+    border-color: #262624;
+  }
+  :root[data-dark="true"] .btn-auth-primary:hover:not(:disabled) {
+    background: #e2e8f0;
+    border-color: #e2e8f0;
+  }
 }
 .auth-dot-canvas {
   background-color: var(--bg);
@@ -733,13 +793,6 @@
 }
 .sky-main-nav > .sky-nav-item:is([aria-current="page"], [data-active="true"]) {
   color: var(--accent-ink);
-  font-weight: 600;
-}
-.sky-main-nav > .sliding-pill {
-  border-radius: var(--radius-slot);
-  background: var(--accent-soft);
-  border: 0;
-  box-shadow: none;
 }
 @media (min-width: 768px) and (max-width: 959px) {
   .sky-header {
@@ -758,8 +811,8 @@
 @media (max-width: 767px) {
   .sky-header-wrap::before {
     background: var(--card);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
   .sky-header,
   .sky-main {
@@ -767,6 +820,10 @@
   }
   .sky-main {
     padding-block: 14px calc(112px + env(safe-area-inset-bottom));
+  }
+  .sky-main > header:has(> h1) {
+    margin-block: 0 10px;
+    padding-bottom: 10px;
   }
   .sky-header {
     min-height: var(--mobile-header-height);
@@ -794,48 +851,49 @@
   .sky-nav-group.sky-main-nav {
     position: fixed;
     bottom: calc(12px + env(safe-area-inset-bottom));
-    left: 50%;
-    transform: translateX(-50%);
+    left: 0;
+    right: 0;
+    margin-inline: auto;
     width: min(420px, 100% - 24px - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
     padding: 5px;
     background: transparent;
     border: 0;
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    border-radius: 20px;
+    border-radius: 22px;
     z-index: 35;
-    transition: width var(--duration-md) var(--ease-in-out);
   }
   .sky-nav-group.sky-main-nav[data-folded="true"] {
     display: flex;
     width: fit-content;
-    gap: 10px;
-    pointer-events: none;
-  }
-  .sky-main-nav[data-folded="true"] > button {
-    pointer-events: auto;
+    border-radius: 999px;
+    padding: 5px;
+    gap: 6px;
   }
   .sky-main-nav[data-folded="true"] .sky-nav-item {
     min-width: 80px;
-    min-height: 46px;
+    min-height: 48px;
     padding: 0 16px;
-    background: var(--card);
-    box-shadow: var(--shadow-card);
   }
-  .sky-nav-group.sky-main-nav:not([data-folded="true"])::before {
+  .sky-nav-group.sky-main-nav::before {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: inherit;
     z-index: 0;
     pointer-events: none;
-    background: color-mix(in srgb, var(--card) 96%, transparent);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    background: color-mix(in srgb, var(--card) 90%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    backdrop-filter: blur(16px) saturate(150%);
     border: 1px solid var(--edge);
     box-shadow: var(--shadow-pop);
   }
+  :root[data-dark="true"] .sky-nav-group.sky-main-nav::before {
+    background: color-mix(in srgb, var(--card) 88%, transparent);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), var(--shadow-pop);
+  }
   .sky-main-nav:not([data-folded]) > .sky-nav-item {
+    border-radius: 17px;
     min-width: 0;
     min-height: 48px;
     flex-direction: column;
@@ -849,11 +907,12 @@
     width: 48px;
     height: 48px;
     padding: 0;
-    border-radius: 16px;
+    border-radius: 999px;
     box-shadow: 0 3px 8px -3px color-mix(in srgb, var(--accent) 48%, transparent);
   }
   .sky-main-nav:not([data-folded]) .sky-mobile-quick {
     width: min(100%, 64px);
+    border-radius: 17px;
   }
   .sky-nav-item {
     min-height: 40px;
@@ -868,9 +927,6 @@
     padding: 0;
     border-radius: 0;
     gap: 4px;
-  }
-  .sky-nav-group.sky-main-nav > .sliding-pill {
-    border-radius: var(--radius-chip);
   }
   .sky-nav-group.sky-main-nav > .sky-nav-item {
     border-radius: var(--radius-chip);
@@ -887,10 +943,10 @@
     transition: opacity 60ms linear !important;
     scroll-behavior: auto !important;
   }
-  :is(.sky-popover-anim, .sky-tooltip-anim, .sky-dialog-anim, .sky-fade-anim) {
+  :is(.sky-popover-anim, .sky-tooltip-anim, .sky-dialog-anim, .sky-cmd-anim, .sky-drawer-anim, .sky-fade-anim) {
     animation: fade-in 60ms linear both !important;
   }
-  :is(.sky-popover-anim, .sky-tooltip-anim, .sky-dialog-anim, .sky-fade-anim)[data-state="closed"] {
+  :is(.sky-popover-anim, .sky-tooltip-anim, .sky-dialog-anim, .sky-cmd-anim, .sky-drawer-anim, .sky-fade-anim)[data-state="closed"] {
     animation: fade-out 60ms linear both !important;
   }
   .satin-card, .btn-keycap:active, .btn-primary-key:active {

@@ -41,12 +41,12 @@ export function Navigation({
           <SyncStatusPill />
           <div className="flex items-center gap-1">
             <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}>
-              <Button variant="icon" size="icon-sm" className="h-8 w-8 rounded-[var(--radius-chip)] max-md:h-9 max-md:w-9" aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} onClick={() => update({ hide_amounts: !prefs.hide_amounts })}>
+              <Button variant="icon" size="icon-sm" className="h-8 w-8 rounded-[var(--radius-chip)] max-md:h-10 max-md:w-10" aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} onClick={() => update({ hide_amounts: !prefs.hide_amounts })}>
                 {prefs.hide_amounts ? <EyeOff size={16} /> : <Eye size={16} />}
               </Button>
             </Tip>
             <Tip label="切换明暗">
-              <Button variant="icon" size="icon-sm" className="h-8 w-8 rounded-[var(--radius-chip)] max-md:h-9 max-md:w-9" aria-label="切换明暗" onClick={() => update({ color_mode: dark ? "light" : "dark" })}>
+              <Button variant="icon" size="icon-sm" className="h-8 w-8 rounded-[var(--radius-chip)] max-md:h-10 max-md:w-10" aria-label="切换明暗" onClick={() => update({ color_mode: dark ? "light" : "dark" })}>
                 {dark ? <Sun size={16} /> : <Moon size={16} />}
               </Button>
             </Tip>

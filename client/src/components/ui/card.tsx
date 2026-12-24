@@ -1,12 +1,13 @@
 import type { HTMLAttributes } from "react"
 import { cn } from "@/lib/utils"
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+export function Card({ className, animate = true, ...props }: HTMLAttributes<HTMLDivElement> & { animate?: boolean }) {
   return (
     <section
       data-slot="card"
       className={cn(
-        "bento-card-anim flex min-w-0 flex-col rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-5 shadow-[var(--shadow-card)] max-md:p-4",
+        animate && "bento-card-anim",
+        "flex min-w-0 flex-col rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-5 shadow-[var(--shadow-card)] max-md:p-4",
         className,
       )}
       {...props}

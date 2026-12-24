@@ -4,17 +4,17 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 export const buttonVariants = cva(
-  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap font-medium motion-safe:active:translate-y-[0.5px] transition-[transform,background-color,box-shadow,color] duration-150 outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-45",
+  "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap font-medium motion-safe:active:translate-y-[0.5px] transition-[transform,translate,scale,background-color,box-shadow,color] duration-150 ease-[var(--ease-out-strong)] outline-none select-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg)] disabled:pointer-events-none disabled:opacity-45",
   {
     variants: {
       variant: {
-        primary: "btn-primary-key rounded-xl",
-        secondary: "btn-keycap rounded-xl",
-        soft: "rounded-xl bg-[var(--slot)] text-[var(--ink)] hover:bg-[var(--slot-hover)] active:scale-[0.98]",
-        ghost: "rounded-xl text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] active:scale-[0.98]",
-        accent: "rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] hover:opacity-90 active:scale-[0.98]",
-        danger: "rounded-xl bg-[var(--danger-soft)] text-[var(--danger)] hover:opacity-90 active:scale-[0.98]",
-        icon: "rounded-full text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] active:scale-[0.96]",
+        primary: "btn-primary-key rounded-xl motion-safe:active:scale-[0.98]",
+        secondary: "btn-keycap rounded-xl motion-safe:active:scale-[0.98]",
+        soft: "rounded-xl bg-[var(--slot)] text-[var(--ink)] hover:bg-[var(--slot-hover)] motion-safe:active:scale-[0.98]",
+        ghost: "rounded-xl text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] motion-safe:active:scale-[0.98]",
+        accent: "rounded-full bg-[var(--accent-soft)] text-[var(--accent-ink)] hover:opacity-90 motion-safe:active:scale-[0.98]",
+        danger: "rounded-xl bg-[var(--danger-soft)] text-[var(--danger)] hover:opacity-90 motion-safe:active:scale-[0.98]",
+        icon: "rounded-full text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] motion-safe:active:scale-[0.96]",
       },
       size: {
         sm: "h-8 px-3 text-[12.5px]",

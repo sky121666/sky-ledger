@@ -52,6 +52,7 @@ export function SpendingTracker({
             "aria-label": label,
             className: cn(
               "h-7 min-w-0 flex-1 rounded-[var(--radius-chip)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]",
+              onSelectDay && "cursor-pointer transition-[transform,scale,opacity] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.95] hover:opacity-85",
               d.future && "border border-dashed border-[var(--edge-strong)] bg-transparent",
               d.selected && "ring-2 ring-[var(--accent)] ring-offset-1 ring-offset-[var(--card)]",
             ),

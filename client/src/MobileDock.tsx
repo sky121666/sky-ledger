@@ -1,11 +1,26 @@
-import { useRef, type MouseEvent } from "react"
+import { motion } from "motion/react"
+import type { MouseEvent } from "react"
 import { createPortal } from "react-dom"
 import { Link, NavLink, useLocation } from "react-router-dom"
 import { Ellipsis, LayoutDashboard, LineChart, Plus, ReceiptText, Settings, Target, Wallet } from "lucide-react"
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, SlidingPill, useSlidingPill } from "@/components/ui"
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui"
 import { useApp } from "@/core"
 import { useScrollFold } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
+
+const canLayout = typeof Element !== "undefined" && !!Element.prototype.animate
+const press = "motion-safe:active:scale-[0.94] transition-[color,scale] duration-150 ease-[var(--ease-out-strong)]"
+const navItem = cn("sky-nav-item", press)
+
+function DockPill() {
+  return (
+    <motion.span
+      aria-hidden layoutId={canLayout ? "mobile-dock-pill" : undefined}
+      transition={{ type: "spring", stiffness: 520, damping: 40, mass: 0.7 }}
+      className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[var(--accent-soft)]"
+    />
+  )
+}
 
 const primaryLinks = [
   { path: "/", label: "首页", Icon: LayoutDashboard },
@@ -24,12 +39,10 @@ const moreLinks = [
 export function MobileDock({ isMobile }: { isMobile: boolean }) {
   const { quick } = useApp()
   const { pathname } = useLocation()
-  const navRef = useRef<HTMLElement>(null)
   const { folded, unfold } = useScrollFold(isMobile)
   const compact = isMobile && folded
   const active = [...primaryLinks, ...moreLinks].find(({ path }) => path === pathname)
   const isMoreActive = moreLinks.some(({ path }) => path === pathname)
-  const pill = useSlidingPill(navRef, `${pathname}:${isMobile}:${compact}`)
 
   function primaryLink(item: (typeof primaryLinks)[number]) {
     if (compact || (isMobile && item.desktopOnly)) return null
@@ -42,27 +55,34 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
     return (
       <NavLink
         key={item.path} to={item.path} end={item.path === "/"} onClick={scrollTop}
-        className={cn("sky-nav-item no-underline", item.desktopOnly && "sky-desktop-only")}
+        className={cn(navItem, "no-underline", item.desktopOnly && "sky-desktop-only")}
       >
-        {isMobile && item.Icon && <item.Icon aria-hidden size={19} />}
-        {item.label}
+        {({ isActive }) => (
+          <>
+            {isActive && <DockPill />}
+            {isMobile && item.Icon && <item.Icon aria-hidden size={19} className="relative z-[1]" />}
+            <span className="relative z-[1]">{item.label}</span>
+          </>
+        )}
       </NavLink>
     )
   }
 
   const navEl = (
-    <nav
-      ref={navRef} aria-label="主导航" className="sky-nav-group sky-main-nav"
+    <motion.nav
+      layout={canLayout}
+      transition={{ type: "spring", stiffness: 460, damping: 36, mass: 0.75 }}
+      aria-label="主导航" className="sky-nav-group sky-main-nav"
       data-folded={compact ? "true" : undefined}
       onFocusCapture={(event) => {
         // 触屏按下时展开会把「记一笔」移出落点，导致松手后丢失点击。
-        if (event.target.matches(":focus-visible")) unfold()
+        if (event.target.matches(":focus-visible:not(.sky-mobile-quick)")) unfold()
       }}
     >
-      {!compact && <SlidingPill rect={pill} />}
       {compact ? (
-        <button type="button" className="sky-nav-item" data-active="true" onClick={unfold}>
-          {active?.label ?? (pathname.startsWith("/tools") ? "工具" : pathname === "/liabilities" ? "负债" : pathname === "/inventory" ? "物品" : "导航")}
+        <button type="button" className={navItem} data-active="true" onClick={unfold}>
+          <DockPill />
+          <span className="relative z-[1]">{active?.label ?? (pathname.startsWith("/tools") ? "工具" : pathname === "/liabilities" ? "负债" : pathname === "/inventory" ? "物品" : "导航")}</span>
         </button>
       ) : primaryLinks.slice(0, 2).map(primaryLink)}
 
@@ -71,7 +91,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
         size="icon"
         aria-label="记一笔"
         onClick={() => quick()}
-        className="sky-mobile-only sky-mobile-quick rounded-full relative z-[1]"
+        className="sky-mobile-only sky-mobile-quick relative z-[1] motion-safe:active:scale-[0.94]"
       >
         <Plus size={24} />
       </Button>
@@ -82,12 +102,13 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             data-active={isMoreActive ? "true" : undefined}
-            className="sky-nav-item"
+            className={navItem}
           >
-            <Ellipsis aria-hidden size={19} />
-            <span>更多</span>
+            {isMoreActive && <DockPill />}
+            <Ellipsis aria-hidden size={19} className="relative z-[1]" />
+            <span className="relative z-[1]">更多</span>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={10} className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
+          <DropdownMenuContent align="end" sideOffset={10}>
             {moreLinks.map(({ path, label, Icon }) => (
               <DropdownMenuItem
                 key={path}
@@ -109,7 +130,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
           </DropdownMenuContent>
         </DropdownMenu>
       )}
-    </nav>
+    </motion.nav>
   )
 
   return isMobile && typeof document !== "undefined" ? createPortal(navEl, document.body) : navEl

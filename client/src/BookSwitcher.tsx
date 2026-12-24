@@ -53,14 +53,14 @@ export function BookSwitcher({ collapsed = false, rail = false }: { collapsed?: 
     const info = <span className={style} title={name}>{content}</span>
     return collapsed ? <Tip label={`${name} · ${role}`} side="right">{info}</Tip> : info
   }
-  const trigger = <DropdownMenuTrigger aria-label={`切换账本，当前${name}`} className={cn(style, "cursor-pointer")}>
+  const trigger = <DropdownMenuTrigger aria-label={`切换账本，当前${name}`} className={cn(style, "cursor-pointer max-md:h-10 transition-[background-color,border-color,scale] duration-150 motion-safe:active:scale-[0.98]")}>
     {content}
   </DropdownMenuTrigger>
   return (
     <DropdownMenu modal={false} onOpenChange={(open) => { if (open) void run() }}>
       {collapsed ? <Tip label={name} side="right">{trigger}</Tip> : trigger}
       <DropdownMenuContent align="start" side={collapsed ? "right" : "bottom"}
-        className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-60 overflow-y-auto rounded-[var(--radius-slot)]">
+        className="w-60">
         {busy && <div role="status" className="p-2 text-xs">{busy === "loading" ? "正在读取账本…" : "正在切换账本…"}</div>}
         {error && <div role="alert" className="p-2 text-xs text-[var(--danger)]">{error}</div>}
         {books.map((book) => (

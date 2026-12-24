@@ -25,7 +25,7 @@ export function WorkspaceQuickBar() {
     <QuickInputBar
       className="mb-3"
       ariaLabel="快速记账输入"
-      placeholder="输入一笔消费，例如「午餐 38」，回车记账"
+      placeholder="如「午餐 38」，回车记账"
       submitLabel="快速记账"
       value={text}
       onChange={setText}

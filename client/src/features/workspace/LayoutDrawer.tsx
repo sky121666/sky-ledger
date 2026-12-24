@@ -7,7 +7,7 @@ export function Layout() {
   const [open, setOpen] = useState(false)
   return (
     <>
-      <Button variant="soft" size="sm" onClick={() => setOpen(true)}>
+      <Button variant="soft" size="sm" className="h-9 max-md:h-10 rounded-[var(--radius-slot)]" onClick={() => setOpen(true)}>
         <SlidersHorizontal size={14} />
         <span>布局</span>
       </Button>

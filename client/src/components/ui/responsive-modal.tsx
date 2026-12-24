@@ -44,7 +44,7 @@ export function ResponsiveModal({
       // 只由可见视口管理高度和底边，避免 Vaul 在收起键盘后留下固定高度。
       <Drawer.Root shouldScaleBackground={false} open={open} repositionInputs={false} onOpenChange={(next) => !next && onClose()}>
         <Drawer.Portal>
-          <Drawer.Overlay className="fixed inset-0 z-40 bg-black/36"
+          <Drawer.Overlay className="sky-fade-anim fixed inset-0 z-40 bg-black/36"
             style={visualViewport?.coverBackdrop ? { backgroundColor: "color-mix(in srgb, var(--bg), black 36%)" } : undefined} />
           <Drawer.Content
             ref={contentRef}
@@ -62,7 +62,7 @@ export function ResponsiveModal({
               !footer && "pb-[calc(18px+env(safe-area-inset-bottom))]",
             )}
           >
-            <div className="mx-auto mt-2.5 mb-1 h-1.5 w-10 rounded-[var(--radius-chip)] bg-[var(--edge-strong)]" />
+            <div className="mx-auto mt-2.5 mb-1 h-1 w-9 rounded-full bg-[var(--edge-strong)]" />
             <div className="flex items-center justify-between px-5 py-2.5">
               <Drawer.Title className="m-0 text-[15.5px] font-semibold text-[var(--ink)]">{title}</Drawer.Title>
               <Button variant="icon" size="icon-sm" aria-label="关闭" onClick={onClose}>

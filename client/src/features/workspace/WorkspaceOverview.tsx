@@ -66,7 +66,7 @@ function TodayLink({ data }: { data: WidgetsBundle }) {
   const today = todayISO()
   return (
     <Link to={`/ledger?start=${today}&end=${today}`}
-      className={`${cell} no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)] max-md:border-t`}>
+      className={`${cell} no-underline transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] hover:bg-[var(--slot-hover)] active:bg-[var(--slot-hover)] motion-safe:active:scale-[0.99] max-md:border-t`}>
       <span className="flex items-center gap-1">今天花费 <ArrowUpRight size={13} strokeWidth={1.75} /></span>
       <MoneyText value={data.today_expense_cents} className={`${metric} text-[var(--ink)]`} />
     </Link>

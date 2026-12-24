@@ -81,7 +81,7 @@ export function CommandPalette({
         <Dialog.Overlay className="sky-fade-anim fixed inset-0 z-50 bg-black/36" />
         <Dialog.Content
           aria-describedby={undefined}
-          className="sky-dialog-anim fixed top-[20%] left-1/2 z-[60] w-[min(92vw,520px)] -translate-x-1/2 overflow-hidden rounded-[var(--radius-modal)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none"
+          className="sky-cmd-anim fixed top-[20%] left-1/2 z-[60] w-[min(92vw,520px)] -translate-x-1/2 overflow-hidden rounded-[var(--radius-modal)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none"
         >
           <Dialog.Title className="sr-only">命令面板</Dialog.Title>
           <Command label="命令面板" className="flex flex-col">

@@ -79,7 +79,7 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
           <span>月进度 {budget.month_progress_percent}%</span>
         </div>
         <div className="relative h-2.5 rounded-[var(--radius-chip)] bg-[var(--slot)]">
-          <div className={`h-full rounded-[var(--radius-chip)] motion-safe:transition-[width] ${fill}`}
+          <div className={`h-full rounded-[var(--radius-chip)] motion-safe:transition-[width] duration-300 ease-[var(--ease-out-strong)] ${fill}`}
             style={{ width: `${Math.min(100, Math.max(0, budget.usage_percent))}%` }} />
           <span className="absolute -top-1 h-[18px] w-0.5 rounded-[var(--radius-chip)] bg-[var(--ink)]"
             style={{ left: `clamp(0px, ${budget.month_progress_percent}%, calc(100% - 2px))` }} />
@@ -94,7 +94,7 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
   )
 }
 
-export function SpendingCard({ data }: { data: WidgetsBundle }) {
+export function SpendingCard({ data, mode }: { data: WidgetsBundle; mode: "amount" | "percent" }) {
   const nav = useNavigate()
   const { prefs } = useApp()
   const items = (data.top_categories ?? []).slice(0, 5).map((row, index) => ({
@@ -109,11 +109,11 @@ export function SpendingCard({ data }: { data: WidgetsBundle }) {
   }))
   return (
     <BarList
-      className="border-0 bg-transparent p-0 shadow-none max-md:p-0"
+      embedded
+      mode={mode}
       items={items}
       emptyText="暂无分类数据"
       hidden={prefs.hide_amounts}
-      allowModeToggle
       onSelect={({ id }) => {
         const qs = new URLSearchParams({ month: data.month })
         if (id) qs.set("category_id", id)
@@ -138,7 +138,7 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
         // LedgerItemRow 强制显示收支符号，转账需保持中性且整行可点击。
         if (t.type === "transfer" || t.amount_cents == null) return (
           <button key={t.id ?? idx} type="button" onClick={() => setSelected(t)}
-            className="flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] px-2 py-2.5 text-left text-sm text-[var(--ink)] hover:bg-[var(--slot)]">
+            className="flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] px-2 py-2.5 text-left text-sm text-[var(--ink)] cursor-pointer transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.99] hover:bg-[var(--slot)] active:bg-[var(--slot)]">
             {icon}
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{title}</span>

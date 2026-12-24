@@ -18,6 +18,7 @@ export interface BarListProps {
   items: BarListItem[]
   hidden?: boolean
   mode?: "amount" | "percent"
+  embedded?: boolean
   allowModeToggle?: boolean
   emptyText?: string
   onSelect?: (item: BarListItem) => void
@@ -26,7 +27,7 @@ export interface BarListProps {
 }
 
 export function BarList({
-  title, items, hidden, mode = "amount", allowModeToggle, emptyText = "暂无排行数据", onSelect, action, className,
+  title, items, hidden, mode = "amount", allowModeToggle, embedded, emptyText = "暂无排行数据", onSelect, action, className,
 }: BarListProps) {
   const [selected, setSelected] = useState(mode)
   useEffect(() => setSelected(mode), [mode])
@@ -34,9 +35,10 @@ export function BarList({
   const values = items.map(item => Math.max(0, item.valueCents))
   const peak = Math.max(...values, 0)
   const sum = values.reduce((a, b) => a + b, 0)
+  const Container = embedded ? "div" : Card
   const row = "relative flex w-full items-center gap-2 rounded-[var(--radius-slot)] px-3 py-2.5 text-left text-sm"
   return (
-    <Card className={cn("tabular-nums", className)}>
+    <Container className={cn("tabular-nums", className)}>
       {(title || action || allowModeToggle) && (
         <CardHeader className="flex-wrap">
           {title && <CardTitle>{title}</CardTitle>}
@@ -55,7 +57,7 @@ export function BarList({
           const share = item.sharePct ?? (sum ? values[index] / sum * 100 : 0)
           const content = (
             <>
-              <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 rounded-[var(--radius-slot)] opacity-15"
+              <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 rounded-[var(--radius-slot)] opacity-15 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-strong)]"
                 style={{ width: `${width}%`, backgroundColor: item.color ?? "var(--accent)" }} />
               {item.icon && <span className="relative">{item.icon}</span>}
               <span className="relative min-w-0 flex-1 truncate font-medium">{item.label}</span>
@@ -67,12 +69,12 @@ export function BarList({
           )
           return onSelect ? (
             <button type="button" key={item.id} onClick={() => onSelect(item)}
-              className={cn(row, "hover:bg-[var(--slot)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]")}>
+              className={cn(row, "cursor-pointer transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.99] hover:bg-[var(--slot)] active:bg-[var(--slot)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]")}>
               {content}
             </button>
           ) : <div key={item.id} className={row}>{content}</div>
         })}
       </div>
-    </Card>
+    </Container>
   )
 }

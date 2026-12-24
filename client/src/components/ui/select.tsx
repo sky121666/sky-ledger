@@ -29,7 +29,7 @@ export function Select({
       <SelectPrimitive.Trigger
         aria-label={ariaLabel}
         className={cn(
-          "inline-flex h-10 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--edge)] bg-[var(--slot)] px-3 text-[14px] text-[var(--ink)] transition-colors outline-none hover:border-[var(--edge-strong)] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)] disabled:opacity-50 max-md:h-11",
+          "inline-flex h-10 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--edge)] bg-[var(--slot)] px-3 text-[14px] text-[var(--ink)] transition-[color,background-color,border-color,scale] duration-150 motion-safe:active:scale-[0.99] outline-none hover:border-[var(--edge-strong)] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)] disabled:opacity-50 max-md:h-11",
           className,
         )}
       >
@@ -43,7 +43,8 @@ export function Select({
           data-slot="select-content"
           position="popper"
           sideOffset={6}
-          className="sky-popover-anim z-[60] max-h-64 min-w-[var(--radix-select-trigger-width)] max-w-[min(90vw,32rem)] overflow-y-auto rounded-2xl border border-[var(--edge)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-pop)]"
+          collisionPadding={16}
+          className="sky-popover-anim z-[60] max-h-[min(16rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[min(90vw,32rem)] overflow-y-auto rounded-2xl border border-[var(--edge)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-pop)]"
         >
           <SelectPrimitive.Viewport>
             {options.map((opt) => (
@@ -51,7 +52,7 @@ export function Select({
                 key={opt.value}
                 value={opt.value}
                 title={opt.label}
-                className="relative flex min-h-[36px] min-w-0 cursor-pointer items-center justify-between rounded-xl px-3 pr-8 text-[13.5px] font-medium text-[var(--ink)] outline-none select-none data-[highlighted]:bg-[var(--slot)]"
+                className="relative flex min-h-[36px] min-w-0 cursor-pointer items-center justify-between rounded-[var(--radius-slot)] transition-colors duration-100 px-3 pr-8 text-[13.5px] font-medium text-[var(--ink)] outline-none select-none data-[highlighted]:bg-[var(--slot)]"
               >
                 <SelectPrimitive.ItemText className="min-w-0 truncate">{opt.label}</SelectPrimitive.ItemText>
                 <SelectPrimitive.ItemIndicator className="absolute right-2.5 text-[var(--accent)]">

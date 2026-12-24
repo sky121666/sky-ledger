@@ -1,3 +1,4 @@
+import { motion } from "motion/react"
 import { useLayoutEffect, useRef } from "react"
 import { RailAccountTree } from "./RailAccountTree"
 import { BookSwitcher } from "./BookSwitcher"
@@ -19,7 +20,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { BrandMark, SyncStatusPill } from "@/components/bento"
-import { Button, SlidingPill, Tip, useSlidingPill } from "@/components/ui"
+import { Button, Tip } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
 
@@ -46,8 +47,6 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
   const { prefs, update, quick } = useApp()
   const { pathname } = useLocation()
   const collapsed = Boolean(prefs.rail_collapsed)
-  const navRef = useRef<HTMLElement>(null)
-  const pill = useSlidingPill(navRef, `${pathname}:${collapsed}`)
   const toggleLabel = collapsed ? "展开侧栏" : "收起侧栏"
 
   return (
@@ -110,8 +109,7 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
       </div>
 
       <div className="scroll-none mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-3">
-        <nav ref={navRef} aria-label="主导航" className="relative flex shrink-0 flex-col gap-3">
-          <SlidingPill rect={pill} />
+        <nav aria-label="主导航" className="relative flex shrink-0 flex-col gap-3">
           {RAIL_GROUPS.map((group) => (
             <div key={group.title} className="flex flex-col gap-0.5">
               {!collapsed && (
@@ -131,12 +129,19 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
                       "relative z-[1] flex h-9 items-center rounded-[var(--radius-chip)] text-[13px] font-medium no-underline transition-colors",
                       collapsed ? "mx-auto w-10 justify-center px-0" : "w-full gap-2.5 px-3",
                       isActive
-                        ? "font-semibold text-[var(--accent-ink)]"
+                        ? "text-[var(--accent-ink)]"
                         : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
                     )}
                   >
-                    <Icon size={16} className={isActive ? "text-[var(--accent-ink)]" : "text-[var(--muted)]"} />
-                    {!collapsed && <span className="truncate">{label}</span>}
+                    {isActive && (
+                      <motion.span
+                        aria-hidden layoutId="rail-nav-pill"
+                        transition={collapsed ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40, mass: 0.7 }}
+                        className="pointer-events-none absolute inset-0 rounded-[var(--radius-chip)] border border-[var(--accent-ink)] bg-[var(--accent-soft)]"
+                      />
+                    )}
+                    <Icon size={16} className={cn("relative z-[1]", !isActive && "text-[var(--muted)]")} />
+                    {!collapsed && <span className="relative z-[1] truncate">{label}</span>}
                   </Link>
                 )
                 return collapsed ? <Tip key={path} label={label} side="right">{link}</Tip> : link

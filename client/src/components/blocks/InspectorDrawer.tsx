@@ -21,7 +21,7 @@ export function InspectorDrawer({ open, title, subtitle, onClose, footer, childr
   const onOpenChange = (next: boolean) => {
     if (!next) onClose()
   }
-  const overlay = "fixed inset-0 z-[79] bg-[var(--ink)]/25"
+  const overlay = "sky-fade-anim fixed inset-0 z-[79] bg-black/36"
   const panel = "fixed z-[80] flex w-full flex-col border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-pop)] outline-none"
   const content = (
     <>
@@ -34,7 +34,7 @@ export function InspectorDrawer({ open, title, subtitle, onClose, footer, childr
           type="button"
           aria-label="关闭"
           onClick={onClose}
-          className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-slot)] text-[var(--ink-secondary)] hover:bg-[var(--slot)]"
+          className="grid size-9 max-md:size-10 cursor-pointer transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.94] shrink-0 place-items-center rounded-[var(--radius-slot)] text-[var(--ink-secondary)] hover:bg-[var(--slot)]"
         >
           <X aria-hidden size={18} strokeWidth={1.75} />
         </button>
@@ -49,10 +49,11 @@ export function InspectorDrawer({ open, title, subtitle, onClose, footer, childr
         <Drawer.Portal>
           <Drawer.Overlay className={overlay} />
           <Drawer.Content
+            data-slot="drawer-content"
             aria-describedby={undefined}
             className={cn(panel, "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[var(--radius-modal)] border-t pb-[env(safe-area-inset-bottom)]", className)}
           >
-            <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-[var(--edge-strong)]" />
+            <div aria-hidden className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-[var(--edge-strong)]" />
             {content}
           </Drawer.Content>
         </Drawer.Portal>
@@ -64,8 +65,9 @@ export function InspectorDrawer({ open, title, subtitle, onClose, footer, childr
       <Dialog.Portal>
         <Dialog.Overlay className={overlay} />
         <Dialog.Content
+          data-slot="drawer-content"
           aria-describedby={undefined}
-          className={cn(panel, "top-0 right-0 bottom-0 max-w-[440px] border-l motion-safe:transition-transform motion-safe:duration-200 motion-safe:starting:translate-x-full", className)}
+          className={cn(panel, "sky-drawer-anim top-0 right-0 bottom-0 max-w-[440px] border-l", className)}
         >
           {content}
         </Dialog.Content>

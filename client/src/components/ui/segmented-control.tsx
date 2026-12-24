@@ -92,7 +92,7 @@ export function SegmentedControl<T extends string>({
           key={id}
           aria-pressed={value === id}
           onClick={() => onChange(id)}
-          className="sky-nav-item relative"
+          className="sky-nav-item relative motion-safe:active:scale-[0.97] transition-[color,scale] duration-150 ease-[var(--ease-out-strong)]"
         >
           {value === id && (
             <motion.span

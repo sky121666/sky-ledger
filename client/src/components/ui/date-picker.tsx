@@ -71,7 +71,7 @@ export function DatePicker({
             weekday: "w-9 text-center text-[11.5px] font-medium text-[var(--muted)] pb-1",
             week: "flex mt-0.5",
             day: "w-9 h-9 p-0 text-center",
-            day_button: "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[13px] tabular-nums transition-colors hover:bg-[var(--slot)]",
+            day_button: "inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-[13px] tabular-nums motion-safe:active:scale-[0.95] transition-[background-color,color,scale] duration-150 hover:bg-[var(--slot)]",
             selected: "[&>button]:bg-[var(--accent)] [&>button]:text-[var(--on)] [&>button]:font-semibold [&>button]:hover:bg-[var(--accent)]",
             today: "[&>button]:ring-1 [&>button]:ring-[var(--accent)]/40",
             outside: "opacity-35",
@@ -121,7 +121,7 @@ export function MonthPicker({
         <button
           type="button"
           className={cn(
-            "btn-keycap inline-flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-chip)] px-3.5 text-[13.5px] font-medium tabular-nums max-md:h-11",
+            "btn-keycap inline-flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-slot)] px-3.5 text-[13.5px] font-medium tabular-nums max-md:h-10 transition-[transform,translate,scale,background-color,box-shadow] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.98]",
             className,
           )}
         >
@@ -152,7 +152,7 @@ export function MonthPicker({
                   setOpen(false)
                 }}
                 className={cn(
-                  "h-9 cursor-pointer rounded-xl text-[13px] font-medium tabular-nums transition-colors",
+                  "h-9 cursor-pointer rounded-xl text-[13px] font-medium tabular-nums motion-safe:active:scale-[0.95] transition-[background-color,color,scale] duration-150",
                   selected
                     ? "bg-[var(--accent)] text-[var(--on)]"
                     : "text-[var(--ink)] hover:bg-[var(--slot)]",

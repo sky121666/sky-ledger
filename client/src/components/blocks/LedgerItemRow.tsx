@@ -52,7 +52,7 @@ export function LedgerItemRow({
   )
   const mainClass = "flex min-w-0 flex-1 items-center gap-2 rounded-[var(--radius-chip)] py-2.5 text-left"
   return (
-    <div className={cn("flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] bg-[var(--card)] px-2 text-sm text-[var(--ink)] hover:bg-[var(--slot)]", className)}>
+    <div className={cn("flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] bg-[var(--card)] px-2 text-sm text-[var(--ink)] transition-colors duration-150 hover:bg-[var(--slot)] active:bg-[var(--slot)]", className)}>
       {checkable && (
         <button
           type="button"
@@ -63,13 +63,13 @@ export function LedgerItemRow({
             event.stopPropagation()
             onToggleCheck?.()
           }}
-          className="grid size-7 shrink-0 place-items-center rounded-[var(--radius-chip)] border border-[var(--edge-strong)] aria-checked:border-[var(--accent)] aria-checked:bg-[var(--accent-soft)]"
+          className="grid size-7 max-md:size-9 cursor-pointer transition-[border-color,background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.92] shrink-0 place-items-center rounded-[var(--radius-chip)] border border-[var(--edge-strong)] aria-checked:border-[var(--accent)] aria-checked:bg-[var(--accent-soft)]"
         >
-          {checked && <Check aria-hidden size={16} strokeWidth={1.75} className="text-[var(--accent-ink)]" />}
+          {checked && <Check aria-hidden size={16} strokeWidth={1.75} className="check-pop text-[var(--accent-ink)]" />}
         </button>
       )}
       {onClick ? (
-        <button type="button" className={mainClass} onClick={onClick}>{content}</button>
+        <button type="button" className={cn(mainClass, "cursor-pointer transition-[transform,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.99]")} onClick={onClick}>{content}</button>
       ) : (
         <div className={mainClass}>{content}</div>
       )}

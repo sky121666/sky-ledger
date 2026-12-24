@@ -113,7 +113,7 @@ export function BudgetTrack({ data, progress }: { data: Pick<BudgetSummary, "rem
       </div>
       <div className="relative pt-1">
         <div className="h-2.5 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
-          <div className={cn("h-full rounded-[var(--radius-chip)] transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]", barColor)} style={{ width: `${Math.min(100, Math.max(0, data.usage_percent))}%` }} />
+          <div className={cn("h-full rounded-[var(--radius-chip)] transition-[width] duration-300 ease-[var(--ease-out-strong)]", barColor)} style={{ width: `${Math.min(100, Math.max(0, data.usage_percent))}%` }} />
         </div>
         {typeof progress === "number" && (
           <div className="pointer-events-none absolute top-0 h-4 w-[2px] rounded-[var(--radius-chip)] bg-[var(--ink)]/55" style={{ left: `clamp(0px, ${Math.min(100, Math.max(0, progress))}%, calc(100% - 2px))` }} title={`月进度 ${progress}%`} />
@@ -150,7 +150,7 @@ export function RankList({
         const dimmed = activeIndex !== null && activeIndex !== i
         const inner = (
           <>
-            <span aria-hidden className="rank-bar-fill pointer-events-none absolute inset-y-0.5 left-0 rounded-[var(--radius-slot)] transition-all duration-500"
+            <span aria-hidden className="rank-bar-fill pointer-events-none absolute inset-y-0.5 left-0 rounded-[var(--radius-slot)] transition-[width] duration-300 ease-[var(--ease-out-strong)]"
               style={{
                 width: `${peak > 0 && r.percent > 0 ? Math.min(100, (r.percent / peak) * 100) : 0}%`,
                 "--bar-tint": categoryTint(r),

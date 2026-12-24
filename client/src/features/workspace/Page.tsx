@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react"
 import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar, WorkspaceSyncNotice } from "@/components/bento"
-import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
+import { Button, MonthPicker, SegmentedControl, useDelayedFlag } from "@/components/ui"
 import { formatMonthHeading, monthISO, useApp } from "@/core"
 import type { PendingPaymentsProps } from "@/features/ledger"
 import { WIDGET_TITLES } from "@/features/widgetLayout"
@@ -15,14 +15,14 @@ import { WorkspaceTasks } from "./WorkspaceTasks"
 
 export { Layout }
 
-function renderWidget(id: Exclude<WidgetId, "inventory_alerts" | "liabilities_due">, data: WidgetsBundle, switching: boolean): ReactNode {
+function renderWidget(id: Exclude<WidgetId, "inventory_alerts" | "liabilities_due">, data: WidgetsBundle, switching: boolean, spendingMode: "amount" | "percent"): ReactNode {
   switch (id) {
     case "monthly_flow":
       return <MonthlyFlowCard data={data} />
     case "budget":
       return <BudgetCard data={data} switching={switching} />
     case "spending":
-      return <SpendingCard data={data} />
+      return <SpendingCard data={data} mode={spendingMode} />
     case "recent":
       return <RecentCard data={data} />
     case "net_worth":
@@ -36,6 +36,7 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
   const { prefs } = useApp()
   const currentYm = monthISO()
   const [ym, setYm] = useState(currentYm)
+  const [spendingMode, setSpendingMode] = useState<"amount" | "percent">("amount")
   const query = useWorkspaceBundle(ym)
   const { refetch } = query
   const data = query.data
@@ -87,8 +88,21 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
                 return <ReminderCard key={id} id={id} span={span} data={data} />
               }
               return (
-                <BentoCard key={id} title={WIDGET_TITLES[id]} href={getWidgetHref(id, data.month)} span={span}>
-                  {renderWidget(id, data, switching)}
+                <BentoCard
+                  key={id}
+                  title={WIDGET_TITLES[id]}
+                  href={getWidgetHref(id, data.month)}
+                  span={span}
+                  action={id === "spending" && (
+                    <SegmentedControl
+                      value={spendingMode}
+                      onChange={setSpendingMode}
+                      items={{ amount: "金额", percent: "占比" }}
+                      className="p-0.5 [&>button]:min-h-7 [&>button]:px-2.5 [&>button]:text-xs"
+                    />
+                  )}
+                >
+                  {renderWidget(id, data, switching, spendingMode)}
                 </BentoCard>
               )
             })}

@@ -47,7 +47,7 @@ export function CalendarHeatmap({
               onClick={() => onSelectDate?.(selected ? "" : date)}
               style={heat ? { backgroundColor: `color-mix(in srgb, var(--accent) ${heat}%, transparent)` } : undefined}
               className={cn(
-                "flex min-h-16 min-w-0 flex-col items-center rounded-[var(--radius-chip)] border border-transparent py-1 hover:border-[var(--edge-strong)]",
+                "flex min-h-14 sm:min-h-16 min-w-0 flex-col items-center rounded-[var(--radius-chip)] border border-transparent py-1 cursor-pointer transition-[border-color,background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.96] hover:border-[var(--edge-strong)]",
                 selected && "ring-1 ring-[var(--accent)] ring-inset",
               )}
             >

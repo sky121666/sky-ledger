@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react"
+import { motion } from "motion/react"
 import { Archive, ArchiveRestore, Ellipsis, Pencil, Plus, Scale, Trash2 } from "lucide-react"
 import { accountKindLabels, useApp } from "@/core"
 import type { Account } from "@/types/api"
@@ -73,88 +73,85 @@ export function AccountDetailPanel({
 
   return (
     <section className="min-w-0 p-5 lg:p-7">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={account.id}
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <header className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-3">
-              <EntityIcon name={account.icon} size="lg" />
-              <div className="min-w-0">
-                <h2 className="truncate text-[20px] font-semibold">{account.name}</h2>
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]">
-                  <span>{kindLabel}</span>
-                  {!archived && liability && account.balance_cents > 0 && <Badge tone="warn">欠款</Badge>}
-                  {archived && <Badge tone="neutral">已归档</Badge>}
-                </div>
+      <motion.div
+        key={account.id}
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+      >
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <EntityIcon name={account.icon} size="lg" />
+            <div className="min-w-0">
+              <h2 className="truncate text-[20px] font-semibold">{account.name}</h2>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]">
+                <span>{kindLabel}</span>
+                {!archived && liability && account.balance_cents > 0 && <Badge tone="warn">欠款</Badge>}
+                {archived && <Badge tone="neutral">已归档</Badge>}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {canRepay && (
-                <Button variant="primary" size="sm" onClick={() => onRepay(account)}>去还款</Button>
-              )}
-              {!archived && onQuick && (
-                <Button variant={canRepay ? "secondary" : "primary"} size="sm" onClick={() => onQuick(account)}>记一笔</Button>
-              )}
-              {!archived && !canRepay && canTransfer && onTransfer && (
-                <Button variant="secondary" size="sm" onClick={() => onTransfer(account)}>转账</Button>
-              )}
-              <Button variant="soft" size="sm" onClick={onAdjust}>
-                <Scale size={14} />
-                校准
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="soft" size="sm" aria-label="更多账户操作"><Ellipsis size={16} /></Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="rounded-[var(--radius-slot)]">
-                  <DropdownMenuItem onSelect={onEdit} className="rounded-[var(--radius-chip)]">
-                    <Pencil size={14} />编辑
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={handleToggleArchive} className="rounded-[var(--radius-chip)]">
-                    {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
-                    {archived ? "取消归档" : "归档"}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={handleDelete} className="rounded-[var(--radius-chip)] text-[var(--danger)]">
-                    <Trash2 size={14} />删除
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </header>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {canRepay && (
+              <Button variant="primary" size="sm" onClick={() => onRepay(account)}>去还款</Button>
+            )}
+            {!archived && onQuick && (
+              <Button variant={canRepay ? "secondary" : "primary"} size="sm" onClick={() => onQuick(account)}>记一笔</Button>
+            )}
+            {!archived && !canRepay && canTransfer && onTransfer && (
+              <Button variant="secondary" size="sm" onClick={() => onTransfer(account)}>转账</Button>
+            )}
+            <Button variant="soft" size="sm" onClick={onAdjust}>
+              <Scale size={14} />
+              校准
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="soft" size="sm" aria-label="更多账户操作"><Ellipsis size={16} /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent className="rounded-[var(--radius-slot)]">
+                <DropdownMenuItem onSelect={onEdit} className="rounded-[var(--radius-chip)]">
+                  <Pencil size={14} />编辑
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleToggleArchive} className="rounded-[var(--radius-chip)]">
+                  {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                  {archived ? "取消归档" : "归档"}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={handleDelete} className="rounded-[var(--radius-chip)] text-[var(--danger)]">
+                  <Trash2 size={14} />删除
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </header>
 
-          <MoneyText value={account.balance_cents} big className="mt-5 wrap-anywhere" />
-          {account.type === "credit" && account.credit_limit_cents > 0 && (
-            <div className="mt-3 grid gap-2 text-xs text-[var(--ink-secondary)]">
-              <div className="h-1.5 overflow-hidden rounded-full bg-[var(--slot-hover)]" aria-hidden>
-                <div
-                  className="h-full rounded-full bg-[var(--accent)]"
-                  style={{ width: `${hidden ? 0 : Math.min(100, Math.max(0, account.balance_cents / account.credit_limit_cents * 100))}%` }}
-                />
-              </div>
-              <div className="flex flex-wrap justify-between gap-2">
-                <span>可用额度 <MoneyText value={Math.max(0, account.credit_limit_cents - account.balance_cents)} /></span>
-                <span>额度 <MoneyText value={account.credit_limit_cents} /></span>
-              </div>
+        <MoneyText value={account.balance_cents} big className="mt-5 wrap-anywhere" />
+        {account.type === "credit" && account.credit_limit_cents > 0 && (
+          <div className="mt-3 grid gap-2 text-xs text-[var(--ink-secondary)]">
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--slot-hover)]" aria-hidden>
+              <div
+                className="h-full rounded-full bg-[var(--accent)]"
+                style={{ width: `${hidden ? 0 : Math.min(100, Math.max(0, account.balance_cents / account.credit_limit_cents * 100))}%` }}
+              />
             </div>
-          )}
-          {account.note && <p className="mt-2 truncate text-[12.5px] text-[var(--muted)]">{account.note}</p>}
-          <div className="mt-2 empty:hidden [&_a]:bg-transparent [&_a]:px-2 [&_a]:text-[var(--muted)] [&_a:hover]:bg-[var(--slot)] [&_a:hover]:text-[var(--ink)]">
-            <AccountShortcuts account={account} />
+            <div className="flex flex-wrap justify-between gap-2">
+              <span>可用额度 <MoneyText value={Math.max(0, account.credit_limit_cents - account.balance_cents)} /></span>
+              <span>额度 <MoneyText value={account.credit_limit_cents} /></span>
+            </div>
           </div>
+        )}
+        {account.note && <p className="mt-2 truncate text-[12.5px] text-[var(--muted)]">{account.note}</p>}
+        <div className="mt-2 empty:hidden [&_a]:bg-transparent [&_a]:px-2 [&_a]:text-[var(--muted)] [@media(hover:hover)]:[&_a:hover]:bg-[var(--slot)] [@media(hover:hover)]:[&_a:hover]:text-[var(--ink)] [&_a]:active:bg-[var(--slot)]">
+          <AccountShortcuts account={account} />
+        </div>
 
-          <div className="mt-6 border-t border-[var(--edge)] pt-5">
-            <AccountBalanceChart account={account} />
-          </div>
-          <div className="mt-6 border-t border-[var(--edge)] pt-5">
-            <AccountLogs key={account.id} account={account} />
-          </div>
-        </motion.div>
-      </AnimatePresence>
+        <div className="mt-6 border-t border-[var(--edge)] pt-5">
+          <AccountBalanceChart account={account} />
+        </div>
+        <div className="mt-6 border-t border-[var(--edge)] pt-5">
+          <AccountLogs key={account.id} account={account} />
+        </div>
+      </motion.div>
     </section>
   )
 }
