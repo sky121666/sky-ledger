@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { useApp } from "@/core"
@@ -21,6 +21,12 @@ export function Accounts() {
   const [prevParamId, setPrevParamId] = useState(paramAccountId)
   const [selectedId, setSelectedId] = useState(paramAccountId)
   const [mode, setMode] = useState<"overview" | "detail">("detail")
+  const detailRef = useRef<HTMLDivElement>(null)
+  function scrollToDetailOnMobile() {
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1023px)").matches) {
+      window.requestAnimationFrame(() => detailRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }))
+    }
+  }
   function selectAccount(id: number) {
     setSelectedId(id)
     setMode("detail")
@@ -63,31 +69,40 @@ export function Accounts() {
         <div className="grid min-h-[calc(100dvh-132px)] grid-cols-1 overflow-hidden rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] lg:grid-cols-[312px_minmax(0,1fr)]">
           <AccountSidebarList
             mode={mode}
-            onOverview={() => setMode("overview")}
+            onOverview={() => {
+              setMode("overview")
+              scrollToDetailOnMobile()
+            }}
             netWorth={data.net_worth}
             accounts={items}
             activeAccountId={activeAccount?.id}
-            onSelectAccount={selectAccount}
+            onFilterSelect={selectAccount}
+            onSelectAccount={id => {
+              selectAccount(id)
+              scrollToDetailOnMobile()
+            }}
             includeArchived={includeArchived}
             onIncludeArchivedChange={setIncludeArchived}
             dimmed={dimList}
           />
 
-          {mode === "overview" ? (
-            <AccountOverviewCanvas accounts={items} netWorth={data.net_worth} onSelectAccount={selectAccount} />
-          ) : (
-            <AccountDetailPanel
-              account={activeAccount}
-              onQuick={acc => setEntryDraft({ type: "expense", account_id: acc.id })}
-              onTransfer={acc => setEntryDraft({ type: "transfer", account_id: acc.id })}
-              canTransfer={items.some(a => !a.is_archived && a.id !== activeAccount?.id)}
-              onRepay={setRepay}
-              onEdit={() => setModal("edit")}
-              onAdjust={() => setModal("adjust")}
-              onCreate={() => setModal("create")}
-              onDeleted={() => setSelectedId(0)}
-            />
-          )}
+          <div ref={detailRef} className="min-w-0 scroll-mt-16">
+            {mode === "overview" ? (
+              <AccountOverviewCanvas accounts={items} netWorth={data.net_worth} onSelectAccount={selectAccount} />
+            ) : (
+              <AccountDetailPanel
+                account={activeAccount}
+                onQuick={acc => setEntryDraft({ type: "expense", account_id: acc.id })}
+                onTransfer={acc => setEntryDraft({ type: "transfer", account_id: acc.id })}
+                canTransfer={items.some(a => !a.is_archived && a.id !== activeAccount?.id)}
+                onRepay={setRepay}
+                onEdit={() => setModal("edit")}
+                onAdjust={() => setModal("adjust")}
+                onCreate={() => setModal("create")}
+                onDeleted={() => setSelectedId(0)}
+              />
+            )}
+          </div>
         </div>
       )}
 

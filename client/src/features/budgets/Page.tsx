@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
+import { useIsMobile } from "@/lib/useScrollFold"
 import { monthISO } from "@/core"
 import { EmbeddedPlanPanel, PlanNotice } from "@/tools/ToolContent"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
@@ -18,6 +19,7 @@ function readMonth(sp: URLSearchParams): string {
 }
 
 export function Budgets() {
+  const isMobile = useIsMobile()
   const [searchParams, setSearchParams] = useSearchParams()
   const monthValue = readMonth(searchParams)
   const [target, setTarget] = useState<BudgetEditTarget | null>(null)
@@ -41,7 +43,7 @@ export function Budgets() {
   return (
     <>
       <PageTopBar title="预算">
-        <SegmentedControl<keyof typeof tabs> items={tabs} value={tab} onChange={setTab} />
+        {!isMobile && <SegmentedControl<keyof typeof tabs> items={tabs} value={tab} onChange={setTab} />}
         {tab === "budget" && (
           <>
             <MonthPicker value={monthValue} onChange={setMonthValue} />
@@ -52,6 +54,12 @@ export function Budgets() {
           </>
         )}
       </PageTopBar>
+      {isMobile && (
+        <div className="mb-3.5">
+          <SegmentedControl<keyof typeof tabs> items={tabs} value={tab} onChange={setTab}
+            className="flex w-full [&>button]:flex-1 [&>button]:px-1.5 [&>button]:text-[12.5px]" />
+        </div>
+      )}
       {tab === "budget" ? (
         <BudgetPanel monthValue={monthValue} target={target} setTarget={setTarget} />
       ) : <EmbeddedPlanPanel />}

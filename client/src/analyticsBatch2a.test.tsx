@@ -10,6 +10,7 @@ import * as bridge from "./platform/bridge"
 import { NetWorthHistoryCard } from "./features/analytics/NetWorthHistoryCard"
 import { TagAnalyticsCard } from "./features/analytics/TagAnalyticsCard"
 import { CalendarFlowCard } from "./features/analytics/CalendarFlowCard"
+import { TrendBentoCard } from "./features/analytics/TrendBentoCard"
 import { CategoryDonutCard } from "./features/analytics/CategoryDonutCard"
 import { RoundedBarChart, SmoothAreaChart } from "./components/bento"
 import { calendarGrid } from "./features/analytics/calendarUtils"
@@ -101,10 +102,16 @@ it("闰月按周一对齐，切换年度后重新选择并跳转明细", () => {
   screen.getByText("¥82.50")
   fireEvent.click(screen.getByText("查看当日明细"))
   screen.getByText("/ledger?start=2024-02-29&end=2024-02-29")
-  view.rerender(wrap(<CalendarFlowCard {...month} period="year" rows={[{ ...point, label: "2024-02" }]} />, true))
+  const year = <CalendarFlowCard {...month} period="year" rows={[{ ...point, label: "2024-02" }]} />
+  view.rerender(wrap(year))
+  expect(screen.getByText("−12.5").closest("button")?.textContent).toBe("2月−12.5")
+  view.rerender(wrap(year, true))
   expect(screen.getAllByRole("button")).toHaveLength(12)
   expect(screen.queryByText("查看当日明细")).toBeNull()
-  fireEvent.click(screen.getByText("2月"))
+  const february = screen.getByText("2月")
+  expect(february.querySelectorAll("circle")).toHaveLength(1)
+  expect(february.querySelector("span")).toBeNull()
+  fireEvent.click(february)
   screen.getByText("2024-02 · 3 笔")
   expect(view.container.textContent).not.toMatch(/95|12\.5|82\.5/)
   expect(screen.getByRole("button", { name: "2024-02 收入 •••• 支出 •••• 结余 •••• 3 笔" }).textContent).toBe("2月")
@@ -177,7 +184,11 @@ it("趋势图从空态恢复后绘制网格、正均值线和掩码刻度", () =
     { label: "2024-02-01", expense_cents: 500, income_cents: 0 },
     { label: "2024-02-02", expense_cents: 1500, income_cents: 0 },
   ]
-  const view = render(wrap(<><SmoothAreaChart /><RoundedBarChart /></>))
+  const view = render(wrap(<TrendBentoCard rows={rows} />))
+  expect(screen.getByText("日均").textContent).toContain("¥10.00")
+  fireEvent.click(screen.getByText("柱图"))
+  expect(screen.getByText("日均支").textContent).toContain("¥10.00")
+  view.rerender(wrap(<><SmoothAreaChart /><RoundedBarChart /></>))
   view.rerender(wrap(<><SmoothAreaChart rows={rows} /><RoundedBarChart rows={rows} /></>, true))
   expect(view.container.querySelectorAll(".recharts-cartesian-grid-horizontal")).toHaveLength(2)
   expect(view.container.querySelectorAll(".recharts-reference-line-line")).toHaveLength(2)

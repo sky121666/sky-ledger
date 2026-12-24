@@ -3,12 +3,14 @@ import { Plus } from "lucide-react"
 import { BentoCard, BentoGrid, PageTopBar, SearchPillInput, StatTile } from "@/components/bento"
 import { Button, EmptyState, Skeleton, useDebouncedValue, useDelayedFlag } from "@/components/ui"
 import { cn } from "@/core"
+import { useIsMobile } from "@/lib/useScrollFold"
 import { ToolShortcuts } from "@/tools/Shortcuts"
 import { tabs, useInventory, type EditorState } from "./api"
 import { InventoryItemCard } from "./InventoryItemCard"
 import { InventoryModals } from "./InventoryModals"
 
 export function Inventory() {
+  const isMobile = useIsMobile()
   const [tab, setTab] = useState<keyof typeof tabs>("all")
   const [q, search] = useState("")
   const debouncedQ = useDebouncedValue(q, 200)
@@ -18,6 +20,12 @@ export function Inventory() {
   const dimGrid = useDelayedFlag(isFetching && !!data, 240, 300)
   const counts = data?.counts
   const query = q.trim()
+
+  const tileClass = (key: keyof typeof tabs) => cn(
+    "border bg-[var(--card)] shadow-[var(--shadow-card)]",
+    "motion-safe:active:scale-[0.98] transition-[border-color,background-color,scale] duration-150",
+    tab === key ? "border-[var(--accent)]/55 bg-[var(--accent-soft)]/35 ring-1 ring-[var(--accent)]/25" : "border-[var(--edge)]",
+  )
 
   const renderEmpty = () => {
     if (query) {
@@ -55,13 +63,18 @@ export function Inventory() {
   return (
     <>
       <PageTopBar title="物品">
-        <SearchPillInput placeholder="搜索名称或条码" value={q} onChange={search} />
+        {!isMobile && <SearchPillInput placeholder="搜索名称或条码" value={q} onChange={search} />}
         <ToolShortcuts items={["shopping"]} />
         <Button variant="primary" onClick={() => open({ mode: "新增物品" })}>
           <Plus size={15} />
           新增物品
         </Button>
       </PageTopBar>
+      {isMobile && (
+        <div className="mb-3">
+          <SearchPillInput placeholder="搜索名称或条码" value={q} onChange={search} className="max-w-none" />
+        </div>
+      )}
       <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
         <StatTile
           label="全部物品"
@@ -69,14 +82,14 @@ export function Inventory() {
           dotColor="var(--ink)"
           active={tab === "all"}
           onClick={() => setTab("all")}
-          className={cn("border bg-[var(--card)] shadow-[var(--shadow-card)]", tab === "all" ? "border-[var(--ink)]/35 ring-1 ring-[var(--ink)]/15" : "border-[var(--edge)]")}
+          className={tileClass("all")}
         />
         <StatTile
           label="家庭药箱"
           value={counts?.medicine ?? "—"}
           active={tab === "medicine"}
           onClick={() => setTab("medicine")}
-          className={cn("border bg-[var(--card)] shadow-[var(--shadow-card)]", tab === "medicine" ? "border-[var(--ink)]/35 ring-1 ring-[var(--ink)]/15" : "border-[var(--edge)]")}
+          className={tileClass("medicine")}
         />
         <StatTile
           label="临期与过期"
@@ -84,7 +97,7 @@ export function Inventory() {
           dotColor="var(--warn)"
           active={tab === "expiring"}
           onClick={() => setTab("expiring")}
-          className={cn("border bg-[var(--card)] shadow-[var(--shadow-card)]", tab === "expiring" ? "border-[var(--ink)]/35 ring-1 ring-[var(--ink)]/15" : "border-[var(--edge)]")}
+          className={tileClass("expiring")}
         />
         <StatTile
           label="待买清单"
@@ -92,7 +105,7 @@ export function Inventory() {
           dotColor="var(--accent)"
           active={tab === "restock"}
           onClick={() => setTab("restock")}
-          className={cn("border bg-[var(--card)] shadow-[var(--shadow-card)]", tab === "restock" ? "border-[var(--ink)]/35 ring-1 ring-[var(--ink)]/15" : "border-[var(--edge)]")}
+          className={tileClass("restock")}
         />
       </div>
       <BentoGrid className={cn("transition-opacity duration-150", dimGrid && "opacity-70")}>

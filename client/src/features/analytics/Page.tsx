@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/lib/useScrollFold"
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
@@ -26,6 +27,7 @@ const PERIOD_ITEMS: Record<AnalyticsPeriod, string> = {
 }
 
 export function Analytics() {
+  const isMobile = useIsMobile()
   const [searchParams, setSearchParams] = useSearchParams()
   const [period, setPeriod] = useState<AnalyticsPeriod>("month")
   const paramMonth = searchParams.get("month") || ""
@@ -47,23 +49,30 @@ export function Analytics() {
   const yearOptions = getYearOptions(monthValue.slice(0, 4))
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
+  const periodControls = (
+    <>
+      <SegmentedControl value={period} onChange={setPeriod} items={PERIOD_ITEMS} />
+      {period === "year" ? (
+        <Select
+          value={monthValue.slice(0, 4)}
+          onValueChange={(y) => setMonthValue(`${y}${monthValue.slice(4) || "-01"}`)}
+          options={yearOptions}
+          ariaLabel="选择年份"
+          className="h-9 w-[108px] rounded-[var(--radius-slot)] text-[13.5px] font-medium tabular-nums max-md:h-11"
+        />
+      ) : (
+        <MonthPicker value={monthValue} onChange={setMonthValue} />
+      )}
+    </>
+  )
+
   return (
     <>
       <PageTopBar title="统计">
         <ToolShortcuts items={["insights", "yearly"]} month={monthValue} />
-        <SegmentedControl value={period} onChange={setPeriod} items={PERIOD_ITEMS} />
-        {period === "year" ? (
-          <Select
-            value={monthValue.slice(0, 4)}
-            onValueChange={(y) => setMonthValue(`${y}${monthValue.slice(4) || "-01"}`)}
-            options={yearOptions}
-            ariaLabel="选择年份"
-            className="h-9 w-[108px] rounded-[var(--radius-slot)] text-[13.5px] font-medium tabular-nums max-md:h-11"
-          />
-        ) : (
-          <MonthPicker value={monthValue} onChange={setMonthValue} />
-        )}
+        {!isMobile && periodControls}
       </PageTopBar>
+      {isMobile && <div className="mb-3.5 flex items-center justify-between gap-2">{periodControls}</div>}
 
       {showSkeleton ? (
         <BentoSkeleton />

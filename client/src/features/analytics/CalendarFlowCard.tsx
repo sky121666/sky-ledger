@@ -3,7 +3,8 @@ import { todayISO, useApp } from "@/core"
 import { BentoCard } from "@/components/bento"
 import type { TrendPoint } from "@/types/api"
 import type { AnalyticsPeriod } from "./api"
-import { formatMoney } from "@/lib/utils"
+import { formatCompactCents } from "@/components/blocks"
+import { cn, formatMoney } from "@/lib/utils"
 import { CalendarDayPanel } from "./CalendarDayPanel"
 import { calendarGrid } from "./calendarUtils"
 
@@ -72,9 +73,23 @@ export function CalendarFlowCard({ period, monthValue, rows, loading, refreshing
                 aria-current={current ? "date" : undefined}
                 aria-label={`${label} 收入 ${amount(income)} 支出 ${amount(expense)} 结余 ${amount(balance)} ${count ?? "—"} 笔`}
                 onClick={() => setSelected(label)}
-                className="flex flex-col items-center justify-center gap-1 rounded-[var(--radius-slot)] py-2 text-[12.5px] font-medium tabular-nums transition-colors hover:bg-[var(--slot)] aria-[current=date]:ring-1 aria-[current=date]:ring-[var(--accent)] aria-pressed:bg-[var(--slot-hover)] aria-pressed:ring-1 aria-pressed:ring-[var(--ink)]">
-                <ActivityRing income={income} expense={expense} peak={peak} />
+                style={yearly && !hidden && expense > 0 && peak > 0 ? {
+                  backgroundColor: `color-mix(in srgb, var(--accent) ${6 + Math.round(18 * Math.min(1, expense / peak))}%, transparent)`,
+                } : undefined}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-1 rounded-[var(--radius-slot)] py-2 text-[12.5px] font-medium tabular-nums",
+                  "transition-colors [@media(hover:hover)]:hover:bg-[var(--slot)] motion-safe:active:scale-[0.97]",
+                  "aria-[current=date]:ring-1 aria-[current=date]:ring-[var(--accent)] aria-pressed:bg-[var(--slot-hover)] aria-pressed:ring-1 aria-pressed:ring-[var(--ink)]",
+                  yearly && "border border-[var(--edge)]/70 py-2.5",
+                )}>
+                <ActivityRing income={hidden ? 0 : income} expense={hidden ? 0 : expense} peak={peak} />
                 {i + 1}{yearly && "月"}
+                {yearly && !hidden && (
+                  <span className={cn("max-w-full truncate text-[11px] font-normal",
+                    expense === 0 && income > 0 ? "text-[var(--income)]" : "text-[var(--muted)]")}>
+                    {expense > 0 ? `−${formatCompactCents(expense)}` : income > 0 ? `+${formatCompactCents(income)}` : "—"}
+                  </span>
+                )}
               </button>
             )
           })}

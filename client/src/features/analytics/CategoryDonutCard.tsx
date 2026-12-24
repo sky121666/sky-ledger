@@ -1,7 +1,8 @@
+import { useIsMobile } from "@/lib/useScrollFold"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import type { CategoryRank } from "@/types/api"
-import { BentoCard, RankList, RoundedDonutChart } from "@/components/bento"
+import { BentoCard, MoneyText, RankList, RoundedDonutChart } from "@/components/bento"
 import { SegmentedControl } from "@/components/ui"
 import type { AnalyticsFlowType, AnalyticsPeriod } from "./api"
 
@@ -22,9 +23,17 @@ export function CategoryDonutCard({
   period: AnalyticsPeriod
   monthValue: string
 }) {
+  const isMobile = useIsMobile()
   const nav = useNavigate()
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const hoverRow = hoverIdx !== null ? rows[hoverIdx] : undefined
+
+  const positiveRows = rows.filter((row) => row.amount_cents > 0)
+  const positiveCount = positiveRows.length
+  const topPct = positiveRows[0]?.percent ?? 0
+  const centerLabel = hoverRow && (isMobile
+    ? `${Number(hoverRow.percent).toFixed(0)}%`
+    : `${hoverRow.name} · ${Number(hoverRow.percent).toFixed(1)}%`)
 
   const drillToLedger = (row: CategoryRank) => {
     const qs = new URLSearchParams()
@@ -56,26 +65,35 @@ export function CategoryDonutCard({
         />
       }
     >
-      <div className="flex flex-wrap items-center justify-center gap-4">
-        {rows.some((r) => r.amount_cents > 0) && (
-          <div className="shrink-0">
+      <div className={isMobile ? undefined : "flex flex-wrap items-center justify-center gap-4"}>
+        {positiveCount > 0 && (
+          <div className={isMobile
+            ? "mb-3 flex items-center gap-3.5 rounded-[var(--radius-slot)] bg-[var(--slot)]/45 p-3"
+            : "shrink-0"}>
             <RoundedDonutChart
               rows={rows}
-              size={168}
+              size={isMobile ? 136 : 164}
               activeIndex={hoverIdx}
               onHoverIndex={setHoverIdx}
-              centerLabel={hoverRow ? `${hoverRow.name} · ${Number(hoverRow.percent).toFixed(1)}%` : undefined}
+              centerLabel={centerLabel}
               centerValue={hoverRow?.amount_cents ?? totalCents}
             />
+            {isMobile && (
+              <div className="min-w-0 flex-1 text-xs text-[var(--muted)]">
+                <p>{hoverRow ? `当前选中 · ${hoverRow.tx_count} 笔` : `共 ${positiveCount} 个分类 · 点环图切换`}</p>
+                <MoneyText value={hoverRow?.amount_cents ?? totalCents} className="mt-0.5 block text-[18px] font-bold text-[var(--ink)]" />
+                <p>{hoverRow ? "占比" : "榜首占比"} {Number(hoverRow?.percent ?? topPct).toFixed(1)}%</p>
+                {hoverRow && (
+                  <button type="button" className="mt-1 py-1 font-medium text-[var(--accent)]" onClick={() => drillToLedger(hoverRow)}>
+                    查看明细 →
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
-        <div className="min-w-0 flex-[1_1_260px]">
-          <RankList
-            rows={rows}
-            activeIndex={hoverIdx}
-            onHoverIndex={setHoverIdx}
-            onSelectRow={(row) => drillToLedger(row)}
-          />
+        <div className={isMobile ? "min-w-0" : "min-w-0 flex-[1_1_250px]"}>
+          <RankList rows={rows} activeIndex={hoverIdx} onHoverIndex={setHoverIdx} onSelectRow={drillToLedger} />
         </div>
       </div>
     </BentoCard>

@@ -84,7 +84,7 @@ function TransactionFiles({ id, reset }: { id: number; reset: () => void }) {
           <FileRows items={data.items} busy={busy} open={open} remove={change} />
         </BentoCard>
       </BentoGrid>
-      {preview && <FilePreview {...preview} close={() => setPreview(undefined)} />}
+      {preview && <FilePreview {...preview} tx={data.transaction} close={() => setPreview(undefined)} />}
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/lib/useScrollFold"
 import { useMemo, useState } from "react"
 import { todayISO } from "@/core"
 import type { AnalyticsOverview, TrendPoint } from "@/types/api"
@@ -16,6 +17,7 @@ export function TrendBentoCard({
   rows: TrendPoint[]
   overview?: AnalyticsOverview
 }) {
+  const isMobile = useIsMobile()
   const [mode, setMode] = useState<ChartMode>("curve")
   const [metric, setMetric] = useState<AnalyticsFlowType>("expense")
   const [hovered, setHovered] = useState<TrendPoint | null>(null)
@@ -28,13 +30,20 @@ export function TrendBentoCard({
     return rows
   }, [rows, overview?.period, overview?.value])
 
-  const activeValue = hovered
-    ? metric === "income"
-      ? hovered.income_cents
-      : hovered.expense_cents
-    : metric === "income"
-      ? overview?.income_cents
-      : overview?.expense_cents
+  const chartHeight = isMobile ? 224 : 320
+  const avgPrefix = overview?.period === "year" ? "月均" : "日均"
+  const field = metric === "income" ? "income_cents" : "expense_cents"
+  const activeValue = hovered ? hovered[field] : overview?.[field]
+  const meanField = mode === "bar" ? "expense_cents" : field
+  const meanCents = displayRows.length >= 2
+    ? Math.round(displayRows.reduce((sum, row) => sum + Number(row[meanField] ?? 0), 0) / displayRows.length)
+    : 0
+  const average = !hovered && meanCents > 0 && (
+    <span className="inline-flex items-center gap-1.5 text-[11.5px] tabular-nums text-[var(--muted)]">
+      <span aria-hidden className="w-3 border-t border-dashed border-current opacity-80" />
+      {mode === "bar" ? `${avgPrefix}支` : avgPrefix} <MoneyText value={meanCents} className="font-semibold text-[var(--ink-secondary)]" />
+    </span>
+  )
   const activeColor = metric === "income" ? "var(--income)" : "var(--chart-expense)"
 
   return (
@@ -63,7 +72,7 @@ export function TrendBentoCard({
               }}
               items={FLOW_ITEMS}
             />
-            <div className="flex items-baseline gap-2">
+            <div className="flex flex-wrap items-baseline gap-2">
               <span className="text-[12px] font-medium tabular-nums text-[var(--muted)]">
                 {hovered ? hovered.label || hovered.date : "本期合计"}
               </span>
@@ -71,12 +80,13 @@ export function TrendBentoCard({
                 value={activeValue}
                 className={metric === "income" ? "text-[16px] text-[var(--income)]" : "text-[16px] text-[var(--ink)]"}
               />
+              {average}
             </div>
           </div>
           <SmoothAreaChart
             rows={displayRows}
-            field={metric === "income" ? "income_cents" : "expense_cents"}
-            height={340}
+            field={field}
+            height={chartHeight}
             color={activeColor}
             onHoverPoint={setHovered}
           />
@@ -86,6 +96,7 @@ export function TrendBentoCard({
           <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] font-medium text-[var(--muted)]">
             <span className="tabular-nums">{hovered ? hovered.label || hovered.date : "本期收支"}</span>
             <div className="flex flex-wrap items-center gap-4">
+              {average}
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-[var(--income)]" aria-hidden="true" />
                 <span>收入</span>
@@ -98,7 +109,7 @@ export function TrendBentoCard({
               </span>
             </div>
           </div>
-          <RoundedBarChart rows={displayRows} height={340} onHoverPoint={setHovered} />
+          <RoundedBarChart rows={displayRows} height={chartHeight} onHoverPoint={setHovered} />
         </div>
       )}
     </BentoCard>

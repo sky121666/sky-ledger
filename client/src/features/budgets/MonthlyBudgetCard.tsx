@@ -58,10 +58,21 @@ export function MonthlyBudgetCard({
                 big
                 className={over ? "mt-1 text-[var(--danger)]" : "mt-1"}
               />
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] tabular-nums text-[var(--muted)]">
+                {over ? (
+                  <span>本月剩 {monthly.days_remaining} 天 · 已用 {monthly.usage_percent}%（月进度 {monthly.month_progress_percent}%）</span>
+                ) : (
+                  <>
+                    <span>剩 {monthly.days_remaining} 天 · 日均可用 <MoneyText value={monthly.daily_available_cents} className="font-semibold text-[var(--ink-secondary)]" /></span>
+                    <span aria-hidden className="max-sm:hidden">·</span>
+                    <span>月进度 {monthly.month_progress_percent}%</span>
+                  </>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="col-span-7 grid grid-cols-3 gap-2.5 max-md:col-span-1 max-sm:grid-cols-1">
+          <div className="col-span-7 grid grid-cols-3 gap-2 sm:gap-2.5 max-md:col-span-1 [&>*]:min-w-0 max-sm:[&>*]:px-2.5 max-sm:[&_strong]:text-[12px]">
             <StatTile label="已花" value={<MoneyText value={monthly.spent_cents} />} dotColor="var(--ink)" />
             <StatTile label="总预算" value={<MoneyText value={limit} />} dotColor="var(--accent)" />
             <StatTile

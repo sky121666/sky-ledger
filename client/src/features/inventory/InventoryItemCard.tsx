@@ -53,7 +53,7 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
             aria-label={`查看${item.name}大图`}
             className="relative z-[1] -mx-5 -mt-5 mb-4 h-[108px] cursor-zoom-in overflow-hidden border-b border-[var(--edge)] bg-[var(--slot)] p-0 max-md:-mx-4 max-md:-mt-4 max-md:mb-3.5"
           >
-            <img src={imgSrc} alt={item.name} loading="lazy" className="inv-cover-img h-full w-full object-cover object-center transition-transform duration-300 hover:scale-[1.03]" />
+            <img src={imgSrc} alt={item.name} loading="lazy" className="inv-cover-img h-full w-full object-cover object-center transition-transform duration-300 [@media(hover:hover)]:hover:scale-[1.03]" />
           </button>
         )}
 
@@ -66,7 +66,7 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
                   onClick={() => setZoom(imgSrc)}
                   aria-label={`查看${item.name}大图`}
                   className={cn(
-                    "shrink-0 cursor-zoom-in overflow-hidden border border-[var(--edge-strong)] bg-[var(--slot)] p-0 shadow-[0_2px_6px_rgba(0,0,0,0.06)] transition-transform duration-150 hover:scale-105",
+                    "shrink-0 cursor-zoom-in overflow-hidden border border-[var(--edge-strong)] bg-[var(--slot)] p-0 shadow-[0_2px_6px_rgba(0,0,0,0.06)] transition-transform duration-150 [@media(hover:hover)]:hover:scale-105",
                     style === "thumb" ? "h-12 w-12 rounded-[13px]" : "h-[42px] w-[42px] rounded-[12px]",
                   )}
                 >

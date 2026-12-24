@@ -8,6 +8,7 @@ import type { Account, NetWorthSummary } from "@/types/api"
 import { isLiabilityType } from "./api"
 
 const filters = { all: "全部", assets: "资产", liabilities: "负债" }
+const accountFeedback = "[@media(hover:hover)]:hover:bg-[var(--slot)] motion-safe:active:scale-[0.99] transition-[background-color,scale] duration-150"
 type Filter = keyof typeof filters
 
 function AccountRow({ account, selected, onSelect }: {
@@ -25,7 +26,8 @@ function AccountRow({ account, selected, onSelect }: {
       onClick={() => onSelect(account.id)}
       className={cn(
         "relative isolate flex w-full min-w-0 cursor-pointer flex-col gap-2 rounded-[var(--radius-slot)] p-2.5 text-left",
-        "focus-visible:ring-2 focus-visible:ring-[var(--accent)] hover:bg-[var(--slot)]",
+        "focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+        accountFeedback,
         account.is_archived && "opacity-65",
       )}
     >
@@ -64,7 +66,8 @@ function AccountRow({ account, selected, onSelect }: {
 }
 
 export function AccountSidebarList({
-  mode, onOverview, netWorth, accounts, activeAccountId, onSelectAccount, includeArchived, onIncludeArchivedChange, dimmed,
+  mode, onOverview, netWorth, accounts, activeAccountId, onSelectAccount, onFilterSelect = onSelectAccount,
+  includeArchived, onIncludeArchivedChange, dimmed,
 }: {
   mode: "overview" | "detail"
   onOverview: () => void
@@ -72,6 +75,7 @@ export function AccountSidebarList({
   accounts: Account[]
   activeAccountId?: number
   onSelectAccount: (id: number) => void
+  onFilterSelect?: (id: number) => void
   includeArchived: boolean
   onIncludeArchivedChange: (value: boolean) => void
   dimmed?: boolean
@@ -92,13 +96,17 @@ export function AccountSidebarList({
   function changeFilter(next: Filter) {
     setFilter(next)
     const group = groups.find(g => g.key === next)
-    if (group && group.key !== activeGroup) onSelectAccount(group.rows[0].id)
+    if (group && group.key !== activeGroup) onFilterSelect(group.rows[0].id)
   }
 
   return (
     <aside className="flex min-w-0 flex-col gap-3 border-b border-[var(--edge)] bg-[var(--bg)]/40 p-4 lg:border-r lg:border-b-0">
       <button type="button" aria-pressed={mode === "overview"} onClick={onOverview}
-        className="grid cursor-pointer gap-1 rounded-[var(--radius-slot)] p-2.5 text-left hover:bg-[var(--slot)] aria-pressed:bg-[var(--card)] aria-pressed:ring-1 aria-pressed:ring-[var(--edge-strong)]">
+        className={cn(
+          accountFeedback,
+          "grid cursor-pointer gap-1 rounded-[var(--radius-slot)] p-2.5 text-left",
+          "aria-pressed:bg-[var(--card)] aria-pressed:ring-1 aria-pressed:ring-[var(--edge-strong)]",
+        )}>
         <span className="flex items-center justify-between text-sm font-medium">
           净资产 <DebtRatio netWorth={netWorth} />
         </span>
