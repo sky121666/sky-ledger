@@ -5,9 +5,9 @@ import { HashRouter, Navigate, Route, Routes, useMatch } from "react-router-dom"
 import { QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { SessionBoundary } from "./SessionBoundary"
 import { useWidgetSession, useWidgetSync } from "./useWidgetSync"
-import { sessionCurrent, sessionVersion } from "@/platform/bookSession"
+import { serverReady, sessionCurrent, sessionVersion } from "@/platform/bookSession"
 import { AppContext, client, defaultPreferences, invalidateDomainQueries, monthISO, notify, run, useApiData } from "@/core"
-import { api, mobile, native, onQuick, server, setActiveSyncUser, unlock } from "@/platform/bridge"
+import { api, mobile, onQuick, setActiveSyncUser, unlock } from "@/platform/bridge"
 import { listenPendingPayments, removePendingPayment, type PendingPayment } from "@/platform/nativePayments"
 import { ensureSnapshotOverlay, startSyncLoop } from "@/platform/syncQueue"
 import { Button, useDelayedFlag } from "@/components/ui"
@@ -166,9 +166,9 @@ function App() {
   }), [])
   const { data, isLoading, isPlaceholderData } = useQuery<AuthStatus>({
     queryKey: ["status"],
-    placeholderData: () => (!native || server() ? readBootAuth() : undefined),
+    placeholderData: () => (serverReady() ? readBootAuth() : undefined),
     queryFn: () => api("auth/status") as Promise<AuthStatus>,
-    enabled: !locked && (!native || !!server()),
+    enabled: !locked && serverReady(),
   })
   const showLoading = useDelayedFlag(isLoading && !data, 240, 360)
   useWidgetSession(locked, isLoading, data)

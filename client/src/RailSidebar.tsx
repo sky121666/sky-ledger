@@ -50,8 +50,8 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
   const toggleLabel = collapsed ? "展开侧栏" : "收起侧栏"
 
   return (
-    <aside aria-label="侧栏导航" className="sky-rail" data-tauri-drag-region={overlay ? "" : undefined} data-overlay={overlay || undefined}>
-      <div data-tauri-drag-region={overlay ? "" : undefined} className={cn("flex items-center gap-2", collapsed ? "flex-col gap-2.5 px-0" : "justify-between pl-2.5 pr-1")}>
+    <aside aria-label="侧栏导航" className="sky-rail" data-overlay={overlay || undefined}>
+      <div className={cn("flex items-center gap-2", collapsed ? "flex-col gap-2.5 px-0" : "justify-between pl-2.5 pr-1")}>
         <Link to="/" aria-label={prefs.brand_title} className="inline-flex min-w-0 items-center text-[var(--ink)] no-underline">
           <BrandMark collapsed={collapsed} />
         </Link>

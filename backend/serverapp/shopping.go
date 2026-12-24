@@ -1,4 +1,4 @@
-package main
+package serverapp
 
 import (
 	"sky-ledger/internal/modules/accounts"

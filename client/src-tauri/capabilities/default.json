@@ -1,6 +1,0 @@
-{
-  "identifier": "default",
-  "description": "Main ledger window event access",
-  "windows": ["main"],
-  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
-}

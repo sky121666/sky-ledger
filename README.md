@@ -1,6 +1,6 @@
 # sky账本 V2
 
-`v2.0.0` · 单二进制 Go `1.27.5` 同时托管 `/api/v1` 与 React `19` 前端（Tailwind CSS v4 + Radix UI + `Stone` / `Zinc` Bento 设计基线）。数据库支持 PostgreSQL 18（Docker 默认）与 SQLite（零配置单机模式）。一套前端覆盖 Web、macOS / Windows（Tauri 2）以及 iOS / Android（Capacitor 9 + WidgetKit / AppWidget 原生桌面小组件）。全链路金额一律使用整数分 `*_cents`。
+`v2.0.0` · 单二进制 Go `1.27.5` 同时托管 `/api/v1` 与 React `19` 前端（Tailwind CSS v4 + Radix UI + `Stone` / `Zinc` Bento 设计基线）。数据库支持 PostgreSQL 18（Docker 默认）与 SQLite（零配置单机模式）。一套前端覆盖 Web、macOS / Windows（纯 Go MyGo）以及 iOS / Android（Capacitor 9 + WidgetKit / AppWidget 原生桌面小组件）。全链路金额一律使用整数分 `*_cents`。
 
 ## 核心能力
 
@@ -71,7 +71,7 @@ curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 | `LEDGER_JWT_SECRET` | 随机生成 | JWT 签名密钥，生产/常驻部署请固定配置随机值 |
 | `LEDGER_ENCRYPTION_KEY` | 空 | 可选 64 位十六进制 AES-256-GCM 密钥，静态加密 AI 与通知通道敏感字段。WebDAV / S3 备份及远端配置依赖此密钥 |
 | `LEDGER_TRUSTED_PROXIES` | `127.0.0.1/32,::1/128` | 允许传递 `X-Forwarded-Proto` 的可信代理 CIDR / IP 列表 |
-| `LEDGER_CORS_ORIGINS` | Tauri/Capacitor/localhost | 逗号分隔的允许跨域来源列表 |
+| `LEDGER_CORS_ORIGINS` | MyGo/Tauri/Capacitor/localhost | 逗号分隔的允许跨域来源列表 |
 | `LEDGER_TLS_CERT_FILE` | 空 | 可选原生 TLS 证书路径（与 key 同时配置生效） |
 | `LEDGER_TLS_KEY_FILE` | 空 | 可选原生 TLS 私钥路径 |
 | `LEDGER_REQUIRE_PRODUCTION_SECURITY` | `false`（`setup.sh` 默认 `true`） | 开启后强制校验固定强 JWT 密钥、静态加密密钥与 PostgreSQL 非占位密码 |
@@ -82,21 +82,24 @@ curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 
 ## 多端构建
 
-前端 `client/src/platform/bridge.ts` 已内置 Tauri `ledger:quick-add` 事件与移动端 `skyledger://quick-add`、`skyledger://ai-quick-entry` 深链监听，以及离线暂存补传与小组件快照同步逻辑。跨设备访问时填写手机或电脑可达的服务端地址（公网环境请使用 HTTPS）。
+前端 `client/src/platform/bridge.ts` 已内置 MyGo `ledger:quick-add` 事件与移动端 `skyledger://quick-add`、`skyledger://ai-quick-entry` 深链监听，以及离线暂存补传与小组件快照同步逻辑。跨设备访问时填写手机或电脑可达的服务端地址（公网环境请使用 HTTPS）。
 
-### macOS / Windows（Tauri 2）
+### macOS / Windows（纯 Go MyGo）
 
-依赖 Node `26.15.0`、pnpm `12.29.0`、Rust 稳定版（macOS 需 Xcode 命令行工具，Windows 需 MSVC C++ 与 WebView2）：
+桌面端使用 MyGo `v0.11.1`，可选择本机账本或连接远程服务器。本机模式内置 SQLite，断网也能记账，无需另启服务。API 仅监听 `127.0.0.1` 的随机端口。数据库与密钥保存在应用用户数据目录下的 `local-ledger/`，备份时请在退出后一起保存。AES-256-GCM 用于保护 AI 服务和通知渠道的密钥。远程模式使用所填服务器上的账本，两种模式的数据各自独立。
+
+准备 Go `1.27.5`、Node `26.15.0` 和 pnpm `12.29.0`。Windows 需要 WebView2，macOS 打包需要 Xcode 命令行工具。
 
 ```sh
-cd client
-pnpm install --frozen-lockfile
-pnpm dlx @tauri-apps/cli@2 dev
-# 打包安装包（产物位于 client/src-tauri/target/release/bundle）
-pnpm dlx @tauri-apps/cli@2 build
+pnpm --dir client install --frozen-lockfile
+cd desktop
+export CGO_ENABLED=0
+go tool mygo dev
+# 结束开发进程后打包，产物位于 desktop/dist/
+go tool mygo build
 ```
 
-关闭主窗口后自动驻留托盘/菜单栏；macOS 菜单栏实时显示今日支出，`Cmd/Ctrl + Shift + L` 全局唤起极速记账。
+关闭主窗口后应用驻留托盘或菜单栏。左键恢复主窗口，右键打开菜单并可退出。macOS 菜单栏显示今日支出，`Cmd/Ctrl + Shift + L` 全局唤起极速记账。
 
 ### iOS / Android（Capacitor 9）
 

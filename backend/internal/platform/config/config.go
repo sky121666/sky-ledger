@@ -119,7 +119,7 @@ func Load() Config {
 		TLSKeyFile:                env("TLS_KEY_FILE", ""),
 		RequireProductionSecurity: envBool("REQUIRE_PRODUCTION_SECURITY", false),
 		RequireHTTPS:              envBool("REQUIRE_HTTPS", false),
-		Origins:                   splitCSV(env("CORS_ORIGINS", "tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*")),
+		Origins:                   splitCSV(env("CORS_ORIGINS", "mygo://localhost,http://mygo.localhost,https://mygo.localhost,tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*")),
 	}
 }
 

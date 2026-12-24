@@ -1,0 +1,16 @@
+{
+  "name": "sky账本",
+  "slug": "sky-ledger",
+  "identifier": "com.skyapp.skyledger",
+  "version": "2.0.0",
+  "copyright": "Copyright © 2026 Sky",
+  "publisher": "Sky",
+  "license": "MIT",
+  "icon": "resources/icon.png",
+  "devUrl": "http://127.0.0.1:5173",
+  "devCommand": "pnpm --dir ../client dev --host 127.0.0.1 --port 5173 --strictPort",
+  "buildCommand": "pnpm --dir ../client build",
+  "frontendDist": "../client/dist",
+  "urlSchemes": ["skyledger"],
+  "macos": { "signingIdentity": "-" }
+}

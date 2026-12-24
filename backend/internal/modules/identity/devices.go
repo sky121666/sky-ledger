@@ -52,7 +52,7 @@ func deviceInfo(b credentials, agent string) (string, string, error) {
 			[2]string{"macintosh", "macOS"}, [2]string{"linux", "Linux"})
 	}
 	if name == "" {
-		name = identify("未知设备", [2]string{"tauri", "sky账本桌面版"}, [2]string{"; wv)", "Android WebView"},
+		name = identify("未知设备", [2]string{"mygo", "sky账本桌面版"}, [2]string{"tauri", "sky账本桌面版"}, [2]string{"; wv)", "Android WebView"},
 			[2]string{"edg", "Edge"}, [2]string{"opr/", "Opera"}, [2]string{"fxios", "Firefox"}, [2]string{"firefox", "Firefox"},
 			[2]string{"chrome/", "Chrome"}, [2]string{"crios", "Chrome"}, [2]string{"safari/", "Safari"},
 			[2]string{"iphone", "iPhone"}, [2]string{"ipad", "iPad"}, [2]string{"curl/", "curl"})

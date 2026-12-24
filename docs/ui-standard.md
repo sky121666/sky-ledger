@@ -14,14 +14,14 @@
 - **材质与 60fps 保护**：正文卡片一律纯实色（`var(--card)` / `var(--slot)`）；`backdrop-filter` 磨砂仅允许出现在手机底栏与弹层遮罩，避免 Android WebView / Windows WebView2 滚动掉帧。
 - **图标与排版**：统一 `lucide-react` `1.75px` 线性图标；所有金额与数字开启 `tabular-nums`，并使用整数分 `*_cents` 经 `formatBlockMoney` 渲染（隐私态显示 `••••`）。
 - **动效与无障碍**：尊重 `prefers-reduced-motion`；滚动数字仅在非测试浏览器环境启用 `@number-flow/react` 并附带 `sr-only` 完整可读文本；全站交互元件支持键盘访问与清晰焦点环。
-- **三端安全区**：桌面保持 macOS Tauri `titleBarStyle: Overlay` 顶部留白，移动端遵守 `env(safe-area-inset-*)` 与底部 5 格导航安全距离。
+- **三端安全区**：桌面保持 macOS MyGo Overlay 顶部留白，取 32px、`--mygo-titlebar-height` 与顶部安全区的最大值，移动端遵守 `env(safe-area-inset-*)` 与底部 5 格导航安全距离。
 
 ### 操作层级与导航
 
 - 单视图只突出一个实心主按钮。有账户时优先突出全局「记一笔」，账户页「新增账户」和详情「记一笔」用次级样式。空态突出「新增账户」，有待还款项时详情突出「去还款」。
 - 采用两层渐进披露。第一层展示常用操作与摘要，第二层展开高级配置或详情。设置页从 11 项归并为 6 组，手机横向标签条以 32px 渐隐提示可滚动方向。
 - 宽度 ≥768px 时，`.sky-header` 使用单行三列对称布局，主导航居中，768–959px 收紧间距。`.sky-page-bar` 最小高度为 36px，手机端为 40px。
-- macOS Overlay 壳在顶栏留白、顶栏、侧栏和品牌行容器标记 `data-tauri-drag-region`，按钮与链接保留点击行为。
+- macOS Overlay 壳在顶栏留白、顶栏和侧栏使用 CSS `--app-region: drag`，链接、按钮与表单控件使用 `--app-region: no-drag`，同步设置 `-webkit-app-region`。
 - 图标应表达功能，例如 AI 快记用 `Bot`，本地引擎用 `Cpu`。禁用装饰性 `Sparkles` 和展示实现术语的徽章。
 
 ### 双端原生人体工学

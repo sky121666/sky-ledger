@@ -1,4 +1,4 @@
-import { invoke, isTauri } from "@tauri-apps/api/core"
+import { isDesktop, syncDesktopWidget } from "./desktopBridge"
 import { isPrimaryBook, mobile, principalId, sessionCurrent, sessionVersion } from "./bookSession"
 import { ledgerPlugin } from "./ledgerNative"
 
@@ -19,7 +19,7 @@ export function createWidgetSync(activeUser: () => number) {
   async function write(json: string) {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        if (isTauri()) await invoke("sync_widget_bundle", { json })
+        if (isDesktop()) await syncDesktopWidget(json)
         else if (mobile) await ledgerPlugin.syncWidgetBundle({ json })
       } catch (error) {
         if (json || unavailable(error)) return

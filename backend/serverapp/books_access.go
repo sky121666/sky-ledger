@@ -1,4 +1,4 @@
-package main
+package serverapp
 
 import (
 	"database/sql"
@@ -68,7 +68,7 @@ func memberAllowed(c *gin.Context, role string) bool {
 
 // Only explicitly permitted paths proceed to the business handlers. In
 // particular, an invalid member bearer never falls back to an owner cookie.
-func (h *bookHub) guard(g *gin.Context) {
+func (h *BookHub) guard(g *gin.Context) {
 	g.Header("Cache-Control", "no-store")
 	path := strings.TrimPrefix(g.FullPath(), "/api/v1/")
 	switch path {
@@ -123,7 +123,7 @@ func (h *bookHub) guard(g *gin.Context) {
 	g.Set(memberContextKey, m)
 }
 
-func (h *bookHub) memberIdentity(g *gin.Context, path string, m *memberAccess) {
+func (h *BookHub) memberIdentity(g *gin.Context, path string, m *memberAccess) {
 	g.Abort()
 	switch path {
 	case "auth/status":
@@ -156,7 +156,7 @@ func (h *bookHub) memberIdentity(g *gin.Context, path string, m *memberAccess) {
 
 // Re-read the live grant after the body upload and any writer queue. A
 // downgrade or revocation while waiting must also block the pending write.
-func (h *bookHub) recheckMember(c *httpx.C, raw []byte) error {
+func (h *BookHub) recheckMember(c *httpx.C, raw []byte) error {
 	previous := memberOf(c.Context)
 	var q db.Query = h.root.RO
 	if c.DB == h.root {
@@ -191,7 +191,7 @@ func (h *bookHub) recheckMember(c *httpx.C, raw []byte) error {
 	return nil
 }
 
-func (h *bookHub) authorize(c *httpx.C) error {
+func (h *BookHub) authorize(c *httpx.C) error {
 	if m := memberOf(c.Context); m != nil {
 		c.BookID = m.Book.ID
 		c.BeforeRun = h.recheckMember
@@ -201,7 +201,7 @@ func (h *bookHub) authorize(c *httpx.C) error {
 }
 
 // The control plane always uses root. Only the book identifier is selected.
-func (h *bookHub) management(c *httpx.C) error {
+func (h *BookHub) management(c *httpx.C) error {
 	if err := h.authorize(c); err != nil {
 		return err
 	}
@@ -215,7 +215,7 @@ func (h *bookHub) management(c *httpx.C) error {
 	return nil
 }
 
-func (h *bookHub) selectBook(c *httpx.C) (string, error) {
+func (h *BookHub) selectBook(c *httpx.C) (string, error) {
 	if id := c.GetHeader("X-Book-ID"); id != "" {
 		c.BookID = id
 	}
@@ -228,31 +228,4 @@ func (h *bookHub) selectBook(c *httpx.C) (string, error) {
 		return "", errs.NotFound("账本不存在")
 	}
 	return kind, err
-}
-
-func (h *bookHub) selectStore(c *httpx.C) error {
-	if _, err := h.selectBook(c); err != nil {
-		return err
-	}
-	store, err := h.open(c.Request.Context(), c.BookID)
-	if err == nil {
-		c.DB = store
-	}
-	return err
-}
-
-func (h *bookHub) business(c *httpx.C) error {
-	if err := h.authorize(c); err != nil {
-		return err
-	}
-	return h.selectStore(c)
-}
-
-func (h *bookHub) identity(c *httpx.C) error {
-	// Preferences are part of each business backup. All credentials, device
-	// sessions and profile routes stay on the original identity store.
-	if c.FullPath() == "/api/v1/auth/preferences" {
-		return h.selectStore(c)
-	}
-	return nil
 }

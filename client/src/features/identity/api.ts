@@ -9,7 +9,7 @@ import {
   writeBootPrefs,
   writeLastUsername,
 } from "@/lib/bootCache"
-import { api, clearAuthSnapshot, clearAuthToken, connect, server, setActiveSyncUser, syncWidgetBundle } from "@/platform/bridge"
+import { api, clearAuthSnapshot, clearAuthToken, connect, connectLocal, server, setActiveSyncUser, syncWidgetBundle } from "@/platform/bridge"
 import type { AuthSession, AuthStatus, Preferences } from "@/types/api"
 import { resetSessionDisplay } from "@/features/books"
 import { checkQueue } from "@/platform/ledgerGuard"
@@ -17,7 +17,7 @@ import { clearSyncMemory, withLedgerReplacement } from "@/platform/syncQueue"
 import { isPrimaryBook, principalId, sessionVersion, assertSession } from "@/platform/bookSession"
 import { clearProgress } from "./setupProgress"
 
-export { normalizeServerUrl, probeServer } from "@/platform/bridge"
+export { hasLocalLedger, normalizeServerUrl, probeServer } from "@/platform/bridge"
 export { readLastUsername, writeLastUsername }
 
 const SETUP_STEP_KEY = "sky_setup_step" + server()
@@ -112,13 +112,16 @@ export function clearLocalSession() {
   client.removeQueries({ predicate: q => q.queryKey[0] !== "status" })
 }
 
-export async function saveServer(url: string) {
+export const saveServer = (url: string) => replaceServer(() => connect(url))
+export const saveLocalServer = () => replaceServer(connectLocal)
+
+async function replaceServer(apply: () => Promise<void>) {
   const version = sessionVersion()
   return withLedgerReplacement(async () => {
     if (principalId()) await checkQueue(server(), principalId())
     assertSession(version)
     if (document.querySelector('[data-slot="dialog-content"]')) throw Error("请先完成账本草稿，再更换服务器")
-    await connect(url)
+    await apply()
   })
 }
 

@@ -19,8 +19,9 @@ client/dist/
 client/coverage/
 client/ios/
 client/android/
-client/src-tauri/target/
-client/src-tauri/gen/
+desktop/dist/
+desktop/mygo_frontend*/
+desktop/mygo.ts
 backend/server
 backend/bin/
 backend/coverage.out

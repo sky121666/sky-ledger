@@ -1,0 +1,228 @@
+package main
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync/atomic"
+	"time"
+
+	"github.com/egoist/mygo"
+	"sky-ledger/serverapp"
+)
+
+//go:embed resources/icon.png
+var icon []byte
+
+var quickAddEvent = mygo.NewEvent[string]("ledger:quick-add")
+
+type desktopService struct {
+	tray    *mygo.Tray
+	summary *mygo.MenuItem
+}
+
+func formatTodaySpend(raw string) (menuText, macTitle string, err error) {
+	const prefix = "sky账本 · 今日支出 "
+	if strings.TrimSpace(raw) == "" {
+		return prefix + "—", "", nil
+	}
+	var bundle struct {
+		Cents *int64 `json:"today_expense_cents"`
+	}
+	if err = json.Unmarshal([]byte(raw), &bundle); err != nil {
+		return "", "", err
+	}
+	if bundle.Cents == nil {
+		return "", "", errors.New("missing today_expense_cents")
+	}
+	n, sign := uint64(*bundle.Cents), ""
+	if *bundle.Cents < 0 {
+		n, sign = -n, "-"
+	}
+	amount := fmt.Sprintf("%s¥%d.%02d", sign, n/100, n%100)
+	return prefix + amount, amount, nil
+}
+
+func (s *desktopService) SyncWidgetBundle(raw string) error {
+	text, title, err := formatTodaySpend(raw)
+	if err != nil {
+		return err
+	}
+	mygo.RunOnMain(func() {
+		if s.tray == nil {
+			return
+		}
+		s.summary.SetLabel(text)
+		s.tray.SetToolTip(text)
+		if runtime.GOOS == "darwin" {
+			s.tray.SetTitle(title)
+		}
+	})
+	return nil
+}
+
+func resolveDataDir() (string, error) {
+	if dir, err := mygo.App.Path(mygo.PathUserData); err == nil && dir != "" {
+		return dir, nil
+	}
+	root, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(root, "com.skyapp.skyledger"), nil
+}
+
+func parseQuickDeepLink(raw string) string {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "skyledger" || u.User != nil || (u.Path != "" && u.Path != "/") {
+		return ""
+	}
+	switch strings.ToLower(u.Host) {
+	case "quick-add":
+		return "quick"
+	case "ai-quick-entry":
+		return "ai"
+	}
+	return ""
+}
+
+func (s *desktopService) setupTray(show, quick func()) {
+	s.summary = &mygo.MenuItem{Label: "今日支出 —", Disabled: true}
+	menu := mygo.NewMenu([]*mygo.MenuItem{
+		{Label: "打开 sky账本", Click: func(*mygo.MenuItem, *mygo.Window) { show() }},
+		{Label: "极速记一笔", Click: func(*mygo.MenuItem, *mygo.Window) { quick() }},
+		s.summary, mygo.Separator(),
+		{Label: "退出", Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
+	})
+	opts := mygo.TrayOptions{Icon: icon, ToolTip: "sky账本 · 今日支出 —"}
+	// A permanent NSStatusItem menu consumes left clicks on macOS.
+	if runtime.GOOS != "darwin" {
+		opts.Menu = menu
+	}
+	tray, err := mygo.NewTray(opts)
+	if err != nil {
+		log.Print("tray: ", err)
+		return
+	}
+	s.tray = tray
+	tray.OnClick(show)
+	if runtime.GOOS == "darwin" {
+		tray.OnRightClick(func() {
+			tray.SetMenu(menu)
+			defer tray.SetMenu(nil)
+			tray.PopUpMenu()
+		})
+	}
+}
+
+func run() error {
+	if !mygo.App.RequestSingleInstanceLock() {
+		return nil
+	}
+	svc := &desktopService{}
+	mygo.BindAs("Desktop", svc)
+	var win *mygo.Window
+	var quitting atomic.Bool
+	var localSrv *serverapp.LocalServer
+	shutdown := func() {
+		if localSrv == nil || quitting.Swap(true) {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := localSrv.Close(ctx); err != nil {
+			log.Print("local shutdown: ", err)
+		}
+	}
+	defer shutdown()
+	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { shutdown() })
+	show := func() {
+		if win == nil {
+			return
+		}
+		if win.IsMinimized() {
+			win.Restore()
+		}
+		win.Show()
+		win.Focus()
+	}
+	var pending string
+	var loaded bool
+	open := func(mode string) {
+		show()
+		if !loaded {
+			pending = mode
+			return
+		}
+		if err := quickAddEvent.Emit(win, mode); err != nil {
+			log.Print(err)
+		}
+	}
+	mygo.App.OnOpenURL(func(raw string) {
+		if mode := parseQuickDeepLink(raw); mode != "" {
+			open(mode)
+		}
+	})
+	mygo.App.OnActivate(func(visible bool) {
+		if !visible {
+			show()
+		}
+	})
+	mygo.App.OnSecondInstance(func([]string, string) { show() })
+	var startupErr error
+	mygo.App.WhenReady(func() {
+		var base string
+		base, startupErr = resolveDataDir()
+		if startupErr == nil {
+			localSrv, startupErr = serverapp.StartLocal(filepath.Join(base, "local-ledger"))
+		}
+		if startupErr != nil {
+			mygo.App.Quit()
+			return
+		}
+		opts := mygo.WindowOptions{
+			Title: "sky账本", URL: "/", Width: 1180, Height: 800, MinWidth: 360, MinHeight: 520,
+			StateKey: "main", BackgroundColor: "light-dark(#f7f7f5, #0e0f12)", AutoHideMenuBar: true,
+			Page: mygo.PageOptions{PreloadScript: fmt.Sprintf("window.__SKY_LOCAL_API__=%q;", localSrv.URL)},
+		}
+		if runtime.GOOS == "darwin" {
+			opts.TitleBarStyle = mygo.TitleBarHiddenInset
+		}
+		win = mygo.NewWindow(opts)
+		win.Page().OnDidFinishLoad(func() {
+			loaded = true
+			if pending != "" {
+				mode := pending
+				pending = ""
+				open(mode)
+			}
+		})
+		win.OnClose(func(e *mygo.CloseEvent) {
+			if !quitting.Load() && svc.tray != nil {
+				e.PreventDefault()
+				win.Hide()
+			}
+		})
+		quick := func() { open("quick") }
+		svc.setupTray(show, quick)
+		if err := mygo.GlobalShortcut.Register("CmdOrCtrl+Shift+L", quick); err != nil {
+			log.Print("shortcut: ", err)
+		}
+	})
+	err := mygo.App.Run()
+	return errors.Join(startupErr, err)
+}
+
+func main() {
+	if err := run(); err != nil {
+		log.Fatal("sky账本: ", err)
+	}
+}

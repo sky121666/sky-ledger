@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { afterEach, expect, it, vi } from "vitest"
+
+const local = "http://127.0.0.1:54123"
+const remote = "https://ledger.test"
+
+async function desktop(server = "") {
+  vi.resetModules()
+  if (server) localStorage.setItem("server", server)
+  const stop = vi.fn()
+  const call = vi.fn(async () => undefined)
+  const on = vi.fn((_event: string, _fn: (payload: unknown) => void) => stop)
+  vi.stubGlobal("mygo", { platform: "darwin", call, on })
+  vi.stubGlobal("__SKY_LOCAL_API__", local)
+  const session = await import("./bookSession")
+  const bridge = await import("./bridge")
+  return { session, bridge, call, on, stop }
+}
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  localStorage.clear()
+  sessionStorage.clear()
+})
+
+it("本机模式在断网时仍访问 SQLite 服务，端口变化不影响令牌", async () => {
+  const { session, bridge } = await desktop()
+  expect(session.server()).toBe("")
+  expect(session.apiOrigin()).toBe(local)
+  expect(session.serverReady()).toBe(true)
+  session.verifyPrincipal(1)
+  bridge.setAuthToken("local-test")
+  const fetch = vi.fn(async () => new Response("{}"))
+  vi.stubGlobal("fetch", fetch)
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false)
+  await bridge.request("auth/status")
+  expect(fetch).toHaveBeenCalledWith(local + "/api/v1/auth/status", expect.anything())
+  window.__SKY_LOCAL_API__ = "http://127.0.0.1:54124"
+  expect(session.apiOrigin()).toBe(window.__SKY_LOCAL_API__)
+  expect(bridge.getAuthToken()).toBe("local-test")
+})
+
+it("MyGo 接收主账本小组件并派发普通和 AI 快记", async () => {
+  const { session, bridge, call, on, stop } = await desktop()
+  const { monthISO } = await import("@/core")
+  session.verifyPrincipal(1)
+  bridge.setActiveSyncUser(1)
+  const bundle = { month: monthISO(), today_expense_cents: 2680 }
+  await bridge.syncWidgetBundle(bundle)
+  expect(call).toHaveBeenCalledWith("Desktop.SyncWidgetBundle", JSON.stringify(bundle))
+  const quick = vi.fn()
+  const unsubscribe = bridge.onQuick(quick)
+  expect(on).toHaveBeenCalledWith("ledger:quick-add", expect.any(Function))
+  const emit = on.mock.calls[0][1]
+  emit("quick")
+  emit("ai")
+  expect(quick.mock.calls).toEqual([["quick"], ["ai"]])
+  unsubscribe?.()
+  expect(stop).toHaveBeenCalledOnce()
+})
+
+it("本机连接显示离线标记，不显示回切按钮", async () => {
+  await desktop()
+  const { ConnectionForm } = await import("@/features/identity/LockCard")
+  render(<ConnectionForm />)
+  expect(screen.getByText("本机独立账本 · 离线可用")).toBeTruthy()
+  expect(screen.queryByText("切换回本机独立账本")).toBeNull()
+})
+
+it("远程服务器优先，有未完成草稿时阻止切换回本机", async () => {
+  const { session } = await desktop(remote)
+  expect(session.apiOrigin()).toBe(remote)
+  const { ConnectionForm } = await import("@/features/identity/LockCard")
+  render(<><ConnectionForm /><div data-slot="dialog-content" /></>)
+  expect(screen.getByText("远程服务器")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "切换回本机独立账本" }))
+  expect((await screen.findByRole("alert")).textContent).toContain("请先完成账本草稿")
+  expect(localStorage.getItem("server")).toBe(remote)
+})
+
+it("切回本机前清除远程身份、引导缓存和小组件", async () => {
+  const { session, bridge, call } = await desktop(remote)
+  const reload = vi.fn()
+  vi.stubGlobal("location", { reload })
+  session.verifyPrincipal(7)
+  bridge.setAuthToken("remote-test")
+  localStorage.setItem("sky_auth_v2", "auth")
+  localStorage.setItem("sky_prefs_v2", "prefs")
+  await bridge.connectLocal()
+  expect(session.principalId()).toBe(0)
+  for (const key of ["server", "sky_auth_v2", "sky_prefs_v2", `sky_native_token_v3:${remote}:owner:7`]) {
+    expect(localStorage.getItem(key)).toBeNull()
+  }
+  expect(call).toHaveBeenCalledWith("Desktop.SyncWidgetBundle", "")
+  expect(reload).toHaveBeenCalledOnce()
+})
+
+it("本机端口改变后仍恢复上次选中的账本", async () => {
+  const { session } = await desktop()
+  session.verifyPrincipal(1)
+  const book = { ...session.currentBook(), id: "a".repeat(32), name: "旅行" }
+  await session.stageBook(book, 1)
+  vi.resetModules()
+  window.__SKY_LOCAL_API__ = "http://127.0.0.1:54124"
+  const restored = await import("./bookSession")
+  expect(restored.currentBook()).toEqual(book)
+})

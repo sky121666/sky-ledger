@@ -2,8 +2,7 @@ import { App } from "@capacitor/app"
 import { saveDownload } from "./fileExport"
 import { clearPaymentScope, ledgerPlugin as plugin } from "./ledgerNative"
 import { createWidgetSync } from "./widgetBridge"
-import { isTauri } from "@tauri-apps/api/core"
-import { listen } from "@tauri-apps/api/event"
+import { hasLocalLedger, isDesktop, onDesktopQuick } from "./desktopBridge"
 import { buildScope, deleteSnapshot, getSnapshot, putSnapshot, snapshotGeneration } from "./offlineStore"
 import { OfflineCacheMiss, shouldCacheGet } from "./offlineRoutes"
 import { normalizeServerUrl } from "./serverConnect"
@@ -15,7 +14,7 @@ import {
 import { authenticating, send, written } from "./bookTransport"
 import { clearAuthToken as eraseToken, getAuthToken, setAuthToken } from "./tokens"
 
-export { mobile, native, server, getAuthToken, setAuthToken }
+export { hasLocalLedger, mobile, native, server, getAuthToken, setAuthToken }
 
 export const unlock = async () => (await plugin.authenticateBiometric()).authenticated
 
@@ -92,11 +91,8 @@ export function onQuick(fn: (mode: "quick" | "ai") => void) {
       void stop.then((handle) => handle?.remove())
     }
   }
-  if (!isTauri()) return
-  const stop = listen("ledger:quick-add", () => fn("quick")).catch(() => undefined)
-  return () => {
-    void stop.then((f) => f?.())
-  }
+  if (!isDesktop()) return
+  return onDesktopQuick(fn)
 }
 
 export function clearAuthSnapshot(): void {
@@ -104,7 +100,15 @@ export function clearAuthSnapshot(): void {
 }
 
 export async function connect(value: string) {
-  const origin = normalizeServerUrl(value)
+  return switchServer(normalizeServerUrl(value))
+}
+
+export async function connectLocal() {
+  if (!hasLocalLedger()) throw Error("本机独立账本不可用")
+  return switchServer("")
+}
+
+async function switchServer(origin: string) {
   if (server() !== origin) {
     const version = sessionVersion()
     await clearPaymentScope()
@@ -122,7 +126,8 @@ export async function connect(value: string) {
       /* ignore storage errors */
     }
   }
-  localStorage.setItem("server", origin)
+  if (origin) localStorage.setItem("server", origin)
+  else localStorage.removeItem("server")
   location.reload()
 }
 

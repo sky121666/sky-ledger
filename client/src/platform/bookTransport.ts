@@ -1,4 +1,4 @@
-import { assertSession, currentBook, hasSessionMarker, isBookMember, native, principalId, server, sessionVersion } from "./bookSession"
+import { apiOrigin, assertSession, currentBook, hasSessionMarker, isBookMember, native, principalId, server, sessionVersion } from "./bookSession"
 import { getAuthToken } from "./tokens"
 import { networkUnavailable, shouldCacheGet } from "./offlineRoutes"
 import { isReplacingLedger, writeLedger } from "./syncGate"
@@ -58,9 +58,10 @@ export async function send(
   if (token) headers.set("Authorization", "Bearer " + token)
   let res: Response
   try {
-    // 离线时保留同样的身份和权限检查，直接进入 api 的网络错误回退流程。
-    if (method === "GET" && shouldCacheGet(path) && networkUnavailable()) throw new TypeError("网络不可用")
-    res = await fetch(server() + "/api/v1/" + path, {
+    // 外网断开不影响本机账本的回环请求。
+    const local = !server() && Boolean(apiOrigin())
+    if (method === "GET" && shouldCacheGet(path) && !local && networkUnavailable()) throw new TypeError("网络不可用")
+    res = await fetch(apiOrigin() + "/api/v1/" + path, {
       method, headers, cache: "no-store",
       signal: options?.signal, redirect: options?.redirect,
       credentials: native ? "omit" : "same-origin",

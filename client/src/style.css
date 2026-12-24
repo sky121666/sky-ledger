@@ -380,8 +380,18 @@
   min-width: 0;
   max-width: 100%;
 }
+.sky-header-wrap[data-overlay],
+.sky-header-wrap[data-overlay] .sky-header,
+.sky-rail[data-overlay] {
+  --app-region: drag;
+  -webkit-app-region: drag;
+}
+:is(.sky-header-wrap[data-overlay], .sky-rail[data-overlay]) :is(a, button, input, select, textarea, [role="button"]) {
+  --app-region: no-drag;
+  -webkit-app-region: no-drag;
+}
 .sky-header-wrap[data-overlay] {
-  padding-top: max(32px, env(safe-area-inset-top));
+  padding-top: max(32px, var(--mygo-titlebar-height, 0px), env(safe-area-inset-top));
 }
 .sky-header-wrap[data-overlay] + .sky-main {
   --mobile-header-height: 90px;

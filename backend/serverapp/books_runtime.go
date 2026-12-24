@@ -1,4 +1,4 @@
-package main
+package serverapp
 
 import (
 	"context"
@@ -24,7 +24,7 @@ type bookRuntime struct {
 	engine *notifications.Engine
 }
 
-type bookHub struct {
+type BookHub struct {
 	root   *db.DB
 	key    auth.Key
 	worker bool
@@ -35,9 +35,9 @@ type bookHub struct {
 	active map[string]bookRuntime
 }
 
-func newBookHub(root *db.DB, key auth.Key, worker bool) *bookHub {
+func NewBookHub(root *db.DB, key auth.Key, worker bool) *BookHub {
 	ctx, stop := context.WithCancel(context.Background())
-	h := &bookHub{root: root, key: key, worker: worker, ctx: ctx, stop: stop, active: map[string]bookRuntime{}}
+	h := &BookHub{root: root, key: key, worker: worker, ctx: ctx, stop: stop, active: map[string]bookRuntime{}}
 	h.start("main", root)
 	if worker {
 		h.wg.Go(h.resume)
@@ -45,7 +45,7 @@ func newBookHub(root *db.DB, key auth.Key, worker bool) *bookHub {
 	return h
 }
 
-func (h *bookHub) resume() {
+func (h *BookHub) resume() {
 	// Start recurring entries and notices even for books nobody has visited
 	// since restarting. Retry unavailable stores without disabling healthy ones.
 	for {
@@ -76,7 +76,7 @@ func (h *bookHub) resume() {
 }
 
 // start is called before publication or with mu held.
-func (h *bookHub) start(id string, store *db.DB) {
+func (h *BookHub) start(id string, store *db.DB) {
 	h.active[id] = bookRuntime{store, notifications.NewEngine(store, h.worker)}
 	if h.worker {
 		h.wg.Go(func() {
@@ -87,7 +87,7 @@ func (h *bookHub) start(id string, store *db.DB) {
 	}
 }
 
-func (h *bookHub) close() {
+func (h *BookHub) Close() {
 	h.mu.Lock()
 	h.stop()
 	h.mu.Unlock()
@@ -100,7 +100,7 @@ func (h *bookHub) close() {
 	}
 }
 
-func (h *bookHub) open(ctx context.Context, id string) (*db.DB, error) {
+func (h *BookHub) open(ctx context.Context, id string) (*db.DB, error) {
 	if id == "main" {
 		return h.root, nil
 	}
@@ -138,7 +138,7 @@ func (h *bookHub) open(ctx context.Context, id string) (*db.DB, error) {
 
 // Provision before publishing the root metadata. Workers are started only
 // after commit, so a failed insert or initialization cannot route any traffic.
-func (h *bookHub) provision(ctx context.Context, q db.Query, id string) error {
+func (h *BookHub) provision(ctx context.Context, q db.Query, id string) error {
 	raw, err := json.Marshal(identity.DefaultPreferences())
 	if err != nil {
 		return err

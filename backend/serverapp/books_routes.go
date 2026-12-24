@@ -1,4 +1,4 @@
-package main
+package serverapp
 
 import (
 	"crypto/rand"
@@ -51,7 +51,7 @@ func credentialHash(value string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func (h *bookHub) register(a httpx.API) {
+func (h *BookHub) register(a httpx.API) {
 	a.Scope = nil
 	a.WithLimit(4096).Route("POST", "/books/join", joinBook(auth.NewLimiter(5, 5*time.Minute)))
 	a.Scope = h.management
@@ -74,7 +74,7 @@ func listBooks(c *httpx.C) (any, error) {
 	return gin.H{"items": items, "current_id": c.BookID}, err
 }
 
-func (h *bookHub) create(c *httpx.C) (any, error) {
+func (h *BookHub) create(c *httpx.C) (any, error) {
 	req, err := httpx.Bind[bookName](c)
 	if err != nil {
 		return nil, err
@@ -201,4 +201,31 @@ func joinBook(lim *auth.Limiter) httpx.Handler {
 		})
 		return gin.H{"user": access.User, "token": token, "book": access.Book}, nil
 	}
+}
+
+func (h *BookHub) selectStore(c *httpx.C) error {
+	if _, err := h.selectBook(c); err != nil {
+		return err
+	}
+	store, err := h.open(c.Request.Context(), c.BookID)
+	if err == nil {
+		c.DB = store
+	}
+	return err
+}
+
+func (h *BookHub) business(c *httpx.C) error {
+	if err := h.authorize(c); err != nil {
+		return err
+	}
+	return h.selectStore(c)
+}
+
+func (h *BookHub) identity(c *httpx.C) error {
+	// Preferences are part of each business backup. All credentials, device
+	// sessions and profile routes stay on the original identity store.
+	if c.FullPath() == "/api/v1/auth/preferences" {
+		return h.selectStore(c)
+	}
+	return nil
 }

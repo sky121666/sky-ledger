@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { Check, CircleAlert, Fingerprint, Link2, ShieldCheck } from "lucide-react"
 import { Badge, Button, Input } from "@/components/ui"
 import { native } from "@/platform/bridge"
-import { getSavedServer, normalizeServerUrl, probeServer, readBrandTitle, readLastUsername, saveServer } from "./api"
+import { getSavedServer, hasLocalLedger, normalizeServerUrl, probeServer, readBrandTitle, readLastUsername, saveLocalServer, saveServer } from "./api"
 
 export function ConnectionForm() {
   const inputId = useId()
@@ -14,6 +14,18 @@ export function ConnectionForm() {
   const probeRef = useRef<AbortController | null>(null)
   useEffect(() => () => probeRef.current?.abort(), [])
   if (!native) return null
+  const localAvailable = hasLocalLedger()
+  const remote = Boolean(getSavedServer())
+
+  async function switchLocal() {
+    if (busy) return
+    setBusy(true)
+    setCanForce(false)
+    setError("")
+    try { await saveLocalServer() }
+    catch (err) { setError(err instanceof Error ? err.message : "无法切换回本机独立账本") }
+    finally { setBusy(false) }
+  }
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -47,6 +59,12 @@ export function ConnectionForm() {
       className="mt-5 grid gap-3 border-t border-[var(--edge)] pt-5"
       onSubmit={handleSubmit}
     >
+      {localAvailable && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] font-medium text-[var(--muted)]">
+          数据连接
+          {remote ? <Badge tone="neutral">远程服务器</Badge> : <Badge tone="accent">本机独立账本 · 离线可用</Badge>}
+        </div>
+      )}
       <div className="grid min-w-0 gap-1.5">
         <label htmlFor={inputId} className="text-[12.5px] font-medium text-[var(--muted)]">
           服务器地址
@@ -86,6 +104,11 @@ export function ConnectionForm() {
       <Button loading={busy} type="submit" variant="soft" size="lg" className="w-full">
         {busy ? "正在检查连接…" : "连接服务器"}
       </Button>
+      {localAvailable && remote && (
+        <Button type="button" variant="ghost" disabled={busy} onClick={switchLocal}>
+          切换回本机独立账本
+        </Button>
+      )}
       {canForce && (
         <Button type="button" variant="ghost" onClick={async () => {
           try { await saveServer(normalizeServerUrl(url)) } catch (e) { setError(e instanceof Error ? e.message : "无法保存服务器地址") }
