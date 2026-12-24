@@ -1,21 +1,21 @@
-import { useId, useRef, useState } from "react"
+import { useId, useState } from "react"
 import { ScanText } from "lucide-react"
 import { Link } from "react-router-dom"
 import { QuickEntryFooter } from "./QuickEntryFooter"
 import { useAiFeedback } from "./AiStagePreview"
 import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select } from "@/components/ui"
-import { evalMoneyCents, txTypeLabels, useApp } from "@/core"
+import { txTypeLabels, useApp } from "@/core"
 import type { RecurringItem, Transaction, TxType } from "@/types/api"
 import { AiRecognizeBar } from "./AiRecognizeBar"
-import { submitQuickEntry, type QuickMode } from "./api"
+import type { QuickMode } from "./api"
 import { AmountFocalInput } from "./AmountFocalInput"
 import { QuickEntryDetails } from "./QuickEntryDetails"
 import { QuickPickersSection } from "./QuickEntryPickers"
-import { buildQuickMeta, QuickEntryRefundBanner } from "./QuickEntryRefundBanner"
+import { QuickEntryRefundBanner } from "./QuickEntryRefundBanner"
 import { useQuickReview } from "./QuickEntryReview"
-import { dismissQuickSaved, showQuickSaved } from "./QuickEntrySaved"
+import { dismissQuickSaved } from "./QuickEntrySaved"
 import { QuickEntryTemplate } from "./QuickEntryTemplate"
-import { buildRuleCandidate } from "./ruleEvolution"
+import { useQuickSubmit } from "./useQuickSubmit"
 import { receiptAccount, type SavedEntry } from "./syncApi"
 import { useQuickDraft, type InitialQuick } from "./useQuickDraft"
 import { useTransactionDelete } from "./useTransactionDelete"
@@ -58,17 +58,15 @@ function QuickForm({
   onCorrected?: (saved: SavedEntry) => void
   dismissReceipt: () => void
 }) {
-  const { user, prefs, editTransaction } = useApp()
+  const { user } = useApp()
   const { requestDelete, deleteDialog, deleting } = useTransactionDelete()
   const draft = useQuickDraft(seed, mode === "transactions")
   const { changed, applyAI } = useAiFeedback(draft)
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
-  const { initial, update, formError, setFormError } = draft
-  const [submitting, setSubmitting] = useState(false)
+  const { initial, update, formError } = draft
   const [aiToggled, setAiToggled] = useState<{ key: string; open: boolean } | null>(null)
   const aiOpen = aiToggled?.key === idempotencyKey ? aiToggled.open : Boolean(draft.first && (initialAiOpen || prefillText))
   const setAiOpen = (open: boolean) => setAiToggled({ key: idempotencyKey, open })
-  const inFlight = useRef(false)
   const formId = useId()
   const transaction = mode === "transactions"
   const editing = transaction && initial.id ? initial as Transaction : undefined
@@ -81,64 +79,9 @@ function QuickForm({
     })
   } })
   const { refundSource } = review
-  const busy = submitting || deleting || review.checking
-
-  async function submit(keepOpen: boolean) {
-    if (inFlight.current || busy || review.blocked) return
-    if (editing && editing.id > 0 && !editing.updated_at?.trim()) return setFormError("缺少交易版本，请刷新明细后重试")
-    let amountCents: number
-    try {
-      amountCents = evalMoneyCents(amountRaw)
-    } catch (err) {
-      return setFormError(err instanceof Error ? err.message : "金额无效")
-    }
-    if (amountCents <= 0) return setFormError("金额必须大于零")
-    if (!accountId || !accounts.some((a) => a.id === accountId)) return setFormError("请选择账户")
-    if (type === "transfer" && (!toAccountId || accountId === toAccountId || !accounts.some((a) => a.id === toAccountId))) {
-      return setFormError("请选不同的转入账户")
-    }
-    if (!transaction && !draft.name.trim()) return setFormError("请输入名称")
-    inFlight.current = true
-    setFormError("")
-    setSubmitting(true)
-    const refundOfId = refundSource?.id ?? initial.refund_of_id
-    const saved = await submitQuickEntry({
-      mode, editId: initial.id, baseUpdatedAt: initial.updated_at, existing: editing,
-      meta: buildQuickMeta({ isRefund, accounts, categories, accountId, toAccountId, categoryId, refundSource, initial }),
-      user, idempotencyKey, onError: review.onError,
-      done: (receipt) => {
-        if (editing) dismissQuickSaved(user, editing)
-        if (draft.first) onSaved?.()
-        if (keepOpen && receipt) {
-          draft.startNext()
-          onContinue?.(receipt)
-          return
-        }
-        close()
-        if (!receipt) return
-        if (editing && !isRefund) {
-          receipt.ruleCandidate = buildRuleCandidate({
-            editing, categoryChosen: draft.categoryChosen, type, categoryId, categories, remark: draft.remark,
-          })
-        }
-        if (onCorrected) onCorrected(receipt)
-        else showQuickSaved({ user, hidden: prefs.hide_amounts, saved: receipt, onEdit: editTransaction })
-      },
-      body: {
-        type, amount_cents: amountCents, account_id: accountId, to_account_id: toAccountId, category_id: categoryId,
-        ...(draft.useRules ? { use_category_rules: true } : {}),
-        tags: draft.tags, occurred_on: draft.occurredOn, remark: draft.remark.trim(),
-        exclude_from_stats: draft.excludeFromStats,
-        ...(refundOfId ? { refund_of_id: refundOfId } : {}),
-        ...(!transaction ? { name: draft.name.trim() } : {}),
-        ...(mode === "recurring" ? { frequency: draft.frequency } : {}),
-      },
-    })
-    if (!saved || keepOpen) {
-      inFlight.current = false
-      setSubmitting(false)
-    }
-  }
+  const { busy, submitting, submit } = useQuickSubmit({
+    draft, review, mode, editing, deleting, close, onSaved, onContinue, onCorrected,
+  })
 
   const title = initial.id ? (isRefund ? "编辑退款 / 报销" : "编辑交易") : isRefund ? "退款 / 报销" : transaction ? "记一笔" : mode === "templates" ? "新建模板" : "周期记账"
   const amount = <AmountFocalInput highlighted={changed?.amount} value={amountRaw} onChange={(value) => update({ amountRaw: value })} />

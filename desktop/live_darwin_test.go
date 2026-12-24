@@ -272,6 +272,15 @@ func (q liveQA) dashboard(svc *desktopService) {
 	q.wait("首页标题栏高度与红绿灯避让", `el('.sky-header-wrap')?.getBoundingClientRect().height <= 64 &&
 		el('.sky-header-left')?.getBoundingClientRect().left >= 79`)
 	q.shot("02-local-dashboard.png")
+	mygo.RunOnMain(func() { q.win.SetSize(1440, 860) })
+	q.wait("首页切换至宽屏", `window.innerWidth === 1440`)
+	q.wait("宽屏顶栏与主内容左右对齐", `(() => {
+		const header = el('.sky-header').getBoundingClientRect();
+		const main = el('.sky-main').getBoundingClientRect();
+		return Math.abs(header.left - main.left) <= 1.5 && Math.abs(header.right - main.right) <= 1.5;
+	})()`)
+	mygo.RunOnMain(func() { q.win.SetSize(1180, 800) })
+	q.wait("首页恢复默认宽度", `window.innerWidth === 1180`)
 }
 
 func (q liveQA) quickAdd(show func(), open func(string), health string) {

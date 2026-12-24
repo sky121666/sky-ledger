@@ -1,6 +1,41 @@
 package main
 
-import "testing"
+import (
+	"bytes"
+	"image/color"
+	"image/png"
+	"testing"
+)
+
+func TestTrayTemplateIcon(t *testing.T) {
+	img, err := png.Decode(bytes.NewReader(trayIcon))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := img.Bounds()
+	if bounds.Dx() != 36 || bounds.Dy() != 36 {
+		t.Fatalf("tray icon bounds %v, want 36×36", bounds)
+	}
+	var transparent, opaque bool
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+			if c.A == 0 {
+				transparent = true
+				continue
+			}
+			if c.R != 0 || c.G != 0 || c.B != 0 {
+				t.Fatalf("tray icon pixel (%d, %d) = %v, want black", x, y, c)
+			}
+			if c.A == 255 {
+				opaque = true
+			}
+		}
+	}
+	if !transparent || !opaque {
+		t.Errorf("tray icon needs both transparent and opaque pixels, got transparent=%t opaque=%t", transparent, opaque)
+	}
+}
 
 func TestFormatTodaySpend(t *testing.T) {
 	for raw, want := range map[string]string{

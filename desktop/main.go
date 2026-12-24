@@ -19,8 +19,8 @@ import (
 	"sky-ledger/serverapp"
 )
 
-//go:embed resources/icon.png
-var icon []byte
+//go:embed resources/tray-template.png
+var trayIcon []byte
 
 var quickAddEvent = mygo.NewEvent[string]("ledger:quick-add")
 
@@ -114,7 +114,7 @@ func (s *desktopService) setupTray(show, quick func()) {
 		s.summary, mygo.Separator(),
 		{Label: "退出", Click: func(*mygo.MenuItem, *mygo.Window) { mygo.App.Quit() }},
 	})
-	opts := mygo.TrayOptions{Icon: icon, ToolTip: "sky账本 · 今日支出 —"}
+	opts := mygo.TrayOptions{ID: "sky-ledger-tray", Icon: trayIcon, IconIsTemplate: true, ToolTip: "sky账本 · 今日支出 —"}
 	// A permanent NSStatusItem menu consumes left clicks on macOS.
 	if runtime.GOOS != "darwin" {
 		opts.Menu = menu
