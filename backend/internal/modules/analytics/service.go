@@ -10,21 +10,32 @@ import (
 )
 
 func Summarize(q db.Query, v string) (Summary, error) {
-	t, e := totals(q, v)
+	return SummarizeRange(q, v, v+"-99")
+}
+
+func SummarizeRange(q db.Query, start, end string) (Summary, error) {
+	t, e := totalsRange(q, start, end)
 	if e != nil {
 		return Summary{}, e
 	}
-	b := t.IncomeCents - t.ExpenseCents
+	b, e := difference(t.IncomeCents, t.ExpenseCents)
+	if e != nil {
+		return Summary{}, e
+	}
 	s, e := money.Ratio(b, t.IncomeCents, 10000)
 	return Summary{t, b, s}, e
 }
 
 func Categories(q db.Query, v, typ string) (Breakdown, error) {
+	return CategoriesRange(q, v, v+"-99", typ)
+}
+
+func CategoriesRange(q db.Query, start, end, typ string) (Breakdown, error) {
 	var b Breakdown
 	if !httpx.In(typ, "expense income") {
 		return b, errs.Invalid()
 	}
-	rows, e := categories(q, v, typ)
+	rows, e := categoriesRange(q, start, end, typ)
 	if e != nil {
 		return b, e
 	}
@@ -57,14 +68,36 @@ func Categories(q db.Query, v, typ string) (Breakdown, error) {
 }
 
 func Trend(q db.Query, start time.Time, count int, monthly bool) ([]Point, error) {
-	layout := "2006-01-02"
-	months, days := 0, 1
+
+	end := start.AddDate(0, 0, count-1)
 	if monthly {
-		layout = "2006-01"
-		months, days = 1, 0
+		end = monthStart(start).AddDate(0, count, -1)
 	}
-	end := start.AddDate(0, months*count, days*count-1)
-	rows, e := grouped(q, start.Format(time.DateOnly), end.Format(time.DateOnly), len(layout))
+	return trendPoints(q, start, end, monthly)
+}
+
+func TrendRange(q db.Query, start, end time.Time) ([]Point, error) {
+	p := period{start: start, end: end}
+	return trendPoints(q, start, end, p.spanDays() > 62)
+}
+
+// Only normalize the label cursor. The SQL bounds retain partial months.
+func labels(start, end time.Time, monthly bool) (int, []string) {
+	layout, months, days := time.DateOnly, 0, 1
+	if monthly {
+		start, end = monthStart(start), monthStart(end)
+		layout, months, days = "2006-01", 1, 0
+	}
+	var out []string
+	for cur := start; !cur.After(end); cur = cur.AddDate(0, months, days) {
+		out = append(out, cur.Format(layout))
+	}
+	return len(layout), out
+}
+
+func trendPoints(q db.Query, start, end time.Time, monthly bool) ([]Point, error) {
+	width, keys := labels(start, end, monthly)
+	rows, e := grouped(q, start.Format(time.DateOnly), end.Format(time.DateOnly), width)
 	if e != nil {
 		return nil, e
 	}
@@ -72,12 +105,14 @@ func Trend(q db.Query, start time.Time, count int, monthly bool) ([]Point, error
 	for _, r := range rows {
 		flows[r.Label] = r
 	}
-	out := make([]Point, count)
-	for i := range out {
-		s := start.AddDate(0, i*months, i*days).Format(layout)
-		f := flows[s]
-		f.Label = s
-		f.BalanceCents = f.IncomeCents - f.ExpenseCents
+	out := make([]Point, len(keys))
+	for i, key := range keys {
+		f := flows[key]
+		f.Label = key
+		f.BalanceCents, e = difference(f.IncomeCents, f.ExpenseCents)
+		if e != nil {
+			return nil, e
+		}
 		out[i] = f
 	}
 	return out, nil

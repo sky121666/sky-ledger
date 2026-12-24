@@ -6,7 +6,7 @@ export interface NetWorthPoint {
 }
 
 export interface NetWorthHistoryResponse {
-  period: "month" | "year"
+  period: "month" | "year" | "custom"
   value: string
   start_net_cents: number
   end_net_cents: number
@@ -24,4 +24,22 @@ export interface TagRank {
 export interface TagBreakdown {
   total_cents: number
   items: TagRank[]
+}
+
+export interface CategoryTrendPoint {
+  month: string
+  amount_cents: number
+  tx_count: number
+}
+
+export interface CategoryTrendResponse {
+  category_id: number | null
+  name: string
+  icon: string
+  type: "expense" | "income"
+  months: number
+  end_month: string
+  total_cents: number
+  avg_cents: number
+  items: CategoryTrendPoint[]
 }

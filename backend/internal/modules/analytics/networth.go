@@ -2,7 +2,6 @@ package analytics
 
 import (
 	"math"
-	"time"
 
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/money"
@@ -71,7 +70,10 @@ func (point *NetWorthPoint) apply(m movement) error {
 
 func NetWorthHistory(q db.Query, p period) (NetWorthHistoryResult, error) {
 	h := NetWorthHistoryResult{Period: p.kind, Value: p.value}
-	start := p.start.Format(time.DateOnly)
+	if p.end.IsZero() && p.kind != "custom" {
+		p.end = p.calendarEnd()
+	}
+	start := p.startISO()
 	opening, e := db.Select[movement](q, openingSQL, start)
 	if e != nil {
 		return h, e
@@ -86,18 +88,14 @@ func NetWorthHistory(q db.Query, p period) (NetWorthHistoryResult, error) {
 	if e != nil {
 		return h, e
 	}
-	layout, months, days := time.DateOnly, 0, 1
-	end := p.start.AddDate(0, 1, -1)
-	if p.kind == "year" {
-		layout, months, days = "2006-01", 1, 0
-		end = p.start.AddDate(1, 0, -1)
-	}
-	changes, e := db.Select[movement](q, movementsSQL, len(layout), start, end.Format(time.DateOnly))
+	monthly := p.kind == "year" || p.kind == "custom" && p.spanDays() > 62
+	width, keys := labels(p.start, p.end, monthly)
+	changes, e := db.Select[movement](q, movementsSQL, width, start, p.endISO())
 	if e != nil {
 		return h, e
 	}
-	for date := p.start; !date.After(end); date = date.AddDate(0, months, days) {
-		point.Label = date.Format(layout)
+	for _, key := range keys {
+		point.Label = key
 		for len(changes) > 0 && changes[0].Label == point.Label {
 			if e = point.apply(changes[0]); e != nil {
 				return h, e

@@ -7,10 +7,10 @@ import { useAnalyticsNetWorthHistory, type AnalyticsPeriod } from "./api"
 
 const metrics = { net_assets_cents: "净资产", assets_cents: "总资产", liabilities_cents: "总负债" }
 
-export function NetWorthHistoryCard({ period, monthValue, span = 12 }: {
-  period: AnalyticsPeriod; monthValue: string; span?: 5 | 7 | 12
+export function NetWorthHistoryCard({ period, monthValue, start, end, span = 12 }: {
+  period: AnalyticsPeriod; monthValue: string; start?: string; end?: string; span?: 5 | 7 | 12
 }) {
-  const { data, isLoading, isError } = useAnalyticsNetWorthHistory(period, monthValue)
+  const { data, isLoading, isError } = useAnalyticsNetWorthHistory(period, monthValue, start, end)
   const [metric, setMetric] = useState<keyof typeof metrics>("net_assets_cents")
   const [hovered, setHovered] = useState<TrendPoint | null>(null)
   const today = todayISO()
@@ -53,12 +53,12 @@ export function NetWorthHistoryCard({ period, monthValue, span = 12 }: {
             <SmoothAreaChart rows={rows} field="balance_cents" autoDomain seriesLabel={metrics[metric]}
               height={260} onHoverPoint={setHovered} />
           ) : (
-            <p className="py-16 text-center text-xs text-[var(--muted)]">本月首日快照，暂无法绘制多日曲线</p>
+            <p className="py-16 text-center text-xs text-[var(--muted)]">{period === "custom" ? "区间内仅有一个快照，暂无法绘制曲线" : "本月首日快照，暂无法绘制多日曲线"}</p>
           )}
         </>
       ) : (
         <p className="py-12 text-center text-sm text-[var(--muted)]">
-          {isLoading ? "加载中…" : isError ? "净资产走势加载失败" : "暂无净资产数据"}
+          {isLoading ? "加载中…" : isError ? "净资产走势加载失败" : period === "custom" ? "区间内暂无净资产数据" : "暂无净资产数据"}
         </p>
       )}
     </BentoCard>

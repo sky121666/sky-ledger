@@ -13,7 +13,11 @@ import (
 const sums = "coalesce(sum(amount_cents) filter(where type='income' and exclude_from_stats=0 and refund_of_id is null),0) income_cents,coalesce(sum(case when type='expense' and exclude_from_stats=0 then amount_cents when type='income' and refund_of_id is not null and exclude_from_stats=0 then -amount_cents else 0 end),0) expense_cents"
 
 func totals(q db.Query, v string) (Totals, error) {
-	return db.One[Totals](q, "select count(*) tx_count,"+sums+" from transactions where occurred_on between ? and ?", v, v+"-99")
+	return totalsRange(q, v, v+"-99")
+}
+
+func totalsRange(q db.Query, start, end string) (Totals, error) {
+	return db.One[Totals](q, "select count(*) tx_count,"+sums+" from transactions where occurred_on between ? and ?", start, end)
 }
 
 func grouped(q db.Query, start, end string, width int) ([]Point, error) {
@@ -21,7 +25,11 @@ func grouped(q db.Query, start, end string, width int) ([]Point, error) {
 }
 
 func categories(q db.Query, v, typ string) ([]Category, error) {
-	entries, err := ledger.CategoryAllocations(q, v, v+"-99")
+	return categoriesRange(q, v, v+"-99", typ)
+}
+
+func categoriesRange(q db.Query, start, end, typ string) ([]Category, error) {
+	entries, err := ledger.CategoryAllocations(q, start, end)
 	if err != nil {
 		return nil, err
 	}

@@ -90,7 +90,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - `POST /api/v1/books/invites` -> `{ name: string, role: Member.role }` -> `201 { member: Member, code: string }`。邀请码只在创建时返回，24 小时内有效。
 - `POST /api/v1/books/join`（公开，最多 4096 字节）-> `{ code: string }` -> `200 { user: UserProfile, token: string, book: Book }`。一次性兑换为 30 天成员会话，设置同名 Cookie。无效、已用或过期邀请码返回 `400`，同 IP 在 5 分钟内累计 5 次兑换失败后限流，返回 `429` 和 `Retry-After`。成功后重置计数。成员登录期间 `GET /api/v1/auth/status` 额外返回 `book: Book`，资料为成员本人，偏好为默认值。退出会删除成员授权，再加入需新邀请。
 - `PUT /api/v1/books/members/:id` -> `{ role: Member.role }` -> `200 Member`。`DELETE /api/v1/books/members/:id` -> `200 { ok: true }`，同时撤销未用邀请或有效会话。路径 ID 使用 `Member.id`。
-- `viewer` 可退出，受保护资源只允许读取以下路径（均相对 `GET /api/v1/`）　`auth/status`、`auth/profile`、`auth/preferences`、`books`、`accounts`、`categories`、`tags`、`transactions`、`templates`、`recurring`、`widgets/bundle`、`net-worth`、`budgets`、`analytics/overview`、`analytics/trend`、`analytics/categories`、`analytics/net-worth-history`。
+- `viewer` 可退出，受保护资源只允许读取以下路径（均相对 `GET /api/v1/`）　`auth/status`、`auth/profile`、`auth/preferences`、`books`、`accounts`、`categories`、`tags`、`transactions`、`templates`、`recurring`、`widgets/bundle`、`net-worth`、`budgets`、`analytics/overview`、`analytics/trend`、`analytics/categories`、`analytics/category-trend`、`analytics/tags`、`analytics/net-worth-history`。
 - `editor` 另可 `POST /api/v1/transactions` 和 `POST /api/v1/transactions/sync`。同步数组不能为空（`400`），只允许 `create`，混入其他动作整批返回 `403`。成员无权读取账户流水、标签统计，不能修改或删除已有交易、改偏好、管理成员、设备、凭据或备份。越权或指定其他账本返回 `403`，受保护请求会话失效或与身份头不符返回 `401`。所有者指定不存在的业务账本返回 `404`。
 - `editor` 新增普通收支或转账时，服务端在幂等查重后、写入前核对当前家庭账本的账户状态。收支账户或转账任一端已归档时，普通请求返回 `409`，`error.message` 说明账户已归档。同步请求返回 `200`，对应操作为 `status: "conflict"`，`message` 提供相同提示，其他操作独立处理。已成功的交易仍可按原幂等键或同步操作 ID 重放，关联退款及报销沿用原规则。
 
@@ -383,11 +383,22 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `CardItem` 为 `{ transaction_id: int64|null, refund_of_id: int64|null, kind: "expense"|"transfer_out"|"payment"|"refund"|"income"|"adjustment"|"installment"|"lending", occurred_on, remark, delta_cents, applied_cents }`。欠款增加为正，`applied_cents` 为出账后实际抵扣已出账金额。转入计入已还，其他入账计入抵扣，本卡未出账消费的退款只冲未出账。最低额取已出账乘比例向上取分与保底的较大值，可由手填值覆盖，封顶已出账。剩余最低额再减已还和抵扣，最低为零。
 
 ## 8. Analytics
+
+以下五个接口（`overview`、`categories`、`trend`、`net-worth-history`、`tags`）除下列自然月、自然年参数外，均支持 `period=custom&start=YYYY-MM-DD&end=YYYY-MM-DD`。起止日期必须合法，且 `start <= end`，含首尾最多 366 天，否则返回 `400`。自定义区间响应均包含 `period: "custom"` 和 `value: "<start>~<end>"`。`overview` 的 `prev_income_cents` 和 `prev_expense_cents` 取紧邻的前一个等长区间 `[start - spanDays, start - 1d]`。`trend` 和 `net-worth-history` 在 62 天以内（含）按日返回 `YYYY-MM-DD`，超过 62 天按月返回 `YYYY-MM`，首尾月仅统计区间内的变动。
+
 - `GET /api/v1/analytics/overview?period=month|year&value=YYYY-MM|YYYY` -> `{ "period", "value", "income_cents", "expense_cents", "balance_cents", "savings_rate_bps", "tx_count", "prev_income_cents", "prev_expense_cents" }`
 - `GET /api/v1/analytics/categories?period=month|year&value=...&type=expense|income` -> `{ "total_cents", "items": [{ "category_id", "name", "icon", "amount_cents", "percent", "tx_count" }] }`（跨月退款导致某支出分类净额为负时保留该分类项，`amount_cents < 0` 且 `percent: 0`，确保 `sum(items.amount_cents) == total_cents == overview.expense_cents`；正支出分类 `percent` 按正支出合计归一化）
 - `GET /api/v1/analytics/trend?period=month|year&value=...` -> `{ "items": [{ "label": "2026-12-01" | "2026-01", "income_cents", "expense_cents", "balance_cents", "tx_count" }] }`
-- `GET /api/v1/analytics/net-worth-history?period=month|year&value=YYYY-MM|YYYY` -> `{ "period": "month"|"year", "value": string, "start_net_cents": int64, "end_net_cents": int64, "change_cents": int64, "items": [{ "label": "YYYY-MM-DD"|"YYYY-MM", "assets_cents": int64, "liabilities_cents": int64, "net_assets_cents": int64 }] }`（基于未归档账户 `is_archived=0` 的 `initial_balance_cents` 与截至各统计点累计 `account_logs.delta_cents` 精确重建，不含无历史时间戳的借贷 `lendings` 余额；`exclude_from_stats: true` 真实影响账户余额故自然反映在净资产曲线中；负债账户余额为正向欠款，`net_assets_cents = assets_cents - liabilities_cents`）
+- `GET /api/v1/analytics/net-worth-history?period=month|year&value=YYYY-MM|YYYY` -> `{ "period": "month"|"year"|"custom", "value": string, "start_net_cents": int64, "end_net_cents": int64, "change_cents": int64, "items": [{ "label": "YYYY-MM-DD"|"YYYY-MM", "assets_cents": int64, "liabilities_cents": int64, "net_assets_cents": int64 }] }`（基于未归档账户 `is_archived=0` 的 `initial_balance_cents` 与截至各统计点累计 `account_logs.delta_cents` 精确重建，不含无历史时间戳的借贷 `lendings` 余额；`exclude_from_stats: true` 真实影响账户余额故自然反映在净资产曲线中；负债账户余额为正向欠款，`net_assets_cents = assets_cents - liabilities_cents`）
 - `GET /api/v1/analytics/tags?period=month|year&value=YYYY-MM|YYYY&type=expense|income` -> `{ "total_cents": int64, "items": [{ "tag": string, "amount_cents": int64, "percent": float64, "tx_count": int64 }] }`（排除 `exclude_from_stats=1`；`type=income` 仅统计普通收入排除退款；`type=expense` 统计普通支出并按退款冲减，退款自身无标签时自动继承原支出标签，单笔交易内重复标签去重计数；跨月负净额标签保留且 `percent: 0`，正数标签 `percent` 按正额合计归一化）
+
+### 单分类多月趋势
+
+`GET /api/v1/analytics/category-trend?category_id=<int>&type=expense|income&months=6|12&end_month=YYYY-MM` 返回 `{ category_id, name, icon, type, months, end_month, total_cents, avg_cents, items: [{ month, amount_cents, tx_count }] }`。
+
+- `category_id` 必填，`0` 表示未分类（返回 `category_id: null`、`name: "未分类"`、`icon: ""`）。未知正整数 ID 返回 `404`。负数、缺少必填参数或格式、取值非法返回 `400`。
+- `type` 默认 `expense`，`months` 仅允许 6（默认）或 12，`end_month` 默认当月。含结束月，按自然月升序返回，空月金额和笔数补零。`avg_cents = total_cents / months` 按整数向零截断。
+- 与分类统计共用 `ledger.CategoryAllocations`，按拆单份额计入分类，退款按到账月冲减原支出分类且不增加笔数。
 
 ### 查账、月报、现金流与年报
 

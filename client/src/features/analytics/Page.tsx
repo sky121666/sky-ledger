@@ -3,10 +3,9 @@ import { useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
 import { ToolOverflowMenu } from "@/tools/Shortcuts"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
-import { MonthPicker, SegmentedControl, Select, useDelayedFlag } from "@/components/ui"
+import { SegmentedControl, useDelayedFlag } from "@/components/ui"
 import { AnalyticsSummaryRow } from "./AnalyticsSummaryRow"
 import {
-  getYearOptions,
   useAnalyticsCategories,
   useAnalyticsOverview,
   useAnalyticsTrend,
@@ -15,11 +14,7 @@ import {
 } from "./api"
 import { CategoryDonutCard } from "./CategoryDonutCard"
 import { TrendBentoCard } from "./TrendBentoCard"
-
-const PERIOD_ITEMS: Record<AnalyticsPeriod, string> = {
-  month: "月度",
-  year: "年度",
-}
+import { AnalyticsCustomBar, AnalyticsRangeControls, rangeError, recentRange } from "./AnalyticsRangeControls"
 
 const VIEW_ITEMS = { overview: "概览", flow: "流向", calendar: "日历", networth: "净值", tags: "标签" } as const
 type AnalyticsView = keyof typeof VIEW_ITEMS
@@ -35,7 +30,13 @@ function parseView(raw: string | null): AnalyticsView {
 export function Analytics() {
   const [searchParams, setSearchParams] = useSearchParams()
   const view = parseView(searchParams.get("view"))
-  const period = searchParams.get("period") === "year" ? "year" : "month"
+  const raw = searchParams.get("period")
+  const period = raw === "year" || raw === "custom" ? raw : "month"
+  const recent = recentRange(30)
+  const range = {
+    start: searchParams.get("start") ?? recent.start,
+    end: searchParams.get("end") ?? recent.end,
+  }
   const paramMonth = searchParams.get("month") || ""
   const monthValue = /^\d{4}-(0[1-9]|1[0-2])$/.test(paramMonth) ? paramMonth : monthISO()
 
@@ -46,71 +47,73 @@ export function Analytics() {
     setSearchParams(qs, { replace: true })
   }
   const setView = (next: AnalyticsView) => update("view", next === "overview" ? null : next)
-  const setPeriod = (next: AnalyticsPeriod) => update("period", next === "month" ? null : next)
-  const setMonthValue = (next: string) => update("month", next)
-  const yearOptions = getYearOptions(monthValue.slice(0, 4))
-
-  const periodControls = (
-    <>
-      <SegmentedControl value={period} onChange={setPeriod} items={PERIOD_ITEMS} />
-      {period === "year" ? (
-        <Select
-          value={monthValue.slice(0, 4)}
-          onValueChange={(y) => setMonthValue(`${y}${monthValue.slice(4) || "-01"}`)}
-          options={yearOptions}
-          ariaLabel="选择年份"
-          className="h-9 w-[108px] rounded-[var(--radius-slot)] text-[13.5px] font-medium tabular-nums max-md:h-11"
-        />
-      ) : (
-        <MonthPicker value={monthValue} onChange={setMonthValue} className="max-sm:gap-1 max-sm:px-2" />
-      )}
-    </>
-  )
+  function setPeriod(next: AnalyticsPeriod, dates = range) {
+    const qs = new URLSearchParams(searchParams)
+    if (next === "month") qs.delete("period")
+    else qs.set("period", next)
+    for (const key of ["start", "end"] as const) {
+      if (next === "custom") qs.set(key, dates[key])
+      else qs.delete(key)
+    }
+    setSearchParams(qs, { replace: true })
+  }
+  const filters: PeriodProps = { period, monthValue, ...(period === "custom" ? range : {}) }
 
   return (
     <>
       <PageTopBar title="统计">
-        {periodControls}
+        <AnalyticsRangeControls period={period} monthValue={monthValue}
+          onPeriod={setPeriod} onMonth={value => update("month", value)} />
         <ToolOverflowMenu items={["ask", "report", "forecast", "yearly"]} month={monthValue} />
       </PageTopBar>
 
+      {period === "custom" && (
+        <AnalyticsCustomBar range={range} onRange={dates => setPeriod("custom", dates)} />
+      )}
+
       <div className="mb-4">
         <SegmentedControl value={view} onChange={setView} items={VIEW_ITEMS}
-          className="max-md:flex max-md:w-full max-md:[&>button]:flex-1 max-md:[&>button]:px-1" />
+          className="sky-seg-mobile-full" />
       </div>
-      {view === "overview" ? (
-        <AnalyticsOverview period={period} monthValue={monthValue} />
+      {period === "custom" && rangeError(range) ? null : view === "overview" ? (
+        <AnalyticsOverview {...filters} />
       ) : (
         <Suspense fallback={<BentoSkeleton />}>
-          <AnalyticsSubView view={view} period={period} monthValue={monthValue} />
+          <AnalyticsSubView view={view} {...filters} onSwitchMonth={() => setPeriod("month")} />
         </Suspense>
       )}
     </>
   )
 }
 
-function AnalyticsOverview({ period, monthValue }: { period: AnalyticsPeriod; monthValue: string }) {
+type PeriodProps = { period: AnalyticsPeriod; monthValue: string; start?: string; end?: string }
+
+function AnalyticsOverview({ period, monthValue, start, end }: PeriodProps) {
   const [flowType, setFlowType] = useState<AnalyticsFlowType>("expense")
-  const { data, isLoading } = useAnalyticsOverview(period, monthValue)
-  const trend = useAnalyticsTrend(period, monthValue)
+  const { data, isLoading } = useAnalyticsOverview(period, monthValue, start, end)
+  const trend = useAnalyticsTrend(period, monthValue, start, end)
   const trendRows = trend.data?.items ?? []
-  const expenseCategories = useAnalyticsCategories(period, monthValue, "expense")
-  const incomeCategories = useAnalyticsCategories(period, monthValue, "income")
+  // 趋势卡按 period 选择均值单位，自定义区间沿用接口实际返回的日或月粒度。
+  const chartPeriod: "month" | "year" | undefined = data?.period === "custom"
+    ? (trendRows[0]?.label?.length === 7 ? "year" : "month") : data?.period
+  const chartOverview = data && chartPeriod ? { ...data, period: chartPeriod } : undefined
+  const expenseCategories = useAnalyticsCategories(period, monthValue, "expense", start, end)
+  const incomeCategories = useAnalyticsCategories(period, monthValue, "income", start, end)
   const categoryData = flowType === "income" ? incomeCategories : expenseCategories
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
   if (showSkeleton) return <BentoSkeleton />
   if (isLoading && !data) return <div className="min-h-[560px]" />
   return (
     <BentoGrid>
-      <AnalyticsSummaryRow overview={data} period={period} />
-      <TrendBentoCard rows={trendRows} overview={data} />
+      <AnalyticsSummaryRow overview={data} period={period} start={start} end={end} />
+      <TrendBentoCard rows={trendRows} overview={chartOverview} />
       <CategoryDonutCard
         rows={categoryData.items}
         totalCents={categoryData.total_cents}
         flowType={flowType}
         onFlowTypeChange={setFlowType}
         period={period}
-        monthValue={monthValue}
+        monthValue={monthValue} start={start} end={end}
       />
     </BentoGrid>
   )

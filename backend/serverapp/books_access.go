@@ -57,7 +57,7 @@ func memberAllowed(c *gin.Context, role string) bool {
 		case "books", "auth/status", "auth/preferences", "auth/profile",
 			"accounts", "categories", "tags", "transactions", "templates", "recurring",
 			"widgets/bundle", "net-worth", "budgets", "analytics/overview", "analytics/trend",
-			"analytics/categories", "analytics/net-worth-history":
+			"analytics/categories", "analytics/category-trend", "analytics/tags", "analytics/net-worth-history":
 			return true
 		}
 	case "POST":

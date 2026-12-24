@@ -5,11 +5,11 @@ import { monoOpacity } from "@/components/bento/chartPalette"
 import { Badge } from "@/components/ui"
 import { useApp } from "@/core"
 import { useIsMobile } from "@/lib/useScrollFold"
-import type { AnalyticsPeriod } from "./api"
+import { ledgerPeriod, type AnalyticsPeriod } from "./api"
 import { MobileCashFlowView } from "./MobileCashFlowView"
 import { buildSankeyLayout, type SankeyNode, type SankeyRows } from "./sankeyLayout"
 
-type Props = SankeyRows & { period: AnalyticsPeriod; monthValue: string }
+type Props = SankeyRows & { period: AnalyticsPeriod; monthValue: string; start?: string; end?: string }
 
 function NodeName({ name }: { name: string }) {
   const chars = Array.from(name)
@@ -17,7 +17,7 @@ function NodeName({ name }: { name: string }) {
   return <tspan textLength="84" lengthAdjust="spacingAndGlyphs">{chars.slice(0, 7).join("")}…</tspan>
 }
 
-export function CashFlowSankeyCard({ incomeRows, expenseRows, period, monthValue }: Props) {
+export function CashFlowSankeyCard({ incomeRows, expenseRows, period, monthValue, start, end }: Props) {
   const navigate = useNavigate()
   const isMobile = useIsMobile()
   const { hide_amounts: hidden, accent } = useApp().prefs
@@ -35,20 +35,14 @@ export function CashFlowSankeyCard({ incomeRows, expenseRows, period, monthValue
     if (node.kind !== "category" || !node.categoryId) return
     const params = new URLSearchParams()
     if (node.side === "source") params.set("type", "income")
-    if (period === "year") {
-      const year = monthValue.slice(0, 4)
-      params.set("start", `${year}-01-01`)
-      params.set("end", `${year}-12-31`)
-    } else {
-      params.set("month", monthValue)
-    }
+    for (const [key, value] of Object.entries(ledgerPeriod(period, monthValue, start, end))) params.set(key, value)
     params.set("category_id", String(node.categoryId))
     navigate(`/ledger?${params}`)
   }
 
   return (
     <BentoCard span={12} title="资金流向" className="min-w-0"
-      action={<span className="text-xs text-[var(--muted)]">{period === "year" ? "全年流向" : "本月流向"}</span>}>
+      action={<span className="text-xs text-[var(--muted)]">{period === "custom" ? "区间流向" : period === "year" ? "全年流向" : "本月流向"}</span>}>
       {!totalFlow ? (
         <p className="py-12 text-center text-sm text-[var(--muted)]">暂无收支流向数据</p>
       ) : (

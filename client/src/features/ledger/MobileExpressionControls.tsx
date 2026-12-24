@@ -1,13 +1,52 @@
 import { useState } from "react"
+import { hapticTap } from "@/lib/haptics"
+import { decimal, evalMoneyCents } from "@/lib/utils"
+
+const keys = [
+  "7", "8", "9", "⌫",
+  "4", "5", "6", "＋",
+  "1", "2", "3", "−",
+  ".", "0", "C", "=",
+]
+const labels: Record<string, string> = {
+  "⌫": "退格", "＋": "插入加号", "−": "插入减号", C: "清空", "=": "计算结果",
+}
+
+function nextAmount(value: string, key: string) {
+  if (key === "⌫") return value.slice(0, -1)
+  if (key === "C") return ""
+  if (key === "=") {
+    try {
+      return decimal(evalMoneyCents(value)).replace(/\.?0+$/, "")
+    } catch {
+      return value
+    }
+  }
+  const operand = value.split(/[+＋−－-]/).at(-1)?.trim()
+  if (key === "＋" || key === "−") {
+    return operand ? value + (key === "＋" ? "+" : "-") : value
+  }
+  if (key === ".") {
+    if (operand?.includes(".")) return value
+    return value + (operand ? "." : "0.")
+  }
+  return value + key
+}
 
 export function MobileExpressionControls({
   value,
-  onInsert,
+  onChange,
 }: {
   value: string
-  onInsert: (operator: "+" | "-") => void
+  onChange: (value: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+
+  function press(key: string) {
+    hapticTap("light")
+    const next = nextAmount(value, key)
+    if (next !== value) onChange(next)
+  }
 
   return (
     <>
@@ -16,29 +55,27 @@ export function MobileExpressionControls({
         <button
           type="button"
           aria-expanded={expanded}
-          onMouseDown={(e) => e.preventDefault()}
           onClick={() => setExpanded((current) => !current)}
           className="h-8 rounded-full border border-[var(--edge)] bg-[var(--card)] px-3 text-[11.5px] font-medium text-[var(--muted)] shadow-sm motion-safe:transition-[color,background-color,scale] motion-safe:active:scale-[0.95] [@media(hover:hover)]:hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         >
-          {expanded ? "收起算式" : "输入算式"}
+          {expanded ? "收起键盘" : "输入算式"}
         </button>
       </div>
       {expanded && (
-        <div className="mt-2 flex items-center gap-1.5 md:hidden">
-          {([ ["+", "插入加号", "＋"], ["-", "插入减号", "−"] ] as const).map(([operator, label, symbol]) => (
+        <div className="mt-2 grid grid-cols-4 gap-1.5 md:hidden">
+          {keys.map((key) => (
             <button
-              key={operator}
+              key={key}
               type="button"
-              aria-label={label}
-              disabled={!value.trim()}
+              aria-label={labels[key]}
+              onPointerDown={(e) => e.preventDefault()}
               onMouseDown={(e) => e.preventDefault()}
-              onClick={() => onInsert(operator)}
-              className="h-9 min-w-11 rounded-[var(--radius-chip)] border border-[var(--edge)] bg-[var(--card)] px-3 text-[15px] font-semibold text-[var(--ink)] shadow-sm motion-safe:transition-[background-color,scale] motion-safe:active:scale-[0.95] disabled:opacity-40 [@media(hover:hover)]:hover:bg-[var(--slot-hover)]"
+              onClick={() => press(key)}
+              className="h-9 rounded-[var(--radius-chip)] border border-[var(--edge)] bg-[var(--card)] text-[15px] font-semibold tabular-nums text-[var(--ink)] shadow-sm motion-safe:transition-[background-color,scale] motion-safe:active:scale-[0.95] [@media(hover:hover)]:hover:bg-[var(--slot-hover)]"
             >
-              {symbol}
+              {key}
             </button>
           ))}
-          <span className="text-[11px] text-[var(--muted)]">输入数字后点运算符</span>
         </div>
       )}
     </>

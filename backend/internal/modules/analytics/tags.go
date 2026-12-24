@@ -19,6 +19,10 @@ type TagBreakdown struct {
 }
 
 func TagStats(q db.Query, v, typ string) (TagBreakdown, error) {
+	return TagStatsRange(q, v, v+"-99", typ)
+}
+
+func TagStatsRange(q db.Query, start, end, typ string) (TagBreakdown, error) {
 	b := TagBreakdown{Items: []Tag{}}
 	var filter, amount, count string
 	switch typ {
@@ -56,7 +60,7 @@ func TagStats(q db.Query, v, typ string) (TagBreakdown, error) {
  and ` + filter + ` and ` + tagExpr + `<>''
  ) select tag,sum(amount) amount_cents,` + count + ` tx_count
  from tagged group by tag having sum(amount)<>0 order by amount_cents desc,tag asc`
-	rows, e := db.Select[Tag](q, stmt, v, v+"-99")
+	rows, e := db.Select[Tag](q, stmt, start, end)
 	if e != nil {
 		return b, e
 	}

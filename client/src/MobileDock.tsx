@@ -4,6 +4,7 @@ import { NavLink, useLocation } from "react-router-dom"
 import { LayoutDashboard, LineChart, Plus, ReceiptText, Wallet } from "lucide-react"
 import { Button } from "@/components/ui"
 import { useApp } from "@/core"
+import { hapticTap } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
 
 const press = "motion-safe:active:scale-[0.94] transition-[color,scale] duration-150 ease-[var(--ease-out-strong)]"
@@ -24,6 +25,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
   function primaryLink(item: (typeof primaryLinks)[number]) {
     if (isMobile && item.desktopOnly) return null
     function scrollTop(event: MouseEvent<HTMLAnchorElement>) {
+      hapticTap("light")
       if (pathname !== item.path || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
       event.preventDefault()
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -56,7 +58,10 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
         variant="primary"
         size="icon"
         aria-label="记一笔"
-        onClick={() => quick()}
+        onClick={() => {
+          hapticTap("medium")
+          quick()
+        }}
         className="sky-mobile-only sky-mobile-quick relative z-[1] motion-safe:active:scale-[0.94]"
       >
         <Plus size={20} strokeWidth={2.2} />

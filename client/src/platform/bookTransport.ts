@@ -20,7 +20,7 @@ export function requireMemberAccess(path: string, method: string, data?: unknown
   const route = path.split("?")[0]
   if (method === "GET" && [
     "auth/profile", "auth/preferences", "books", "accounts", "categories", "tags", "transactions", "templates", "recurring",
-    "budgets", "widgets/bundle", "analytics/overview", "analytics/categories", "analytics/trend", "net-worth", "analytics/net-worth-history",
+    "budgets", "widgets/bundle", "analytics/overview", "analytics/categories", "analytics/trend", "analytics/tags", "analytics/category-trend", "net-worth", "analytics/net-worth-history",
   ].includes(route)) return
   if (method === "POST") {
     if (route === "auth/logout") return

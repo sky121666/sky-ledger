@@ -8,7 +8,7 @@ export class OfflineCacheMiss extends Error {
 // 快照只覆盖支持离线浏览的业务列表。新端点、历史、附件、邀请、设备和备份默认不落盘。
 const offlineRoutes = new Set([
   "auth/status", "auth/preferences", "accounts", "categories", "tags", "transactions", "templates", "recurring",
-  "budgets", "widgets/bundle", "analytics/overview", "analytics/categories", "analytics/trend", "net-worth", "analytics/net-worth-history",
+  "budgets", "widgets/bundle", "analytics/overview", "analytics/categories", "analytics/trend", "analytics/tags", "analytics/category-trend", "net-worth", "analytics/net-worth-history",
   "inventory", "liabilities/overview", "liabilities/plans", "rules",
 ])
 

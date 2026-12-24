@@ -106,7 +106,7 @@ function ToolMenuItems({ links }: { links: ToolEntry[] }) {
 }
 
 export function LedgerMenuItems() {
-  const links = selectTools(["templates", "recurring", "bank", "history", "trash", "shopping", "rules"])
+  const links = selectTools(["templates", "recurring", "bank", "history", "rules"])
   if (!links.length) return null
   return (
     <>

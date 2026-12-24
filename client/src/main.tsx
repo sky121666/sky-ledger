@@ -8,6 +8,7 @@ import { AppContext, client, defaultPreferences, invalidateDomainQueries, monthI
 import { api, setActiveSyncUser } from "@/platform/bridge"
 import { listenPendingPayments, removePendingPayment, type PendingPayment } from "@/platform/nativePayments"
 import { ensureSnapshotOverlay, startSyncLoop } from "@/platform/syncQueue"
+import { PullToRefresh } from "@/components/bento"
 import { Button } from "@/components/ui"
 import type { AuthStatus, Preferences } from "@/types/api"
 import { Navigation } from "./Navigation"
@@ -116,6 +117,7 @@ function Shell({ user, verified, shortcut }: ShellProps) {
       <div className={`app-shell${prefs.nav_mode === "rail" ? " rail-shell" : ""}${prefs.nav_mode === "rail" && prefs.rail_collapsed ? " rail-collapsed" : ""}`}>
         <Navigation dark={dark} onOpenCommand={() => setCmdOpen(true)} />
         <main className="sky-main">
+          <PullToRefresh />
           <BookNotice quickOpen={quickState.open} />
           {!atHome && <PendingPaymentsBanner {...pendingPayments} />}
           <AppRoutes payments={pendingPayments} />

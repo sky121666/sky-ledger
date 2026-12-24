@@ -37,7 +37,7 @@ export function AppearanceBentoCard() {
 
       <BentoCard title="品牌与导航">
         <div className="flex flex-col">
-          <CleanRow title="品牌图标" sub="点击右侧更换内置图标或上传自定义方形图标">
+          <CleanRow title="品牌图标" sub="内置图标或上传方形图">
             <BrandIconPicker value={prefs.brand_icon} onChange={(brand_icon) => update({ brand_icon })} />
           </CleanRow>
           <CleanRow title="品牌名称">

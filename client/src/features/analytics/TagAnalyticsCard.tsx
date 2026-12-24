@@ -2,15 +2,15 @@ import { useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { BentoCard, MoneyText } from "@/components/bento"
 import { SegmentedControl } from "@/components/ui"
-import { useAnalyticsTags, type AnalyticsFlowType, type AnalyticsPeriod } from "./api"
+import { ledgerPeriod, useAnalyticsTags, type AnalyticsFlowType, type AnalyticsPeriod } from "./api"
 
 const flows: Record<AnalyticsFlowType, string> = { expense: "支出", income: "收入" }
 
-export function TagAnalyticsCard({ period, monthValue, span = 12 }: {
-  period: AnalyticsPeriod; monthValue: string; span?: 5 | 7 | 12
+export function TagAnalyticsCard({ period, monthValue, start, end, span = 12 }: {
+  period: AnalyticsPeriod; monthValue: string; start?: string; end?: string; span?: 5 | 7 | 12
 }) {
   const [type, setType] = useState<AnalyticsFlowType>("expense")
-  const { data, isLoading, isError } = useAnalyticsTags(period, monthValue, type)
+  const { data, isLoading, isError } = useAnalyticsTags(period, monthValue, type, start, end)
   const rows = data?.items ?? []
   const peak = Math.max(0, ...rows.map(r => Math.max(0, Number(r.percent) || 0)))
 
@@ -34,12 +34,7 @@ export function TagAnalyticsCard({ period, monthValue, span = 12 }: {
   function ledgerUrl(tag: string) {
     const params = new URLSearchParams({ tag })
     if (type === "income") params.set("type", "income")
-    if (period === "month") params.set("month", monthValue)
-    else {
-      const year = monthValue.slice(0, 4)
-      params.set("start", `${year}-01-01`)
-      params.set("end", `${year}-12-31`)
-    }
+    for (const [key, value] of Object.entries(ledgerPeriod(period, monthValue, start, end))) params.set(key, value)
     return `/ledger?${params}`
   }
 
@@ -55,15 +50,17 @@ export function TagAnalyticsCard({ period, monthValue, span = 12 }: {
         style={fade ? { maskImage: "linear-gradient(to bottom, black calc(100% - 2rem), transparent)" } : undefined}>
         {rows.map((r) => (
           <Link key={r.tag} to={ledgerUrl(r.tag)}
-            className="relative flex shrink-0 items-center justify-between gap-2 overflow-hidden rounded-[var(--radius-slot)] px-3 py-2.5 text-sm no-underline hover:ring-1 hover:ring-[var(--edge-strong)] focus-visible:outline-offset-[-2px]">
-            <span aria-hidden className="pointer-events-none absolute inset-y-0.5 left-0 rounded-[var(--radius-slot)] bg-[var(--accent-soft)] transition-[width] duration-300"
-              style={{ width: `${peak > 0 && r.percent > 0 ? Math.min(100, (r.percent / peak) * 100) : 0}%` }} />
-            <span className="relative z-[1] flex min-w-0 items-center gap-2">
+            className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 overflow-hidden rounded-[var(--radius-slot)] px-3 py-2.5 text-sm no-underline hover:ring-1 hover:ring-[var(--edge-strong)] focus-visible:outline-offset-[-2px]">
+            <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-[var(--ink)] font-medium">#{r.tag}</span>
             </span>
-            <span className="relative z-[1] flex shrink-0 items-center gap-2.5 tabular-nums">
+            <span className="flex shrink-0 items-center gap-2.5 tabular-nums">
               <span className="text-xs text-[var(--muted)]">{r.tx_count} 笔 · {Number(r.percent).toFixed(1)}%</span>
               <MoneyText value={r.amount_cents} />
+            </span>
+            <span className="col-span-2 h-[5px] overflow-hidden rounded-full bg-[var(--slot)]">
+              <span aria-hidden className="block h-full rounded-full bg-[var(--accent)] motion-safe:transition-[width] motion-safe:duration-300"
+                style={{ width: `${peak > 0 && r.percent > 0 ? Math.min(100, (r.percent / peak) * 100) : 0}%` }} />
             </span>
           </Link>
         ))}

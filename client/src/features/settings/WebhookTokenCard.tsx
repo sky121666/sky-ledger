@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react"
 import { Copy, KeyRound, Plus, Trash2 } from "lucide-react"
 import { notify, useApiList } from "@/core"
 import type { Account, WebhookTokenCreated } from "@/types/api"
+import { ShortcutGuide } from "./ShortcutGuide"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Badge, Button, EmptyState, Field, Input, Select, Switch, useConfirm } from "@/components/ui"
 import {
@@ -135,6 +136,7 @@ export function WebhookTokenCard() {
             </div>
           </div>
         )}
+        <ShortcutGuide token={created?.token} />
       </BentoCard>
 
       <BentoCard

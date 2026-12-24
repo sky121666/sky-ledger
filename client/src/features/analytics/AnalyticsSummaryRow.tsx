@@ -1,9 +1,8 @@
 import { useIsMobile } from "@/lib/useScrollFold"
 import { formatDeltaPercent, useApp } from "@/core"
-import type { AnalyticsOverview } from "@/types/api"
 import { BentoCard, MoneyText } from "@/components/bento"
 import { Badge } from "@/components/ui"
-import type { AnalyticsPeriod } from "./api"
+import type { AnalyticsOverviewResponse, AnalyticsPeriod } from "./api"
 
 const caption = "text-xs tabular-nums text-[var(--muted)]"
 
@@ -14,12 +13,13 @@ function deltaTone(delta: string, income: boolean) {
 }
 
 export function AnalyticsSummaryRow({ overview, period }: {
-  overview?: AnalyticsOverview
+  overview?: AnalyticsOverviewResponse
   period: AnalyticsPeriod
+  start?: string; end?: string
 }) {
   const isMobile = useIsMobile()
   const hidden = useApp().prefs.hide_amounts
-  const compareLabel = period === "year" ? "同比" : "环比"
+  const compareLabel = period === "custom" ? "较上期" : period === "year" ? "同比" : "环比"
   const savings = (overview?.savings_rate_bps ?? 0) / 100
   const metrics = [
     { title: "总收入", value: overview?.income_cents, previous: overview?.prev_income_cents ?? 0 },

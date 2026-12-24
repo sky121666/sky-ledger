@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, TrendingUp } from "lucide-react"
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react"
 import { useApp } from "@/core"
 import { cn, decimal } from "@/lib/utils"
@@ -115,11 +115,13 @@ export function RankList({
   activeIndex = null,
   onHoverIndex,
   onSelectRow,
+  onInspectRow,
 }: {
   rows?: CategoryRank[]
   limit?: number
   activeIndex?: number | null
   onHoverIndex?: (idx: number | null) => void
+  onInspectRow?: (row: CategoryRank, idx: number) => void
   onSelectRow?: (row: CategoryRank, idx: number) => void
 }) {
   const list = limit ? rows.slice(0, limit) : rows
@@ -150,13 +152,24 @@ export function RankList({
           </div>
         )
         const baseCls = cn("rounded-[var(--radius-slot)] px-2 py-2 transition-[background-color,scale,opacity] duration-150", dimmed && "opacity-45")
-        return onSelectRow ? (
-          <button type="button" key={r.category_id ?? r.name} onClick={() => onSelectRow(r, i)} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={cn(baseCls, "w-full cursor-pointer text-left hover:bg-[var(--slot)]/65 active:bg-[var(--slot)] motion-safe:active:scale-[0.99]")}>
+        const main = onSelectRow ? (
+          <button type="button" key={r.category_id ?? r.name} onClick={() => onSelectRow(r, i)} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={cn(baseCls, onInspectRow && "min-w-0 flex-1", "w-full cursor-pointer text-left hover:bg-[var(--slot)]/65 active:bg-[var(--slot)] motion-safe:active:scale-[0.99]")}>
             {inner}
           </button>
         ) : (
-          <div key={r.category_id ?? r.name} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={baseCls}>
+          <div key={r.category_id ?? r.name} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={cn(baseCls, onInspectRow && "min-w-0 flex-1")}>
             {inner}
+          </div>
+        )
+        if (!onInspectRow) return main
+        return (
+          <div key={r.category_id ?? r.name} className="flex items-center gap-1">
+            {main}
+            <button type="button" aria-label={`查看${r.name}近月趋势`} title="查看近月趋势"
+              className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-slot)] text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--accent)]"
+              onClick={() => onInspectRow(r, i)}>
+              <TrendingUp size={14} />
+            </button>
           </div>
         )
       })}

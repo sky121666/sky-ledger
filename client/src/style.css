@@ -961,6 +961,11 @@
   background: var(--accent-soft);
 }
 @media (max-width: 767px) {
+  .sky-nav-group.sky-seg-mobile-full,
+  .sky-nav-group.sky-segmented.max-md\:w-full { display: flex; width: 100%; }
+  .sky-nav-group.sky-seg-mobile-full > .sky-nav-item,
+  .sky-nav-group.sky-segmented.max-md\:w-full > .sky-nav-item { flex: 1; padding-inline: 4px; }
+
   .sky-header-wrap[data-overlay] {
     padding-top: max(30px, var(--mygo-titlebar-controls-bottom, 33px), var(--safe-top));
   }

@@ -1,10 +1,11 @@
+import { CategoryTrendModal } from "./CategoryTrendModal"
 import { useIsMobile } from "@/lib/useScrollFold"
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import type { CategoryRank } from "@/types/api"
 import { BentoCard, MoneyText, RankList, RoundedDonutChart } from "@/components/bento"
 import { SegmentedControl } from "@/components/ui"
-import type { AnalyticsFlowType, AnalyticsPeriod } from "./api"
+import { ledgerPeriod, type AnalyticsFlowType, type AnalyticsPeriod } from "./api"
 
 const FLOW_ITEMS: Record<AnalyticsFlowType, string> = { expense: "支出", income: "收入" }
 
@@ -14,16 +15,19 @@ export function CategoryDonutCard({
   flowType,
   onFlowTypeChange,
   period,
-  monthValue,
+  monthValue, start, end,
 }: {
   rows: CategoryRank[]
   totalCents: number
   flowType: AnalyticsFlowType
   onFlowTypeChange: (next: AnalyticsFlowType) => void
   period: AnalyticsPeriod
+  start?: string; end?: string
   monthValue: string
 }) {
   const isMobile = useIsMobile()
+  const [trendRow, setTrendRow] = useState<CategoryRank | null>(null)
+  const endMonth = period === "year" ? monthValue.slice(0, 4) + "-12" : period === "custom" ? end?.slice(0, 7) || monthValue : monthValue
   const nav = useNavigate()
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const hoverRow = hoverIdx !== null ? rows[hoverIdx] : undefined
@@ -38,13 +42,7 @@ export function CategoryDonutCard({
   const drillToLedger = (row: CategoryRank) => {
     const qs = new URLSearchParams()
     if (flowType === "income") qs.set("type", flowType)
-    if (period === "year") {
-      const year = monthValue.slice(0, 4)
-      qs.set("start", `${year}-01-01`)
-      qs.set("end", `${year}-12-31`)
-    } else {
-      qs.set("month", monthValue)
-    }
+    for (const [key, value] of Object.entries(ledgerPeriod(period, monthValue, start, end))) qs.set(key, value)
     if (row.category_id) qs.set("category_id", String(row.category_id))
     nav(`/ledger?${qs.toString()}`)
   }
@@ -93,9 +91,10 @@ export function CategoryDonutCard({
           </div>
         )}
         <div className={isMobile ? "min-w-0" : "min-w-0 flex-[1_1_250px]"}>
-          <RankList rows={rows} activeIndex={hoverIdx} onHoverIndex={setHoverIdx} onSelectRow={drillToLedger} />
+          <RankList rows={rows} activeIndex={hoverIdx} onHoverIndex={setHoverIdx} onSelectRow={drillToLedger} onInspectRow={setTrendRow} />
         </div>
       </div>
+      {trendRow && <CategoryTrendModal row={trendRow} type={flowType} endMonth={endMonth} onClose={() => setTrendRow(null)} />}
     </BentoCard>
   )
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
 import { evalMoneyCents, useApp } from "@/core"
+import { hapticTap } from "@/lib/haptics"
 import type { Transaction } from "@/types/api"
 import { submitQuickEntry, type QuickMode } from "./api"
 import { buildQuickMeta } from "./QuickEntryRefundBanner"
@@ -55,6 +56,7 @@ export function useQuickSubmit({ draft, review, mode, editing, deleting, close, 
       meta: buildQuickMeta({ isRefund, accounts, categories, accountId, toAccountId, categoryId, refundSource, initial }),
       user, idempotencyKey, onError: review.onError,
       done: (receipt) => {
+        hapticTap("success")
         if (editing) dismissQuickSaved(user, editing)
         if (draft.first) onSaved?.()
         if (keepOpen && receipt) {

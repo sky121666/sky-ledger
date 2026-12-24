@@ -1,5 +1,5 @@
-import { useMemo, useRef } from "react"
-import { evalMoneyCents, formatMoney, hasArithmeticOp, useApp } from "@/core"
+import { useMemo } from "react"
+import { evalMoneyCents, formatMoney, useApp } from "@/core"
 import { MobileExpressionControls } from "./MobileExpressionControls"
 
 export function AmountFocalInput({
@@ -12,9 +12,8 @@ export function AmountFocalInput({
   onChange: (value: string) => void
 }) {
   const { prefs } = useApp()
-  const inputRef = useRef<HTMLInputElement>(null)
   const preview = useMemo(() => {
-    if (!hasArithmeticOp(value)) return null
+    if (!/[+＋−－-]/.test(value.trimStart().slice(1))) return null
     try {
       return { ok: true as const, text: formatMoney(evalMoneyCents(value)) }
     } catch {
@@ -22,26 +21,11 @@ export function AmountFocalInput({
     }
   }, [value])
 
-  const insertOperator = (operator: "+" | "-") => {
-    const input = inputRef.current
-    const start = input?.selectionStart ?? value.length
-    const end = input?.selectionEnd ?? value.length
-    const next = `${value.slice(0, start)}${operator}${value.slice(end)}`
-    onChange(next)
-    input?.focus()
-    window.requestAnimationFrame(() => {
-      inputRef.current?.focus()
-      const caret = start + operator.length
-      inputRef.current?.setSelectionRange(caret, caret)
-    })
-  }
-
   return (
     <div className="min-w-0 rounded-[var(--radius-card)] bg-[var(--slot)]/55 px-3.5 py-2.5 ring-1 ring-transparent focus-within:bg-[var(--slot)]/85 focus-within:ring-[var(--edge-strong)] data-[highlighted=true]:bg-[var(--accent-soft)] motion-safe:transition-colors" data-highlighted={highlighted}>
       <div className="flex items-baseline gap-1.5">
         <span className="text-[24px] font-medium text-[var(--muted)]">¥</span>
         <input
-          ref={inputRef}
           inputMode="decimal"
           enterKeyHint="done"
           value={value}
@@ -52,7 +36,7 @@ export function AmountFocalInput({
           className="w-full min-w-0 bg-transparent text-[40px] leading-[1.1] font-bold tracking-[-0.04em] tabular-nums text-[var(--ink)] outline-none placeholder:text-[var(--muted)]/45"
         />
       </div>
-      <MobileExpressionControls value={value} onInsert={insertOperator} />
+      <MobileExpressionControls value={value} onChange={onChange} />
       {preview && (
         <div
           className={`mt-1.5 inline-flex rounded-[var(--radius-chip)] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums ${
