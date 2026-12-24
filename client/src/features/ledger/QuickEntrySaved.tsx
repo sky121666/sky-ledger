@@ -8,6 +8,7 @@ import { api, getActiveSyncUser } from "@/platform/bridge"
 import { writeLedger } from "@/platform/syncGate"
 import { getSyncStatus, useSyncStatus } from "@/platform/syncQueue"
 import type { OutboxItem, Preferences, Transaction } from "@/types/api"
+import { saveRuleCandidate } from "./ruleEvolution"
 import type { SavedEntry } from "./syncApi"
 import "./QuickEntrySaved.css"
 
@@ -31,22 +32,27 @@ function pendingEntry(saved: SavedEntry, items: OutboxItem[]) {
 const subscribe = (update: () => void) => client.getQueryCache().subscribe(update)
 
 // Sonner 跨断点时会重建通知节点。按回执对象持锁，让重挂载的按钮继承忙碌状态和失败恢复。
+const ruleStates = new WeakMap<SavedEntry, "saving" | "saved">()
 const undoLocks = new WeakSet<SavedEntry>()
-const undoListeners = new Set<() => void>()
-function subscribeUndo(update: () => void) {
-  undoListeners.add(update)
-  return () => { undoListeners.delete(update) }
+const receiptListeners = new Set<() => void>()
+function subscribeReceipt(update: () => void) {
+  receiptListeners.add(update)
+  return () => { receiptListeners.delete(update) }
 }
 function setUndoLock(saved: SavedEntry, locked: boolean) {
   if (locked) undoLocks.add(saved)
   else undoLocks.delete(saved)
-  undoListeners.forEach((update) => update())
+  receiptListeners.forEach((update) => update())
 }
 
 export function QuickEntrySaved({ saved, hidden, user, onEdit, onDismiss, disabled }: Props) {
   useSyncStatus()
   const masked = useSyncExternalStore(subscribe, () => client.getQueryData<Preferences>(["preferences"])?.hide_amounts)
-  const undoing = useSyncExternalStore(subscribeUndo, () => undoLocks.has(saved))
+  const undoing = useSyncExternalStore(subscribeReceipt, () => undoLocks.has(saved))
+  const ruleState = useSyncExternalStore(subscribeReceipt, () => ruleStates.get(saved))
+  const savingRule = ruleState === "saving"
+  const ruleSaved = ruleState === "saved"
+  const c = saved.ruleCandidate
   const tx = saved.transaction
   const canUndo = !saved.editId && !saved.local && tx && !tx.refund_of_id && !tx._pending &&
     Number.isSafeInteger(tx.id) && tx.id > 0 && !!tx.updated_at?.trim() &&
@@ -56,6 +62,20 @@ export function QuickEntrySaved({ saved, hidden, user, onEdit, onDismiss, disabl
   const active = user === getActiveSyncUser()
   useEffect(() => { if (!active) onDismiss() }, [active, onDismiss])
   if (!active) return null
+  async function remember() {
+    if (!c || ruleStates.has(saved) || user !== getActiveSyncUser()) return
+    ruleStates.set(saved, "saving")
+    receiptListeners.forEach((update) => update())
+    try {
+      await saveRuleCandidate(c)
+      ruleStates.set(saved, "saved")
+    } catch (error) {
+      ruleStates.delete(saved)
+      if (user === getActiveSyncUser()) notify(error instanceof Error ? error.message : "规则保存失败")
+    } finally {
+      receiptListeners.forEach((update) => update())
+    }
+  }
   function edit() {
     if (undoLocks.has(saved) || user !== getActiveSyncUser()) return
     const target = tx ?? pendingEntry(saved, getSyncStatus().items)
@@ -84,14 +104,24 @@ export function QuickEntrySaved({ saved, hidden, user, onEdit, onDismiss, disabl
     await invalidateDomainQueries("transactions").catch(() => notify("已撤销，刷新数据失败"))
   }
   return (
-    <div role="status" className="flex items-center gap-1.5 text-[12.5px] text-[var(--ink)]">
-      <Check size={16} className="shrink-0 text-[var(--accent-ink)]" />
-      <div className="min-w-0 flex-1">
-        <div className="font-medium tabular-nums">已记录 {hidden || masked ? "****" : formatMoney(saved.amountCents)}</div>
-        <div className="truncate text-[11.5px] text-[var(--muted)]">{saved.local ? "已存本机" : "已同步"} · {saved.account}</div>
+    <div role="status" className="min-w-0 text-[12.5px] text-[var(--ink)]">
+      <div className="flex items-center gap-1.5">
+        <Check size={16} className="shrink-0 text-[var(--accent-ink)]" />
+        <div className="min-w-0 flex-1">
+          <div className="font-medium tabular-nums">已记录 {hidden || masked ? "****" : formatMoney(saved.amountCents)}</div>
+          <div className="truncate text-[11.5px] text-[var(--muted)]">{saved.local ? "已存本机" : "已同步"} · {saved.account}</div>
+        </div>
+        {canUndo && <Button variant="ghost" size="sm" disabled={disabled} loading={undoing} onClick={undo}>撤销</Button>}
+        {onEdit && <Button variant="accent" size="sm" disabled={disabled || undoing} onClick={edit}>改这笔</Button>}
       </div>
-      {canUndo && <Button variant="ghost" size="sm" disabled={disabled} loading={undoing} onClick={undo}>撤销</Button>}
-      {onEdit && <Button variant="accent" size="sm" disabled={disabled || undoing} onClick={edit}>改这笔</Button>}
+      {c && !ruleSaved && (
+        <div className="mt-1.5 flex items-center justify-between gap-2 border-t border-[var(--edge)] pt-1.5 text-[11.5px]">
+          <span className="truncate text-[var(--muted)]">以后含「{c.pattern}」归{c.categoryName}？</span>
+          <Button variant="soft" size="sm" loading={savingRule} disabled={disabled || undoing} onClick={remember}>
+            存为规则
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

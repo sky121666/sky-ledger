@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { BentoCard, BentoGrid, PageTopBar, SearchPillInput, StatTile } from "@/components/bento"
 import { Button, EmptyState, Skeleton, useDebouncedValue, useDelayedFlag } from "@/components/ui"
@@ -15,6 +16,31 @@ export function Inventory() {
   const [q, search] = useState("")
   const debouncedQ = useDebouncedValue(q, 200)
   const [editor, open] = useState<EditorState>()
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    if (params.get("intent") !== "create") return
+    const cleaned = new URLSearchParams(params)
+    cleaned.delete("intent")
+    const take = (key: string) => {
+      cleaned.delete(key)
+      return params.get(key)?.trim() || undefined
+    }
+    const medicine = take("is_medicine") === "1"
+    const quantity = Number(take("qty"))
+    const raw = take("expense_cents") ?? ""
+    const cents = Number(raw)
+    const date = take("expires_on")
+    const validDate = date && /^\d{4}-\d{2}-\d{2}$/.test(date) && Number.isFinite(Date.parse(date))
+      && new Date(date).toISOString().slice(0, 10) === date
+    setTab(medicine ? "medicine" : "all")
+    open({ mode: "新增物品", seed: {
+      name: take("name"), unit: take("unit"), category: take("category"), note: take("note"),
+      is_medicine: medicine, expires_on: validDate ? date : undefined,
+      quantity: Number.isFinite(quantity) && quantity >= 0 ? quantity : undefined,
+      expense_cents: /^\d+$/.test(raw) && Number.isSafeInteger(cents) && cents > 0 ? cents : undefined,
+    } })
+    setParams(cleaned, { replace: true })
+  }, [params, setParams])
   const { data, isLoading, isFetching } = useInventory(tab, debouncedQ)
   const showSkeleton = useDelayedFlag(isLoading && !data)
   const dimGrid = useDelayedFlag(isFetching && !!data, 240, 300)

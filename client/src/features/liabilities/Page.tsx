@@ -1,4 +1,5 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
+import { useInRouterContext, useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { BentoGrid, PageTopBar } from "@/components/bento"
 import { Button, SegmentedControl } from "@/components/ui"
@@ -7,14 +8,49 @@ import { tabs, type Tab, type Entry } from "./api"
 import { LiabilityHero } from "./LiabilityHero"
 import { PlanGrid } from "./PlanGrid"
 import { LendingGrid } from "./LendingGrid"
-import { LiabilityModals } from "./LiabilityModals"
+import { LiabilityModals, type LiabilitySeed } from "./LiabilityModals"
+
+type Editor = { row?: Entry; pay: boolean; seed?: LiabilitySeed }
+
+function LiabilityIntent({ setTab, setEditor }: { setTab: (tab: Tab) => void; setEditor: (editor: Editor) => void }) {
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    const intent = params.get("intent")
+    if (intent !== "lending" && intent !== "plan") return
+    const cleaned = new URLSearchParams(params)
+    const take = (key: string) => {
+      cleaned.delete(key)
+      return params.get(key)?.trim() || undefined
+    }
+    const positive = (key: string) => {
+      const raw = take(key) ?? ""
+      const n = Number(raw)
+      return /^\d+$/.test(raw) && Number.isSafeInteger(n) && n > 0 ? n : undefined
+    }
+    cleaned.delete("intent")
+    const note = take("note")
+    const seed: LiabilitySeed = intent === "plan" ? {
+      name: take("name"), total_cents: positive("total_cents"), total_periods: positive("periods"),
+      installment_cents: positive("installment_cents"), note,
+    } : {
+      counterparty: take("counterparty"), direction: take("direction") === "borrowed" ? "borrowed" : "lent",
+      principal_cents: positive("amount_cents"), note,
+    }
+    setTab(intent === "plan" ? "plans" : "lendings")
+    setEditor({ pay: false, seed })
+    setParams(cleaned, { replace: true })
+  }, [params, setParams, setTab, setEditor])
+  return null
+}
 
 export function Liabilities() {
+  const routed = useInRouterContext()
   const [tab, setTab] = useState<Tab>("plans")
-  const [editor, setEditor] = useState<{ row?: Entry; pay: boolean }>()
+  const [editor, setEditor] = useState<Editor>()
   const open = (row?: Entry, pay = false) => setEditor({ row, pay })
   return (
     <>
+      {routed && <LiabilityIntent setTab={setTab} setEditor={setEditor} />}
       <PageTopBar title="负债与借贷">
         <ToolShortcuts items={["cards"]} />
         <SegmentedControl value={tab} onChange={setTab} items={tabs} />

@@ -4,7 +4,16 @@ import { api } from "@/platform/bridge"
 import type { InventoryBatch, InventoryItem, InventoryResponse } from "@/types/api"
 export const tabs = { all: "全部", medicine: "药箱", expiring: "7天临期", restock: "待买清单" }
 export type EditorState =
-  | { mode: "新增物品" }
+  | { mode: "新增物品"; seed?: {
+      name?: string
+      unit?: string
+      category?: string
+      is_medicine?: boolean
+      quantity?: number
+      expires_on?: string
+      expense_cents?: number
+      note?: string
+    } }
   | { mode: "编辑物品" | "补货"; item: InventoryItem }
   | { mode: "编辑批次"; batch: InventoryBatch }
 export const items = "inventory/items"

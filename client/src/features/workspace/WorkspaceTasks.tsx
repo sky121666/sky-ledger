@@ -1,17 +1,31 @@
+import { useApp } from "@/core"
+import { AiInboxPanel, removeAiInboxItem, useAiInbox, type AiQueueItem } from "@/features/aiInbox"
 import { useId, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { SyncConflictList } from "@/components/bento"
 import { Button, Card } from "@/components/ui"
-import { DuplicateSuspectList, PendingPaymentList, useDuplicateSuspects, type PendingPaymentsProps } from "@/features/ledger"
+import { Quick, DuplicateSuspectList, PendingPaymentList, useDuplicateSuspects, type PendingPaymentsProps } from "@/features/ledger"
 import { useSyncStatus } from "@/platform/syncQueue"
 
 export function WorkspaceTasks({ payments }: { payments?: PendingPaymentsProps }) {
+  const { user } = useApp()
+  const { items, runningCount } = useAiInbox(user)
+  const [reviewing, setReviewing] = useState<AiQueueItem>()
+  const [lastId, setLastId] = useState<string>()
   const duplicates = useDuplicateSuspects()
   const conflicts = useSyncStatus().items.filter((item) => item.status !== "pending")
   const [expanded, setExpanded] = useState<string>()
   const [opened, setOpened] = useState<Record<string, boolean>>({})
   const id = useId()
+  if (lastId !== items[0]?.id) {
+    setLastId(items[0]?.id)
+    if (!expanded && items.length) {
+      setOpened({ ...opened, ai: true })
+      setExpanded("ai")
+    }
+  }
   const groups = [
+    { key: "ai", label: runningCount ? "AI 识别中" : "AI 待确认", count: items.length, content: <AiInboxPanel user={user} onReview={setReviewing} /> },
     { key: "payments", label: "支付通知", count: payments?.items.length ?? 0, content: payments && <PendingPaymentList {...payments} /> },
     { key: "duplicates", label: "疑似重复", count: duplicates.length, content: <DuplicateSuspectList items={duplicates} /> },
     { key: "conflicts", label: "同步冲突", count: conflicts.length, content: <SyncConflictList items={conflicts} /> },
@@ -51,6 +65,13 @@ export function WorkspaceTasks({ payments }: { payments?: PendingPaymentsProps }
           <div className="collapse-grid-inner">{opened[key] && <div className="pt-2">{content}</div>}</div>
         </div>
       ))}
+      {reviewing?.draft && items.includes(reviewing) && (
+        <Quick initial={{
+          type: reviewing.draft.type, amount_cents: reviewing.draft.amount_cents, occurred_on: reviewing.draft.occurred_on,
+          remark: reviewing.draft.remark || reviewing.text, category_id: reviewing.draft.suggested_category_id,
+          account_id: reviewing.draft.suggested_account_id ?? undefined, tags: reviewing.draft.suggested_tags,
+        }} onSaved={() => removeAiInboxItem(user, reviewing.id)} close={() => setReviewing(undefined)} />
+      )}
     </Card>
   )
 }

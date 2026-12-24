@@ -5,7 +5,20 @@ import { decimal, save, todayISO, useApiList } from "@/core"
 import type { Account } from "@/types/api"
 import { amount, currentDueCents, endpoint, type Tab, type Entry } from "./api"
 
-export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entry; pay: boolean; close: () => void }) {
+export type LiabilitySeed = {
+  name?: string
+  counterparty?: string
+  direction?: "lent" | "borrowed"
+  total_cents?: number
+  principal_cents?: number
+  installment_cents?: number
+  total_periods?: number
+  note?: string
+}
+
+export function LiabilityModals({ tab, row, pay, close, seed }: {
+  tab: Tab; row?: Entry; pay: boolean; close: () => void; seed?: LiabilitySeed
+}) {
   const plans = tab === "plans"
   const plan = row && "name" in row ? row : undefined
   const loan = row && "direction" in row ? row : undefined
@@ -19,8 +32,8 @@ export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entr
   useEffect(() => {
     if (pay && !account && accounts[0]) setAccount(String(accounts[0].id))
   }, [pay, account, accounts])
-  const [direction, setDirection] = useState<string>(loan?.direction ?? "lent")
-  const [date, setDate] = useState(pay ? todayISO() : (plan?.next_due_date ?? loan?.due_date ?? ""))
+  const [direction, setDirection] = useState<string>(loan?.direction ?? seed?.direction ?? "lent")
+  const [date, setDate] = useState(pay || (plans && !plan && seed) ? todayISO() : (plan?.next_due_date ?? loan?.due_date ?? ""))
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const ask = useConfirm()
@@ -74,12 +87,14 @@ export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entr
   const due = pay && plan ? currentDueCents(plan) : undefined
   const initial = pay ? (due ?? loan?.remaining_cents) : (plan?.total_cents ?? loan?.principal_cents)
 
+  const principal = initial ?? seed?.total_cents ?? seed?.principal_cents
+  const installment = plan?.installment_cents ?? seed?.installment_cents
   return (
     <ResponsiveModal title={pay ? "登记" + action : plans ? "分期计划" : "借贷记录"} onClose={close}>
       <form className="grid gap-3" onSubmit={submit}>
         {!pay && (
           <Field label={plans ? "计划名称" : "对方姓名"}>
-            <Input required name="name" defaultValue={plan?.name ?? loan?.counterparty} />
+            <Input required name="name" defaultValue={plan?.name ?? loan?.counterparty ?? seed?.name ?? seed?.counterparty} />
           </Field>
         )}
         {!pay && !plans && (
@@ -95,7 +110,7 @@ export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entr
           </Field>
         )}
         <Field label={pay ? action + "金额" : plans ? "总额" : "本金"}>
-          <Input required name="amount" inputMode="decimal" defaultValue={initial != null ? decimal(initial) : ""} />
+          <Input required name="amount" inputMode="decimal" defaultValue={principal != null ? decimal(principal) : ""} />
         </Field>
         {due != null && plan && (
           <p className="m-0 text-[12px] text-[var(--muted)]">
@@ -106,11 +121,11 @@ export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entr
         {plans && !pay && (
           <>
             <Field label="每期金额">
-              <Input required name="installment" inputMode="decimal" defaultValue={plan ? decimal(plan.installment_cents) : ""} />
+              <Input required name="installment" inputMode="decimal" defaultValue={installment != null ? decimal(installment) : ""} />
             </Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="总期数">
-                <Input required type="number" name="periods" min={1} defaultValue={plan?.total_periods} />
+                <Input required type="number" name="periods" min={1} defaultValue={plan?.total_periods ?? seed?.total_periods} />
               </Field>
               <Field label="每月还款日">
                 <Input type="number" name="day" min={1} max={31} defaultValue={plan?.due_day} placeholder={date.slice(-2) || "随下次还款日"} />
@@ -127,7 +142,7 @@ export function LiabilityModals({ tab, row, pay, close }: { tab: Tab; row?: Entr
           <DatePicker allowClear={!pay && !plans} value={date} onChange={setDate} />
         </Field>
         <Field label="备注">
-          <Input name="note" defaultValue={pay ? "" : row?.note} placeholder="可选" />
+          <Input name="note" defaultValue={pay ? "" : row?.note ?? seed?.note} placeholder="可选" />
         </Field>
         {error && (
           <p role="alert" className="m-0 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">

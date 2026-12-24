@@ -11,6 +11,7 @@ export interface SavedEntry {
   clientKey: string
   amountCents: number
   account: string
+  ruleCandidate?: { pattern: string; type: "expense" | "income"; categoryId: number; categoryName: string }
 }
 
 export function refreshTransactionViews(id: number) {

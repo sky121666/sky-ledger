@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Button, DatePicker, Field, Input, ResponsiveModal, Switch, useConfirm } from "@/components/ui"
-import { run, save } from "@/core"
+import { decimal, run, save, useApp } from "@/core"
 import { api } from "@/platform/bridge"
 import type { InventoryItem } from "@/types/api"
 import { batches, deleteItemImage, items, uploadItemImage, type EditorState } from "./api"
@@ -9,12 +9,16 @@ import type { CompressedImage } from "./imageUtils"
 
 export function InventoryModals({ editor, close }: { editor: EditorState; close: () => void }) {
   const { mode } = editor
+  const { quick } = useApp()
+  const seed = editor.mode === "新增物品" ? editor.seed : undefined
+  const expense = seed?.expense_cents ?? 0
+  const [recordExpense, setRecordExpense] = useState(true)
   const item = editor.mode === "编辑物品" ? editor.item : undefined
   const batch = "batch" in editor ? editor.batch : undefined
-  const [medicine, setMedicine] = useState(item?.is_medicine ?? false)
+  const [medicine, setMedicine] = useState(item?.is_medicine ?? seed?.is_medicine ?? false)
   const [restock, setRestock] = useState(item?.needs_restock ?? false)
   const [opened, setOpened] = useState(batch?.opened_on ?? "")
-  const [expires, setExpires] = useState(batch?.expires_on ?? "")
+  const [expires, setExpires] = useState(batch?.expires_on ?? seed?.expires_on ?? "")
   const [pendingImage, setPendingImage] = useState<CompressedImage | null>(null)
   const [removeImage, setRemoveImage] = useState(false)
   const [error, setError] = useState("")
@@ -69,6 +73,7 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
         } else if (item && removeImage && item.image_url) {
           await deleteItemImage(saved.id)
         }
+        if (recordExpense && expense > 0) quick(`${saved.name} ${decimal(expense)}`)
       },
       close,
       "inventory",
@@ -106,13 +111,13 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
               onError={setError}
             />
             <Field label="物品名称">
-              <Input name="name" required defaultValue={item?.name} placeholder="如：布洛芬缓释胶囊" />
+              <Input name="name" required defaultValue={item?.name ?? seed?.name} placeholder="如：布洛芬缓释胶囊" />
             </Field>
             <Field label="单位">
-              <Input name="unit" required defaultValue={item?.unit ?? "件"} placeholder="盒 / 瓶 / 件" />
+              <Input name="unit" required defaultValue={item?.unit ?? seed?.unit ?? (seed?.is_medicine ? "盒" : "件")} placeholder="盒 / 瓶 / 件" />
             </Field>
             <Field label="分类">
-              <Input name="category" defaultValue={item?.category} placeholder="如：常备药" />
+              <Input name="category" defaultValue={item?.category ?? seed?.category} placeholder="如：常备药" />
             </Field>
             <Field label="条码">
               <Input name="barcode" defaultValue={item?.barcode} placeholder="可选" />
@@ -126,14 +131,14 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
               <Switch checked={restock} onCheckedChange={setRestock} />
             </label>
             <Field label="备注" className="col-span-2">
-              <Input name="note" defaultValue={item?.note} placeholder="可选" />
+              <Input name="note" defaultValue={item?.note ?? seed?.note} placeholder="可选" />
             </Field>
           </>
         )}
         {!item && (
           <>
             <Field label="数量">
-              <Input required type="number" step="any" min={0} name="quantity" defaultValue={batch?.quantity ?? 1} />
+              <Input required type="number" step="any" min={0} name="quantity" defaultValue={batch?.quantity ?? seed?.quantity ?? 1} />
             </Field>
             <Field label="位置">
               <Input name="location" defaultValue={batch?.location} placeholder="如：客厅药箱" />
@@ -148,6 +153,13 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
               <Input name="batchNote" defaultValue={batch?.note} placeholder="可选" />
             </Field>
           </>
+        )}
+        {expense > 0 && (
+          <label className={toggleCls + " col-span-2"}>
+            <span>保存后同步记支出 ¥{decimal(expense)}</span>
+            <Switch aria-label={`保存后同步记支出 ¥${decimal(expense)}`} disabled={busy}
+              checked={recordExpense} onCheckedChange={setRecordExpense} />
+          </label>
         )}
         {error && (
           <p role="alert" className="col-span-2 m-0 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">

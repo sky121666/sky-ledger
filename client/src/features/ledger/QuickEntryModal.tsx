@@ -14,6 +14,7 @@ import { buildQuickMeta, QuickEntryRefundBanner } from "./QuickEntryRefundBanner
 import { useQuickReview } from "./QuickEntryReview"
 import { dismissQuickSaved, showQuickSaved } from "./QuickEntrySaved"
 import { QuickEntryTemplate } from "./QuickEntryTemplate"
+import { buildRuleCandidate } from "./ruleEvolution"
 import { receiptAccount, type SavedEntry } from "./syncApi"
 import { useQuickDraft, type InitialQuick } from "./useQuickDraft"
 import { useTransactionDelete } from "./useTransactionDelete"
@@ -111,6 +112,11 @@ function QuickForm({
         }
         close()
         if (!receipt) return
+        if (editing && !isRefund) {
+          receipt.ruleCandidate = buildRuleCandidate({
+            editing, categoryChosen: draft.categoryChosen, type, categoryId, categories, remark: draft.remark,
+          })
+        }
         if (onCorrected) onCorrected(receipt)
         else showQuickSaved({ user, hidden: prefs.hide_amounts, saved: receipt, onEdit: editTransaction })
       },

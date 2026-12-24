@@ -1,3 +1,5 @@
+import { Link, useInRouterContext, useLocation } from "react-router-dom"
+import { useAiInbox } from "@/features/aiInbox"
 import { BellRing, X } from "lucide-react"
 import { MoneyText } from "@/components/bento"
 import { Button } from "@/components/ui"
@@ -11,8 +13,22 @@ export interface PendingPaymentsProps {
 }
 
 export function PendingPaymentsBanner({ items, ...actions }: PendingPaymentsProps) {
-  if (!items.length) return null
+  const routed = useInRouterContext()
+  if (!items.length) return routed ? <AiStatus /> : null
   return <PaymentRow item={items[0]} total={items.length} {...actions} />
+}
+
+function AiStatus() {
+  const { user } = useApp()
+  const { readyCount, runningCount } = useAiInbox(user)
+  const atHome = useLocation().pathname === "/"
+  if (atHome || (!readyCount && !runningCount)) return null
+  return (
+    <div role="status" className="mb-3 flex flex-wrap justify-between gap-2 rounded-xl bg-[var(--slot)] px-3 py-2 text-[13px]">
+      <span>{readyCount ? `AI 后台识别完成 ${readyCount} 笔待确认` : `AI 正在后台识别 ${runningCount} 张票据…`}</span>
+      <Link to="/" className="font-medium text-[var(--accent-ink)]">去首页确认</Link>
+    </div>
+  )
 }
 
 export function PendingPaymentList({ items, onConfirm, onDismiss }: PendingPaymentsProps) {

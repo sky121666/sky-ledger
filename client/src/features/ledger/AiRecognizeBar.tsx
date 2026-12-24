@@ -4,7 +4,9 @@ import { AiProviderSettingsDialog } from "./AiProviderSettingsDialog"
 import { AiReceiptPreview } from "./AiReceiptPreview"
 import { compressReceiptImage, extractClipboardImage, type CompressedReceipt } from "@/lib/receiptImage"
 import { Button, Input } from "@/components/ui"
-import { notify } from "@/core"
+import { notify, useApp } from "@/core"
+import { enqueueAiReceipts, enqueueAiText } from "@/features/aiInbox"
+import { isBookMember } from "@/platform/bookSession"
 import { cn } from "@/lib/utils"
 import type { QuickEntryDraft } from "@/types/api"
 import { AiStagePreview } from "./AiStagePreview"
@@ -19,6 +21,8 @@ export function AiRecognizeBar({
   initialExpanded?: boolean
   onApply: (draft: QuickEntryDraft) => void
 }) {
+  const { user } = useApp()
+  const original = useRef<File | undefined>(undefined)
   const [expanded, setExpanded] = useState(initialExpanded || Boolean(initialText))
   const [text, setText] = useState(initialText)
   const [file, setFile] = useState<CompressedReceipt | null>(null)
@@ -37,11 +41,24 @@ export function AiRecognizeBar({
     setCompressing(true)
     try {
       setFile(await compressReceiptImage(image))
+      original.current = image
       setResult(null)
     } catch (error) {
       notify(error instanceof Error ? error.message : "图片处理失败，请重新选择")
     } finally {
       setCompressing(false)
+    }
+  }
+
+  function background(files?: FileList) {
+    if (locked || isBookMember()) return
+    const images = files ?? (file && original.current ? [original.current] : undefined)
+    if (images ? enqueueAiReceipts(user, images, text) : enqueueAiText(user, text)) {
+      original.current = undefined
+      setFile(null)
+      setResult(null)
+      setText("")
+      setConfirmSend(false)
     }
   }
 
@@ -84,7 +101,8 @@ export function AiRecognizeBar({
       onDrop={(e) => {
         e.preventDefault()
         setDragging(false)
-        void selectImage(e.dataTransfer.files[0])
+        if (e.dataTransfer.files.length > 1 && !isBookMember()) background(e.dataTransfer.files)
+        else void selectImage(e.dataTransfer.files[0])
       }}
       className={cn(
         "min-w-0 overflow-hidden rounded-[var(--radius-slot)] bg-[var(--slot)] motion-safe:transition-colors",
@@ -131,12 +149,14 @@ export function AiRecognizeBar({
               />
               <input
                 ref={fileRef}
-                type="file"
+                type="file" multiple={!isBookMember()}
                 accept="image/jpeg,image/png,image/webp,image/gif"
                 aria-label="上传小票"
                 className="hidden"
                 onChange={(e) => {
-                  void selectImage(e.target.files?.[0])
+                  const files = e.target.files
+                  if (files && files.length > 1) background(files)
+                  else void selectImage(files?.[0])
                   e.target.value = ""
                 }}
               />
@@ -150,6 +170,9 @@ export function AiRecognizeBar({
               >
                 <Camera size={14} />
               </Button>
+              {!isBookMember() && (file || text.trim()) && (
+                <Button variant="soft" size="sm" disabled={locked} className="shrink-0 px-2" onClick={() => background()}>后台识别</Button>
+              )}
               <Button
                 variant="primary"
                 size="sm"
@@ -174,7 +197,7 @@ export function AiRecognizeBar({
               result={result}
               disabled={locked}
               onSettings={() => setSettings(true)}
-              onRemove={() => { setFile(null); setResult(null) }}
+              onRemove={() => { original.current = undefined; setFile(null); setResult(null) }}
               onApply={(draft) => { onApply(draft); setResult(null) }}
             />
           </div>
