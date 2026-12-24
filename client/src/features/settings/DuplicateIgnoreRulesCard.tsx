@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { BentoCard, CleanRow, MoneyText } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
 import { client, notify, types, useApiQuery } from "@/core"
@@ -10,6 +10,13 @@ const path = "transactions/duplicate-ignore-rules"
 export function DuplicateIgnoreRulesCard() {
   const { data, isPending, isError } = useApiQuery<ListResponse<DuplicateIgnoreRule>>(path)
   const [busyId, setBusyId] = useState<number | null>(null)
+
+  const [hadItems, setHadItems] = useState(Boolean(data?.items.length))
+  useEffect(() => {
+    if (data?.items.length) setHadItems(true)
+  }, [data?.items.length])
+
+  if (!isError && !hadItems && !data?.items.length) return null
 
   async function restore(id: number) {
     setBusyId(id)

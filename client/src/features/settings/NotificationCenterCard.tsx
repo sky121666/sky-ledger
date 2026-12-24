@@ -1,9 +1,9 @@
 import { useState, type CSSProperties } from "react"
-import { Pencil, Plus, SendHorizontal } from "lucide-react"
+import { Pencil, SendHorizontal } from "lucide-react"
 import { invalidateDomainQueries, notify, save } from "@/core"
 import type { NotificationChannel, NotificationChannelType } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
-import { Badge, Button, EmptyState, Select, Switch } from "@/components/ui"
+import { Badge, Button, Select, Switch } from "@/components/ui"
 import {
   CHANNEL_META,
   CHANNEL_ORDER,
@@ -85,78 +85,58 @@ export function NotificationCenterCard() {
                 label: `添加 ${CHANNEL_META[type].short}`,
               }))}
             />
-            <Button size="sm" variant="secondary" loading={dispatching} disabled={channels.length === 0} onClick={() => void handleDispatch()}>
-              <SendHorizontal size={13.5} />
-              <span>立即推送</span>
-            </Button>
+            {channels.length > 0 && (
+              <Button size="sm" variant="secondary" loading={dispatching} onClick={() => void handleDispatch()}>
+                <SendHorizontal size={13.5} />
+                <span>立即推送</span>
+              </Button>
+            )}
           </div>
         }
       >
-        <div className="flex items-center gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3.5">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[var(--radius-slot)] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-            <Plus size={18} />
-          </span>
-          <div className="min-w-0">
-            <div className="text-[13.5px] font-semibold text-[var(--ink)]">
-              {channels.length ? `已添加 ${channels.length} 个通知渠道` : "还没有添加通知渠道"}
-            </div>
-            <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">先选择需要的渠道，未添加的配置不会出现在页面中</div>
-          </div>
-        </div>
+        <p className="m-0 py-2 text-[13px] text-[var(--muted)]">
+          {channels.length ? `已添加 ${channels.length} 个通知渠道` : "添加通知渠道，接收预算预警、到期提醒或每日汇总。"}
+        </p>
+        {channels.map((ch) => {
+          const meta = CHANNEL_META[ch.type]
+          const sub = [
+            ch.events.map((e) => EVENT_LABELS[e] || e).join(" / "),
+            ch.schedule_hour >= 0 ? `每日 ${String(ch.schedule_hour).padStart(2, "0")}:00` : "仅手动",
+            ch.secret_preview,
+          ].filter(Boolean).join(" · ")
+          return (
+            <CleanRow
+              key={ch.id}
+              icon={
+                <span style={{ "--icon-tint": meta.tint } as CSSProperties} className="entity-icon grid h-9 w-9 place-items-center rounded-[var(--radius-slot)]">
+                  <meta.Icon size={16} />
+                </span>
+              }
+              title={
+                <span className="flex flex-wrap items-center gap-1.5">
+                  <span className="truncate">{ch.name}</span>
+                  <Badge tone="neutral">{meta.short}</Badge>
+                  {ch.last_status === "sent" && <Badge tone="accent">已送达</Badge>}
+                  {ch.last_status === "failed" && <Badge tone="danger">异常</Badge>}
+                </span>
+              }
+              sub={sub}
+            >
+              <Switch
+                aria-label={`启用${ch.name}`}
+                checked={ch.enabled}
+                onCheckedChange={(enabled) => void save(`${NOTIFY_CHANNELS_PATH}/${ch.id}`, { name: ch.name, enabled }, "PUT")}
+              />
+              <TestButton id={ch.id} />
+              <Button variant="icon" size="icon-sm" aria-label={`编辑${ch.name}`} onClick={() => setModal({ type: ch.type, editing: ch })}>
+                <Pencil size={15} />
+              </Button>
+            </CleanRow>
+          )
+        })}
       </BentoCard>
 
-      <BentoCard title="已绑定通道">
-        {channels.length === 0 ? (
-          <EmptyState
-            kind="first-use"
-            size="card"
-            title="尚未绑定任何通知渠道"
-            description="使用右上角的添加入口绑定 Webhook、Bark、飞书、企微、钉钉、邮箱或微信"
-          />
-        ) : (
-          <div className="flex flex-col">
-            {channels.map((ch) => {
-              const meta = CHANNEL_META[ch.type]
-              const sub = [
-                ch.events.map((e) => EVENT_LABELS[e] || e).join(" / "),
-                ch.schedule_hour >= 0 ? `每日 ${String(ch.schedule_hour).padStart(2, "0")}:00` : "仅手动",
-                ch.secret_preview,
-              ].filter(Boolean).join(" · ")
-              return (
-                <CleanRow
-                  key={ch.id}
-                  icon={
-                    <span style={{ "--icon-tint": meta.tint } as CSSProperties} className="entity-icon grid h-9 w-9 place-items-center rounded-[var(--radius-slot)]">
-                      <meta.Icon size={16} />
-                    </span>
-                  }
-                  title={
-                    <span className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate">{ch.name}</span>
-                      <Badge tone="neutral">{meta.short}</Badge>
-                      {ch.last_status === "sent" && <Badge tone="accent">已送达</Badge>}
-                      {ch.last_status === "failed" && <Badge tone="danger">异常</Badge>}
-                    </span>
-                  }
-                  sub={sub}
-                >
-                  <Switch
-                    aria-label={`启用${ch.name}`}
-                    checked={ch.enabled}
-                    onCheckedChange={(enabled) => void save(`${NOTIFY_CHANNELS_PATH}/${ch.id}`, { name: ch.name, enabled }, "PUT")}
-                  />
-                  <TestButton id={ch.id} />
-                  <Button variant="icon" size="icon-sm" aria-label={`编辑${ch.name}`} onClick={() => setModal({ type: ch.type, editing: ch })}>
-                    <Pencil size={15} />
-                  </Button>
-                </CleanRow>
-              )
-            })}
-          </div>
-        )}
-      </BentoCard>
-
-      <NotificationLogsCard />
+      {channels.length > 0 && <NotificationLogsCard />}
 
       {modal && <NotificationModal initialType={modal.type} editing={modal.editing} close={() => setModal(undefined)} />}
     </>

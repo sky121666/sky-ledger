@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react"
 import { Link } from "react-router-dom"
 import { BentoCard, BentoSkeleton, CleanRow } from "@/components/bento"
 import { tools, type ToolKey } from "@/tools/catalog"
+import { SettingsSectionFold } from "./SettingsSectionFold"
 import { InventoryStyleCard } from "./InventoryStyleCard"
 
 // ToolContent 通过记账页引用设置，按需加载以避免静态循环依赖。
@@ -38,7 +39,9 @@ export function ExtensionsPanel() {
           </Link>
         ))}
       </BentoCard>
-      <InventoryStyleCard />
+      <SettingsSectionFold title="物品卡片外观" sub="调整物品与药箱展示样式" defaultOpen={false} lazyMount>
+        <InventoryStyleCard />
+      </SettingsSectionFold>
     </>
   )
 }

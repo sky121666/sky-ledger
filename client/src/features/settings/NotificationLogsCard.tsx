@@ -12,6 +12,8 @@ export function NotificationLogsCard() {
   const { data, isPlaceholderData, isPending, isError } = useNotificationLogs(status)
   const logs = isPlaceholderData ? [] : data?.items ?? []
 
+  if (!status && !isPending && !isPlaceholderData && !isError && logs.length === 0) return null
+
   return (
     <BentoCard title="推送记录">
       <SegmentedControl

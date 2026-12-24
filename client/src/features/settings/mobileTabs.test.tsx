@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { MemoryRouter } from "react-router-dom"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { Link, MemoryRouter } from "react-router-dom"
 import { afterEach, expect, it, vi } from "vitest"
 import { Settings } from "./Page"
 
+vi.mock("./AiProviderCard", () => ({ AiProviderCard: () => null }))
+vi.mock("./WebhookTokenCard", () => ({ WebhookTokenCard: () => <div>令牌管理</div> }))
 vi.mock("./DataBackupCard", () => ({ DataBackupCard: () => <div>备份与恢复</div> }))
 vi.mock("./DuplicateIgnoreRulesCard", () => ({ DuplicateIgnoreRulesCard: () => null }))
 vi.mock("./AppearanceBentoCard", () => ({ AppearanceBentoCard: () => null }))
@@ -16,6 +19,7 @@ vi.mock("./ExtensionsTab", () => ({
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 // jsdom 不计算布局。每项宽 100、间隔 10，分组栏在页面左侧留白 40。
@@ -70,10 +74,10 @@ it("切换分组只修正横向遮挡，不抢焦点或重排已经可见的选�
   const appearance = screen.getByRole("tab", { name: "外观与显示" })
   fireEvent.click(appearance)
   expect(appearance.getBoundingClientRect().left).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().left)
-  viewport.scrollLeft = 730
+  viewport.scrollLeft = 260
   fireEvent.click(screen.getByRole("tab", { name: "数据与备份" }))
   expect(backup()).toBeTruthy()
-  expect(viewport.scrollLeft).toBe(730)
+  expect(viewport.scrollLeft).toBe(260)
   expect(viewport.scrollTop).toBe(13)
   expect(document.activeElement).toBe(link)
 })
@@ -89,4 +93,42 @@ it("切换到扩展模块后显示功能中心入口", () => {
   expect(screen.queryByRole("link", { name: "功能中心" })).toBeNull()
   fireEvent.click(screen.getByRole("tab", { name: "扩展模块" }))
   expect(screen.getByRole("link", { name: "功能中心" }).getAttribute("href")).toBe("#/tools")
+})
+
+it("快捷 Webhook 旧链接在首次打开和从 AI 快记动态跳转时都展开令牌管理", () => {
+  render(
+    <MemoryRouter initialEntries={["/settings?tab=webhooks"]}>
+      <Link to="/settings?tab=webhooks">打开旧链接</Link>
+      <Settings />
+    </MemoryRouter>,
+  )
+  const checkOpen = () => {
+    expect(screen.getByRole("tab", { name: "AI 快记", selected: true })).toBeTruthy()
+    expect(screen.getByRole("button", { name: /快捷 Webhook/, expanded: true })).toBeTruthy()
+    expect(screen.getByText("令牌管理").closest("[hidden]")).toBeNull()
+  }
+  checkOpen()
+  fireEvent.click(screen.getByRole("tab", { name: "AI 快记" }))
+  fireEvent.click(screen.getByRole("button", { name: /快捷 Webhook/ }))
+  expect(screen.getByRole("button", { name: /快捷 Webhook/, expanded: false })).toBeTruthy()
+  fireEvent.click(screen.getByRole("link", { name: "打开旧链接" }))
+  checkOpen()
+})
+
+it("消息通知旧链接在零渠道时仅显示一张添加引导卡片", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const fetch = vi.fn(async () => Response.json({ items: [] }))
+  vi.stubGlobal("fetch", fetch)
+  render(
+    <MemoryRouter initialEntries={["/settings?tab=notifications"]}>
+      <QueryClientProvider client={client}><Settings /></QueryClientProvider>
+    </MemoryRouter>,
+  )
+  await waitFor(() => expect(client.getQueryData(["notifications/channels"])).toEqual({ items: [] }))
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(screen.getAllByText("通知渠道")).toHaveLength(1)
+  expect(screen.getByLabelText("添加通知渠道")).toBeTruthy()
+  expect(screen.queryByText("立即推送")).toBeNull()
+  expect(screen.queryByText("已绑定通道")).toBeNull()
+  expect(screen.queryByText("推送记录")).toBeNull()
 })
