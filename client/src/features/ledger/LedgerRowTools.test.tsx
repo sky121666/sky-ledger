@@ -79,6 +79,7 @@ it("桌面列头与明细对应，标签和次级状态位于交易标题下方"
   expect(row.querySelector("button button")).toBeNull()
   const title = screen.getByText("午餐").parentElement!
   const extras = screen.getByText("#旅行").parentElement!.parentElement!
+  expect(screen.getByText("#旅行").parentElement!.textContent).toBe("#旅行")
   expect(title.className).toContain("lg:col-start-1")
   expect(title.className).toContain("lg:row-start-1")
   expect(title.contains(screen.getByText("疑似重复"))).toBe(true)

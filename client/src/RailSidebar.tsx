@@ -88,7 +88,7 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
 
         {onOpenCommand && (collapsed ? (
           <Tip label="搜索与命令面板" shortcut="⌘K" side="right">
-            <Button variant="icon" size="icon-sm" aria-label="搜索与命令面板" onClick={onOpenCommand} className="mx-auto h-9 w-9 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)]">
+            <Button variant="icon" size="icon-sm" aria-label="搜索与命令面板" onClick={onOpenCommand} className="mx-auto h-9 w-10 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)]">
               <Search size={16} />
             </Button>
           </Tip>
@@ -137,7 +137,7 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
                       <motion.span
                         aria-hidden layoutId="rail-nav-pill"
                         transition={collapsed ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40, mass: 0.7 }}
-                        className="pointer-events-none absolute inset-0 rounded-[var(--radius-chip)] border border-[var(--accent-ink)] bg-[var(--accent-soft)]"
+                        className="pointer-events-none absolute inset-0 rounded-[var(--radius-chip)] border border-[var(--accent)]/30 bg-[var(--accent-soft)] shadow-[var(--shadow-card)]"
                       />
                     )}
                     <Icon size={16} className={cn("relative z-[1]", !isActive && "text-[var(--muted)]")} />

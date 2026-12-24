@@ -55,7 +55,7 @@ export function LedgerRow({
       }}
     >
       <EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center break-all text-[12px] text-[var(--muted)] lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center lg:gap-x-4 lg:gap-y-0.5">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center wrap-anywhere text-[12px] text-[var(--muted)] lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center lg:gap-x-4 lg:gap-y-0.5">
         <div className={cn("contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-center lg:gap-1.5", !extras.length && "lg:row-span-2")}>
           <span className={cn("lg:block lg:truncate lg:text-[14px] lg:font-medium lg:text-[var(--ink)]", t.remark ? mobileTitle : "max-lg:hidden")}>{t.remark || txTypeLabels[t.type]}</span>
           {primary && (
@@ -78,10 +78,10 @@ export function LedgerRow({
           {accountText}
         </span>
         {extras.length > 0 && (
-          <div className="contents lg:col-start-1 lg:row-start-2 lg:flex lg:min-w-0 lg:flex-wrap lg:items-center lg:text-[11.5px] lg:text-[var(--muted)]">
+          <div className="max-lg:mt-0.5 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)] lg:col-start-1 lg:row-start-2">
             {extras.map((detail, index) => (
               <span key={index} className="inline-flex max-w-full">
-                <span aria-hidden="true" className={cn("whitespace-pre", index === 0 && (t.remark || t.category_name ? "lg:hidden" : "hidden"))}>{" · "}</span>
+                {index > 0 && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
                 <span>{detail}</span>
               </span>
             ))}
