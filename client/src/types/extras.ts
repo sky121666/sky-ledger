@@ -1,4 +1,3 @@
-import { z } from "zod"
 import type { AccountType, BudgetSummary, NetWorthSummary, Transaction } from "./core"
 
 export interface LiabilitiesOverview {
@@ -108,13 +107,7 @@ export interface InventoryItem {
   batches: InventoryBatch[]
 }
 
-export interface InventoryCounts {
-  all: number
-  medicine: number
-  expiring: number
-  expired: number
-  restock: number
-}
+export interface InventoryCounts { all: number; medicine: number; expiring: number; expired: number; restock: number }
 
 export interface InventoryResponse {
   items: InventoryItem[]
@@ -133,20 +126,46 @@ export interface AIProvider {
   allow_private_ip: boolean
 }
 
-export const quickEntryDraftSchema = z.object({
-  type: z.enum(["expense", "income", "transfer"]),
-  amount_cents: z.number().int().positive(),
-  occurred_on: z.iso.date(),
-  remark: z.string(),
-  suggested_category_id: z.number().nullable(),
-  suggested_category_name: z.string().optional(),
-  suggested_account_id: z.number().nullable(),
-  suggested_account_name: z.string().optional(),
-  suggested_tags: z.array(z.string()).optional(),
-  confidence: z.number().optional(),
-})
+export interface QuickEntryDraft {
+  type: "expense" | "income" | "transfer"
+  amount_cents: number
+  occurred_on: string
+  remark: string
+  suggested_category_id: number | null
+  suggested_account_id: number | null
+  suggested_category_name?: string
+  suggested_account_name?: string
+  suggested_tags?: string[]
+  confidence?: number
+}
 
-export type QuickEntryDraft = z.infer<typeof quickEntryDraftSchema>
+function parseDraft(input: unknown): QuickEntryDraft {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("无效记账草稿")
+  const { type, amount_cents, occurred_on, remark, suggested_category_id, suggested_account_id,
+    suggested_category_name, suggested_account_name, suggested_tags, confidence } = input as QuickEntryDraft
+  if ((type !== "expense" && type !== "income" && type !== "transfer") ||
+    !Number.isSafeInteger(amount_cents) || amount_cents <= 0 || typeof remark !== "string" ||
+    typeof occurred_on !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(occurred_on) ||
+    !Number.isFinite(Date.parse(occurred_on)) || new Date(occurred_on).toISOString().slice(0, 10) !== occurred_on ||
+    ![suggested_category_id, suggested_account_id].every(id => id === null || Number.isFinite(id)) ||
+    ![suggested_category_name, suggested_account_name].every(name => name === undefined || typeof name === "string") ||
+    (suggested_tags !== undefined && (!Array.isArray(suggested_tags) || [...suggested_tags].some(tag => typeof tag !== "string"))) ||
+    (confidence !== undefined && !Number.isFinite(confidence))) throw Error("无效记账草稿")
+  const draft: QuickEntryDraft = { type, amount_cents, occurred_on, remark, suggested_category_id, suggested_account_id }
+  if (suggested_category_name !== undefined) draft.suggested_category_name = suggested_category_name
+  if (suggested_account_name !== undefined) draft.suggested_account_name = suggested_account_name
+  if (suggested_tags !== undefined) draft.suggested_tags = [...suggested_tags]
+  if (confidence !== undefined) draft.confidence = confidence
+  return draft
+}
+
+export const quickEntryDraftSchema = {
+  parse: parseDraft,
+  safeParse(input: unknown) {
+    try { return { success: true, data: parseDraft(input) } as const }
+    catch (error) { return { success: false, error } as const }
+  },
+}
 
 export interface WidgetAlerts {
   expiring_soon_count: number
@@ -157,6 +176,11 @@ export interface WidgetAlerts {
 }
 
 export interface WidgetsBundle {
+  prev_month_income_cents?: number
+  prev_month_expense_cents?: number
+  active_days?: number
+  streak_days?: number
+  goals_preview?: Array<{ id: number; name: string; target_cents: number; saved_cents: number; due_on: string; completed: boolean }>
   month: string
   updated_at: string
   today_expense_cents: number
@@ -188,14 +212,7 @@ export interface BackupEnvelope {
   data: Record<string, unknown>
 }
 
-export type NotificationChannelType =
-  | "wecom"
-  | "dingtalk"
-  | "feishu"
-  | "email"
-  | "wechat_mp"
-  | "bark"
-  | "webhook"
+export type NotificationChannelType = "wecom" | "dingtalk" | "feishu" | "email" | "wechat_mp" | "bark" | "webhook"
 export type NotificationEvent = "budget_alert" | "inventory_expiry" | "liability_due" | "daily_summary"
 
 export interface NotificationChannel {

@@ -86,7 +86,7 @@ for (const file of clientFiles) {
     errors.push(`[NATIVE CONFIRM] ${rel} uses browser confirm(); use useConfirm() AlertDialog instead`)
   }
   if (/preserveAspectRatio\s*=\s*['"]none['"]/.test(content)) {
-    errors.push(`[DISTORTED SVG] ${rel} uses preserveAspectRatio="none"; use Recharts ResponsiveContainer`)
+    errors.push(`[DISTORTED SVG] ${rel} uses preserveAspectRatio="none"; use measured SVG width without distortion`)
   }
   if (rel !== 'client/src/features/identity/AuthCard.tsx' && /\bautoFocus\b/.test(content)) {
     errors.push(`[NO AUTOFOCUS] ${rel} uses autoFocus; wait for user tap so mobile keyboards do not pop up on open`)

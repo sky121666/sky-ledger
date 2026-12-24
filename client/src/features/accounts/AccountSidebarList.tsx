@@ -1,5 +1,4 @@
 import { useState } from "react"
-import { motion } from "motion/react"
 import { DebtRatio } from "./AccountOverviewCanvas"
 import { accountKindLabels, cn, useApp } from "@/core"
 import { EntityIcon, MoneyText } from "@/components/bento"
@@ -31,15 +30,12 @@ function AccountRow({ account, selected, onSelect }: {
         account.is_archived && "opacity-65",
       )}
     >
-      {selected && (
-        <motion.span
-          aria-hidden layoutId="accounts-active-pill"
-          transition={{ type: "spring", stiffness: 500, damping: 38 }}
-          className="pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[var(--card)] ring-1 ring-[var(--edge-strong)] shadow-[var(--shadow-card)]"
-        >
-          <span className="absolute inset-y-3 left-0 w-[2.5px] rounded-full bg-[var(--accent)]" />
-        </motion.span>
-      )}
+      <span aria-hidden className={cn(
+        "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[var(--card)] ring-1 ring-[var(--edge-strong)] shadow-[var(--shadow-card)] motion-safe:transition-opacity duration-150",
+        selected ? "opacity-100" : "opacity-0",
+      )}>
+        <span className="absolute inset-y-3 left-0 w-[2.5px] rounded-full bg-[var(--accent)]" />
+      </span>
       <span className="flex w-full items-center gap-2.5">
         <EntityIcon name={account.icon} size="md" />
         <span className="min-w-0 flex-1">

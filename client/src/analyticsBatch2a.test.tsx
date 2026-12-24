@@ -58,7 +58,8 @@ it("净资产走势切换末点指标，并保留净资产期初变动", async (
     screen.getByText("+¥5.00")
   }
   view.rerender(wrap(<NetWorthHistoryCard {...month} />, true))
-  expect(screen.getAllByText("••••")).toHaveLength(2)
+  expect(screen.getAllByText("••••", { selector: "strong" })).toHaveLength(2)
+  expect(screen.getAllByText("••••", { selector: "svg text" }).length).toBeGreaterThan(1)
 })
 
 it("标签分析保留负净额、编码标签，并按月份或全年筛选账本", async () => {

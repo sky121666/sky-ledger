@@ -8,7 +8,7 @@ import {
 } from "@/components/bento"
 import { categoryTint, monoOpacity } from "@/components/bento/chartPalette"
 import { BarList, formatBlockMoney, LedgerItemRow } from "@/components/blocks"
-import { Badge } from "@/components/ui"
+import { Badge, EmptyState } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { RecentTransactionDetail } from "@/features/transactions"
 import type { Transaction, TrendPoint, WidgetsBundle } from "@/types/api"
@@ -45,15 +45,14 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
   const budget = data.budget
   if (!budget || budget.status === "unset") {
     return (
-      <div className="flex flex-1 flex-col justify-between gap-3">
-        <p className="py-2 text-[13.5px] text-[var(--muted)]">尚未设置</p>
+      <EmptyState size="card" title="尚未设置" className="flex-1 flex-col" action={
         <Link
           to={`/budgets?month=${encodeURIComponent(data.month)}`}
           className="inline-flex h-10 items-center justify-center rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-[13px] font-medium text-[var(--ink)] no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
         >
           设置月度预算
         </Link>
-      </div>
+      } />
     )
   }
   const limit = budget.limit_cents ?? budget.monthly_limit_cents ?? 0
@@ -128,7 +127,7 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
   const rows = data.recent_transactions ?? []
   return (
     <div className="flex flex-col divide-y divide-[var(--edge)]">
-      {!rows.length && <p className="py-8 text-center text-[13px] text-[var(--muted)]">暂无交易</p>}
+      {!rows.length && <EmptyState size="card" title="暂无交易" />}
       {rows.map((t, idx) => {
         const transfer = t.type === "transfer"
         const remark = t.remark?.includes(" · ") ? t.remark.split(" · ", 1)[0].trim() || t.remark : t.remark

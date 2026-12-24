@@ -50,9 +50,9 @@
   --key-top: #ffffff;
   --key-bot: #f6f5f2;
   --radius-modal: 18px;
-  --radius-card: 14px;
+  --radius-card: 16px;
   --radius-slot: 10px;
-  --radius-chip: 7px;
+  --radius-chip: 8px;
   --ease-out: cubic-bezier(0, 0, 0.58, 1);
   --ease-out-strong: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -238,10 +238,16 @@
     scrollbar-color: var(--edge-strong) transparent;
     -webkit-tap-highlight-color: transparent;
   }
-  h1, h2, h3 { text-wrap: balance; }
-  p, li { text-wrap: pretty; }
-  :root:lang(zh) { text-spacing-trim: trim-start; }
-  input, textarea, code, pre { text-autospace: no-autospace; }
+  :where(h1, h2, h3, .sky-card-title, .sky-page-bar-title):lang(zh) { text-wrap: balance; }
+  :where(p, li):lang(zh) { text-wrap: pretty; }
+  :root:lang(zh), [lang]:lang(zh) {
+    text-autospace: normal;
+    text-spacing-trim: trim-start;
+  }
+  :is(input, textarea, code, pre, kbd, .font-mono):lang(zh) {
+    text-autospace: no-autospace;
+    text-spacing-trim: space-all;
+  }
   input:-webkit-autofill,
   input:-webkit-autofill:hover {
     -webkit-text-fill-color: var(--ink);
@@ -269,7 +275,6 @@
     background: var(--bg);
     color: var(--ink);
     font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
-    text-autospace: normal;
     -webkit-font-smoothing: antialiased;
     overflow-wrap: anywhere;
   }
@@ -285,6 +290,38 @@
 }
 .scroll-none::-webkit-scrollbar { display: none; }
 
+.sky-scroll-thumb { display: none; }
+@media (hover: hover) and (forced-colors: none) {
+  .sky-thin-scroll[data-scroll-mode] { scrollbar-width: none; }
+  .sky-thin-scroll[data-scroll-mode]::-webkit-scrollbar { display: none; }
+  .sky-scroll-thumb:not([hidden]) {
+    display: block;
+    position: absolute;
+    inset-inline-end: 0;
+    top: 0;
+    width: 12px;
+    touch-action: none;
+    opacity: 0;
+    transition: opacity 140ms var(--ease-out);
+  }
+  .sky-scroll-thumb::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 2px;
+    width: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 65%, transparent);
+    transition: width 140ms var(--ease-out);
+  }
+  [data-scroll-mode="always"] > div > .sky-scroll-thumb,
+  .sky-scroll-thumb:is([data-scrolling], :hover, :active) { opacity: 1; }
+  .sky-scroll-thumb:is(:hover, :active)::after { width: 8px; }
+}
+@media (hover: none), (forced-colors: active) {
+  .sky-thin-scroll { scrollbar-width: auto; scrollbar-color: auto; }
+}
+
 @supports (corner-shape: superellipse(1.25)) {
   :where(.sky-squircle, [data-slot="card"], [data-slot="dialog-content"], [data-slot="drawer-content"], .satin-card, .sky-popover-anim) {
     corner-shape: superellipse(1.25);
@@ -292,11 +329,8 @@
   .sky-segmented, .sky-segmented > .sky-nav-item, .sky-segmented .sliding-pill {
     corner-shape: superellipse(1.25);
   }
-  .rounded-full, .sky-mobile-quick {
-    corner-shape: round;
-  }
   @media (min-width: 768px) {
-    .sky-main-nav, .sky-main-nav > .sky-nav-item, .sky-main-nav .sky-dock-pill {
+    .sky-main-nav, .sky-main-nav > .sky-nav-item {
       corner-shape: superellipse(1.25);
     }
   }
@@ -305,6 +339,9 @@
     .sky-main-nav > .sky-nav-item, .sky-main-nav .sky-dock-pill {
       corner-shape: round;
     }
+  }
+  :is(.rounded-full, .sky-mobile-quick, .sky-dock-pill, [role="switch"], [role="radio"]) {
+    corner-shape: round;
   }
 }
 
@@ -585,7 +622,6 @@
   --pop-exit-y: -4px;
   --pop-sx: 0.97;
   --pop-sy: 0.92;
-  transform-origin: var(--radix-popover-content-transform-origin, var(--radix-dropdown-menu-content-transform-origin, var(--radix-select-content-transform-origin, var(--radix-tooltip-content-transform-origin, top center))));
 }
 .sky-popover-anim[data-side="top"] {
   --pop-y: 6px;
@@ -604,7 +640,7 @@
   --pop-exit-x: -4px;
 }
 .sky-popover-anim:is([data-state="open"], :not([data-state])) {
-  animation: menu-enter 200ms var(--ease-out-strong) both, fade-in 100ms var(--ease-out) both;
+  animation: menu-enter 200ms var(--ease-overshoot) both, fade-in 100ms var(--ease-out) both;
 }
 .sky-popover-anim[data-state="closed"] {
   animation: menu-exit 120ms var(--ease-in) both;
@@ -1153,6 +1189,7 @@
   :is(.sky-popover-anim, .sky-tooltip-anim, .sky-dialog-anim, .sky-cmd-anim, .sky-drawer-anim, .sky-fade-anim)[data-state="closed"] {
     animation: fade-out 60ms linear both !important;
   }
+  .sky-popover-anim[data-state="closed"] { animation-duration: 40ms !important; }
   .satin-card, .btn-keycap:active, .btn-primary-key:active {
     transform: none !important;
   }

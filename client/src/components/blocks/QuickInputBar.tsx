@@ -1,6 +1,5 @@
-import type { ReactNode } from "react"
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { PenLine } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
@@ -28,15 +27,20 @@ export function QuickInputBar({
   ariaLabel = "一句话记账", trailing, className,
 }: QuickInputBarProps) {
   const text = value.trim()
-  const reducedMotion = useReducedMotion()
-  const skipAnimation = reducedMotion || typeof Element === "undefined" || !Element.prototype.animate
-  const badges = !!predictions?.length && (
-    <div className="flex flex-wrap gap-1.5 pt-2" aria-live="polite">
-      {predictions.map(({ label, tone }, index) => (
-        <Badge key={index} tone={tone} className="max-w-full whitespace-normal wrap-anywhere">{label}</Badge>
-      ))}
-    </div>
-  )
+  const open = !!predictions?.length
+  const grid = useRef<HTMLDivElement>(null)
+  const [lastPredictions, setLastPredictions] = useState(predictions)
+  useLayoutEffect(() => {
+    if (open) return setLastPredictions(predictions)
+    const animations = grid.current?.getAnimations?.()
+    if (!animations?.length) return setLastPredictions(undefined)
+    let cancelled = false
+    void Promise.allSettled(animations.map(a => a.finished)).then(() => {
+      if (!cancelled) setLastPredictions(undefined)
+    })
+    return () => { cancelled = true }
+  }, [open, predictions])
+  const badges = open ? predictions : lastPredictions
   return (
     <div className={cn("min-w-0 text-sm text-[var(--ink)] tabular-nums", className)}>
       <form
@@ -81,21 +85,15 @@ export function QuickInputBar({
           {submitLabel}
         </button>
       </form>
-      {skipAnimation ? badges : (
-        <AnimatePresence initial={false}>
-          {badges && (
-            <motion.div
-              className="overflow-hidden"
-              initial={{ height: 0, opacity: 0 }}
-              animate={{ height: "auto", opacity: 1 }}
-              exit={{ height: 0, opacity: 0 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-            >
-              {badges}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
+      <div ref={grid} className="collapse-grid motion-reduce:transition-none" data-open={open} inert={!open} aria-hidden={!open}>
+        <div className="collapse-grid-inner">
+          <div className="flex flex-wrap gap-1.5 pt-2" aria-live="polite">
+            {badges?.map(({ label, tone }, index) => (
+              <Badge key={index} tone={tone} className="max-w-full whitespace-normal wrap-anywhere">{label}</Badge>
+            ))}
+          </div>
+        </div>
+      </div>
       {!text && !!phrases?.length && (
         <div className="flex gap-1.5 overflow-x-auto pt-2">
           {phrases.map((phrase) => (

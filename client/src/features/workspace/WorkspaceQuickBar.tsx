@@ -1,8 +1,9 @@
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Camera } from "lucide-react"
 import { useInRouterContext, useNavigate } from "react-router-dom"
 import { QuickInputBar } from "@/components/blocks"
 import { Button } from "@/components/ui"
+import { WorkspaceTemplatesBar } from "./WorkspaceTemplatesBar"
 import { todayISO, useApp } from "@/core"
 import { AiQuickAnswerCard, askLedgerQuick, type QuickAskResult, buildIntentUrl, enqueueAiReceipts, parseSmartIntent, predictSmartChips } from "@/features/aiInbox"
 import { isBookMember } from "@/platform/bookSession"
@@ -21,6 +22,25 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
   const [text, setText] = useState("")
   const picker = useRef<HTMLInputElement>(null)
   const member = isBookMember()
+  useEffect(() => {
+    if (member) return
+    function paste(event: ClipboardEvent) {
+      const clipboard = event.clipboardData
+      if (!clipboard || event.defaultPrevented || isBookMember()) return
+      const images = Array.from(clipboard.files ?? []).filter(file => file.type.startsWith("image/"))
+      if (!images.length) {
+        for (const item of Array.from(clipboard.items ?? [])) {
+          const file = item.type.startsWith("image/") && item.getAsFile()
+          if (file) images.push(file)
+        }
+      }
+      if (!images.length) return
+      event.preventDefault()
+      enqueueAiReceipts(user, images)
+    }
+    window.addEventListener("paste", paste)
+    return () => window.removeEventListener("paste", paste)
+  }, [member, user])
   const parsed = parseSmartIntent(text, todayISO())
   const intent = member && parsed?.kind === "ask" ? null : parsed
   const serial = useRef(0)
@@ -64,12 +84,13 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
             event.target.value = ""
           }} />
         <Button type="button" variant="ghost" size="icon-sm" aria-label="批量小票后台识图"
-          className="size-9 rounded-[8px] text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] max-md:size-9"
+          className="size-9 rounded-[var(--radius-chip)] text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] max-md:size-9"
           title="拍小票 / 多图后台识图" onClick={() => picker.current?.click()}>
           <Camera size={17} strokeWidth={1.75} />
         </Button>
       </>}
     />
+    <WorkspaceTemplatesBar />
     {!member && answer && (
       <AiQuickAnswerCard key={answer.id} question={answer.question} result={answer.result} error={answer.error}
         onRetry={() => void ask(answer.question, answer.deep)} onDeep={() => void ask(answer.question, true)}

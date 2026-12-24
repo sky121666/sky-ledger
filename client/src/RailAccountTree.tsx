@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { ChevronRight } from "lucide-react"
-import { AnimatePresence, motion, useReducedMotion } from "motion/react"
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { MoneyText } from "@/components/bento"
 import { useApp } from "@/core"
@@ -49,7 +48,18 @@ export function RailAccountTree() {
 
 function AccountGroup({ title, accounts }: { title: string; accounts: Account[] }) {
   const [expanded, setExpanded] = useState(true)
-  const reducedMotion = useReducedMotion()
+  const grid = useRef<HTMLDivElement>(null)
+  const [mounted, setMounted] = useState(true)
+  useLayoutEffect(() => {
+    if (expanded) return setMounted(true)
+    const animations = grid.current?.getAnimations?.()
+    if (!animations?.length) return setMounted(false)
+    let cancelled = false
+    void Promise.allSettled(animations.map(a => a.finished)).then(() => {
+      if (!cancelled) setMounted(false)
+    })
+    return () => { cancelled = true }
+  }, [expanded])
   const { pathname, search } = useLocation()
   const selected = pathname === "/accounts" && new URLSearchParams(search).get("account_id")
   if (!accounts.length) return null
@@ -85,23 +95,9 @@ function AccountGroup({ title, accounts }: { title: string; accounts: Account[] 
         <ChevronRight aria-hidden size={13} className={cn("motion-safe:transition-transform", expanded && "rotate-90")} />
         {title}
       </button>
-      {reducedMotion || typeof Element === "undefined" || !Element.prototype.animate ? expanded && links : (
-        <div inert={!expanded}>
-          <AnimatePresence initial={false}>
-            {expanded && (
-              <motion.div
-                className="overflow-hidden"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              >
-                {links}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
+      <div ref={grid} className="collapse-grid motion-reduce:transition-none" data-open={expanded} inert={!expanded} aria-hidden={!expanded}>
+        <div className="collapse-grid-inner">{(expanded || mounted) && links}</div>
+      </div>
     </div>
   )
 }

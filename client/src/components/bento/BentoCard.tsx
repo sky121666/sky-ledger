@@ -40,7 +40,7 @@ export function BentoCard({
     <Card className={cn(spanClass, className)} style={style}>
       {(title || href || action) && (
         <CardHeader>
-          {title ? <CardTitle>{title}</CardTitle> : <span />}
+          {title ? <CardTitle className="sky-card-title min-w-0">{title}</CardTitle> : <span />}
           <div className="flex items-center gap-1.5">
             {action}
             {href && (
@@ -48,7 +48,7 @@ export function BentoCard({
                 <Link
                   to={href}
                   aria-label="展开"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]"
+                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]"
                 >
                   <ArrowUpRight size={15} />
                 </Link>
@@ -105,7 +105,7 @@ export function CleanRow({
       onClick={onClick}
       className={cn(
         "relative flex min-h-[54px] w-full items-center gap-3 py-2.5 text-left",
-        onClick && "cursor-pointer before:pointer-events-none before:absolute before:inset-x-[-8px] before:inset-y-[3px] before:rounded-[var(--radius-slot)] before:transition-colors hover:before:bg-[var(--slot)]/75",
+        onClick && "cursor-pointer before:pointer-events-none before:absolute before:-inset-x-2 before:inset-y-[3px] before:rounded-[var(--radius-slot)] before:transition-colors hover:before:bg-[var(--slot)]/75",
         className,
       )}
     >

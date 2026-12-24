@@ -6,6 +6,7 @@ export const WIDGET_TITLES: Record<WidgetId, string> = {
   spending: "支出去向",
   recent: "最近交易",
   net_worth: "净资产",
+  savings_goals: "储蓄目标",
   accounts: "账户余额",
   inventory_alerts: "物品提醒",
   liabilities_due: "近期待还",

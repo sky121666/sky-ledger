@@ -24,11 +24,11 @@ export function NetWorthCard({ data }: { data: WidgetsBundle }) {
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] px-3 py-2">
+          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2 motion-safe:transition-colors hover:bg-[var(--slot-hover)]">
             <div className="text-[11.5px] font-medium text-[var(--muted)]">资产</div>
             <MoneyText value={nw?.total_assets_cents} className="mt-0.5 block wrap-anywhere text-[13.5px] text-[var(--ink)]" />
           </div>
-          <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] px-3 py-2">
+          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2 motion-safe:transition-colors hover:bg-[var(--slot-hover)]">
             <div className="text-[11.5px] font-medium text-[var(--muted)]">负债</div>
             <MoneyText value={nw?.total_liabilities_cents} className="mt-0.5 block wrap-anywhere text-[13.5px] text-[var(--ink)]" />
           </div>
@@ -44,7 +44,7 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
     return (
       <Link
         to="/accounts"
-        className="inline-flex h-11 items-center justify-center rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] text-[13.5px] font-medium text-[var(--ink)] no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
+        className="inline-flex h-11 items-center justify-center rounded-[var(--radius-slot)] bg-[var(--slot)] text-[13.5px] font-medium text-[var(--ink)] no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
       >
         添加账户
       </Link>
@@ -56,7 +56,7 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
         <Link
           key={acc.id}
           to={`/accounts?account_id=${acc.id}`}
-          className="flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] px-3 py-2 no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
+          className="flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2 no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
         >
           <EntityIcon name={acc.icon} size="sm" />
           <div className="min-w-0 flex-1">

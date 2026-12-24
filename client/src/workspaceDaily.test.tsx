@@ -28,16 +28,12 @@ const conflict: OutboxItem = {
 }
 
 function mount(opts: {
-  sparkline?: TrendPoint[]
-  hidden?: boolean
-  delayMonth?: Promise<void>
-  budget?: BudgetSummary
-  widgets?: WidgetId[]
-  payments?: typeof payment[]
-  outbox?: OutboxItem[]
-  duplicate?: boolean
+  sparkline?: TrendPoint[]; hidden?: boolean; delayMonth?: Promise<void>; budget?: BudgetSummary
+  widgets?: WidgetId[]; payments?: typeof payment[]; outbox?: OutboxItem[]; duplicate?: boolean; goal?: boolean
 } = {}) {
   const bundle = {
+    goals_preview: opts.goal ? [{ id: 1, name: "旅行", target_cents: 50000, saved_cents: 25000, due_on: "2027-01-01", completed: false }] : [],
+    prev_month_expense_cents: 40000, active_days: 9, streak_days: 3,
     month_balance_cents: 65800, month_income_cents: 100000, month_expense_cents: 34200,
     tx_count: 7, savings_rate_bps: 6580, sparkline_7d: opts.sparkline ?? [{ income_cents: 100000, expense_cents: 34200 }],
     month, today_expense_cents: 1234, budget: opts.budget ?? budget, recent_transactions: [tx], updated_at: tx.updated_at,
@@ -45,6 +41,7 @@ function mount(opts: {
   client.setQueryData([`widgets/bundle?month=${month}`], bundle)
   let duplicate = opts.duplicate
   const api = vi.spyOn(bridge, "api").mockImplementation(async (path, method) => {
+    if (path === "templates") return { items: [] }
     if (path === "transactions/65/resolve-duplicate" && method === "POST") {
       duplicate = false
       return { ok: true }
@@ -65,8 +62,7 @@ function mount(opts: {
     syncing: false, pendingCount: items.filter((item) => item.status === "pending").length,
     conflictCount: items.filter((item) => item.status !== "pending").length, offline: false, items,
   })
-  const onConfirm = vi.fn()
-  const onDismiss = vi.fn()
+  const onConfirm = vi.fn(), onDismiss = vi.fn()
   const prefs = { ...defaults, hide_amounts: opts.hidden ?? false, bento_widgets: opts.widgets ?? [] }
   const view = render(
     <QueryClientProvider client={client}>
@@ -87,17 +83,16 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
 })
 afterEach(() => {
-  cleanup()
-  client.clear()
-  vi.restoreAllMocks()
-  vi.unstubAllGlobals()
+  cleanup(); client.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals()
 })
-
 it("当天和月预算链接按日期下钻，按用户顺序展示卡片，普通待同步不算待办", async () => {
   const { container } = mount({ widgets: ["recent", "budget"], outbox: [pending] })
   const summary = within(screen.getByRole("region", { name: "今日概览" }))
   const day = summary.getByRole("link", { name: /今天花费/ })
   const card = screen.getByRole("heading", { name: "本月预算" }).closest("section")!
+  expect(summary.getByText("较上月 -14.5%")).toBeTruthy()
+  expect(summary.getByText("已记 9 天")).toBeTruthy()
+  expect(summary.getByText("连续 3 天")).toBeTruthy()
   expect(summary.getByText("65.8%")).toBeTruthy()
   expect(summary.getByRole("img", { name: /近 7 日收支/ })).toBeTruthy()
   expect(summary.getByText("本月结余").textContent).toContain("¥658.00")
@@ -111,7 +106,6 @@ it("当天和月预算链接按日期下钻，按用户顺序展示卡片，普�
   await waitFor(() => expect(client.getQueryState(["transactions/duplicates"])?.status).toBe("success"))
   expect(screen.queryByRole("region", { name: "待处理" })).toBeNull()
 })
-
 it.each([
   ["unset", 0, "尚未设置"], ["over", -1022, "已超支¥10.22"], ["normal", 0, "剩余可用¥0.00"],
 ] as const)("区分预算状态 %s", (status, remaining_cents, expected) => {
@@ -120,7 +114,6 @@ it.each([
   expect(card.textContent?.replace(/\s/g, "")).toContain(expected)
   expect(container.textContent?.split(expected.replace(/^(已超支|剩余可用)/, ""))).toHaveLength(2)
 })
-
 it("统一计数，分别处理指定支付通知、疑似重复和同步冲突", async () => {
   const resolve = vi.spyOn(sync, "resolveOutboxConflict").mockResolvedValue(undefined)
   const second = { ...payment, hash: "lunch", merchant: "餐馆" }
@@ -145,18 +138,17 @@ it("统一计数，分别处理指定支付通知、疑似重复和同步冲突"
   fireEvent.click(screen.getByRole("button", { name: "确认放弃" }))
   await waitFor(() => expect(resolve).toHaveBeenCalledWith(7, "conflicted", "discard", expect.any(Function)))
 })
-
 it("隐藏金额时遮盖今日、预算、重复项、冲突双方和支付商户", async () => {
   const { container } = mount({ hidden: true, payments: [payment], duplicate: true, outbox: [conflict] })
   expect(await screen.findByText("待处理 3 项")).toBeTruthy()
   expect(screen.queryByRole("img", { name: /近 7 日收支/ })).toBeNull()
+  expect(screen.queryByText(/较上月/)).toBeNull()
   expect(screen.queryByText("65.8%")).toBeNull()
   for (const name of ["支付通知 1", "疑似重复 1", "同步冲突 1"]) {
     fireEvent.click(screen.getByRole("button", { name }))
     expect(container.textContent).not.toMatch(/茶馆|6\.80|12\.34|345\.68|89\.00|192\.00|¥/)
   }
 })
-
 it("切换到其他月份，查看最近交易并关闭后仍停在选择的月份", async () => {
   const { api } = mount({ widgets: ["recent"] })
   const [, current] = month.split("-")
@@ -170,16 +162,15 @@ it("切换到其他月份，查看最近交易并关闭后仍停在选择的月�
   expect(api).toHaveBeenCalledWith(`transactions?month=${year}-${target}&page=1&page_size=30`)
   fireEvent.click(screen.getByRole("button", { name: "关闭" }))
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`${year} 年 ${Number(target)} 月`)
+  expect(screen.queryByText("连续 3 天")).toBeNull()
   expect(screen.queryByText("今天花费")).toBeNull()
 })
-
 it("处理最后一项后整个入口消失", async () => {
   mount({ duplicate: true })
   fireEvent.click(await screen.findByRole("button", { name: "疑似重复 1" }))
   fireEvent.click(screen.getByRole("button", { name: "保留两笔" }))
   await waitFor(() => expect(screen.queryByRole("region", { name: "待处理" })).toBeNull())
 })
-
 it("切月时保留旧卡片但立即隐藏今日入口，响应后展示所选月份的剩余预算", async () => {
   let release!: () => void
   const delayMonth = new Promise<void>(resolve => { release = resolve })
@@ -196,13 +187,11 @@ it("切月时保留旧卡片但立即隐藏今日入口，响应后展示所选�
   expect(container.textContent?.match(/345\.68/g)).toHaveLength(1)
   expect(screen.getByRole("link", { name: "展开" }).getAttribute("href")).toBe(`/budgets?month=${year}-${target}`)
 })
-
 it("零提醒保留配置的直达入口", () => {
   mount({ widgets: ["liabilities_due", "inventory_alerts"] })
   expect(screen.getByRole("link", { name: /待还 0 笔/ }).getAttribute("href")).toBe("/liabilities")
   expect(screen.getByRole("link", { name: "暂无提醒" }).getAttribute("href")).toBe("/inventory")
 })
-
 it("高额工资仅标记收入日，支出柱按支出峰值缩放", () => {
   const sparkline = [30000, 0, 15000, 0, 0, 0, 0].map((expense_cents, i) => ({
     date: `${month}-0${i + 1}`, expense_cents, income_cents: i === 1 ? 1850000 : 0,
@@ -214,4 +203,17 @@ it("高额工资仅标记收入日，支出柱按支出峰值缩放", () => {
   const dots = pulse.querySelectorAll('[data-pulse-income="true"]')
   expect(dots).toHaveLength(1)
   expect(pulse.children[1].contains(dots[0])).toBe(true)
+})
+it("目标空态直达计划，底部可打开布局", async () => {
+  mount({ widgets: ["savings_goals"] })
+  expect(screen.getByRole("link", { name: "添加储蓄目标" }).getAttribute("href")).toBe("/tools/plans?tab=goals")
+  fireEvent.click(screen.getByRole("button", { name: "自定义首页模块" }))
+  expect(await screen.findByRole("dialog", { name: "首页布局" })).toBeTruthy()
+})
+it.each([true, false])("储蓄目标截止日、金额与进度隐私 hidden=%s", hidden => {
+  mount({ widgets: ["savings_goals"], goal: true, hidden })
+  const card = screen.getByText("旅行").closest("li")!
+  expect(card.textContent).toContain("截止 2027-01-01")
+  expect(card.textContent).toContain(hidden ? "•••• / ••••" : "¥250.00 / ¥500.00")
+  expect(within(card).queryByRole("progressbar")?.getAttribute("aria-valuenow")).toBe(hidden ? undefined : "50")
 })

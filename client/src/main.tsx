@@ -1,5 +1,4 @@
-import { MotionConfig } from "motion/react"
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { lazy, Suspense, useMemo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createRoot } from "react-dom/client"
 import { HashRouter, useMatch } from "react-router-dom"
 import { QueryClientProvider, useQuery } from "@tanstack/react-query"
@@ -10,15 +9,15 @@ import { api, setActiveSyncUser } from "@/platform/bridge"
 import { listenPendingPayments, removePendingPayment, type PendingPayment } from "@/platform/nativePayments"
 import { ensureSnapshotOverlay, startSyncLoop } from "@/platform/syncQueue"
 import { Button } from "@/components/ui"
-import { CommandPalette } from "@/components/bento/CommandPalette"
 import type { AuthStatus, Preferences } from "@/types/api"
 import { Navigation } from "./Navigation"
 import { applyThemeDom, prefetchPrimaryRoutes, readBootPrefs, writeBootPrefs } from "@/lib/bootCache"
-import { PendingPaymentsBanner, Quick, useQuickDialog } from "@/features/ledger"
+import { PendingPaymentsBanner, LazyQuick, useQuickDialog } from "@/features/ledger"
 import { BookNotice } from "@/features/books"
 import { App, AppRoutes, type ShellProps } from "./AppRoutes"
 import "./style.css"
 
+const CommandPalette = lazy(() => import("@/components/bento/CommandPalette").then((m) => ({ default: m.CommandPalette })))
 const media = matchMedia("(prefers-color-scheme: dark)")
 
 function Shell({ user, verified, shortcut }: ShellProps) {
@@ -32,7 +31,9 @@ function Shell({ user, verified, shortcut }: ShellProps) {
   const { quickState, openQuick, openPendingPayment, editTransaction, closeQuick } = useQuickDialog()
   const [cmdOpen, setCmdOpen] = useState(false)
   const [systemDark, setSystemDark] = useState(media.matches)
-  const prefs = local ? { ...(data ?? defaultPreferences), ...local } : data ?? defaultPreferences
+  const prefs = useMemo(() => local ? { ...(data ?? defaultPreferences), ...local } : data ?? defaultPreferences, [data, local])
+  const prefsRef = useRef(prefs)
+  useLayoutEffect(() => { prefsRef.current = prefs }, [prefs])
   const dark = prefs.color_mode === "system" ? systemDark : prefs.color_mode === "dark"
   useEffect(() => {
     if (!verified || !shortcut) return
@@ -42,8 +43,7 @@ function Shell({ user, verified, shortcut }: ShellProps) {
   const [payments, setPayments] = useState<PendingPayment[]>([])
   useEffect(() => verified ? listenPendingPayments(user, setPayments) : undefined, [verified, user])
   const dismissPayment = useCallback((hash: string) => setPayments(removePendingPayment(user, hash)), [user])
-  const pendingPayments = { items: payments, onConfirm: openPendingPayment, onDismiss: dismissPayment }
-  const atHome = useMatch("/")
+  const atHome = !!useMatch("/")
 
   useApiData("accounts")
   useApiData("categories?type=expense")
@@ -57,7 +57,8 @@ function Shell({ user, verified, shortcut }: ShellProps) {
   useWidgetSync(prefs.hide_amounts, verified && !isPlaceholderData && data?.hide_amounts === false)
   const pending = useRef(Promise.resolve())
   const update = useCallback((patch: Partial<Preferences>) => {
-    const next = { ...prefs, ...patch }
+    const next = { ...prefsRef.current, ...patch }
+    prefsRef.current = next
     setLocal(next)
     writeBootPrefs(next)
     const version = sessionVersion()
@@ -77,7 +78,7 @@ function Shell({ user, verified, shortcut }: ShellProps) {
         setLocal((p) => (p === next ? fallback : p))
       }
     })
-  }, [prefs, user])
+  }, [user])
 
   useLayoutEffect(() => {
     applyThemeDom({ mode: prefs.color_mode, theme: prefs.theme, accent: prefs.accent, dark, title: prefs.brand_title, icon: prefs.brand_icon })
@@ -107,6 +108,22 @@ function Shell({ user, verified, shortcut }: ShellProps) {
     }
   }, [verified, user, openQuick])
 
+  const context = useMemo(() => ({ user, prefs, update, quick: openQuick, editTransaction }),
+    [user, prefs, update, openQuick, editTransaction])
+  const content = useMemo(() => {
+    const pendingPayments = { items: payments, onConfirm: openPendingPayment, onDismiss: dismissPayment }
+    return (
+      <div className={`app-shell${prefs.nav_mode === "rail" ? " rail-shell" : ""}${prefs.nav_mode === "rail" && prefs.rail_collapsed ? " rail-collapsed" : ""}`}>
+        <Navigation dark={dark} onOpenCommand={() => setCmdOpen(true)} />
+        <main className="sky-main">
+          <BookNotice quickOpen={quickState.open} />
+          {!atHome && <PendingPaymentsBanner {...pendingPayments} />}
+          <AppRoutes payments={pendingPayments} />
+        </main>
+      </div>
+    )
+  }, [payments, openPendingPayment, dismissPayment, prefs.nav_mode, prefs.rail_collapsed, dark, quickState.open, atHome])
+
   if (!data) {
     return (
       <main className="flex min-h-dvh items-center justify-center p-6">
@@ -116,21 +133,20 @@ function Shell({ user, verified, shortcut }: ShellProps) {
   }
 
   return (
-    <AppContext.Provider value={{ user, prefs, update, quick: openQuick, editTransaction }}>
-      <div className={`app-shell${prefs.nav_mode === "rail" ? " rail-shell" : ""}${prefs.nav_mode === "rail" && prefs.rail_collapsed ? " rail-collapsed" : ""}`}>
-        <Navigation dark={dark} onOpenCommand={() => setCmdOpen(true)} />
-        <main className="sky-main">
-          <BookNotice quickOpen={quickState.open} />
-          {!atHome && <PendingPaymentsBanner {...pendingPayments} />}
-          <AppRoutes payments={pendingPayments} />
-        </main>
-      </div>
-      <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} onQuickAdd={openQuick} dark={dark} />
+    <AppContext.Provider value={context}>
+      {content}
+      {cmdOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette open={cmdOpen} onOpenChange={setCmdOpen} onQuickAdd={openQuick} dark={dark} />
+        </Suspense>
+      )}
       {quickState.open && (
-        <Quick key={quickState.seq} initial={quickState.initial} initialAiOpen={quickState.aiOpen} prefillText={quickState.text}
-          onSaved={quickState.pendingHash ? () => dismissPayment(quickState.pendingHash!) : undefined}
-          close={closeQuick}
-        />
+        <Suspense fallback={null}>
+          <LazyQuick key={quickState.seq} initial={quickState.initial} initialAiOpen={quickState.aiOpen} prefillText={quickState.text}
+            onSaved={quickState.pendingHash ? () => dismissPayment(quickState.pendingHash!) : undefined}
+            close={closeQuick}
+          />
+        </Suspense>
       )}
     </AppContext.Provider>
   )
@@ -139,9 +155,7 @@ function Shell({ user, verified, shortcut }: ShellProps) {
 if (typeof document !== "undefined") document.addEventListener("touchstart", () => {}, { passive: true })
 
 createRoot(document.getElementById("root")!).render(
-  <MotionConfig reducedMotion="user">
-    <QueryClientProvider client={client}>
-      <HashRouter><App Shell={Shell} /></HashRouter>
-    </QueryClientProvider>
-  </MotionConfig>,
+  <QueryClientProvider client={client}>
+    <HashRouter><App Shell={Shell} /></HashRouter>
+  </QueryClientProvider>,
 )

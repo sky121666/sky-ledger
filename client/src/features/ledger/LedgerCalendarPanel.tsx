@@ -2,10 +2,11 @@ import { CalendarHeatmap } from "@/components/blocks"
 import { monthISO, todayISO, useApiQuery, useApp } from "@/core"
 import type { TrendPoint } from "@/types/api"
 
-export function LedgerCalendarPanel({ open, month: rawMonth, selectedDate, onSelectDate }: {
+export function LedgerCalendarPanel({ open, month: rawMonth, selectedDate, onSelectDate, onQuickAddDate }: {
   open: boolean
   month: string
   selectedDate: string
+  onQuickAddDate?: (date: string) => void
   onSelectDate: (date: string) => void
 }) {
   const hideAmounts = useApp().prefs.hide_amounts
@@ -25,7 +26,7 @@ export function LedgerCalendarPanel({ open, month: rawMonth, selectedDate, onSel
       year={year} month={monthNum} days={days} selectedDate={selectedDate}
       todayDate={todayISO()} hidden={hideAmounts} onSelectDate={onSelectDate}
       title={
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="shrink-0">{year}年{monthNum}月 收支日历</span>
             {(isError || isLoading || isPlaceholderData) && (
@@ -38,8 +39,14 @@ export function LedgerCalendarPanel({ open, month: rawMonth, selectedDate, onSel
             )}
           </div>
           {selectedDate && (
-            <button type="button" className="shrink-0 cursor-pointer text-xs font-medium text-[var(--accent-ink)] hover:underline"
-              onClick={() => onSelectDate("")}>显示整月</button>
+            <div className="ml-auto flex flex-wrap items-center gap-x-3 text-xs font-medium text-[var(--accent-ink)]">
+              {onQuickAddDate && (
+                <button type="button" className="min-h-8 cursor-pointer hover:underline"
+                  onClick={() => onQuickAddDate(selectedDate)}>补记这一天</button>
+              )}
+              <button type="button" className="min-h-8 cursor-pointer hover:underline"
+                onClick={() => onSelectDate("")}>显示整月</button>
+            </div>
           )}
         </div>
       }

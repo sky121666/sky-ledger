@@ -16,6 +16,7 @@ export function LedgerFilterBar({
   tags,
   onChange,
   onReset,
+  onQuickAddDate,
   selectionMode,
   onToggleSelection,
 }: {
@@ -28,6 +29,7 @@ export function LedgerFilterBar({
   onChange: (patch: Partial<LedgerFilters>) => void
   selectionMode: boolean
   onToggleSelection: () => void
+  onQuickAddDate?: (date: string) => void
   onReset: () => void
 }) {
   const defaultMonth = monthISO()
@@ -123,6 +125,7 @@ export function LedgerFilterBar({
         <div className="collapse-grid-inner">
           <div className="pt-2.5">
             <LedgerCalendarPanel open={calendarOpen} month={calendarMonth} selectedDate={selectedDate}
+              onQuickAddDate={onQuickAddDate}
               onSelectDate={(date) => onChange(date ? { start: date, end: date, month: "" } : { start: "", end: "", month: calendarMonth })} />
           </div>
         </div>

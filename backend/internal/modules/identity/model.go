@@ -46,7 +46,7 @@ type passwordChange struct {
 	NewPassword     string `json:"new_password"`
 }
 
-const defaults = `{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["monthly_flow","budget","spending","recent","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20}`
+const defaults = `{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20}`
 
 // DefaultPreferences returns an independent copy for each new identity or book.
 func DefaultPreferences() Preferences {
@@ -113,7 +113,7 @@ func Validate(p Preferences) error {
 		return errs.Invalid()
 	}
 	for _, v := range p.BentoWidgets {
-		if !httpx.In(v, "monthly_flow budget spending recent net_worth accounts inventory_alerts liabilities_due") {
+		if !httpx.In(v, "monthly_flow budget spending recent net_worth accounts inventory_alerts liabilities_due savings_goals") {
 			return errs.Invalid()
 		}
 	}

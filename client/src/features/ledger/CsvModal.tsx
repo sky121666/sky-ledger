@@ -3,15 +3,16 @@ import { Download, FileSpreadsheet, History, Upload } from "lucide-react"
 import { Button, Field, ResponsiveModal, Switch } from "@/components/ui"
 import { exportError, notifyExport } from "@/lib/exportReceipt"
 import type { Account, CsvImportResult } from "@/types/api"
-import { exportLedgerCsv } from "./api"
+import { exportLedgerCsv, type LedgerFilters } from "./api"
 import { CsvAiCategoryPanel } from "./CsvAiCategoryPanel"
 import { CsvBatchHistory } from "./CsvBatchHistory"
 import { CsvPreviewPanel } from "./CsvPreviewPanel"
 import { CsvAccountSelect } from "./CsvRow"
 import { useCsvImport } from "./useCsvPreview"
 
-export function CsvModal({ accounts, month, start, end, close }: {
+export function CsvModal({ accounts, filters, month, start, end, close }: {
   accounts: Account[]
+  filters?: LedgerFilters
   month?: string
   start: string
   end: string
@@ -35,7 +36,7 @@ export function CsvModal({ accounts, month, start, end, close }: {
     setExportFailure("")
     setExporting(true)
     try {
-      notifyExport(await exportLedgerCsv(start, end, month), "流水 CSV")
+      notifyExport(await (filters ? exportLedgerCsv(filters) : exportLedgerCsv(start, end, month)), "流水 CSV")
     } catch (error) {
       setExportFailure("导出流水失败，" + exportError(error))
     } finally {

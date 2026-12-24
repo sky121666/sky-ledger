@@ -3,28 +3,32 @@ import react from "@vitejs/plugin-react"
 import tailwind from "@tailwindcss/vite"
 import { fileURLToPath } from "node:url"
 
-const CHART_PKGS = [
-  "recharts",
-  "d3-",
-  "victory-vendor",
-  "decimal.js-light",
-  "es-toolkit",
-  "@reduxjs",
-  "react-redux",
-  "immer",
-  "reselect",
-]
+const CHART_PKGS = ["d3-"]
 const UI_PKGS = [
   "@radix-ui",
-  "cmdk",
   "vaul",
   "sonner",
-  "react-day-picker",
-  "date-fns",
   "lucide-react",
 ]
 
-const MOTION_PKGS = ["motion", "framer-motion"]
+const LAZY_PKGS = [
+  "cmdk/",
+  "react-day-picker/",
+  "date-fns/",
+  "@date-fns/",
+  "@radix-ui/react-select/",
+  "@radix-ui/react-switch/",
+  "@radix-ui/react-tabs/",
+]
+
+const PURE_MODULES = [
+  "/features/books/MemberHome.tsx",
+  "/features/ledger/Page.tsx",
+  "/components/ui/date-picker.tsx",
+  "/components/ui/select.tsx",
+  "/components/ui/switch.tsx",
+]
+
 const QUERY_PKGS = ["@tanstack"]
 
 function chunkNameForModule(id: string): string | null {
@@ -32,8 +36,8 @@ function chunkNameForModule(id: string): string | null {
   if (!norm.includes("/node_modules/")) return null
   const tail = norm.split("/node_modules/").pop() || ""
   if (CHART_PKGS.some((p) => tail.startsWith(p))) return "charts"
+  if (LAZY_PKGS.some((p) => tail.startsWith(p))) return null
   if (UI_PKGS.some((p) => tail.startsWith(p))) return "ui"
-  if (MOTION_PKGS.some((p) => tail.startsWith(p))) return "motion"
   if (QUERY_PKGS.some((p) => tail.startsWith(p))) return "query"
   return "vendor"
 }
@@ -44,6 +48,12 @@ export default defineConfig({
   plugins: [react(), tailwind()],
   build: {
     rolldownOptions: {
+      treeshake: {
+        moduleSideEffects(id) {
+          const path = id.replaceAll("\\", "/")
+          return !PURE_MODULES.some((suffix) => path.endsWith(suffix))
+        },
+      },
       output: {
         codeSplitting: {
           groups: [

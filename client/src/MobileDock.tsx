@@ -1,4 +1,3 @@
-import { motion } from "motion/react"
 import type { MouseEvent } from "react"
 import { createPortal } from "react-dom"
 import { NavLink, useLocation } from "react-router-dom"
@@ -7,19 +6,8 @@ import { Button } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
 
-const canLayout = typeof Element !== "undefined" && !!Element.prototype.animate
 const press = "motion-safe:active:scale-[0.94] transition-[color,scale] duration-150 ease-[var(--ease-out-strong)]"
 const navItem = cn("sky-nav-item", press)
-
-function DockPill() {
-  return (
-    <motion.span
-      aria-hidden layoutId={canLayout ? "mobile-dock-pill" : undefined}
-      transition={{ type: "spring", stiffness: 520, damping: 40, mass: 0.7 }}
-      className="sky-dock-pill pointer-events-none absolute inset-0 rounded-[inherit]"
-    />
-  )
-}
 
 const primaryLinks = [
   { path: "/", label: "首页", Icon: LayoutDashboard },
@@ -48,7 +36,10 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
       >
         {({ isActive }) => (
           <>
-            {isActive && <DockPill />}
+            <span aria-hidden className={cn(
+              "sky-dock-pill pointer-events-none absolute inset-0 rounded-[inherit] motion-safe:transition-opacity duration-150",
+              isActive ? "opacity-100" : "opacity-0",
+            )} />
             {isMobile && item.Icon && <item.Icon aria-hidden size={18} strokeWidth={isActive ? 2 : 1.75} className="relative z-[1]" />}
             <span className="relative z-[1]">{item.label}</span>
           </>

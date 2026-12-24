@@ -1,15 +1,16 @@
 import { Link } from "react-router-dom"
 import { useState, type ReactNode } from "react"
 import { BentoCard, BentoGrid, BentoSkeleton, WorkspaceSyncNotice } from "@/components/bento"
-import { Button, MonthPicker, SegmentedControl, useDelayedFlag } from "@/components/ui"
+import { Button, EmptyState, ResponsiveModal, MonthPicker, SegmentedControl, useDelayedFlag } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import type { PendingPaymentsProps } from "@/features/ledger"
-import { WIDGET_TITLES } from "@/features/widgetLayout"
+import { WidgetLayoutList, WIDGET_TITLES } from "@/features/widgetLayout"
 import type { WidgetId, WidgetsBundle } from "@/types/api"
 import { getWidgetHref, getWidgetSpan, useWorkspaceBundle } from "./api"
 import { Layout } from "./LayoutDrawer"
 import { BudgetCard, MonthlyFlowCard, RecentCard, SpendingCard } from "./PrimaryBentoCards"
 import { AccountsCard, ReminderCard, NetWorthCard } from "./SecondaryBentoCards"
+import { SavingsGoalsCard } from "./SavingsGoalsCard"
 import { WorkspaceOverview } from "./WorkspaceOverview"
 import { WorkspaceQuickBar } from "./WorkspaceQuickBar"
 import { WorkspaceTasks } from "./WorkspaceTasks"
@@ -28,6 +29,8 @@ function renderWidget(id: Exclude<WidgetId, "inventory_alerts" | "liabilities_du
       return <RecentCard data={data} />
     case "net_worth":
       return <NetWorthCard data={data} />
+    case "savings_goals":
+      return <SavingsGoalsCard data={data} />
     case "accounts":
       return <AccountsCard data={data} />
   }
@@ -35,6 +38,7 @@ function renderWidget(id: Exclude<WidgetId, "inventory_alerts" | "liabilities_du
 
 export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
   const { prefs } = useApp()
+  const [layoutOpen, setLayoutOpen] = useState(false)
   const currentYm = monthISO()
   const [ym, setYm] = useState(currentYm)
   const [spendingMode, setSpendingMode] = useState<"amount" | "percent">("amount")
@@ -79,16 +83,9 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
       ) : isLoading && !data ? (
         <div className="min-h-[360px]" />
       ) : !data ? (
-        <BentoGrid>
-          <BentoCard span={12}>
-            <div className="flex flex-col items-center justify-center gap-3 py-10">
-              <p className="m-0 text-[13.5px] text-[var(--muted)]">数据加载失败</p>
-              <Button variant="secondary" size="sm" onClick={() => void refetch()}>
-                重试
-              </Button>
-            </div>
-          </BentoCard>
-        </BentoGrid>
+        <EmptyState kind="failed" title="数据加载失败" action={
+          <Button variant="secondary" size="sm" onClick={() => void refetch()}>重试</Button>
+        } />
       ) : (
         <div className={transition} inert={switching} aria-busy={switching}>
           <BentoGrid>
@@ -118,6 +115,16 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
             })}
           </BentoGrid>
         </div>
+      )}
+      <div className="flex justify-center py-4">
+        <Button variant="ghost" size="sm" className="text-[var(--muted)]" onClick={() => setLayoutOpen(true)}>
+          自定义首页模块
+        </Button>
+      </div>
+      {layoutOpen && (
+        <ResponsiveModal title="首页布局" onClose={() => setLayoutOpen(false)}>
+          <WidgetLayoutList />
+        </ResponsiveModal>
       )}
     </>
   )

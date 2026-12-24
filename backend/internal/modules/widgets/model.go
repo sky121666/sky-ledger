@@ -57,20 +57,34 @@ type alerts struct {
 	liabilities.Due
 }
 
+type goalPreview struct {
+	ID          int64  `json:"id"`
+	Name        string `json:"name"`
+	TargetCents int64  `json:"target_cents"`
+	SavedCents  int64  `json:"saved_cents"`
+	DueOn       string `json:"due_on"`
+	Completed   bool   `json:"completed"`
+}
+
 type bundle struct {
-	Month              string         `json:"month"`
-	UpdatedAt          string         `json:"updated_at"`
-	TodayExpenseCents  int64          `json:"today_expense_cents"`
-	MonthIncomeCents   int64          `json:"month_income_cents"`
-	MonthExpenseCents  int64          `json:"month_expense_cents"`
-	MonthBalanceCents  int64          `json:"month_balance_cents"`
-	TxCount            int64          `json:"tx_count"`
-	SavingsRateBps     int64          `json:"savings_rate_bps"`
-	Budget             budget         `json:"budget"`
-	Sparkline          []point        `json:"sparkline_7d"`
-	TopCategories      []category     `json:"top_categories"`
-	RecentTransactions []recent       `json:"recent_transactions"`
-	NetWorth           accounts.Worth `json:"net_worth"`
-	AccountsPreview    []preview      `json:"accounts_preview"`
-	Alerts             alerts         `json:"alerts"`
+	Month                 string         `json:"month"`
+	UpdatedAt             string         `json:"updated_at"`
+	TodayExpenseCents     int64          `json:"today_expense_cents"`
+	MonthIncomeCents      int64          `json:"month_income_cents"`
+	MonthExpenseCents     int64          `json:"month_expense_cents"`
+	MonthBalanceCents     int64          `json:"month_balance_cents"`
+	PrevMonthIncomeCents  int64          `json:"prev_month_income_cents"`
+	PrevMonthExpenseCents int64          `json:"prev_month_expense_cents"`
+	ActiveDays            int64          `json:"active_days"`
+	StreakDays            int64          `json:"streak_days"`
+	GoalsPreview          []goalPreview  `json:"goals_preview"`
+	TxCount               int64          `json:"tx_count"`
+	SavingsRateBps        int64          `json:"savings_rate_bps"`
+	Budget                budget         `json:"budget"`
+	Sparkline             []point        `json:"sparkline_7d"`
+	TopCategories         []category     `json:"top_categories"`
+	RecentTransactions    []recent       `json:"recent_transactions"`
+	NetWorth              accounts.Worth `json:"net_worth"`
+	AccountsPreview       []preview      `json:"accounts_preview"`
+	Alerts                alerts         `json:"alerts"`
 }

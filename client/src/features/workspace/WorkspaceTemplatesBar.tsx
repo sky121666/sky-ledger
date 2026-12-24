@@ -1,0 +1,71 @@
+import { onlineManager } from "@tanstack/react-query"
+import { useState, useSyncExternalStore } from "react"
+import { toast } from "sonner"
+import { MoneyText } from "@/components/bento"
+import { invalidateDomainQueries, notify, useApiQuery } from "@/core"
+import { isBookMember, sessionVersion } from "@/platform/bookSession"
+import { api } from "@/platform/bridge"
+import type { ListResponse, TemplateItem } from "@/types/api"
+
+const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange)
+const isOnline = () => onlineManager.isOnline()
+
+export function WorkspaceTemplatesBar() {
+  const online = useSyncExternalStore(subscribeOnline, isOnline, isOnline)
+  return !online || isBookMember() ? null : <TemplateButtons />
+}
+
+function TemplateButtons() {
+  const { data, isPending } = useApiQuery<ListResponse<TemplateItem>>("templates")
+  const templates = data?.items ?? []
+  const [busy, setBusy] = useState(false)
+  if (isPending) return <div aria-hidden className="mb-3 h-9" />
+  if (!templates.length) return null
+
+  async function apply(template: TemplateItem) {
+    if (busy || isBookMember()) return
+    const version = sessionVersion()
+    setBusy(true)
+    try {
+      const result = await api(`templates/${template.id}/apply`, "POST", {}) as { id?: number } | null
+      if (version !== sessionVersion()) return
+      void invalidateDomainQueries("templates")
+      const message = `已记录「${template.name}」`
+      const id = result?.id
+      if (!id || !Number.isSafeInteger(id) || id < 1) return notify(message)
+      let undone = false
+      toast.success(message, {
+        action: {
+          label: "撤销",
+          onClick: async () => {
+            if (undone || version !== sessionVersion() || isBookMember()) return
+            undone = true
+            try {
+              await api(`transactions/${id}`, "DELETE")
+              void invalidateDomainQueries("templates")
+              notify("已撤销")
+            } catch {
+              notify("撤销失败，请检查交易明细")
+            }
+          },
+        },
+      })
+    } catch {
+      notify("模板记账失败，请检查交易明细")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div role="group" aria-label="常用模板" className="scroll-none mb-3 flex max-w-full gap-2 overflow-x-auto">
+      {templates.slice(0, 6).map(template => (
+        <button key={template.id} type="button" disabled={busy} onClick={() => void apply(template)}
+          className="flex min-h-9 shrink-0 items-center gap-2 rounded-full bg-[var(--slot)] px-3 text-xs text-[var(--ink-secondary)] hover:bg-[var(--slot-hover)] disabled:opacity-60">
+          <span className="max-w-36 truncate">{template.name}</span>
+          <MoneyText value={template.amount_cents} />
+        </button>
+      ))}
+    </div>
+  )
+}

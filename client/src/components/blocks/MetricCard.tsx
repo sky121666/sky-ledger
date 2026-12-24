@@ -1,7 +1,8 @@
 import { ArrowUpRight } from "lucide-react"
 import { useId, type ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { Area, AreaChart, ResponsiveContainer } from "recharts"
+import { useBoxWidth } from "@/components/bento/SmoothChart"
+import { sparkPaths } from "@/components/bento/chartMath"
 import { Badge, Card, CardHeader, CardTitle } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import { formatBlockMoney } from "./formatBlockMoney"
@@ -25,7 +26,6 @@ export function MetricCard({
   title, valueCents, valueText, hidden, signed, delta, sparkline, subtitle, href, onClick, action, className,
 }: MetricCardProps) {
   const titleId = useId()
-  const gradient = useId()
   const valid = typeof valueCents === "number" && Number.isSafeInteger(valueCents)
   const text = !hidden && !valid && valueText != null ? valueText : formatBlockMoney(valueCents, { signed, hidden })
   const tone = delta?.tone === "negative" ? "danger" : delta?.tone === "positive" ? "accent" : "neutral"
@@ -49,23 +49,26 @@ export function MetricCard({
         {delta && <Badge tone={tone}>{delta.label}</Badge>}
       </div>
       {subtitle && <div className="mt-1 text-xs text-[var(--muted)]">{subtitle}</div>}
-      {sparkline && sparkline.length >= 2 && (
-        <div aria-hidden className="mt-3 h-9">
-          <ResponsiveContainer width="100%" height={36}>
-            <AreaChart data={sparkline} accessibilityLayer={false} margin={{ top: 2, bottom: 0, left: 0, right: 0 }}>
-              <defs>
-                <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0%" stopColor={color} stopOpacity={0.24} />
-                  <stop offset="100%" stopColor={color} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <Area type="monotone" dataKey="value" stroke={color} strokeWidth={1.75} fill={`url(#${gradient})`}
-                isAnimationActive={false} dot={false} />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      )}
+      {sparkline && sparkline.length >= 2 && <Sparkline points={sparkline} color={color} />}
       {href ? <Link to={href} {...trigger} /> : onClick ? <button type="button" {...trigger} /> : null}
     </Card>
+  )
+}
+
+function Sparkline({ points, color }: { points: { value: number }[]; color: string }) {
+  const gradient = useId()
+  const [ref, width] = useBoxWidth<SVGSVGElement>()
+  const curve = sparkPaths(points.map(p => p.value), width)
+  return (
+    <svg ref={ref} aria-hidden className="mt-3 block h-9 w-full" height={36} viewBox={`0 0 ${width} 36`}>
+      <defs>
+        <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity={0.24} />
+          <stop offset="100%" stopColor={color} stopOpacity={0} />
+        </linearGradient>
+      </defs>
+      <path d={curve.fill} fill={`url(#${gradient})`} />
+      <path d={curve.stroke} fill="none" stroke={color} strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
+    </svg>
   )
 }

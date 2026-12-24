@@ -1,3 +1,4 @@
+import { defaultPreferences } from "./utils"
 import type { QueryClient } from "@tanstack/react-query"
 import { api } from "@/platform/bridge"
 import { syncNativeAppearance } from "@/platform/appearance"
@@ -14,6 +15,7 @@ function scoped(key: string) {
 const lastUser = () => server() ? LAST_USER + ":" + server() : LAST_USER
 
 const widgets = new Set([
+  "savings_goals",
   "monthly_flow", "budget", "spending", "recent", "net_worth", "accounts", "inventory_alerts", "liabilities_due",
 ])
 
@@ -28,7 +30,7 @@ function preferences(value: Preferences): Preferences | undefined {
     nav_mode,
     rail_collapsed,
     hide_amounts,
-    bento_widgets,
+    bento_widgets = [...defaultPreferences.bento_widgets],
     inventory_card_style,
     inventory_bg_opacity,
   } = value

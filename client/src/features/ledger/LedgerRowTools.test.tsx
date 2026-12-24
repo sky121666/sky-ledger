@@ -4,7 +4,7 @@ import { useState } from "react"
 import * as bridge from "@/platform/bridge"
 import { expect, it, vi } from "vitest"
 import { fireEvent, screen } from "@testing-library/react"
-import { filtersFromParams } from "./api"
+import { exportLedgerCsv, filtersFromParams } from "./api"
 import { LedgerDayList } from "./LedgerDayList"
 import { LedgerFilterBar } from "./LedgerFilterBar"
 import { LedgerSummaryStrip } from "./LedgerSummaryStrip"
@@ -144,13 +144,31 @@ it.each([0, 2])("批量操作栏随已选笔数 %i 展开或收起", (selectedCo
   expect(Boolean(screen.queryByRole("button", { name: "批量编辑" }))).toBe(selectedCount > 0)
 })
 
-it("展开日历后点选单日，再点同一天恢复原月", () => {
+it("导出当前筛选 CSV 保留全部筛选条件，日期优先于月份且不分页", async () => {
+  const download = vi.spyOn(bridge, "download").mockResolvedValue("saved")
+  const criteria = { q: "午餐 & 茶", type: "expense", account_id: "7", category_id: "12", tag: "出差",
+    min_amount_cents: "0", max_amount_cents: "2500" }
+  const filters = filtersFromParams(new URLSearchParams(criteria), "2026-10")
+  const range = { start: "2026-10-01", end: "2026-10-15" }
+  await exportLedgerCsv(filters)
+  await exportLedgerCsv({ ...filters, ...range })
+  expect(download).toHaveBeenCalledTimes(2)
+  for (const [index, [path, name]] of download.mock.calls.entries()) {
+    const [endpoint, query] = path.split("?")
+    expect(endpoint).toBe("transactions/export/csv")
+    expect(name).toBe("sky-ledger.csv")
+    expect(Object.fromEntries(new URLSearchParams(query))).toEqual({ ...criteria, ...(index ? range : { month: filters.month }) })
+  }
+})
+
+it("展开日历后可补记选中日，再点同一天恢复原月", () => {
   const api = vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
+  const onQuickAddDate = vi.fn()
   const onChange = vi.fn()
   function CalendarFilters() {
     const [filters, setFilters] = useState(() => filtersFromParams(new URLSearchParams(), "2026-10"))
     return <LedgerFilterBar filters={filters} accounts={[]} categories={[]} tags={[]} onReset={vi.fn()}
-      selectionMode={false} onToggleSelection={vi.fn()} onChange={(patch) => {
+      onQuickAddDate={onQuickAddDate} selectionMode={false} onToggleSelection={vi.fn()} onChange={(patch) => {
         onChange(patch)
         setFilters({ ...filters, ...patch })
       }} />
@@ -164,7 +182,10 @@ it("展开日历后点选单日，再点同一天恢复原月", () => {
   fireEvent.click(day)
   expect(onChange).toHaveBeenLastCalledWith({ start: "2026-10-15", end: "2026-10-15", month: "" })
   expect(day.getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(screen.getByRole("button", { name: "补记这一天" }))
+  expect(onQuickAddDate).toHaveBeenCalledWith("2026-10-15")
   fireEvent.click(day)
+  expect(screen.queryByRole("button", { name: "补记这一天" })).toBeNull()
   expect(onChange).toHaveBeenLastCalledWith({ start: "", end: "", month: "2026-10" })
 })
 

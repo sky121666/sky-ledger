@@ -1,4 +1,3 @@
-import { motion } from "motion/react"
 import { Archive, ArchiveRestore, Ellipsis, Pencil, Plus, Scale, Trash2 } from "lucide-react"
 import { accountKindLabels, useApp } from "@/core"
 import type { Account } from "@/types/api"
@@ -76,12 +75,7 @@ export function AccountDetailPanel({
 
   return (
     <section className="min-w-0 p-5 lg:p-7">
-      <motion.div
-        key={account.id}
-        initial={{ opacity: 0, y: 4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-      >
+      <div key={account.id} className="motion-safe:animate-[bento-enter_160ms_var(--ease-out-strong)]">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <EntityIcon name={account.icon} size="lg" />
@@ -162,7 +156,7 @@ export function AccountDetailPanel({
         <div className="mt-6 border-t border-[var(--edge)] pt-5">
           <AccountLogs key={account.id} account={account} />
         </div>
-      </motion.div>
+      </div>
     </section>
   )
 }

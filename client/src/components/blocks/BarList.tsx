@@ -3,7 +3,6 @@ import { useEffect, useState, type ReactNode } from "react"
 import { Card, CardHeader, CardTitle, EmptyState, SegmentedControl } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import { formatBlockMoney } from "./formatBlockMoney"
-
 export interface BarListItem {
   id: string
   label: string
@@ -13,7 +12,6 @@ export interface BarListItem {
   color?: string
   icon?: ReactNode
 }
-
 export interface BarListProps {
   title?: ReactNode
   items: BarListItem[]
@@ -26,7 +24,6 @@ export interface BarListProps {
   action?: ReactNode
   className?: string
 }
-
 export function BarList({
   title, items, hidden, mode = "amount", allowModeToggle, embedded, emptyText = "暂无排行数据", onSelect, action, className,
 }: BarListProps) {
@@ -44,18 +41,16 @@ export function BarList({
         <CardHeader className="flex-wrap">
           {title && <CardTitle>{title}</CardTitle>}
           <div className="ml-auto flex items-center gap-2">
-            {allowModeToggle && (
-              <SegmentedControl value={selected} onChange={setSelected} items={{ amount: "金额", percent: "占比" }} />
-            )}
+            {allowModeToggle && <SegmentedControl value={selected} onChange={setSelected} items={{ amount: "金额", percent: "占比" }} />}
             {action}
           </div>
         </CardHeader>
       )}
-      {!items.length && <EmptyState size="card" title={emptyText} />}
-      <div className="grid gap-1">
+      {!items.length ? <EmptyState size="card" title={emptyText} /> : <div className="grid gap-1">
         {items.map((item, index) => {
           const width = peak ? values[index] / peak * 100 : 0
           const share = item.sharePct ?? (sum ? values[index] / sum * 100 : 0)
+          const amount = hidden ? "••••" : percent ? `${share.toFixed(1)}%` : formatBlockMoney(item.valueCents)
           const content = (
             <>
               {item.icon && <span className="shrink-0">{item.icon}</span>}
@@ -68,9 +63,7 @@ export function BarList({
                     )}
                     {item.count != null && <span className="shrink-0 text-xs text-[var(--muted)]">{item.count} 笔</span>}
                   </span>
-                  <strong className="shrink-0 font-semibold text-[var(--ink)]">
-                    {hidden ? "••••" : percent ? `${share.toFixed(1)}%` : formatBlockMoney(item.valueCents)}
-                  </strong>
+                  <strong className="shrink-0 font-semibold text-[var(--ink)]">{amount}</strong>
                 </div>
                 <div className="mt-1.5 h-[5px] w-full overflow-hidden rounded-full bg-[var(--slot)]">
                   <span aria-hidden className="block h-full rounded-full opacity-90 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-strong)]"
@@ -83,11 +76,10 @@ export function BarList({
           return onSelect ? (
             <button type="button" key={item.id} onClick={() => onSelect(item)}
               className={cn(row, "cursor-pointer transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.99] hover:bg-[var(--slot)]/65 active:bg-[var(--slot)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]")}>
-              {content}
-            </button>
+              {content}</button>
           ) : <div key={item.id} className={row}>{content}</div>
         })}
-      </div>
+      </div>}
     </Container>
   )
 }

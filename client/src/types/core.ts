@@ -5,6 +5,7 @@ export type BrandMode = "both" | "icon" | "text"
 export type NavMode = "top" | "rail"
 export type InventoryCardStyle = "ambient" | "thumb" | "cover"
 export type WidgetId =
+  | "savings_goals"
   | "monthly_flow"
   | "budget"
   | "spending"

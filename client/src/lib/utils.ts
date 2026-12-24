@@ -16,7 +16,7 @@ export const defaultPreferences: Preferences = {
   nav_mode: "top",
   rail_collapsed: false,
   hide_amounts: false,
-  bento_widgets: ["budget", "spending", "recent", "accounts"],
+  bento_widgets: ["budget", "recent", "spending", "monthly_flow", "net_worth", "accounts"],
   inventory_card_style: "ambient",
   inventory_bg_opacity: 20,
 }

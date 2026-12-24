@@ -1,5 +1,4 @@
-import { motion } from "motion/react"
-import { useId, useLayoutEffect, useState, type RefObject } from "react"
+import { useRef, useLayoutEffect, useState, type RefObject } from "react"
 import { cn } from "@/lib/utils"
 
 export function useSlidingPill(
@@ -83,9 +82,11 @@ export function SegmentedControl<T extends string>({
   counts?: Partial<Record<T, number>>
   className?: string
 }) {
-  const pid = useId()
+  const ref = useRef<HTMLDivElement>(null)
+  const rect = useSlidingPill(ref, value)
   return (
-    <div className={cn("sky-nav-group sky-segmented flex-wrap", className)}>
+    <div ref={ref} className={cn("sky-nav-group sky-segmented flex-wrap", className)}>
+      <SlidingPill rect={rect} />
       {(Object.entries(items) as Array<[T, string]>).map(([id, label]) => (
         <button
           type="button"
@@ -94,14 +95,6 @@ export function SegmentedControl<T extends string>({
           onClick={() => onChange(id)}
           className="sky-nav-item relative motion-safe:active:scale-[0.97] transition-[color,scale] duration-150 ease-[var(--ease-out-strong)]"
         >
-          {value === id && (
-            <motion.span
-              aria-hidden="true"
-              className="sliding-pill inset-0"
-              layoutId={`seg-${pid}`}
-              transition={{ type: "spring", stiffness: 500, damping: 38, mass: 0.7 }}
-            />
-          )}
           <span className="relative z-[1]">{label}</span>
           {typeof counts?.[id] === "number" && (
             <span className="relative z-[1] rounded-[var(--radius-chip)] bg-black/5 px-1.5 py-px text-[11px] font-semibold tabular-nums dark:bg-white/10">

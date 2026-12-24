@@ -1,19 +1,19 @@
-import { memo, useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts"
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { donutPaths, trendLayout, type Field, type Series } from "./chartMath"
 import { useApp } from "@/core"
 import { categoryTint, donutData, monoOpacity } from "./chartPalette"
 import { formatMoney } from "@/lib/utils"
 import type { CategoryRank, TrendPoint } from "@/types/api"
 
-function useBoxWidth() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
+export function useBoxWidth<T extends Element = HTMLDivElement>() {
+  const ref = useRef<T>(null)
+  const [width, setWidth] = useState(360)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
     const measure = () => {
       const next = Math.floor(el.getBoundingClientRect().width)
-      setWidth((prev) => (prev === next ? prev : next))
+      if (next > 0) setWidth((prev) => (prev === next ? prev : next))
     }
     measure()
     if (typeof ResizeObserver === "undefined") return
@@ -24,42 +24,26 @@ function useBoxWidth() {
   return [ref, width] as const
 }
 
-function ChartTooltipBox({ active, payload, label }: { active?: boolean; payload?: Array<{ value?: number; name?: string }>; label?: string }) {
+function ChartTooltipBox({ payload, label, position, bottom }: {
+  payload: { name: string; value: number }[]
+  label?: string
+  position: number
+  bottom: boolean
+}) {
   const hidden = useApp().prefs.hide_amounts
-  if (!active || !payload?.length) return null
+  const offset = Math.min(1, Math.max(0, position)) * 100
   return (
-    <div className="rounded-[var(--radius-slot)] bg-[var(--card)] px-3 py-2 text-[12px] shadow-[var(--shadow-pop)]">
+    <div role="tooltip" className="pointer-events-none absolute z-10 w-max max-h-full max-w-full overflow-hidden rounded-[var(--radius-slot)] bg-[var(--card)] px-3 py-2 text-[12px] shadow-[var(--shadow-pop)]"
+      style={{ left: `${offset}%`, transform: `translateX(-${offset}%)`, [bottom ? "bottom" : "top"]: 0 }}>
       {label && <div className="mb-1 font-medium text-[var(--muted)] tabular-nums">{label}</div>}
       {payload.map((entry, idx) => (
         <div key={idx} className="flex items-center justify-between gap-3 font-semibold text-[var(--ink)] tabular-nums">
           {entry.name && entry.name !== "v" && <span className="font-normal text-[var(--muted)]">{entry.name}</span>}
-          <span>{hidden ? "••••" : formatMoney(Number(entry.value ?? 0))}</span>
+          <span>{hidden ? "••••" : formatMoney(entry.value)}</span>
         </div>
       ))}
     </div>
   )
-}
-
-function useHoverDedup(rows: TrendPoint[], onHoverPoint?: (p: TrendPoint | null) => void) {
-  const lastIdxRef = useRef(-1)
-  const handleMove = useCallback(
-    (s: { activeTooltipIndex?: number | string | null }) => {
-      if (!onHoverPoint) return
-      const raw = s?.activeTooltipIndex
-      const i = raw === null || raw === undefined || raw === "" ? -1 : Number(raw)
-      const nextIdx = Number.isInteger(i) && rows[i] ? i : -1
-      if (nextIdx === lastIdxRef.current) return
-      lastIdxRef.current = nextIdx
-      onHoverPoint(nextIdx >= 0 ? rows[nextIdx] : null)
-    },
-    [rows, onHoverPoint],
-  )
-  const handleLeave = useCallback(() => {
-    if (!onHoverPoint || lastIdxRef.current === -1) return
-    lastIdxRef.current = -1
-    onHoverPoint(null)
-  }, [onHoverPoint])
-  return { handleMove, handleLeave }
 }
 
 const EMPTY_ROWS: TrendPoint[] = []
@@ -67,110 +51,104 @@ const EMPTY_CATS: CategoryRank[] = []
 const FIELD_LABELS = { expense_cents: "支出", income_cents: "收入", balance_cents: "结余" } as const
 const compact = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 2 })
 
-function AmountGuides({ series, autoDomain }: { series: [number[], string][]; autoDomain?: boolean }) {
+type TrendProps = {
+  rows?: TrendPoint[]
+  height?: number
+  onHoverPoint?: (point: TrendPoint | null) => void
+}
+
+function TrendChart({ rows = EMPTY_ROWS, height, onHoverPoint, series, autoDomain }: TrendProps & {
+  height: number
+  series: Series[]
+  autoDomain?: boolean
+}) {
   const hidden = useApp().prefs.hide_amounts
+  const gid = useId()
+  const [boxRef, width] = useBoxWidth()
+  const [hover, setHover] = useState(-1)
+  const last = useRef(-1)
+  const plot = useMemo(() => trendLayout(rows, series, width, height, autoDomain), [rows, series, width, height, autoDomain])
+  const { x, y, left, right, bottom, curve, values } = plot
+  const color = series[0].color
+  const active = rows[hover] !== undefined
+  const dot = active ? hover : 0
+  function select(index: number) {
+    if (last.current === index) return
+    last.current = index
+    setHover(index)
+    onHoverPoint?.(rows[index] ?? null)
+  }
+  useLayoutEffect(() => {
+    if (hover >= rows.length) select(-1)
+  }, [rows, hover])
+  function track(event: React.PointerEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect()
+    const px = (event.clientX - rect.left) * width / (rect.width || width)
+    const py = (event.clientY - rect.top) * height / (rect.height || height)
+    select(px >= left && px <= right && py >= 8 && py <= bottom ? plot.indexAt(px) : -1)
+  }
+  if (!rows.length) return <div ref={boxRef} className="flex items-center justify-center text-[13px] text-[var(--muted)]" style={{ height }}>暂无趋势数据</div>
   return (
-    <>
-      <CartesianGrid vertical={false} strokeDasharray="3 4" stroke="var(--edge)" />
-      <YAxis width={54} axisLine={false} tickLine={false} tickCount={4} allowDecimals={false}
-        domain={autoDomain ? ["dataMin", "dataMax"] : undefined}
-        tick={{ fill: "var(--muted)", fontSize: 11 }}
-        tickFormatter={(v: number) => hidden ? "••••" : compact.format(v / 100)} />
-      {series.map(([values, color], i) => {
-        const mean = values.reduce((sum, v) => sum + v, 0) / values.length
-        return values.length >= 2 && mean > 0
-          ? <ReferenceLine key={i} y={mean} stroke={color} strokeOpacity={0.55} strokeDasharray="5 4" />
-          : null
-      })}
-    </>
+    <div ref={boxRef} className="relative w-full touch-pan-y" style={{ height }}
+      onPointerDown={track} onPointerMove={track} onPointerLeave={() => select(-1)} onPointerCancel={() => select(-1)}>
+      <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}
+        role="img" aria-label={series.map(s => s.name).join("、") + "趋势"} fontSize={11} fill="var(--muted)">
+        <g className="recharts-cartesian-grid-horizontal">
+          {plot.ticks.map(v => (
+            <g key={v} transform={`translate(0 ${y(v)})`}>
+              <line x1={left} x2={right} strokeDasharray="3 4" stroke="var(--edge)" />
+              <text x={left - 6} y={4} textAnchor="end">{hidden ? "••••" : compact.format(v / 100)}</text>
+            </g>
+          ))}
+        </g>
+        {plot.dates.map(t => <text key={t.x} x={t.x} y={height - 12} textAnchor="middle">{t.label}</text>)}
+        {active && !curve && <rect x={x(hover) - plot.stride / 2} y={8} width={plot.stride} height={bottom - 8} rx={8} fill="var(--slot)" />}
+        {curve ? (
+          <>
+            <defs>
+              <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={color} stopOpacity={0.22} />
+                <stop offset="100%" stopColor={color} stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <path d={curve.fill} fill={`url(#${gid})`} />
+            <path className="recharts-area-curve" d={curve.stroke} fill="none" stroke={color} strokeWidth={2.25} />
+          </>
+        ) : plot.bars.map((bar, i) => <rect key={i} {...bar} rx={5} />)}
+        {plot.means.map((m, i) => (
+          <line key={i} className="recharts-reference-line-line" x1={left} x2={right} y1={m.y} y2={m.y}
+            stroke={m.color} strokeOpacity={0.55} strokeDasharray="5 4" />
+        ))}
+        {active && <line x1={x(hover)} x2={x(hover)} y1={8} y2={bottom} stroke="var(--edge-strong)" strokeDasharray="3 4" />}
+        {curve && (active || rows.length === 1) && (
+          <circle cx={x(dot)} cy={y(values[0][dot])} r={active ? 5 : 3} fill="var(--card)" stroke={color} strokeWidth={2.5} />
+        )}
+      </svg>
+      {active && <ChartTooltipBox label={plot.labels[hover]} position={x(hover) / width}
+        bottom={y(Math.max(...values.map(v => v[hover]))) < height / 2}
+        payload={series.map((s, j) => ({ name: s.name, value: values[j][hover] }))} />}
+    </div>
   )
 }
 
 export const SmoothAreaChart = memo(function SmoothAreaChart({
-  rows = EMPTY_ROWS,
-  field = "expense_cents",
-  height = 148,
-  color = "var(--accent)",
-  seriesLabel,
-  autoDomain = false,
-  onHoverPoint,
-}: {
-  rows?: TrendPoint[]
-  field?: "expense_cents" | "income_cents" | "balance_cents"
-  height?: number
-  color?: string
-  seriesLabel?: string
-  autoDomain?: boolean
-  onHoverPoint?: (point: TrendPoint | null) => void
-}) {
-  const gid = useId().replace(/:/g, "")
-  const [boxRef, width] = useBoxWidth()
-  const { handleMove, handleLeave } = useHoverDedup(rows, onHoverPoint)
-  const data = useMemo(
-    () => rows.map((r) => ({ x: r.label || r.date || "", v: Number(r[field] ?? 0) })),
-    [rows, field],
-  )
-  if (!rows.length) return <div ref={boxRef} className="flex items-center justify-center text-[13px] text-[var(--muted)]" style={{ height }}>暂无趋势数据</div>
-  return (
-    <div ref={boxRef} style={{ width: "100%", height }}>
-      {width > 0 && (
-        <AreaChart width={width} height={height} accessibilityLayer={false} data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} onMouseMove={handleMove} onMouseLeave={handleLeave}>
-          <defs>
-            <linearGradient id={`area-${gid}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={color} stopOpacity={0.22} />
-              <stop offset="100%" stopColor={color} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <AmountGuides autoDomain={autoDomain} series={[[data.map(r => r.v), color]]} />
-          {data.length > 1 && (
-            <XAxis dataKey="x" axisLine={false} tickLine={false} padding={{ left: 8, right: 8 }} minTickGap={32} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(v: string) => (v.length === 10 ? v.slice(5) : v)} />
-          )}
-          <Tooltip isAnimationActive={false} content={<ChartTooltipBox />} cursor={{ stroke: "var(--edge-strong)", strokeWidth: 1, strokeDasharray: "3 4" }} />
-          <Area type="monotone" dataKey="v" name={seriesLabel ?? FIELD_LABELS[field]} stroke={color} strokeWidth={2.25} fill={`url(#area-${gid})`} baseValue={autoDomain ? "dataMin" : undefined} activeDot={{ r: 5, fill: "var(--card)", stroke: color, strokeWidth: 2.5 }} dot={false} isAnimationActive={false} />
-        </AreaChart>
-      )}
-    </div>
-  )
+  field = "expense_cents", height = 148, color = "var(--accent)", seriesLabel, autoDomain = false, ...props
+}: TrendProps & { field?: Field; color?: string; seriesLabel?: string; autoDomain?: boolean }) {
+  const series = useMemo(() => [{ field, color, name: seriesLabel ?? FIELD_LABELS[field] }], [field, color, seriesLabel])
+  return <TrendChart {...props} height={height} series={series} autoDomain={autoDomain} />
 })
 
-export const RoundedBarChart = memo(function RoundedBarChart({
-  rows = EMPTY_ROWS,
-  height = 200,
-  onHoverPoint,
-}: {
-  rows?: TrendPoint[]
-  height?: number
-  onHoverPoint?: (point: TrendPoint | null) => void
-}) {
-  const [boxRef, width] = useBoxWidth()
-  const { handleMove, handleLeave } = useHoverDedup(rows, onHoverPoint)
-  const data = useMemo(
-    () => rows.map((r) => ({ x: r.label || r.date || "", 支出: Number(r.expense_cents ?? 0), 收入: Number(r.income_cents ?? 0) })),
-    [rows],
-  )
-  if (!rows.length) return <div ref={boxRef} className="flex items-center justify-center text-[13px] text-[var(--muted)]" style={{ height }}>暂无趋势数据</div>
-  return (
-    <div ref={boxRef} style={{ width: "100%", height }}>
-      {width > 0 && (
-        <BarChart width={width} height={height} accessibilityLayer={false} data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={3} onMouseMove={handleMove} onMouseLeave={handleLeave}>
-          <AmountGuides series={[[data.map(r => r.收入), "var(--income)"], [data.map(r => r.支出), "var(--chart-expense)"]]} />
-          <XAxis dataKey="x" axisLine={false} tickLine={false} padding={{ left: 8, right: 8 }} minTickGap={28} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(v: string) => (v.length === 10 ? v.slice(5) : v)} />
-          <Tooltip isAnimationActive={false} content={<ChartTooltipBox />} cursor={{ fill: "var(--slot)", radius: 8 }} />
-          <Bar dataKey="收入" fill="var(--income)" radius={[5, 5, 5, 5]} maxBarSize={14} isAnimationActive={false} />
-          <Bar dataKey="支出" fill="var(--chart-expense)" radius={[5, 5, 5, 5]} maxBarSize={14} isAnimationActive={false} />
-        </BarChart>
-      )}
-    </div>
-  )
+const BAR_SERIES: Series[] = [
+  { field: "income_cents", name: "收入", color: "var(--income)" },
+  { field: "expense_cents", name: "支出", color: "var(--chart-expense)" },
+]
+
+export const RoundedBarChart = memo(function RoundedBarChart({ height = 200, ...props }: TrendProps) {
+  return <TrendChart {...props} height={height} series={BAR_SERIES} />
 })
 
 export const RoundedDonutChart = memo(function RoundedDonutChart({
-  rows = EMPTY_CATS,
-  size = 152,
-  activeIndex = null,
-  onHoverIndex,
-  centerLabel,
-  centerValue,
+  rows = EMPTY_CATS, size = 152, activeIndex = null, onHoverIndex, centerLabel, centerValue,
 }: {
   rows?: CategoryRank[]
   size?: number
@@ -181,23 +159,30 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
 }) {
   const { hide_amounts: hidden, accent } = useApp().prefs
   const { data, total } = useMemo(() => donutData(rows), [rows])
+  const radius = size / 2
+  const sectors = useMemo(() => donutPaths(data, radius), [data, radius])
+  const [hover, setHover] = useState(-1)
+  const touch = useRef(false)
   const active = activeIndex === null || !(rows[activeIndex]?.amount_cents > 0)
     ? -1 : data.findIndex(d => d.index === activeIndex || d.index === null)
   if (!data.length) return null
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <PieChart width={size} height={size} accessibilityLayer={false}>
-        <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius="68%" outerRadius="92%" paddingAngle={3} cornerRadius={6} stroke="none" isAnimationActive={false} className="cursor-pointer"
-          onClick={(_, i) => onHoverIndex?.(active === i ? null : (data[i]?.index ?? null))}
-          onMouseEnter={(_, i) => onHoverIndex?.(data[i]?.index ?? null)}
-          onMouseLeave={() => onHoverIndex?.(null)}>
+      <svg width={size} height={size} role="img" aria-label="分类构成" onPointerEnter={e => { touch.current = e.pointerType === "touch" }}>
+        <g transform={`translate(${radius} ${radius})`} className="cursor-pointer">
           {data.map((d, i) => (
-            <Cell key={d.index ?? "other"} fill={accent === "mono" ? "var(--ink)" : categoryTint(d.index === null ? null : rows[d.index])}
-              fillOpacity={active === i ? 1 : (accent === "mono" ? monoOpacity(d.index ?? i) : 0.9) * (active < 0 ? 1 : 0.4)} />
+            <g key={d.index ?? "other"} className="recharts-pie-sector"
+              onMouseEnter={() => { if (!touch.current) { setHover(i); onHoverIndex?.(d.index) } }}
+              onMouseLeave={() => { if (!touch.current) { setHover(-1); onHoverIndex?.(null) } }}
+              onClick={() => onHoverIndex?.(active === i ? null : d.index)}>
+              <path d={sectors[i].d} fill={accent === "mono" ? "var(--ink)" : categoryTint(d.index === null ? null : rows[d.index])}
+                fillOpacity={active === i ? 1 : (accent === "mono" ? monoOpacity(d.index ?? i) : 0.9) * (active < 0 ? 1 : 0.4)} />
+            </g>
           ))}
-        </Pie>
-        <Tooltip isAnimationActive={false} content={<ChartTooltipBox />} />
-      </PieChart>
+        </g>
+      </svg>
+      {data[hover] && <ChartTooltipBox payload={[data[hover]]} position={0.5 + sectors[hover].center[0] / size}
+        bottom={sectors[hover].center[1] < 0} />}
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className="max-w-[74%] truncate text-[11px] font-medium text-[var(--muted)]">{centerLabel ?? "合计"}</span>
         <span className="mt-0.5 max-w-[82%] truncate text-[13px] font-bold tabular-nums text-[var(--ink)]">{hidden ? "••••" : formatMoney(centerValue ?? total)}</span>

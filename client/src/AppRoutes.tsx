@@ -25,7 +25,8 @@ const Liabilities = lazy(() => import("@/features/liabilities").then(m => ({ def
 const loadSettings = import.meta.glob<typeof import("@/features/settings").Settings>("./features/settings/Page.tsx", { query: "?route", import: "Settings" })
 const Settings = lazy(() => loadSettings["./features/settings/Page.tsx"]().then(page => ({ default: page })))
 const ToolPage = lazy(() => import("@/tools/ToolPage").then(m => ({ default: m.ToolPage })))
-const MemberHome = lazy(() => import("@/features/books").then(m => ({ default: m.MemberHome })))
+const loadMemberHome = import.meta.glob<typeof import("@/features/books").MemberHome>("./features/books/MemberHome.tsx", { query: "?route", import: "MemberHome" })
+const MemberHome = lazy(() => loadMemberHome["./features/books/MemberHome.tsx"]().then(page => ({ default: page })))
 const fallback = <div role="status" className="min-h-[40vh]" />
 
 export function AppRoutes({ payments }: { payments: PendingPaymentsProps }) {

@@ -18,7 +18,7 @@ export function DropdownMenuContent({
         collisionPadding={16}
         align={align}
         className={cn(
-          "sky-popover-anim z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto grid min-w-[164px] gap-0.5 rounded-2xl border border-[var(--edge)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-pop)] outline-none",
+          "sky-popover-anim origin-[var(--radix-dropdown-menu-content-transform-origin)] z-50 max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto grid min-w-[164px] gap-0.5 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-pop)] outline-none",
           className,
         )}
         {...props}

@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"time"
 
 	"sky-ledger/internal/platform/crypto"
 
@@ -97,7 +98,7 @@ func openSQLite(path string) (*DB, error) {
 	if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String() + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)"
+	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String() + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-2000)"
 	rw, err := sql.Open("sqlite", uri+"&_pragma=journal_mode(WAL)&_txlock=immediate")
 	if err != nil {
 		return nil, err
@@ -114,6 +115,7 @@ func openSQLite(path string) (*DB, error) {
 	d.RO = &Conn{DB: ro, driver: DriverSQLite}
 	d.RO.SetMaxOpenConns(4)
 	d.RO.SetMaxIdleConns(4)
+	d.RO.SetConnMaxIdleTime(2 * time.Minute)
 	if err = d.RO.Ping(); err != nil {
 		return nil, err
 	}
@@ -127,13 +129,14 @@ func OpenSQLiteReadOnly(path string) (*DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String() + "?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)"
+	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String() + "?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=cache_size(-2000)"
 	ro, err := sql.Open("sqlite", uri)
 	if err != nil {
 		return nil, err
 	}
 	ro.SetMaxOpenConns(4)
 	ro.SetMaxIdleConns(4)
+	ro.SetConnMaxIdleTime(2 * time.Minute)
 	if err = ro.Ping(); err != nil {
 		_ = ro.Close()
 		return nil, err

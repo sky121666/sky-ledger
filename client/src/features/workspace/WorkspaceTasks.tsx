@@ -1,10 +1,10 @@
 import { todayISO, useApp } from "@/core"
 import { AiProactivePanel, useProactiveDigest, AiInboxPanel, removeAiInboxItem, useAiInbox, type AiQueueItem } from "@/features/aiInbox"
-import { useId, useState } from "react"
+import { Suspense, useId, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { SyncConflictList } from "@/components/bento"
 import { Button, Card } from "@/components/ui"
-import { Quick, DuplicateSuspectList, PendingPaymentList, useDuplicateSuspects, type PendingPaymentsProps } from "@/features/ledger"
+import { LazyQuick, DuplicateSuspectList, PendingPaymentList, useDuplicateSuspects, type PendingPaymentsProps } from "@/features/ledger"
 import { useSyncStatus } from "@/platform/syncQueue"
 
 export function WorkspaceTasks({ payments, month, current, expiringCount }: {
@@ -71,11 +71,13 @@ export function WorkspaceTasks({ payments, month, current, expiringCount }: {
         </div>
       ))}
       {reviewing?.draft && items.includes(reviewing) && (
-        <Quick initial={{
-          type: reviewing.draft.type, amount_cents: reviewing.draft.amount_cents, occurred_on: reviewing.draft.occurred_on,
-          remark: reviewing.draft.remark || reviewing.text, category_id: reviewing.draft.suggested_category_id,
-          account_id: reviewing.draft.suggested_account_id ?? undefined, tags: reviewing.draft.suggested_tags,
-        }} onSaved={() => removeAiInboxItem(user, reviewing.id)} close={() => setReviewing(undefined)} />
+        <Suspense fallback={null}>
+          <LazyQuick initial={{
+            type: reviewing.draft.type, amount_cents: reviewing.draft.amount_cents, occurred_on: reviewing.draft.occurred_on,
+            remark: reviewing.draft.remark || reviewing.text, category_id: reviewing.draft.suggested_category_id,
+            account_id: reviewing.draft.suggested_account_id ?? undefined, tags: reviewing.draft.suggested_tags,
+          }} onSaved={() => removeAiInboxItem(user, reviewing.id)} close={() => setReviewing(undefined)} />
+        </Suspense>
       )}
     </Card>
   )

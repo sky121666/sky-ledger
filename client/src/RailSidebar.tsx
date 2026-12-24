@@ -1,4 +1,4 @@
-import { motion } from "motion/react"
+import { VerticalIndicator } from "./VerticalIndicator"
 import { RailAccountTree } from "./RailAccountTree"
 import { BookSwitcher } from "./BookSwitcher"
 import { Link, useLocation } from "react-router-dom"
@@ -19,7 +19,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { BrandMark, SyncStatusPill } from "@/components/bento"
-import { Button, Tip } from "@/components/ui"
+import { Button, ThinScrollArea, Tip } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
 
@@ -107,8 +107,9 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
         ))}
       </div>
 
-      <div className="scroll-none mt-3 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-3">
-        <nav aria-label="主导航" className="relative flex shrink-0 flex-col gap-3">
+      <ThinScrollArea className="mt-3 min-h-0 flex-1 pb-3">
+        <nav aria-label="主导航" className="relative mb-3 flex shrink-0 flex-col gap-3 [&>span]:rounded-[var(--radius-chip)] [&>span]:border-[var(--accent)]/30 [&>span]:bg-[var(--accent-soft)]">
+          <VerticalIndicator selection={pathname} collapsed={collapsed} />
           {RAIL_GROUPS.map((group) => (
             <div key={group.title} className="flex flex-col gap-0.5">
               {!collapsed && (
@@ -132,13 +133,6 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
                         : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
                     )}
                   >
-                    {isActive && (
-                      <motion.span
-                        aria-hidden layoutId="rail-nav-pill"
-                        transition={collapsed ? { duration: 0 } : { type: "spring", stiffness: 520, damping: 40, mass: 0.7 }}
-                        className="pointer-events-none absolute inset-0 rounded-[var(--radius-chip)] border border-[var(--accent)]/30 bg-[var(--accent-soft)] shadow-[var(--shadow-card)]"
-                      />
-                    )}
                     <Icon size={16} className={cn("relative z-[1]", !isActive && "text-[var(--muted)]")} />
                     {!collapsed && <span className="relative z-[1] truncate">{label}</span>}
                   </Link>
@@ -149,7 +143,7 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
           ))}
         </nav>
         {!collapsed && <RailAccountTree />}
-      </div>
+      </ThinScrollArea>
 
       <div className="mt-auto flex flex-col gap-2 border-t border-[var(--edge)] pt-2">
         <div className={cn("flex empty:hidden", collapsed ? "justify-center" : "justify-start")}>
@@ -175,4 +169,4 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
   )
 }
 
-export { VerticalIndicator } from "./VerticalIndicator"
+export { VerticalIndicator }

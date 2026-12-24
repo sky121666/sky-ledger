@@ -7,6 +7,7 @@ export const WIDGET_LINKS: Partial<Record<WidgetId, string>> = {
   spending: "/analytics",
   recent: "/ledger",
   net_worth: "/accounts",
+  savings_goals: "/tools/plans?tab=goals",
   accounts: "/accounts",
   inventory_alerts: "/inventory",
   liabilities_due: "/liabilities",
@@ -25,16 +26,14 @@ export function useWorkspaceBundle(ym: string) {
   return useApiQuery<WidgetsBundle>(`widgets/bundle?month=${ym}`)
 }
 
+function preferredSpan(id: WidgetId) {
+  if (id === "inventory_alerts" || id === "liabilities_due") return 6
+  return id === "recent" || id === "monthly_flow" || id === "accounts" ? 7 : 5
+}
+
 export function getWidgetSpan(id: WidgetId, index: number, list: WidgetId[]): 5 | 6 | 7 | 12 {
-  if (id === "inventory_alerts" || id === "liabilities_due") {
-    const prev = list[index - 1]
-    const next = list[index + 1]
-    const paired =
-      (prev === "inventory_alerts" || prev === "liabilities_due") ||
-      (next === "inventory_alerts" || next === "liabilities_due")
-    return paired ? 6 : 12
-  }
-  const isLastOdd = index === list.length - 1 && index % 2 === 0
-  if (isLastOdd) return 12
-  return ([7, 5, 5, 7] as const)[index % 4]
+  const partner = list[index % 2 ? index - 1 : index + 1]
+  if (!partner) return 12
+  const span = preferredSpan(id)
+  return span + preferredSpan(partner) === 12 ? span : 6
 }

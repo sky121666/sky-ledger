@@ -54,7 +54,7 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
         <div className="grid grid-cols-2 gap-2.5">
           {cards.map(({ path, label, Icon, hint }) => (
             <Link key={path} to={path} onClick={close}
-              className="flex flex-col items-start rounded-[var(--radius-slot)] border border-[var(--edge)] p-3 text-[var(--ink)] no-underline transition-colors active:bg-[var(--slot)]">
+              className="flex flex-col items-start rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 text-[var(--ink)] no-underline transition-colors active:bg-[var(--slot-hover)]">
               <span className="mb-2 grid size-8 place-items-center rounded-[var(--radius-chip)] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
                 <Icon size={17} strokeWidth={1.75} />
               </span>
@@ -64,14 +64,14 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
           ))}
         </div>
         <h3 className="mt-5 mb-2 text-xs font-medium text-[var(--muted)]">外观与设置</h3>
-        <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] text-sm font-medium">
+        <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] text-sm font-medium">
           <div className="flex flex-wrap items-center justify-between gap-2 p-3">
             <span className="flex items-center gap-2"><ModeIcon size={16} strokeWidth={1.75} />明暗模式</span>
             <SegmentedControl value={prefs.color_mode} items={{ light: "浅色", dark: "深色", system: "系统" }}
               onChange={color_mode => update({ color_mode })} className="[&>button]:px-2.5" />
           </div>
           <Link to={settings.path} onClick={close}
-            className="flex items-center gap-2 border-t border-[var(--edge)] p-3 text-[var(--ink)] no-underline active:bg-[var(--slot)]">
+            className="flex items-center gap-2 rounded-b-[var(--radius-slot)] border-t border-[var(--edge)] p-3 text-[var(--ink)] no-underline active:bg-[var(--slot-hover)]">
             <Settings size={16} strokeWidth={1.75} />{settings.label}
             <ChevronRight className="ml-auto text-[var(--muted)]" size={16} strokeWidth={1.75} />
           </Link>

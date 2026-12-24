@@ -29,11 +29,11 @@ vi.mock("@capacitor/app", () => ({
   },
 }))
 vi.mock("react-dom/client", { spy: true })
-vi.mock("@/features/ledger", async original => ({
-  ...await original<typeof import("@/features/ledger")>(),
-  Quick: ({ initialAiOpen, close }: { initialAiOpen: boolean; close: () => void }) =>
-    <button onClick={close}>{initialAiOpen ? "关闭 AI 快记" : "关闭普通快记"}</button>,
-}))
+vi.mock("@/features/ledger", async original => {
+  const Quick = ({ initialAiOpen, close }: { initialAiOpen: boolean; close: () => void }) =>
+    <button onClick={close}>{initialAiOpen ? "关闭 AI 快记" : "关闭普通快记"}</button>
+  return { ...await original<typeof import("@/features/ledger")>(), Quick, LazyQuick: Quick }
+})
 
 let app: ReactNode
 const session = { authenticated: true }

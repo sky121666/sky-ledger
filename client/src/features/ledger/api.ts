@@ -1,5 +1,6 @@
 import { compressReceiptImage } from "@/lib/receiptImage"
 import { invalidateDomainQueries, run, useApiList } from "@/core"
+import type { LedgerFilters } from "@/features/transactions"
 import { api, download } from "@/platform/bridge"
 export { deleteLedgerEntryOfflineAware as deleteTransactionById, submitLedgerEntryOfflineAware as submitQuickEntry } from "./syncApi"
 export type { BatchUpdateTransactionsPayload, QuickMode, SaveTransactionPayload } from "./syncTypes"
@@ -80,11 +81,19 @@ export function deleteLibraryItem(mode: "templates" | "recurring", id: number) {
   }, undefined, mode)
 }
 
-export function exportLedgerCsv(start: string, end: string, month = "") {
+export function exportLedgerCsv(filters: LedgerFilters): ReturnType<typeof download>
+export function exportLedgerCsv(start: string, end: string, month?: string): ReturnType<typeof download>
+export function exportLedgerCsv(input: LedgerFilters | string, to = "", fallbackMonth = "") {
+  const { start, end, month } = typeof input === "string" ? { start: input, end: to, month: fallbackMonth } : input
   const qs = new URLSearchParams()
   if (!start && !end && month) qs.set("month", month)
   if (start) qs.set("start", start)
   if (end) qs.set("end", end)
+  if (typeof input !== "string") {
+    for (const key of ["type", "account_id", "category_id", "tag", "q", "min_amount_cents", "max_amount_cents"] as const) {
+      if (input[key]) qs.set(key, input[key])
+    }
+  }
   return download(`transactions/export/csv?${qs.toString()}`, "sky-ledger.csv")
 }
 

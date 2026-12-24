@@ -1,6 +1,8 @@
 package widgets
 
 import (
+	"time"
+
 	"sky-ledger/internal/modules/inventory"
 	"sky-ledger/internal/modules/liabilities"
 	"sky-ledger/internal/platform/db"
@@ -22,4 +24,68 @@ func loadAlerts(c *httpx.C) (alerts, error) {
 	}
 	due, e := liabilities.Upcoming(c)
 	return alerts{counts, due}, e
+}
+
+func goalPreviews(q db.Query) ([]goalPreview, error) {
+	return db.Select[goalPreview](q, `with progress as (
+ select g.id,g.name,g.target_cents,g.due_on,coalesce(sum(e.amount_cents),0) saved_cents
+ from savings_goals g left join savings_entries e on e.goal_id=g.id and e.revoked=0
+ group by g.id,g.name,g.target_cents,g.due_on)
+ select *,saved_cents=target_cents completed from progress
+ order by completed,due_on='',due_on,id desc limit 3`)
+}
+
+func monthTotals(q db.Query, previous, month string) (bundle, error) {
+	// Match analytics.Summarize: exclusions affect amounts only, not activity.
+	const stmt = `select count(*) filter(where in_month),
+ count(distinct occurred_on) filter(where in_month),
+ coalesce(sum(income) filter(where in_month),0),
+ coalesce(sum(expense) filter(where in_month),0),
+ coalesce(sum(income) filter(where not in_month),0),
+ coalesce(sum(expense) filter(where not in_month),0)
+ from (
+ select occurred_on, occurred_on>=? as in_month,
+ case when type='income' and exclude_from_stats=0 and refund_of_id is null then amount_cents else 0 end as income,
+ case when type='expense' and exclude_from_stats=0 then amount_cents
+      when type='income' and exclude_from_stats=0 and refund_of_id is not null then -amount_cents
+      else 0 end as expense
+ from transactions where occurred_on between ? and ?
+ ) as flows`
+	var b bundle
+	e := q.QueryRow(stmt, month, previous, month+"-99").Scan(&b.TxCount, &b.ActiveDays,
+		&b.MonthIncomeCents, &b.MonthExpenseCents, &b.PrevMonthIncomeCents, &b.PrevMonthExpenseCents)
+	return b, e
+}
+
+const streakPageSize = 60
+
+func streakDays(c *httpx.C) (int64, error) {
+	next, bound := c.Now, c.Today()
+	var days int64
+	op := "<="
+	for {
+		rows, e := c.Q.Query("select occurred_on from transactions where occurred_on"+op+"? group by occurred_on order by occurred_on desc limit ?", bound, streakPageSize)
+		if e != nil {
+			return 0, e
+		}
+		start := days
+		for rows.Next() {
+			if e = rows.Scan(&bound); e != nil {
+				rows.Close()
+				return 0, e
+			}
+			if days == 0 && bound != c.Today() {
+				next = next.AddDate(0, 0, -1)
+			}
+			if bound != next.Format(time.DateOnly) {
+				return days, rows.Close()
+			}
+			days++
+			next = next.AddDate(0, 0, -1)
+		}
+		if e = rows.Err(); e != nil || days-start < streakPageSize {
+			return days, e
+		}
+		op = "<"
+	}
 }

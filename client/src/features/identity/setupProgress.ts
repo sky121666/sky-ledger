@@ -1,28 +1,44 @@
-import { z } from "zod"
 import { evalMoneyCents, formatMoney, makeIdempotencyKey, monthISO } from "@/core"
 import { api, server } from "@/platform/bridge"
 import type { AccountType, Preferences } from "@/types/api"
 
-const progressSchema = z.object({
-  key: z.string().min(1),
-  account: z.object({
-    name: z.string().min(1),
-    type: z.enum(["bank", "cash", "credit", "wallet", "investment"]),
-    icon: z.string(),
-    initial_balance_cents: z.int(),
-  }),
-  title: z.string(),
-  budget: z.object({ month: z.string(), limit_cents: z.int().nonnegative() }),
-  stage: z.enum(["account", "title", "budget"]),
-})
-export type SetupProgress = z.infer<typeof progressSchema>
+export interface SetupProgress {
+  key: string
+  account: {
+    name: string
+    type: "bank" | "cash" | "credit" | "wallet" | "investment"
+    icon: string
+    initial_balance_cents: number
+  }
+  title: string
+  budget: { month: string; limit_cents: number }
+  stage: "account" | "title" | "budget"
+}
+
+function parseProgress(input: unknown): SetupProgress {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw Error("无效建账进度")
+  const { key, account, title, budget, stage } = input as SetupProgress
+  if (typeof key !== "string" || !key || typeof title !== "string" ||
+    !account || typeof account !== "object" || Array.isArray(account) ||
+    typeof account.name !== "string" || !account.name || typeof account.icon !== "string" ||
+    !["bank", "cash", "credit", "wallet", "investment"].includes(account.type) ||
+    !Number.isSafeInteger(account.initial_balance_cents) ||
+    !budget || typeof budget !== "object" || Array.isArray(budget) || typeof budget.month !== "string" ||
+    !Number.isSafeInteger(budget.limit_cents) || budget.limit_cents < 0 ||
+    !["account", "title", "budget"].includes(stage)) throw Error("无效建账进度")
+  const { name, type, icon, initial_balance_cents } = account
+  return {
+    key, title, stage, account: { name, type, icon, initial_balance_cents },
+    budget: { month: budget.month, limit_cents: budget.limit_cents },
+  }
+}
 
 const storageKey = () => "sky_setup_request_v1:" + server()
 
 export function readProgress(): SetupProgress | null {
   try {
     const raw = sessionStorage.getItem(storageKey())
-    return raw ? progressSchema.parse(JSON.parse(raw)) : null
+    return raw ? parseProgress(JSON.parse(raw)) : null
   } catch {
     return null
   }
@@ -39,7 +55,7 @@ export function startSetup(name: string, type: AccountType, balance: string, bud
   if (type === "credit" && initial < 0) throw Error("负债账户初始欠款不能为负数")
   const limit = budget.trim() ? evalMoneyCents(budget) : 0
   if (limit < 0) throw Error("月度预算不能为负数")
-  return progressSchema.parse({
+  return parseProgress({
     key: makeIdempotencyKey(),
     account: { name, type, icon: type === "cash" ? "banknote" : "landmark", initial_balance_cents: initial },
     title,

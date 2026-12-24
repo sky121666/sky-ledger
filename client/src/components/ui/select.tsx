@@ -29,7 +29,7 @@ export function Select({
       <SelectPrimitive.Trigger
         aria-label={ariaLabel}
         className={cn(
-          "inline-flex h-10 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--edge)] bg-[var(--slot)] px-3 text-[14px] text-[var(--ink)] transition-[color,background-color,border-color,scale] duration-150 motion-safe:active:scale-[0.99] outline-none hover:border-[var(--edge-strong)] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)] disabled:opacity-50 max-md:h-11",
+          "inline-flex h-10 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] px-3 text-[14px] text-[var(--ink)] transition-[color,background-color,border-color,scale] duration-150 motion-safe:active:scale-[0.99] outline-none hover:border-[var(--edge-strong)] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)] disabled:opacity-50 max-md:h-11",
           className,
         )}
       >
@@ -44,7 +44,7 @@ export function Select({
           position="popper"
           sideOffset={6}
           collisionPadding={16}
-          className="sky-popover-anim z-[60] max-h-[min(16rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[min(90vw,32rem)] overflow-y-auto rounded-2xl border border-[var(--edge)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-pop)]"
+          className="sky-popover-anim origin-[var(--radix-select-content-transform-origin)] z-[60] max-h-[min(16rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] max-w-[min(90vw,32rem)] overflow-y-auto rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-1.5 shadow-[var(--shadow-pop)]"
         >
           <SelectPrimitive.Viewport>
             {options.map((opt) => (

@@ -65,7 +65,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
   "nav_mode": "top",
   "rail_collapsed": false,
   "hide_amounts": false,
-  "bento_widgets": ["monthly_flow", "budget", "spending", "recent", "net_worth", "accounts"],
+  "bento_widgets": ["budget", "recent", "spending", "monthly_flow", "net_worth", "accounts"],
   "inventory_card_style": "ambient",
   "inventory_bg_opacity": 20
 }
@@ -76,7 +76,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - iOS 使用 `LedgerWidget.setAppearance({ mode, dark, theme })`。
 - Android 使用 `LedgerAndroid.setAppearance({ mode?, dark, theme })`，兼容未传 `mode` 的旧调用。
 
-枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`brand_icon` 为预设图标 slug（默认 `bento`，小写字母/数字/`-`，最长 32）或安全位图 Data URL（`image/png`、`image/webp`、`image/jpeg`，解码后 `<= 24 KB`，拒绝 SVG）；`nav_mode` ∈ `top|rail`；`rail_collapsed` 为布尔值（默认 `false`）；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`。
+枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`brand_icon` 为预设图标 slug（默认 `bento`，小写字母/数字/`-`，最长 32）或安全位图 Data URL（`image/png`、`image/webp`、`image/jpeg`，解码后 `<= 24 KB`，拒绝 SVG）；`nav_mode` ∈ `top|rail`；`rail_collapsed` 为布尔值（默认 `false`）；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`, `savings_goals`。
 
 ### 账本选择与家庭成员
 
@@ -104,6 +104,13 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
   "month_income_cents": 2052850,
   "month_expense_cents": 703200,
   "month_balance_cents": 1349650,
+  "prev_month_income_cents": 1800000,
+  "prev_month_expense_cents": 650000,
+  "active_days": 15,
+  "streak_days": 4,
+  "goals_preview": [
+    { "id": 1, "name": "旅行", "target_cents": 500000, "saved_cents": 120000, "due_on": "", "completed": false }
+  ],
   "tx_count": 30,
   "savings_rate_bps": 6575,
   "budget": {
@@ -142,6 +149,12 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
   }
 }
 ```
+以下字段为向后兼容的可选扩展，旧版服务端可省略。
+
+- `prev_month_income_cents`、`prev_month_expense_cents` 为所选月份的上一自然月收支，统计口径与当月一致。
+- `active_days` 为所选月份有交易的不同日期数。`streak_days` 独立于所选月份，从服务器本地今天向前计连续记账天数，今天无记录时从昨天起算，两天均无记录则为 0。
+- `goals_preview` 最多返回 3 个储蓄目标，无目标时返回 `[]`。未完成优先，各组按到期日升序（空字符串排最后）、ID 降序排列。`saved_cents` 仅累计未撤回存入，达到目标时 `completed` 为真。
+
 注：`budget.status` ∈ `unset|normal|near|over`（`>=85%` 为 `near`，`>100%` 为 `over`）；`savings_rate_bps` 为万分比（如 `65.75%` = `6575`）；`monthly_limit_cents == 0` 时 `status: "unset"`。
 
 `recent_transactions[]` 和交易列表中的 `client_key` 为可选字符串。离线叠加时，当前响应已有同一非空键的交易，则不再展示对应的本地负 ID 新增，也不重复累计其金额或笔数。
@@ -275,7 +288,7 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
   - 仅撤销本批次实际新增且未变更的流水。同批次内有关联的退款、报销或疑似重复流水成组处理。已修改、已删除、已撤销、关联组不完整或撤销会使负债为负、金额越界的记录跳过并说明原因。计数只反映本次操作，完成后重新获取批次详情。
 
 ### 导出、模板与周期记账
-- `GET /api/v1/transactions/export/csv?start=&end=` -> `text/csv` attachment
+- `GET /api/v1/transactions/export/csv?month=&start=&end=&type=&account_id=&category_id=&tag=&q=&min_amount_cents=&max_amount_cents=` -> `text/csv` attachment。所有筛选参数可选，校验、组合条件与排序同交易列表，导出全部匹配记录，不分页。
 - `GET|POST /api/v1/templates`、`PUT /api/v1/templates/:id`、`DELETE /api/v1/templates/:id`。PUT 合并提交的字段并校验，返回含 `id` 的完整模板。`POST /api/v1/templates/:id/apply` 按模板创建一笔流水，默认使用服务器当天，可在请求体中覆盖交易字段。
 - `GET|POST /api/v1/recurring`、`PUT|DELETE /api/v1/recurring/:id`。规则支持 `frequency: "daily"|"weekly"|"monthly"`（默认按月）、`anchor_day: int`（1–31，短月取月末，下月仍按原锚点）、`auto_enabled: bool`（默认开启）、`next_run_on: string`、`last_run_on?: string`。
 - 后台每 15 分钟调度，`POST /api/v1/recurring/run-due` 执行已启用的到期规则，`POST /api/v1/recurring/:id/execute` 手动记一笔。自动、手动与补记均设置 `force_duplicate`。用 PUT 提交 `{ "auto_enabled": false }` 暂停，暂停期间手动执行不推进计划。用 PUT 重新启用时跳过截至服务器当天的到期项，从下一计划日开始。
