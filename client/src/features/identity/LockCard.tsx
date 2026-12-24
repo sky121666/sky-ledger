@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { Check, CircleAlert, Fingerprint, Link2, ShieldCheck } from "lucide-react"
 import { Badge, Button, Input } from "@/components/ui"
+import { cn } from "@/lib/utils"
 import { native } from "@/platform/bridge"
 import { getSavedServer, hasLocalLedger, normalizeServerUrl, probeServer, readBrandTitle, readLastUsername, saveLocalServer, saveServer } from "./api"
 
-export function ConnectionForm() {
+export function ConnectionForm({ className }: { className?: string } = {}) {
   const inputId = useId()
   const [url, setUrl] = useState(() => getSavedServer())
   const [error, setError] = useState("")
@@ -56,7 +57,7 @@ export function ConnectionForm() {
 
   return (
     <form
-      className="mt-5 grid gap-3 border-t border-[var(--edge)] pt-5"
+      className={cn("grid gap-3", className ?? "mt-5 border-t border-[var(--edge)] pt-5")}
       onSubmit={handleSubmit}
     >
       {localAvailable && (

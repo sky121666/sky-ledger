@@ -23,7 +23,7 @@ export function AppToaster() {
 
   // 底部导航高 56px，距安全区 12px，再留 12px。Sonner 自身的移动断点仅到 600px。
   const offset = {
-    top: "calc(env(safe-area-inset-top) + 12px)",
+    top: mobile ? "calc(env(safe-area-inset-top) + 12px)" : "calc(env(safe-area-inset-top) + 64px)",
     bottom: `calc(env(safe-area-inset-bottom) + ${80 + keyboardInset}px)`,
     left: 12, right: 12,
   }

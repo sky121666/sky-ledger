@@ -108,3 +108,22 @@ it("本机端口改变后仍恢复上次选中的账本", async () => {
   const restored = await import("./bookSession")
   expect(restored.currentBook()).toEqual(book)
 })
+
+it.each([true, false])("Macintosh 上 AuthTray 拖动区仅在桌面模式显示 (desktop=%s)", async (isDesktop) => {
+  vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Macintosh)")
+  if (isDesktop) await desktop()
+  else vi.resetModules()
+  // 通过公开的锁屏入口渲染 AuthTray。
+  const { LockScreen } = await import("@/features/identity")
+  const { TipProvider } = await import("@/components/ui")
+  const { container } = render(<TipProvider><LockScreen onUnlock={vi.fn()} onFallback={vi.fn()} /></TipProvider>)
+  expect(Boolean(container.querySelector('[data-slot="macos-drag-strip"]'))).toBe(isDesktop)
+})
+
+it("设置页可替换连接表单分隔线并保留离线标记", async () => {
+  await desktop()
+  const { Connection } = await import("@/features/identity")
+  render(<Connection className="border-b py-4" />)
+  const form = screen.getByText("本机独立账本 · 离线可用").closest("form")
+  expect(form?.className).toBe("grid gap-3 border-b py-4")
+})

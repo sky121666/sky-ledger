@@ -6,13 +6,14 @@ import { BentoCard, BentoGrid, CleanRow, MoneyText, Pager } from "@/components/b
 import { Badge, Button, MonthPicker, useConfirm } from "@/components/ui"
 import { client, cn, invalidateDomainQueries, monthISO, notify, txTypeLabels, useApiQuery } from "@/core"
 import { api } from "@/platform/bridge"
-import { currentBook, sessionCurrent, sessionVersion } from "@/platform/bookSession"
+import { currentBook, mobile, native, sessionCurrent, sessionVersion } from "@/platform/bookSession"
 import type { AccountsResponse, AuthStatus, BudgetsResponse, TransactionsResponse } from "@/types/api"
 import { roles, useAction } from "./api"
 import { resetSessionDisplay } from "./sessionDisplay"
 import { MemberEntry } from "./MemberEntry"
 
 export function MemberHome({ user, verified }: { user: number; verified: boolean }) {
+  const overlay = native && !mobile && typeof navigator !== "undefined" && navigator.userAgent.includes("Macintosh")
   useLayoutEffect(resetSessionDisplay, [])
   const status = useQuery<AuthStatus>({
     queryKey: ["status"], queryFn: () => api("auth/status"),
@@ -37,8 +38,10 @@ export function MemberHome({ user, verified }: { user: number; verified: boolean
     <main className={cn("mx-auto max-w-[1080px] px-4 pb-[calc(env(safe-area-inset-bottom)+36px)] md:px-8",
       Capacitor.getPlatform?.() === "ios"
         ? "fixed inset-x-0 top-[env(safe-area-inset-top)] bottom-0 overflow-y-auto overscroll-contain pt-6"
-        : "min-h-dvh pt-[calc(env(safe-area-inset-top)+24px)]",
+        : overlay ? "min-h-dvh pt-[calc(env(safe-area-inset-top)+48px)]"
+          : "min-h-dvh pt-[calc(env(safe-area-inset-top)+24px)]",
     )}>
+      {overlay && <div aria-hidden data-slot="macos-drag-strip" className="fixed inset-x-0 top-0 z-[5] h-9 [-webkit-app-region:drag] [--app-region:drag]" />}
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="m-0 break-all text-2xl font-bold">{book.name}</h1>

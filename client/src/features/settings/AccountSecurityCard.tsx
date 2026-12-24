@@ -59,7 +59,7 @@ export function AccountSecurityCard() {
               保存名称
             </Button>
           </form>
-          <Connection />
+          <Connection className="border-b border-[var(--edge)] py-4" />
           {mobile && (
             <CleanRow title="生物识别解锁" sub="冷启动时使用 Face ID 或指纹保护账本">
               <Switch checked={bio} aria-label="生物识别" onCheckedChange={toggleBio} />

@@ -24,9 +24,21 @@ var icon []byte
 
 var quickAddEvent = mygo.NewEvent[string]("ledger:quick-add")
 
+var pageSession *mygo.Session
+var readyHook func(svc *desktopService, win *mygo.Window, srv *serverapp.LocalServer, show func(), open func(string))
+
 type desktopService struct {
 	tray    *mygo.Tray
 	summary *mygo.MenuItem
+}
+
+func (s *desktopService) summaryText() (text string) {
+	mygo.RunOnMain(func() {
+		if s.summary != nil {
+			text = s.summary.Label
+		}
+	})
+	return
 }
 
 func formatTodaySpend(raw string) (menuText, macTitle string, err error) {
@@ -193,6 +205,7 @@ func run() error {
 			StateKey: "main", BackgroundColor: "light-dark(#f7f7f5, #0e0f12)", AutoHideMenuBar: true,
 			Page: mygo.PageOptions{PreloadScript: fmt.Sprintf("window.__SKY_LOCAL_API__=%q;", localSrv.URL)},
 		}
+		opts.Page.Session = pageSession
 		if runtime.GOOS == "darwin" {
 			opts.TitleBarStyle = mygo.TitleBarHiddenInset
 		}
@@ -215,6 +228,9 @@ func run() error {
 		svc.setupTray(show, quick)
 		if err := mygo.GlobalShortcut.Register("CmdOrCtrl+Shift+L", quick); err != nil {
 			log.Print("shortcut: ", err)
+		}
+		if readyHook != nil {
+			go readyHook(svc, win, localSrv, show, open)
 		}
 	})
 	err := mygo.App.Run()

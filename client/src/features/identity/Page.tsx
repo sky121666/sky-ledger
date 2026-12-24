@@ -9,8 +9,8 @@ import { LedgerMark } from "./LedgerMark"
 import { ConnectionForm, LockCard } from "./LockCard"
 import { databaseLabel } from "./api"
 
-export function Connection() {
-  return <ConnectionForm />
+export function Connection({ className }: { className?: string }) {
+  return <ConnectionForm className={className} />
 }
 
 export function LockScreen({

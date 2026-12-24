@@ -391,10 +391,15 @@
   -webkit-app-region: no-drag;
 }
 .sky-header-wrap[data-overlay] {
-  padding-top: max(32px, var(--mygo-titlebar-height, 0px), env(safe-area-inset-top));
+  padding-top: env(safe-area-inset-top);
+  padding-left: max(env(safe-area-inset-left), var(--mygo-titlebar-inset-left, 79px));
+  padding-right: max(env(safe-area-inset-right), var(--mygo-titlebar-inset-right, 0px));
+}
+.sky-header-wrap[data-overlay] .sky-header {
+  width: min(1220px, calc(100% - 32px));
 }
 .sky-header-wrap[data-overlay] + .sky-main {
-  --mobile-header-height: 90px;
+  --mobile-header-height: 56px;
 }
 .sky-header-wrap, .sky-main {
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
@@ -528,7 +533,7 @@
 :where(.grid) > .bento-card-anim:nth-child(5) { animation-delay: 100ms; }
 :where(.grid) > .bento-card-anim:nth-child(6) { animation-delay: 125ms; }
 @keyframes bento-enter {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0.92; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
 }
 .collapse-grid {
@@ -828,7 +833,7 @@
     padding-inline: 10px;
   }
   .sky-rail[data-overlay] {
-    padding-top: 36px;
+    padding-top: max(42px, calc(var(--mygo-titlebar-controls-bottom, 33px) + 10px));
   }
   .sky-rail nav > .sliding-pill {
     border-radius: var(--radius-chip);

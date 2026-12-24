@@ -3,6 +3,7 @@ import { Moon, Sun } from "lucide-react"
 import { Button, Tip } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import { applyThemeDom } from "@/lib/bootCache"
+import { mobile, native } from "@/platform/bookSession"
 import { writeColorMode } from "./api"
 import { AuthShowcase } from "./AuthShowcase"
 
@@ -15,6 +16,7 @@ export function AuthTray({
   split?: boolean
   brandTitle?: string
 }) {
+  const overlay = native && !mobile && typeof navigator !== "undefined" && navigator.userAgent.includes("Macintosh")
   const [dark, setDark] = useState(
     () => typeof document !== "undefined" && document.documentElement.dataset.dark === "true",
   )
@@ -38,7 +40,8 @@ export function AuthTray({
 
   return (
     <main className="auth-dot-canvas relative flex min-h-dvh flex-col items-center justify-center px-5 pt-[calc(env(safe-area-inset-top)+40px)] pb-[calc(env(safe-area-inset-bottom)+40px)]">
-      <div className="fixed top-[calc(env(safe-area-inset-top)+16px)] right-5 z-10">
+      {overlay && <div aria-hidden data-slot="macos-drag-strip" className="fixed inset-x-0 top-0 z-[5] h-9 [-webkit-app-region:drag] [--app-region:drag]" />}
+      <div className="fixed top-[calc(env(safe-area-inset-top)+16px)] right-5 z-10 [-webkit-app-region:no-drag] [--app-region:no-drag]">
         <Tip label={dark ? "切换浅色" : "切换深色"}>
           <Button
             variant="icon"
