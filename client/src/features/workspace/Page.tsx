@@ -62,7 +62,8 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
           <WorkspaceOverview data={data} current={data.month === currentYm && ym === currentYm} />
         </div>
       )}
-      <WorkspaceTasks payments={payments} />
+      <WorkspaceTasks payments={payments} month={ym} current={ym === currentYm}
+        expiringCount={(data?.alerts?.expired_count ?? 0) + (data?.alerts?.expiring_soon_count ?? 0)} />
       {!data && isLoading && showSkeleton ? (
         <BentoSkeleton />
       ) : isLoading && !data ? (

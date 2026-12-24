@@ -4,7 +4,7 @@ import { useInRouterContext, useNavigate } from "react-router-dom"
 import { QuickInputBar } from "@/components/blocks"
 import { Button } from "@/components/ui"
 import { todayISO, useApp } from "@/core"
-import { buildIntentUrl, enqueueAiReceipts, parseSmartIntent, predictSmartChips } from "@/features/aiInbox"
+import { AiQuickAnswerCard, askLedgerQuick, type QuickAskResult, buildIntentUrl, enqueueAiReceipts, parseSmartIntent, predictSmartChips } from "@/features/aiInbox"
 import { isBookMember } from "@/platform/bookSession"
 
 export function WorkspaceQuickBar() {
@@ -20,10 +20,27 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
   const { quick, prefs, user } = useApp()
   const [text, setText] = useState("")
   const picker = useRef<HTMLInputElement>(null)
-  const intent = parseSmartIntent(text, todayISO())
+  const member = isBookMember()
+  const parsed = parseSmartIntent(text, todayISO())
+  const intent = member && parsed?.kind === "ask" ? null : parsed
+  const serial = useRef(0)
+  const [answer, setAnswer] = useState<{
+    id: number; question: string; deep: boolean; result?: QuickAskResult; error?: string
+  }>()
+  async function ask(question: string, deep = false) {
+    if (isBookMember()) return
+    const request = { id: ++serial.current, question, deep }
+    setAnswer(request)
+    try {
+      const result = await askLedgerQuick(question, deep)
+      if (request.id === serial.current) setAnswer({ ...request, result })
+    } catch (error) {
+      if (request.id === serial.current) setAnswer({ ...request, error: error instanceof Error && error.message || "查账失败" })
+    }
+  }
   const label = intent?.kind === "lending" ? "建借条" : intent?.kind === "installment" ? "建分期"
-    : intent?.kind === "inventory" ? "去入库" : "快速记账"
-  return (
+    : intent?.kind === "inventory" ? "去入库" : intent?.kind === "ask" ? "查账" : "快速记账"
+  return (<>
     <QuickInputBar
       className="mb-3"
       ariaLabel="快速记账输入"
@@ -34,11 +51,12 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
       predictions={predictSmartChips(intent, prefs.hide_amounts)}
       onSubmit={trimmed => {
         const url = intent && buildIntentUrl(intent)
-        if (url) navigate(url)
+        if (intent?.kind === "ask" && !isBookMember()) void ask(intent.question)
+        else if (url) navigate(url)
         else quick(trimmed)
         setText("")
       }}
-      trailing={!isBookMember() && <>
+      trailing={!member && <>
         <input ref={picker} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden"
           onChange={event => {
             const files = event.target.files
@@ -52,5 +70,10 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
         </Button>
       </>}
     />
-  )
+    {!member && answer && (
+      <AiQuickAnswerCard key={answer.id} question={answer.question} result={answer.result} error={answer.error}
+        onRetry={() => void ask(answer.question, answer.deep)} onDeep={() => void ask(answer.question, true)}
+        onClose={() => { serial.current++; setAnswer(undefined) }} />
+    )}
+  </>)
 }

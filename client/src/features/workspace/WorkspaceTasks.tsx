@@ -1,5 +1,5 @@
-import { useApp } from "@/core"
-import { AiInboxPanel, removeAiInboxItem, useAiInbox, type AiQueueItem } from "@/features/aiInbox"
+import { todayISO, useApp } from "@/core"
+import { AiProactivePanel, useProactiveDigest, AiInboxPanel, removeAiInboxItem, useAiInbox, type AiQueueItem } from "@/features/aiInbox"
 import { useId, useState } from "react"
 import { ChevronDown } from "lucide-react"
 import { SyncConflictList } from "@/components/bento"
@@ -7,8 +7,12 @@ import { Button, Card } from "@/components/ui"
 import { Quick, DuplicateSuspectList, PendingPaymentList, useDuplicateSuspects, type PendingPaymentsProps } from "@/features/ledger"
 import { useSyncStatus } from "@/platform/syncQueue"
 
-export function WorkspaceTasks({ payments }: { payments?: PendingPaymentsProps }) {
+export function WorkspaceTasks({ payments, month, current, expiringCount }: {
+  payments?: PendingPaymentsProps; month?: string; current?: boolean; expiringCount?: number
+}) {
   const { user } = useApp()
+  const ym = month || todayISO().slice(0, 7)
+  const digest = useProactiveDigest({ user, month: ym, enabled: Boolean(current), expiringHintCount: expiringCount })
   const { items, runningCount } = useAiInbox(user)
   const [reviewing, setReviewing] = useState<AiQueueItem>()
   const [lastId, setLastId] = useState<string>()
@@ -26,6 +30,7 @@ export function WorkspaceTasks({ payments }: { payments?: PendingPaymentsProps }
   }
   const groups = [
     { key: "ai", label: runningCount ? "AI 识别中" : "AI 待确认", count: items.length, content: <AiInboxPanel user={user} onReview={setReviewing} /> },
+    { key: "digest", label: "AI 整理", count: digest.items.length, content: <AiProactivePanel digest={digest} month={ym} /> },
     { key: "payments", label: "支付通知", count: payments?.items.length ?? 0, content: payments && <PendingPaymentList {...payments} /> },
     { key: "duplicates", label: "疑似重复", count: duplicates.length, content: <DuplicateSuspectList items={duplicates} /> },
     { key: "conflicts", label: "同步冲突", count: conflicts.length, content: <SyncConflictList items={conflicts} /> },

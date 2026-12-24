@@ -63,6 +63,11 @@ export function parseSmartIntent(input: string, _today: string): SmartIntent | n
       expiresOn: expiryDate(date), expenseCents: money(cost?.[1] || cost?.[2]),
     }
   }
+  const explicitPrice = /[¥￥元块]/.test(raw) && !/多少|几笔|[?？]/.test(raw)
+  if (!explicitPrice && (/[?？]$/.test(raw) || /多少|几笔|总共|总计|汇总|花了多少|开销|消费情况|收支情况/.test(raw)
+    || /^(?:查一下|查一查|查询|查账|问一下|统计一下|看看)\s*\S+/.test(raw))) {
+    return { kind: "ask", raw, question: raw.replace(/^(?:查一下|查一查|查询|查账|问一下)\s*/, "").trim() || raw }
+  }
   const reimburse = /垫付|待报销|可报销/.test(raw)
   const split = reimburse || /\bAA\b|平摊|均摊/i.test(raw)
   const amount = (split && raw.match(price)) || raw.match(number)
@@ -80,6 +85,7 @@ export function predictSmartChips(intent: SmartIntent | null, hidden: boolean) {
   const fmt = (value: number) => formatBlockMoney(value, { hidden })
   if (!intent) return []
   switch (intent.kind) {
+    case "ask": return [accent("AI 查账"), { label: "回车速答" }]
     case "lending":
       return [accent(`${intent.direction === "lent" ? "借出" : "借入"} · ${intent.counterparty}`), accent(fmt(intent.amountCents))]
     case "installment":

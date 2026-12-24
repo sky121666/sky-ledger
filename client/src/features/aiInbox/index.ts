@@ -5,3 +5,7 @@ export {
   removeAiInboxItem, clearFailedAiInboxItems,
 } from "./aiQueueStore"
 export type { AiInboxSnapshot, AiQueueItem, AiQueueStatus, AiRiskTag, SmartIntent } from "./types"
+export { AiProactivePanel } from "./AiProactivePanel"
+export { AiQuickAnswerCard } from "./AiQuickAnswerCard"
+export { useProactiveDigest, askLedgerQuick } from "./proactiveDigest"
+export type { QuickAskResult, ProactiveDigestItem } from "./types"
