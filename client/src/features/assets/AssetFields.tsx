@@ -22,14 +22,20 @@ export function EntryLink({ id }: { id: number | null }) {
   return id && <Link to={"/tools/history?tx=" + id} className={buttonVariants({ variant: "soft", size: "sm" })}>流水 #{id}</Link>
 }
 
-export function WriteError({ message, discard }: { message: string; discard?: () => void }) {
+export function WriteError({ message, discard, refresh }: { message: string; discard?: () => void; refresh?: () => void }) {
   if (discard) return (
     <div role="alert" className="grid justify-items-start gap-2 text-sm text-[var(--warn)]">
       资产记录已更新，请先核对是否已入账。为避免重复记账，请清空旧草稿后再填写。
       <Button variant="soft" onClick={discard}>清空草稿</Button>
     </div>
   )
-  return message ? <p className="text-sm text-[var(--danger)]" role="alert">{message}</p> : null
+  if (!message) return null
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--danger)]">
+      <span>{message}</span>
+      {refresh && <Button type="button" size="sm" variant="soft" onClick={refresh}>刷新资产</Button>}
+    </div>
+  )
 }
 
 export function Figure({ label, value, signed }: { label: string; value: number; signed?: boolean }) {

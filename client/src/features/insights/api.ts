@@ -48,27 +48,6 @@ export type Monthly = {
   alert_count: number
   sample_count: number
 }
-type CashEvent = {
-  source: "posted" | "recurring" | "subscription" | "installment"
-  name: string
-  due_on: string
-  delta_cents: number
-}
-export type CashFlow = {
-  today: string
-  end_on: string
-  opening_cents: number
-  scheduled_cents: number
-  variable_cents: number
-  projected_cents: number
-  low_cents: number
-  high_cents: number
-  history_months: number
-  days_left: number
-  merged_count: number
-  posted_count: number
-  items: CashEvent[]
-}
 
 export function useInsights<T>(path: string) {
   return useQuery<T>({ queryKey: [path], queryFn: () => api(path), staleTime: 0 })

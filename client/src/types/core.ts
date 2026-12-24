@@ -139,6 +139,7 @@ export interface Transaction {
   exclude_from_stats?: boolean
   refund_of_id?: number | null
   refunded_cents?: number
+  file_count?: number
   suspect_of_id?: number | null
   _pending?: boolean
   created_at: string

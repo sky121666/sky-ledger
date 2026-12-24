@@ -110,8 +110,13 @@ export function useQuickDraft(seed: InitialQuick, transaction = true) {
     setDraft(newDraft(next, true))
     setFormError("")
   }
+  function syncTransactionVersion(next: Transaction) {
+    setInitial((current) => current.id === next.id
+      ? { ...current, updated_at: next.updated_at, file_count: next.file_count }
+      : current)
+  }
   return {
-    ...draft, initial, loadTransaction, isRefund, accounts, categories, existingTags, accountId, toAccountId, categoryId, useRules, suggestion,
+    ...draft, initial, loadTransaction, syncTransactionVersion, isRefund, accounts, categories, existingTags, accountId, toAccountId, categoryId, useRules, suggestion,
     update, changeType, applyAI, applyTemplate, startNext, formError, setFormError,
   }
 }

@@ -13,7 +13,7 @@ func TestExpansionRoundtripFamilyLedger(t *testing.T) {
 	member := s.as(id, Str(joined["token"]), JSON(joined["user"].(object)["id"]))
 
 	pay := expansionPurchase(f)
-	rollover := expansionPlans(f)
+	expansionPlans(f)
 	bill := expansionReconcile(f)
 	deleted := tx("expense", 321, "2024-03-01")
 	deleted["external_ref"] = "LATER"
@@ -26,7 +26,7 @@ func TestExpansionRoundtripFamilyLedger(t *testing.T) {
 	tables := map[string]int{
 		"accounts": 2, "account_logs": 5, "transactions": 3, "requests": 1,
 		"category_rules": 1, "card_settings": 1, "transaction_files": 1, "transaction_splits": 2,
-		"budgets": 4, "budget_rollovers": 1, "savings_goals": 1, "savings_entries": 1, "subscriptions": 1,
+		"budgets": 3, "budget_rollovers": 0, "savings_goals": 1, "savings_entries": 1, "subscriptions": 1,
 		"share_plans": 1, "share_receipts": 1, "bank_reports": 1, "bank_links": 3, "transaction_history": 9,
 	}
 	for name, n := range tables {
@@ -54,14 +54,12 @@ func TestExpansionRoundtripFamilyLedger(t *testing.T) {
 	eq(t, member.get("/transactions")["expense_cents"], 7000)
 	eq(t, rows(f.get(expansionGoals))[0].(object)["saved_cents"], 1200)
 	eq(t, rows(f.get(expansionSubs))[0].(object)["amount_cents"], 1600)
-	eq(t, f.get("/budgets?month=2024-03")["monthly"].(object)["limit_cents"], 13000)
 	getFile := filesRequest{method: "GET", path: filesURL + "/1"}
 	if !bytes.Equal(getFile.expect(f, 200).Body.Bytes(), filesPNG(t, 37)) {
 		t.Fatal("receipt bytes changed")
 	}
 	state := f.get(sharingPath)
 	eq(t, f.request("POST", receivePath, pay, 200, "first-part"), state)
-	f.request("POST", expansionRollover, rollover, 409, "")
 	f.request("POST", "/bank/confirm", bill, 409, "")
 	reverse := sharingBody(state, object{"confirmed": true, "refund_id": 3})
 	f.request("POST", sharingPath+"/reverse", reverse, 409, "")
@@ -172,9 +170,6 @@ func TestExpansionRoundtripBookScopedApprovals(t *testing.T) {
 		"preview_token": rows(a.get("/rules/preview"))[0].(object)["preview_token"]}
 	apply := object{"confirm": true, "items": []object{item}}
 	b.request("POST", "/rules/apply", apply, 409, "")
-	const preview = expansionRollover + "?month=2024-02"
-	roll := object{"month": "2024-02", "budget_ids": []int{1}, "confirm": true, "preview_token": a.get(preview)["preview_token"]}
-	b.request("POST", expansionRollover, roll, 409, "")
 
 	// Use a later statement period so even server-generated transaction
 	// timestamps are absent from the bank preview for both accounts.
@@ -188,8 +183,6 @@ func TestExpansionRoundtripBookScopedApprovals(t *testing.T) {
 	eq(t, report["imported"], 1)
 	eq(t, report["difference_cents"], 0)
 	eq(t, bankRow(report, 0)["category_id"], 1)
-	roll["preview_token"] = b.get(preview)["preview_token"]
-	eq(t, b.request("POST", expansionRollover, roll, 200, "")["applied"], 1)
 	item["preview_token"] = rule["preview_token"]
 	eq(t, b.request("POST", "/rules/apply", apply, 200, "")["updated"], 1)
 	eq(t, b.get(historyPath)["current"].(object)["category_id"], 1)

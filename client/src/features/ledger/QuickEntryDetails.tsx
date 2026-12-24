@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
 import { Switch } from "@/components/ui"
 import { cn } from "@/lib/utils"
@@ -16,6 +16,8 @@ export function QuickEntryDetails({
   onTagsChange,
   excludeFromStats,
   onExcludeChange,
+  attachmentCount,
+  renderAttachments,
 }: {
   occurredOn: string
   onDateChange: (value: string) => void
@@ -26,10 +28,12 @@ export function QuickEntryDetails({
   onTagsChange: (value: string[]) => void
   excludeFromStats?: boolean
   onExcludeChange?: (value: boolean) => void
+  attachmentCount?: number
+  renderAttachments?: (open: boolean) => ReactNode
 }) {
   const [expanded, setExpanded] = useState(false)
   const [manualOpen, setManualOpen] = useState<boolean | null>(null)
-  const hasExtra = tags.length > 0 || Boolean(excludeFromStats)
+  const hasExtra = tags.length > 0 || Boolean(excludeFromStats) || (attachmentCount ?? 0) > 0
   const extraOpen = manualOpen ?? hasExtra
   const remarkRef = useRef<HTMLInputElement>(null)
   const [mobile, setMobile] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches === true)
@@ -71,12 +75,14 @@ export function QuickEntryDetails({
     occurredOn === today ? "今天" : occurredOn,
     remark.trim() ? "有备注" : "无备注",
     tags.length ? `${tags.length} 个标签` : "无标签",
+    ...((attachmentCount ?? 0) > 0 ? [`${attachmentCount} 个附件`] : []),
     ...(excludeFromStats ? ["不计统计"] : []),
   ].join(" · ")
   const dateRow = <QuickDateRow value={occurredOn} onChange={onDateChange} remark={remark} remarkRef={remarkRef} onRemarkChange={onRemarkChange} />
   const extras = (
     <>
       <TagChipPicker existingTags={existingTags} selected={tags} onChange={onTagsChange} />
+      {renderAttachments?.(mobile ? expanded : extraOpen)}
       {onExcludeChange && (
         <label className="flex items-center justify-between gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)]/70 px-3 py-2 text-[12.5px]">
           <span className="font-medium text-[var(--ink-secondary)]">不计入收支统计</span>
@@ -87,6 +93,7 @@ export function QuickEntryDetails({
   )
   const extraSummary = [
     tags.length ? tags.slice(0, 3).map((tag) => "#" + tag).join(" ") : "无标签",
+    ...((attachmentCount ?? 0) > 0 ? [`${attachmentCount} 个附件`] : renderAttachments ? ["可附票据"] : []),
     ...(excludeFromStats ? ["不计统计"] : []),
   ].join(" · ")
   return (

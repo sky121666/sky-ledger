@@ -101,7 +101,7 @@ interface Props {
 }
 
 export function FileRows({ items, busy, open, remove }: Props) {
-  if (!items.length) return <EmptyState size="card" icon={Paperclip} title="这笔交易还没有附件" />
+  if (!items.length) return <EmptyState size="card" icon={Paperclip} title="还没有附件" />
   return (
     <div className="divide-y divide-[var(--edge)]/60">
       {items.map((item) => {
@@ -109,20 +109,20 @@ export function FileRows({ items, busy, open, remove }: Props) {
         const Icon = pdf ? FileText : FileImage
         const name = fileLabel(item)
         return (
-          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+          <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Icon size={20} className="shrink-0 text-[var(--muted)]" />
-              <div className="min-w-0 text-[14px] font-medium">
+              <Icon size={18} className="shrink-0 text-[var(--muted)]" />
+              <div className="min-w-0 text-[13px] font-medium">
                 <div className="break-all">{name}</div>
-                <div className="text-[12px] font-normal text-[var(--muted)]">
+                <div className="text-[11.5px] font-normal text-[var(--muted)]">
                   {formatSize(item.size_bytes)} · {new Date(item.created_at).toLocaleString("zh-CN", { dateStyle: "short", timeStyle: "short" })}
                 </div>
               </div>
             </div>
             <div className="flex flex-wrap gap-1">
-              {!pdf && <Button variant="soft" disabled={busy} aria-label={`预览 ${name}`} onClick={() => open(item, true)}><Eye size={15} />预览</Button>}
-              <Button variant="soft" disabled={busy} aria-label={`下载 ${name}`} onClick={() => open(item, false)}><Download size={15} />下载</Button>
-              <Button variant="ghost" disabled={busy} aria-label={`删除 ${name}`} onClick={() => remove(item)}><Trash2 size={15} />删除</Button>
+              {!pdf && <Button size="sm" variant="soft" disabled={busy} aria-label={`预览 ${name}`} onClick={() => open(item, true)}><Eye size={14} />预览</Button>}
+              <Button size="sm" variant="soft" disabled={busy} aria-label={`下载 ${name}`} onClick={() => open(item, false)}><Download size={14} />下载</Button>
+              <Button size="sm" variant="ghost" disabled={busy} aria-label={`删除 ${name}`} onClick={() => remove(item)}><Trash2 size={14} />删除</Button>
             </div>
           </div>
         )

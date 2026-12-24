@@ -47,6 +47,10 @@ it("首页从摘要进入真实编辑器并带版本更新原记录，支付通�
     if (method === "PUT" || method === "POST") return { ...full, ...(data as object) }
     return { items: [] }
   })
+  vi.spyOn(bridge, "request").mockResolvedValue(Response.json({
+    transaction: full, items: [], used_bytes: 0, used_count: 0,
+    max_total_bytes: 48 << 20, max_total_count: 1000, max_file_bytes: 8 << 20, max_per_transaction: 8,
+  }))
   await act(async () => { await import("./main") })
   root = createRoot.mock.results[0].value
   fireEvent.click(await screen.findByText("咖啡"))

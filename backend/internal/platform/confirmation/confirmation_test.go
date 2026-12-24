@@ -15,7 +15,7 @@ func TestDigestScope(t *testing.T) {
 		return d.Token()
 	}
 	seen := map[string]bool{}
-	for _, operation := range []string{"import", "import_undo", "recurring_resume", "budgets/rollover"} {
+	for _, operation := range []string{"import", "import_undo", "recurring_resume"} {
 		if token("", operation, "same") != token("main", operation, "same") {
 			t.Fatalf("main book alias failed for %s", operation)
 		}

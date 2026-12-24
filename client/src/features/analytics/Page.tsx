@@ -64,7 +64,7 @@ export function Analytics() {
       <PageTopBar title="统计">
         <AnalyticsRangeControls period={period} monthValue={monthValue}
           onPeriod={setPeriod} onMonth={value => update("month", value)} />
-        <ToolOverflowMenu items={["ask", "report", "forecast", "yearly"]} month={monthValue} />
+        <ToolOverflowMenu items={["ask", "report", "yearly"]} month={monthValue} />
       </PageTopBar>
 
       {period === "custom" && (

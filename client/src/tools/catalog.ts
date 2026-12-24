@@ -1,7 +1,7 @@
 import {
-  ArrowRightLeft, BookOpen, CalendarRange, CalendarSync, ChartPie, CloudUpload,
+  BookOpen, CalendarRange, CalendarSync, ChartPie, CloudUpload,
   Coins, CreditCard, FileChartColumn, FileChartPie, HandCoins, History, Landmark, ListFilter, MessageCircleQuestion,
-  MonitorSmartphone, Paperclip, PiggyBank, Repeat, ScanLine, Split, StickyNote, Trash2, TrendingUp, Users,
+  MonitorSmartphone, PiggyBank, Repeat, ScanLine, Split, StickyNote, Trash2, Users,
 } from "lucide-react"
 import { modules, type ToolSlot } from "./modules"
 
@@ -11,19 +11,16 @@ export const catalog = [
   { key: "bank", group: "常用功能", label: "银行账单与对账", hint: "导入银行流水，核对漏记和差额", aliases: "银行卡 银行导入 账单导入 CSV XLSX Excel 智能对账", Icon: Landmark },
 
   { key: "report", feature: "insights", slot: "ReportTool", group: "统计与报表", label: "月度报告", hint: "自动汇总月度收支、异常与重复扣款", aliases: "自动月报 消费异常 重复扣款 月报 统计", Icon: FileChartPie },
-  { key: "forecast", feature: "insights", slot: "ForecastTool", group: "统计与报表", label: "现金流预测", hint: "结合固定扣款与历史节奏预估月末结余", aliases: "余额预测 资金预测 固定支出 统计", Icon: TrendingUp },
   { key: "yearly", group: "统计与报表", label: "年度报告", hint: "回顾全年收支，导出 PDF", aliases: "年报 年度财务报告 打印", Icon: FileChartColumn },
 
   { key: "goals", feature: "plans", slot: "GoalsTool", group: "预算与借贷", label: "储蓄目标", hint: "设定存钱目标，记录存入与达成进度", aliases: "存钱 攒钱 目标进度 储蓄计划", Icon: PiggyBank },
   { key: "subscriptions", feature: "plans", slot: "SubscriptionsTool", group: "预算与借贷", label: "订阅管理", hint: "管理会员续费周期与扣款提醒", aliases: "自动续费 会员 周期扣费 订阅提醒", Icon: CalendarSync },
-  { key: "rollover", feature: "plans", slot: "RolloverTool", group: "预算与借贷", label: "预算结转", hint: "将上月剩余预算结转至下月额度", aliases: "结转 预算结余 下月预算", Icon: ArrowRightLeft },
   { key: "installments", feature: "liabilities", slot: "InstallmentsTool", group: "预算与借贷", label: "分期计划", hint: "管理消费分期期数与每期还款进度", aliases: "分期付款 账单分期 白条 花呗 还款 负债", Icon: CalendarRange },
   { key: "lendings", feature: "liabilities", slot: "LendingsTool", group: "预算与借贷", label: "往来借条", hint: "记录借出、借入往来与收还款进度", aliases: "借钱 借款 借出 借入 应收 应付 借条 负债", Icon: HandCoins },
 
   { key: "templates", feature: "ledger", slot: "TemplatesTool", group: "记账与整理", label: "记账模板", hint: "管理常用快捷模板，一键快速入账", aliases: "模板 常用消费 快捷记账", Icon: StickyNote },
   { key: "recurring", feature: "ledger", slot: "RecurringTool", group: "记账与整理", label: "周期记账", hint: "设置按月、按周自动执行的固定流水", aliases: "定期记账 自动记账 固定收支 周期规则", Icon: Repeat },
   { key: "shopping", group: "记账与整理", label: "小票商品识别", hint: "拆分商品明细，关联家庭库存", aliases: "购物 拍照 扫描 物品 AI", Icon: ScanLine },
-  { key: "files", group: "记账与整理", label: "交易附件", hint: "保存小票、发票和支付截图", aliases: "票据 图片 凭证 上传", Icon: Paperclip },
   { key: "rules", group: "记账与整理", label: "商户分类规则", hint: "按商户名称自动选择分类", aliases: "商家 自动分类 匹配", Icon: ListFilter },
   { key: "splits", group: "记账与整理", label: "一笔多分类", hint: "把一笔交易拆分到多个分类", aliases: "拆账 分类拆分", Icon: Split },
   { key: "sharing", group: "记账与整理", label: "报销与 AA 分摊", hint: "记录垫付、应收款和回款进度", aliases: "多人 分账 共同消费 AA制", Icon: Users },

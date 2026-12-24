@@ -19,14 +19,10 @@ function legacyRedirect(key: string, search: string): string | null {
     return `/analytics?${params}`
   }
   if (key === "plans") {
-    if (tab === "subscriptions") return "/tools/subscriptions"
-    if (tab === "rollover" || (!tab && p.has("month"))) {
-      const month = p.get("month")
-      return month ? `/tools/rollover?${new URLSearchParams({ month })}` : "/tools/rollover"
-    }
-    return "/tools/goals"
+    return tab === "subscriptions" ? "/tools/subscriptions" : "/tools/goals"
   }
   if (key === "history" && tab === "trash") return "/tools/trash"
+  if (key === "files") return "/ledger"
   if (key === "insights") return "/tools/report"
   if (key === "assets") {
     const target = p.get("view") === "portfolio" ? "/tools/portfolio" : "/tools/fx"

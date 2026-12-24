@@ -139,6 +139,7 @@ func TestFilesLifecycle(t *testing.T) {
 	f.request("PUT", "/transactions/1", edit, 409, "")
 	eq(t, rows(f.get("/accounts"))[0].(object)["balance_cents"], 9890)
 	eq(t, f.get("/accounts/logs")["total"], 1)
+	eq(t, rows(f.get("/transactions"))[0].(object)["file_count"], 1)
 
 	got := get.expect(f, 200)
 	eq(t, got.Header().Get("Content-Type"), "application/octet-stream")
@@ -158,6 +159,7 @@ func TestFilesLifecycle(t *testing.T) {
 	}
 	get.expect(f, 404)
 	eq(t, f.get("/transactions/1/history")["total"], 3)
+	eq(t, rows(f.get("/transactions"))[0].(object)["file_count"], 0)
 	del.version = filesVersion(removed)
 	del.expect(f, 404)
 	f.request("DELETE", "/transactions/1", nil, 200, "")

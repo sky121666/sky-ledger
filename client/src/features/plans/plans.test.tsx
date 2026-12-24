@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, expect, it, vi } from "vitest"
 import { ConfirmProvider } from "@/components/ui"
 import { AppContext, client, defaults, todayISO } from "@/core"
-import { GoalsTool, RolloverTool, SubscriptionsTool } from "./index"
+import { GoalsTool, SubscriptionsTool } from "./index"
 
 afterEach(() => {
   cleanup()
@@ -30,7 +30,6 @@ function open(pathname: string, reads: Record<string, unknown>, save: (path: str
           <ConfirmProvider>
             <Routes>
               <Route path="/tools/goals" element={<GoalsTool />} />
-              <Route path="/tools/rollover" element={<RolloverTool />} />
               <Route path="/tools/subscriptions" element={<SubscriptionsTool />} />
             </Routes>
           </ConfirmProvider>
@@ -43,61 +42,14 @@ function open(pathname: string, reads: Record<string, unknown>, save: (path: str
 
 it.each([
   ["goals", "储蓄目标"],
-  ["rollover?month=2024-02", "预算结转"],
   ["subscriptions", "订阅管理"],
 ])("独立入口 %s 显示%s", (path, name) => {
   open(path, {}, () => Response.json({}))
   expect(screen.getByRole("heading", { name, level: 1 })).toBeTruthy()
 })
 
-const preview = {
-  month: "2024-02", next_month: "2024-03", preview_token: "snapshot",
-  items: [
-    { budget_id: 3, name: "月度总预算", limit_cents: 50600, spent_cents: 20000, amount_cents: 30600, applied_cents: 0, before_cents: 10000, after_cents: 40600 },
-    { budget_id: 5, name: "交通", limit_cents: 800, spent_cents: 800, amount_cents: 0, applied_cents: 0, before_cents: 0, after_cents: 0 },
-  ],
-}
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }))
 const fill = (name: string, value: string) => fireEvent.change(screen.getByLabelText(name), { target: { value } })
-
-it("默认不勾选，金额切换遵从隐私设置，取消和预览均不写入，冲突后必须重新核对", async () => {
-  const reads = { "rollover?month=2024-02": preview }
-  const writes = open("rollover?month=2024-02", reads, () => {
-    reads["rollover?month=2024-02"] = { ...preview, preview_token: "fresh" }
-    return Response.json({ error: { message: "预算已变化" } }, { status: 409 })
-  }, true)
-  const checkbox = await screen.findByRole<HTMLInputElement>("checkbox", { name: "结转月度总预算" })
-  expect(document.body.textContent).not.toContain("306.00")
-  expect(checkbox.checked).toBe(false)
-  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "结转交通" }).disabled).toBe(true)
-  fireEvent.click(checkbox)
-  click(/结转所选/)
-  click("取消")
-  expect(writes).toEqual([])
-  click(/结转所选/)
-  click("确认结转")
-  await screen.findByText("预算已变化")
-  expect(writes).toEqual([["rollover", "POST", { month: "2024-02", budget_ids: [3], confirm: true, preview_token: "snapshot" }]])
-  click("重新预览")
-  await waitFor(() => expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "结转月度总预算" }).checked).toBe(false))
-})
-
-it("确认成功后刷新，已结转项目不能再选择", async () => {
-  const reads = { "rollover?month=2024-02": preview }
-  const writes = open("rollover?month=2024-02", reads, () => {
-    reads["rollover?month=2024-02"] = {
-      ...preview, preview_token: "done", items: [{ ...preview.items[0], amount_cents: 0, applied_cents: 30600 }],
-    }
-    return Response.json({ applied: 1 })
-  })
-  fireEvent.click(await screen.findByRole("checkbox", { name: "结转月度总预算" }))
-  expect(screen.getByText("¥406.00")).toBeTruthy()
-  click(/结转所选/)
-  click("确认结转")
-  await screen.findByText(/已结转/)
-  expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "结转月度总预算" }).disabled).toBe(true)
-  expect(writes.length).toBe(1)
-})
 
 it("新建目标、输入精确分、完成后撤回并重新开放目标", async () => {
   const reads: Record<string, unknown> = {}
@@ -172,14 +124,14 @@ it("历史候选需手动核对；提醒、暂停、恢复和取消不生成流�
   ])
 })
 
-it("预算提醒条能进入手工管理，支持没有候选时创建订阅", async () => {
+it("续费提醒条能进入手工管理，支持没有候选时创建订阅", async () => {
   const reads = {
-    "rollover?month=2024-02": preview,
+    goals: { items: [] },
     subscriptions: { today: "2024-01-31", items: [{
       name: "晨报", id: 2, amount_cents: 1200, frequency: "weekly", status: "active", remind: true, next_on: "2024-01-31",
     }] },
   }
-  const writes = open("rollover?month=2024-02", reads, () => Response.json({ ok: true }))
+  const writes = open("goals", reads, () => Response.json({ ok: true }))
   const notice = await screen.findByRole("link", { name: /续费提醒/ })
   expect(notice.getAttribute("href")).toBe("/tools/subscriptions")
   fireEvent.click(notice)

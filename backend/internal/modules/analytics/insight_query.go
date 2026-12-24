@@ -18,7 +18,6 @@ func init() { addAnalyticsRoutes(registerInsights) }
 func registerInsights(a httpx.API) {
 	a.WithLimit(4096).ReadOnly().Route("POST", "/analytics/insights/query", insightQuery)
 	a.Route("GET", "/analytics/insights", monthlyInsights)
-	a.Route("GET", "/analytics/cash-flow", forecastCash)
 }
 
 type insightFilter struct {

@@ -100,7 +100,7 @@ export function invalidateDomainQueries(hint?: string) {
   }
   if (clean.startsWith("budgets")) {
     return client.invalidateQueries({
-      predicate: (q) => keyStarts(q.queryKey[0], ["budgets", "widgets/", "insights", "analytics/insights", "analytics/cash-flow"]),
+      predicate: (q) => keyStarts(q.queryKey[0], ["budgets", "widgets/", "insights", "analytics/insights"]),
     })
   }
   if (clean.startsWith("liabilities")) {

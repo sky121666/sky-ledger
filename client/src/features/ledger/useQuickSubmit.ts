@@ -1,5 +1,6 @@
 import { useRef, useState } from "react"
-import { evalMoneyCents, useApp } from "@/core"
+import { evalMoneyCents, invalidateDomainQueries, notify, useApp } from "@/core"
+import { uploadTransactionFiles } from "@/features/files"
 import { hapticTap } from "@/lib/haptics"
 import type { Transaction } from "@/types/api"
 import { submitQuickEntry, type QuickMode } from "./api"
@@ -20,9 +21,13 @@ type SubmitOptions = {
   onSaved?: () => void
   onContinue?: (saved: SavedEntry) => void
   onCorrected?: (saved: SavedEntry) => void
+  pendingFiles?: File[]
+  clearPendingFiles?: () => void
 }
 
-export function useQuickSubmit({ draft, review, mode, editing, deleting, close, onSaved, onContinue, onCorrected }: SubmitOptions) {
+export function useQuickSubmit({
+  draft, review, mode, editing, deleting, close, onSaved, onContinue, onCorrected, pendingFiles, clearPendingFiles,
+}: SubmitOptions) {
   const { user, prefs, editTransaction } = useApp()
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
   const { initial, setFormError } = draft
@@ -51,31 +56,12 @@ export function useQuickSubmit({ draft, review, mode, editing, deleting, close, 
     setFormError("")
     setSubmitting(true)
     const refundOfId = refundSource?.id ?? initial.refund_of_id
+    let receipt: SavedEntry | undefined
     const saved = await submitQuickEntry({
       mode, editId: initial.id, baseUpdatedAt: initial.updated_at, existing: editing,
       meta: buildQuickMeta({ isRefund, accounts, categories, accountId, toAccountId, categoryId, refundSource, initial }),
       user, idempotencyKey, onError: review.onError,
-      done: (receipt) => {
-        hapticTap("success")
-        if (editing) dismissQuickSaved(user, editing)
-        if (draft.first) onSaved?.()
-        if (keepOpen && receipt) {
-          // 支付通知和识图回填的日期只属于这一笔。
-          const singleReceipt = onSaved && initial.amount_cents != null
-          draft.startNext(singleReceipt ? false : undefined)
-          onContinue?.(receipt)
-          return
-        }
-        close()
-        if (!receipt) return
-        if (editing && !isRefund) {
-          receipt.ruleCandidate = buildRuleCandidate({
-            editing, categoryChosen: draft.categoryChosen, type, categoryId, categories, remark: draft.remark,
-          })
-        }
-        if (onCorrected) onCorrected(receipt)
-        else showQuickSaved({ user, hidden: prefs.hide_amounts, saved: receipt, onEdit: editTransaction })
-      },
+      done: (entry) => { receipt = entry },
       body: {
         type, amount_cents: amountCents, account_id: accountId, to_account_id: toAccountId, category_id: categoryId,
         ...(draft.useRules ? { use_category_rules: true } : {}),
@@ -86,6 +72,39 @@ export function useQuickSubmit({ draft, review, mode, editing, deleting, close, 
         ...(mode === "recurring" ? { frequency: draft.frequency } : {}),
       },
     })
+    if (saved) {
+      if (!editing && pendingFiles?.length) {
+        if (receipt?.local) {
+          notify("交易已离线暂存，联网同步后请在明细中补传附件")
+        } else if (receipt?.transaction) {
+          const uploaded = await uploadTransactionFiles(receipt.transaction, pendingFiles)
+          receipt.transaction = uploaded.transaction
+          void invalidateDomainQueries("transactions").catch(() => notify("刷新明细失败"))
+          if (uploaded.failed.length > 0) notify("交易已保存，部分附件上传失败：" + uploaded.failed[0])
+        }
+        clearPendingFiles?.()
+      }
+      hapticTap("success")
+      if (editing) dismissQuickSaved(user, editing)
+      if (draft.first) onSaved?.()
+      if (keepOpen && receipt) {
+        // 支付通知和识图回填的日期只属于这一笔。
+        const singleReceipt = onSaved && initial.amount_cents != null
+        draft.startNext(singleReceipt ? false : undefined)
+        onContinue?.(receipt)
+      } else {
+        close()
+        if (receipt) {
+          if (editing && !isRefund) {
+            receipt.ruleCandidate = buildRuleCandidate({
+              editing, categoryChosen: draft.categoryChosen, type, categoryId, categories, remark: draft.remark,
+            })
+          }
+          if (onCorrected) onCorrected(receipt)
+          else showQuickSaved({ user, hidden: prefs.hide_amounts, saved: receipt, onEdit: editTransaction })
+        }
+      }
+    }
     if (!saved || keepOpen) {
       inFlight.current = false
       setSubmitting(false)

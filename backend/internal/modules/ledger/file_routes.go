@@ -46,7 +46,7 @@ func init() {
 			return err
 		}
 		if exists {
-			return errs.Conflict("交易还有票据附件，请先在「交易附件」中下载留存并删除附件")
+			return errs.Conflict("交易还有票据附件，请先在交易详情中下载留存并删除附件")
 		}
 		return nil
 	})

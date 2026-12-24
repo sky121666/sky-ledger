@@ -1,4 +1,4 @@
-import { Check } from "lucide-react"
+import { Check, Paperclip } from "lucide-react"
 import { EntityIcon, MoneyText } from "@/components/bento"
 import { Badge } from "@/components/ui"
 import { cn, formatMoney, txTypeLabels } from "@/lib/utils"
@@ -39,6 +39,7 @@ export function LedgerRow({
   ].filter(Boolean)
   const [primary, ...secondary] = states
   const extras = [...(t.tags ?? []).map((tag) => `#${tag}`), ...secondary]
+  const fileCount = t.file_count ?? 0
   const mobileTitle = "max-lg:order-first max-lg:w-full max-lg:truncate max-lg:text-[14px] max-lg:font-medium max-lg:text-[var(--ink)]"
 
   return (
@@ -56,7 +57,7 @@ export function LedgerRow({
     >
       <EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />
       <div className="flex min-w-0 flex-1 flex-wrap items-center wrap-anywhere text-[12px] text-[var(--muted)] lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center lg:gap-x-4 lg:gap-y-0.5">
-        <div className={cn("contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-center lg:gap-1.5", !extras.length && "lg:row-span-2")}>
+        <div className={cn("contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-center lg:gap-1.5", !extras.length && !fileCount && "lg:row-span-2")}>
           <span className={cn("lg:block lg:truncate lg:text-[14px] lg:font-medium lg:text-[var(--ink)]", t.remark ? mobileTitle : "max-lg:hidden")}>{t.remark || txTypeLabels[t.type]}</span>
           {primary && (
             <Badge tone={primary === "待同步" || primary === "疑似重复" ? "warn" : "neutral"}
@@ -77,7 +78,7 @@ export function LedgerRow({
         <span className={cn("lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:self-center lg:truncate lg:text-[13px] lg:text-[var(--ink-secondary)]", !t.remark && !t.category_name && mobileTitle)}>
           {accountText}
         </span>
-        {extras.length > 0 && (
+        {(extras.length > 0 || fileCount > 0) && (
           <div className="max-lg:mt-0.5 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)] lg:col-start-1 lg:row-start-2">
             {extras.map((detail, index) => (
               <span key={index} className="inline-flex max-w-full">
@@ -85,6 +86,13 @@ export function LedgerRow({
                 <span>{detail}</span>
               </span>
             ))}
+            {fileCount > 0 && (
+              <span className="inline-flex shrink-0 items-center gap-0.5">
+                {extras.length > 0 && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
+                <Paperclip size={11.5} aria-hidden />
+                <span>{fileCount} 个附件</span>
+              </span>
+            )}
           </div>
         )}
       </div>

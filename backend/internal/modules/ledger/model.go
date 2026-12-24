@@ -39,6 +39,7 @@ type Input struct {
 type Transaction struct {
 	Input
 	ID            int64  `json:"id"`
+	FileCount     int    `json:"file_count"`
 	RefundedCents int64  `json:"refunded_cents"`
 	SuspectOfID   *int64 `json:"suspect_of_id"`
 	AccountName   string `json:"account_name"`

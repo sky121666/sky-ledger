@@ -1,11 +1,10 @@
 package main
 
 const (
-	expansionSplits   = "/transactions/1/splits"
-	expansionCard     = "/liabilities/cards/1?as_of=2024-02-29"
-	expansionRollover = "/budgets/plans/rollover"
-	expansionGoals    = "/budgets/plans/goals"
-	expansionSubs     = "/budgets/plans/subscriptions"
+	expansionSplits = "/transactions/1/splits"
+	expansionCard   = "/liabilities/cards/1?as_of=2024-02-29"
+	expansionGoals  = "/budgets/plans/goals"
+	expansionSubs   = "/budgets/plans/subscriptions"
 )
 
 func expansionRule(f *fixture) {
@@ -48,16 +47,12 @@ func expansionPurchase(f *fixture) object {
 	return pay
 }
 
-func expansionPlans(f *fixture) object {
+func expansionPlans(f *fixture) {
 	f.t.Helper()
-	budget := f.request("PUT", "/budgets/monthly", object{"month": "2024-02", "limit_cents": 20000}, 200, "")
+	f.request("PUT", "/budgets/monthly", object{"month": "2024-02", "limit_cents": 20000}, 200, "")
 	for _, id := range []int{1, 2} {
 		f.request("PUT", "/budgets/categories", object{"month": "2024-02", "category_id": id, "limit_cents": 10000}, 200, "")
 	}
-	preview := f.get(expansionRollover + "?month=2024-02")
-	eq(f.t, rows(preview)[0].(object)["amount_cents"], 13000)
-	body := object{"month": "2024-02", "confirm": true, "budget_ids": []any{budget["id"]}, "preview_token": preview["preview_token"]}
-	eq(f.t, f.request("POST", expansionRollover, body, 200, "")["applied"], 1)
 	goal := f.create(expansionGoals, object{"name": "旅行", "target_cents": 30000, "client_key": "goal"})
 	f.create(expansionGoals+"/1/entries", object{
 		"version": goal["version"], "client_key": "deposit", "amount_cents": 1200, "occurred_on": "2024-02-15",
@@ -66,7 +61,6 @@ func expansionPlans(f *fixture) object {
 		"name": "音乐", "amount_cents": 1600, "frequency": "monthly", "anchor_on": "2024-01-31",
 		"reminder_days": 3, "status": "active", "client_key": "music",
 	})
-	return body
 }
 
 func expansionReconcile(f *fixture) object {

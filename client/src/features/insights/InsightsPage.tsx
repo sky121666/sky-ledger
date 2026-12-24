@@ -2,11 +2,10 @@ import { useLocation, useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
 import { BentoCard, BentoGrid, PageTopBar } from "@/components/bento"
 import { Button, MonthPicker } from "@/components/ui"
-import { useInsights, type CashFlow, type Monthly } from "./api"
+import { useInsights, type Monthly } from "./api"
 import { AskLedger } from "./AskLedger"
 import { Report } from "./Report"
 import { Alerts } from "./Alerts"
-import { Forecast } from "./Forecast"
 
 function ReadState({ error, retry }: { error: Error | null; retry: () => void }) {
   if (!error) return <div role="status" aria-label="正在读取账本" className="grid h-[28rem] gap-4 motion-safe:animate-pulse">
@@ -45,18 +44,6 @@ export function ReportTool() {
         {report.data ? <Report report={report.data} /> : <ReadState error={report.error} retry={report.refetch} />}
       </BentoCard>
       {report.data && <Alerts report={report.data} />}
-    </BentoGrid>
-  </>
-}
-
-export function ForecastTool() {
-  const forecast = useInsights<CashFlow>("analytics/cash-flow")
-  return <>
-    <PageTopBar title="现金流预测" />
-    <BentoGrid>
-      <BentoCard span={12} title="本月现金流预测">
-        {forecast.data ? <Forecast data={forecast.data} /> : <ReadState error={forecast.error} retry={forecast.refetch} />}
-      </BentoCard>
     </BentoGrid>
   </>
 }

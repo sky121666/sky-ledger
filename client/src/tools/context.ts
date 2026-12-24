@@ -38,7 +38,7 @@ export function cleanContext(search: URLSearchParams) {
 
 export function transactionTools(tx: Transaction) {
   if (!validId(tx.id) || tx._pending) return []
-  const keys: ToolKey[] = ["files"]
+  const keys: ToolKey[] = []
   if (tx.type !== "transfer" && !tx.refund_of_id) keys.push("splits")
   if (tx.type === "expense" && !tx.refund_of_id) keys.push("sharing")
   if (tx.type !== "transfer" && !tx.refund_of_id && !tx.category_id && tx.remark?.trim()) keys.push("rules")

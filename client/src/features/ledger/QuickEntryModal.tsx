@@ -5,6 +5,8 @@ import { QuickEntryFooter } from "./QuickEntryFooter"
 import { useAiFeedback } from "./AiStagePreview"
 import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select } from "@/components/ui"
 import { txTypeLabels, useApp } from "@/core"
+import { InlineAttachments } from "@/features/files"
+import { isBookMember } from "@/platform/bookSession"
 import type { RecurringItem, Transaction, TxType } from "@/types/api"
 import { AiRecognizeBar } from "./AiRecognizeBar"
 import type { QuickMode } from "./api"
@@ -64,6 +66,7 @@ function QuickForm({
   const { changed, applyAI } = useAiFeedback(draft)
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
   const { initial, update, formError } = draft
+  const [pendingFiles, setPendingFiles] = useState<File[]>([])
   const [aiToggled, setAiToggled] = useState<{ key: string; open: boolean } | null>(null)
   const aiOpen = aiToggled?.key === idempotencyKey ? aiToggled.open : Boolean(draft.first && (initialAiOpen || prefillText))
   const setAiOpen = (open: boolean) => setAiToggled({ key: idempotencyKey, open })
@@ -71,6 +74,8 @@ function QuickForm({
   const transaction = mode === "transactions"
   const editing = transaction && initial.id ? initial as Transaction : undefined
   const canKeepOpen = transaction && !initial.id && !isRefund
+  const canAttach = transaction && !isBookMember() && (!editing || (editing.id > 0 && !editing._pending))
+  const attachmentCount = editing ? (editing.file_count ?? 0) : pendingFiles.length
   const review = useQuickReview({ editing, latest, draft, onChanged: (tx) => {
     dismissQuickSaved(user, tx)
     onCorrected?.({
@@ -81,6 +86,8 @@ function QuickForm({
   const { refundSource } = review
   const { busy, submitting, submit } = useQuickSubmit({
     draft, review, mode, editing, deleting, close, onSaved, onContinue, onCorrected,
+    pendingFiles: canAttach && !editing ? pendingFiles : undefined,
+    clearPendingFiles: () => setPendingFiles([]),
   })
 
   const title = initial.id ? (isRefund ? "编辑退款 / 报销" : "编辑交易") : isRefund ? "退款 / 报销" : transaction ? "记一笔" : mode === "templates" ? "新建模板" : "周期记账"
@@ -145,6 +152,13 @@ function QuickForm({
               remark={draft.remark} onRemarkChange={(remark) => update({ remark })}
               tags={draft.tags} existingTags={draft.existingTags} onTagsChange={(tags) => update({ tags })}
               excludeFromStats={draft.excludeFromStats} onExcludeChange={transaction ? (excludeFromStats) => update({ excludeFromStats }) : undefined}
+              attachmentCount={canAttach ? attachmentCount : undefined}
+              renderAttachments={canAttach ? (open) => editing ? (
+                <InlineAttachments mode="edit" transaction={editing} enabled={open || (editing.file_count ?? 0) > 0}
+                  disabled={busy} onTransactionChange={draft.syncTransactionVersion} />
+              ) : (
+                <InlineAttachments mode="create" files={pendingFiles} onFilesChange={setPendingFiles} disabled={busy} />
+              ) : undefined}
             />
           </form>
         </div>

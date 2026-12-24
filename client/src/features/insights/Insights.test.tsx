@@ -4,8 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, expect, it, vi } from "vitest"
 import { AppContext, client, defaults, monthISO } from "@/core"
-import type { Monthly, CashFlow } from "./api"
-import { AskTool, ReportTool, ForecastTool } from "./index"
+import type { Monthly } from "./api"
+import { AskTool, ReportTool } from "./index"
 
 const period = {
   start_on: "2024-02-01", end_on: "2024-02-29", income_cents: 50000, expense_cents: 23000,
@@ -20,12 +20,6 @@ const monthly: Monthly = {
   alerts: [{ kind: "duplicate", transaction: tx, reference_id: 7, reference_cents: tx.amount_cents }],
   categories: [{ category_id: 3, name: "餐饮", expense_cents: 14000, previous_cents: 4000, change_cents: 10000, limit_cents: 12000 }],
 }
-const forecast: CashFlow = {
-  today: "2024-02-15", end_on: "2024-02-29", opening_cents: 42000, scheduled_cents: -4000, variable_cents: 1000,
-  projected_cents: 37000, low_cents: 35000, high_cents: 37500, days_left: 14, history_months: 2, merged_count: 1, posted_count: 1,
-  items: [{ source: "subscription", name: "会员", due_on: "2024-02-20", delta_cents: -2000 },
-    { source: "installment", name: "电脑", due_on: "2024-02-29", delta_cents: -2000 }],
-}
 const intent = { metric: "expense", start_on: "2024-02-01", end_on: "2024-02-29", keyword: "外卖" }
 
 afterEach(() => {
@@ -38,7 +32,6 @@ function setup(Tool: typeof AskTool, hidden = false, search = "") {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     if (url.startsWith("/api/v1/analytics/insights?month=")) return Response.json(monthly)
-    if (url === "/api/v1/analytics/cash-flow") return Response.json(forecast)
     if (url === "/api/v1/ai/insight-intent") {
       const body = JSON.parse(String(init.body))
       if (body.question === "删除") return Response.json({ error: { message: "只支持查询收支" } }, { status: 400 })
@@ -89,15 +82,6 @@ it("非法月份回退当月，隐藏月报和异常证据金额", async () => {
   expect(document.body.textContent).toContain("••••")
 })
 
-it("只加载现金流预测，展示去重依据和估计范围", async () => {
-  const { requests, posts } = setup(ForecastTool)
-  expect(await screen.findByText(/已合并 1 项重复订阅/)).toBeTruthy()
-  expect(screen.getByText(/分期 · 电脑/)).toBeTruthy()
-  expect(screen.getByText(/估计范围/).textContent).toContain("¥350.00 至 ¥375.00")
-  expect(requests().map(([path]) => path)).toEqual(["/api/v1/analytics/cash-flow"])
-  expect(posts()).toEqual([])
-})
-
 it("问题仅进入解析端点，默认本地，每次外发均需重新开启", async () => {
   const { posts, requests } = setup(AskTool)
   expect(requests()).toEqual([])
@@ -120,13 +104,6 @@ it("问题仅进入解析端点，默认本地，每次外发均需重新开启"
   fireEvent.click(submit)
   await waitFor(() => expect(posts()).toHaveLength(6))
   expect(posts()[4][1]).toEqual({ question, use_ai: false })
-})
-
-it("隐藏预测金额", async () => {
-  setup(ForecastTool, true)
-  await screen.findByText(/估计范围/)
-  expect(document.body.textContent).not.toContain("¥")
-  expect(document.body.textContent).toContain("••••")
 })
 
 it("拒绝操作类问题时停止，隐藏查询金额", async () => {

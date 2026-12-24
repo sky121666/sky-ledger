@@ -8,6 +8,8 @@ import type { Transaction } from "@/types/api"
 const extensions = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" }
 type Media = keyof typeof extensions
 export const accepted = Object.keys(extensions).join(",")
+export const MAX_FILE_BYTES = 8 << 20
+export const MAX_FILES_PER_TX = 8
 
 export interface FileInfo {
   id: number
@@ -46,6 +48,14 @@ function uploadType(file: File) {
   return Object.entries(extensions).find(([, ext]) => ext === suffix)?.[0] ?? ""
 }
 
+export function validatePendingFile(file: File, existingCount: number) {
+  if (existingCount >= MAX_FILES_PER_TX) return `每笔交易最多 ${MAX_FILES_PER_TX} 个附件`
+  if (!file.size) return "文件为空，请重新选择"
+  if (file.size > MAX_FILE_BYTES) return `文件过大，单件上限 ${formatSize(MAX_FILE_BYTES)}`
+  if (!Object.hasOwn(extensions, uploadType(file))) return "仅支持 JPG、PNG、WebP 图片或 PDF 发票"
+  return ""
+}
+
 export function invalidFile(data: FileList, file?: File) {
   if (data.items.length >= data.max_per_transaction) return "这笔交易已达到附件上限，请先删除不需要的附件"
   if (data.used_count >= data.max_total_count || data.used_bytes >= data.max_total_bytes) return "账本附件已满，请先清理附件"
@@ -60,17 +70,40 @@ export function invalidFile(data: FileList, file?: File) {
 export const filePath = (tx: number) => `transactions/${tx}/files`
 
 // Online-only. Do not copy originals, filenames or metadata into snapshots or the outbox.
-export function useFileQuery<T>(path: string) {
+export function useFileQuery<T>(path: string, enabled = true) {
   const key = [path, "files", currentBook().id, getActiveSyncUser(), sessionVersion()]
   const query = useQuery<T>({
     queryKey: key,
     queryFn: async () => (await request(path)).json(),
+    enabled,
     staleTime: 0,
     gcTime: 0,
     retry: false,
     networkMode: "always",
   })
   return { ...query, key }
+}
+
+export async function uploadTransactionFiles(tx: Transaction, files: File[]) {
+  let current = tx
+  let uploaded = 0
+  const failed: string[] = []
+  for (const file of files) {
+    const issue = validatePendingFile(file, current.file_count ?? uploaded)
+    if (issue) {
+      failed.push(issue)
+      continue
+    }
+    try {
+      const headers = { "If-Unmodified-Since": current.updated_at, "Content-Type": uploadType(file) }
+      const updated = (await request(filePath(current.id), "POST", file, undefined, headers)).json() as Promise<FileList>
+      current = (await updated).transaction
+      uploaded++
+    } catch (error) {
+      failed.push(fileError(error))
+    }
+  }
+  return { transaction: current, uploaded, failed }
 }
 
 export async function changeFile(data: FileList, target: File | FileInfo): Promise<FileList> {

@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react"
 import { Link, useLocation, useSearchParams } from "react-router-dom"
-import { RefreshCw } from "lucide-react"
+import { Plus, RefreshCw } from "lucide-react"
 import { BentoSkeleton, MoneyText, PageTopBar } from "@/components/bento"
 import { Button, EmptyState, SegmentedControl, Select } from "@/components/ui"
 import type { AccountsResponse } from "@/types/api"
-import { accountOptions, isAsset, useAssets, type AssetBook, type Rates } from "./api"
+import { accountOptions, isAsset, useAssets, type AssetBook, type Rates, type TradeKind } from "./api"
 import { RatePanel } from "./RatePanel"
 import { FxPanel } from "./FxPanel"
 import { Portfolio } from "./Portfolio"
+import { PortfolioTradeModal } from "./PortfolioTradeModal"
 import { hint } from "./AssetFields"
 
 const views = { fx: "外币记账", rates: "汇率管理" }
@@ -56,7 +57,7 @@ function useAssetAccount(rates?: ReturnType<typeof useAssets<Rates>>, managingRa
       </Button>
     </div>
   )
-  return { toolbar, status: loadingState(), account, book, cash }
+  return { toolbar, status: loadingState(), account, book, cash, refresh }
 }
 
 export function FxPage() {
@@ -77,10 +78,33 @@ export function FxPage() {
 }
 
 export function PortfolioPage() {
-  const { toolbar, status, account, book, cash } = useAssetAccount()
+  const { toolbar, status, account, book, cash, refresh } = useAssetAccount()
+  const [trade, setTrade] = useState<{ kind: TradeKind; symbol: string } | null>(null)
+  const accountId = account?.id
+  useEffect(() => {
+    setTrade(null)
+  }, [accountId])
+  const canTrade = Boolean(!status && account && book.data && isAsset(account))
   return <>
-    <PageTopBar title="投资持仓" />
+    <PageTopBar title="投资持仓">
+      {canTrade && (
+        <Button variant="primary" onClick={() => setTrade({ kind: "buy", symbol: "" })}>
+          <Plus size={15} />记录交易
+        </Button>
+      )}
+    </PageTopBar>
     {toolbar}
-    {status ?? (account && book.data && <Portfolio key={account.id} account={account} book={book.data} cash={cash} />)}
+    {status ?? (account && book.data && (
+      <Portfolio key={account.id} account={account} book={book.data} cash={cash}
+        onTrade={(kind, symbol = "") => setTrade({ kind, symbol })} />
+    ))}
+    {trade && canTrade && account && book.data && (
+      <PortfolioTradeModal
+        key={`${account.id}:${trade.kind}:${trade.symbol}`}
+        account={account} book={book.data} cash={cash}
+        initialKind={trade.kind} initialSymbol={trade.symbol}
+        onRefresh={refresh} onClose={() => setTrade(null)}
+      />
+    )}
   </>
 }

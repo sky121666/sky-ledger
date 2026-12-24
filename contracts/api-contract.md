@@ -11,7 +11,7 @@
 - **幂等**：`POST /api/v1/transactions` 支持可选请求头 `Idempotency-Key` 或字段 `client_key` / `external_source` + `external_ref`（任一命中已存在交易即返回原记录且不重复扣款）。同步操作会持久化 `op_id`、请求摘要及结果，重复提交相同操作返回首次结果。
 - **乐观并发控制**：`PUT /api/v1/transactions/:id` 与 `DELETE /api/v1/transactions/:id` 支持查询参数 `base_updated_at` 或请求头 `If-Unmodified-Since`，PUT 也支持请求体中的 `base_updated_at`。版本与服务端 `updated_at` 不一致时返回 `409 Conflict`。批量操作与关联退款删除的必填版本见第 5 节。
 
-导入预检、批次撤销、周期补记和预算结转的确认值绑定操作类型和当前账本。即使两本账的数据完全相同，也不能互换确认值。提交时作用域或预览状态不符返回 `409`，须重新预检。
+导入预检、批次撤销和周期补记的确认值绑定操作类型和当前账本。即使两本账的数据完全相同，也不能互换确认值。提交时作用域或预览状态不符返回 `409`，须重新预检。
 
 ## 1. Health & Auth
 ### `GET /api/v1/health` (public)
@@ -218,7 +218,7 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 ## 5. Ledger (Transactions, Templates, Recurring, CSV)
 - `Transaction.type` ∈ `expense | income | transfer`
 - `GET /api/v1/transactions?month=&start=&end=&type=&account_id=&category_id=&tag=&q=&min_amount_cents=&max_amount_cents=&page=1&page_size=30` -> `{ "items": Transaction[], "total": int64, "income_cents": int64, "expense_cents": int64, "page": int, "page_size": int }`（不传 `month`/`start`/`end` 即跨全历史检索；`category_id=0` 表示未分类，排除转账，普通交易匹配 `t.category_id IS NULL`，退款按原交易分类为空判断，与 `type=expense` 组合时包含这些退款并排除普通收入；`min_amount_cents`/`max_amount_cents` 为非负整数分且 `min <= max`）
-- `Transaction`: `{ id, type, amount_cents, account_id, account_name, to_account_id, to_account_name, category_id, category_name, category_icon, tags: string[], occurred_on, remark, client_key, external_source, external_ref, exclude_from_stats: bool, refund_of_id: int64|null, refunded_cents: int64, suspect_of_id: int64|null, created_at, updated_at }`
+- `Transaction`: `{ id, type, amount_cents, account_id, account_name, to_account_id, to_account_name, category_id, category_name, category_icon, tags: string[], occurred_on, remark, client_key, external_source, external_ref, exclude_from_stats: bool, refund_of_id: int64|null, refunded_cents: int64, file_count: int, suspect_of_id: int64|null, created_at, updated_at }`
 - **统计与冲减不变量**：`exclude_from_stats: true` 仍真实变动账户余额，但不计入收支汇总、趋势、分类统计、预算与预算预警；`refund_of_id != null` 的交易必须为 `type: "income"` 且 `category_id: null`（保证 `t.type = k.type` 全局不变量），账户余额按入账增加（负债账户减欠款），不计入 `income_cents`，而是等额冲减净 `expense_cents` 与原支出分类统计/预算，查询自动继承原支出的 `category_name` / `category_icon`。
 - `POST /api/v1/transactions` -> `{ type, amount_cents, account_id, to_account_id?, category_id?, tags?, occurred_on, remark?, client_key?, external_source?, external_ref?, exclude_from_stats?, refund_of_id?, force_duplicate?, use_category_rules?: bool }`（支持 `Idempotency-Key`、`client_key`、`external_source` + `external_ref` 硬去重，以及 ±1 天同额/同账户/备注相似软查重标记 `suspect_of_id`；关联退款跳过软查重并校验剩余可退额）-> `201 Transaction`
 - `PUT /api/v1/transactions/:id` -> 支持 `base_updated_at`（请求体或查询参数）/ `If-Unmodified-Since` 乐观锁（过期返回 `409 Conflict`；同秒连续修改自动递增 `updated_at` 1 秒以保证 RFC3339 兼容且不丢冲突检测）；事务内回滚原账目影响并重算新账目影响，保留原有 `client_key` / `suspect_of_id`，`external_source` / `external_ref` 为空时保留原值、非空时更新 -> `200 Transaction`
@@ -349,12 +349,10 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `PUT /api/v1/budgets/categories` -> `{ "month": "YYYY-MM", "category_id": int64, "limit_cents": int64 }`
 - `DELETE /api/v1/budgets/:id` -> `200 { "ok": true }`
 
-### 预算结转、储蓄与订阅
+### 储蓄与订阅
 
 本组金额输入为正整数分，最高 9007199254740991。`client_key` 匹配 `^[a-zA-Z0-9_-]{1,100}$`。新增时使用新键，修改时使用已读 `version`。重复键、版本冲突或预览失效返回 `409`，非法输入返回 `400`。
 
-- `GET /api/v1/budgets/plans/rollover?month=YYYY-MM` -> `200 { month, next_month, preview_token, items: [{ budget_id, category_id, name, limit_cents, spent_cents, amount_cents, applied_cents, target_id, before_cents, after_cents }] }`。仅已结束的月份，默认上月。`category_id=0` 代表月总预算，`target_id=0` 代表下月尚无对应预算。可结转正余额为 `amount_cents`，已结转或无余额为 0。月总预算和分类预算独立计算。
-- `POST /api/v1/budgets/plans/rollover` -> `{ month, preview_token, budget_ids: int64[], confirm: true }` -> `200 { applied: int, next_month }`。勾选至少一项可结转预算，整批加到下月已有额度上。每个来源月的每个范围限一次，删除目标后也不可重复结转。
 - `GET /api/v1/budgets/plans/goals` -> `200 { items: Goal[] }`。`Goal` 为 `{ id, name, target_cents, due_on, version, saved_cents, completed: bool, entries: [{ id, goal_id, amount_cents, occurred_on, note, revoked: bool }] }`。
 - `POST /api/v1/budgets/plans/goals` -> `{ client_key, name, target_cents, due_on? }` -> `201 Goal`。`PUT /api/v1/budgets/plans/goals/:id` -> `{ version, name, target_cents, due_on? }` -> `200 Goal`。名称 1–60 字，到期日可空。目标不能低于已存金额。
 - `POST /api/v1/budgets/plans/goals/:id/entries` -> `{ version, client_key, amount_cents, occurred_on, note? }` -> `201 Goal`。日期不能晚于今天，备注最多 120 字。`POST /api/v1/budgets/plans/goals/:id/revoke` -> `{ version, entry_id }` -> `200 Goal`。存满自动完成，撤回有效进度后重开，不可超额或重复撤回。仅跟踪进度，不产生交易或改变账户余额。
@@ -400,7 +398,7 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `type` 默认 `expense`，`months` 仅允许 6（默认）或 12，`end_month` 默认当月。含结束月，按自然月升序返回，空月金额和笔数补零。`avg_cents = total_cents / months` 按整数向零截断。
 - 与分类统计共用 `ledger.CategoryAllocations`，按拆单份额计入分类，退款按到账月冲减原支出分类且不增加笔数。
 
-### 查账、月报、现金流与年报
+### 查账、月报与年报
 
 以下接口只读，限当前账本所有者。日期区间含首尾，按服务器本地日历计算。查账、月报与年报共用 `Totals = { income_cents, expense_cents, balance_cents, tx_count, refund_count }`。排除转账和不计统计项。普通收支每笔只计一次，关联退款按到账日冲减支出并单列笔数。`balance_cents` 为收入减去净支出。
 
@@ -408,8 +406,6 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `Detail` 为 `{ id, type: "expense"|"income", amount_cents, occurred_on, remark, account_name, refund_of_id: int64|null }`。退款的 `type` 为 `expense`，金额为负。
 - `GET /api/v1/analytics/insights?month=YYYY-MM` 默认当月，禁止未来月份。返回 `200 { current: Period, previous: Period, last_year: Period, limit_cents, fixed_cents, fixed_count, categories: Change[], alerts: Alert[], alert_count, sample_count }`。`Period` 在 `Totals` 上增加 `{ start_on, end_on }`。未完月与上月、去年同月按同日截止，短月取月末。完整月对比整月。订阅按同名备注、自动周期支出按同额且同名或同备注估算固定开支，关联退款冲减。
 - `Change` 为 `{ category_id: int64|null, name, expense_cents, previous_cents, change_cents, limit_cents }`，按支出增量降序。未设预算时额度为 0。`Alert` 为 `{ kind: "duplicate"|"price_rise"|"large", transaction: Detail, reference_cents, reference_id }`，分别提示同日同账户同额同备注的重复支出（排除长期忽略项）、在用订阅涨价、达到此前三个月单笔支出中位数 3 倍的大额支出。大额判断至少需要 5 笔样本。无对照流水时 `reference_id=0`，`alert_count` 为总数，`alerts` 返回最近 50 条。
-- `GET /api/v1/analytics/cash-flow` -> `200 { today, end_on, opening_cents, scheduled_cents, variable_cents, projected_cents, low_cents, high_cents, history_months, days_left, merged_count, posted_count, items: [{ source: "posted"|"recurring"|"subscription"|"installment", name, due_on, delta_cents }] }`。期初为未归档现金、银行、钱包账户截至今天的余额。计划净额包含本月剩余已记流水、启用周期、订阅和分期当期应还额（含逾期）。同额且同名或同备注的周期支出与订阅合并，已记的同日同额匹配项不再计入计划，数量分别为 `merged_count`、`posted_count`。
-- `projected_cents = opening_cents + scheduled_cents - variable_cents`。此前三个完整月只取有非固定支出样本的月份，逐月净额最低 0。总净额除以总日数乘剩余天数，向零截分。用各月日均极值估算高低余额。无样本时只列已知计划。预测不写流水。
 - `GET /api/v1/analytics/yearly?year=YYYY` 默认当年，显式年份 0001–9999，空、非法或重复参数返回 `400`。返回 `200 { current, previous, months, income_categories, expense_categories }`。`current`、`previous` 分别为所选自然年和上一自然年的 `Totals` 加 `year: string`。`months` 按 1–12 月返回 `Totals` 加 `label: "YYYY-MM"`，空月补零。两类分类汇总与 `/analytics/categories` 的年度结果同形。PDF 由客户端调用系统打印生成。
 
 ## 9. Inventory (7 天临期边界 + 药箱 + 待买清单 + 条码)

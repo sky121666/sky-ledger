@@ -34,8 +34,8 @@ it("交易写入刷新拆分、智能查账和资产缓存，保留无关缓存"
   for (const key of untouched) expect(client.getQueryState([key])?.isInvalidated).toBe(false)
 })
 
-it("订阅与预算变更会刷新月报和现金流", async () => {
-  const affected = ["analytics/insights?month=2026-03", "analytics/cash-flow", "budgets/plans/subscriptions"]
+it("订阅与预算变更会刷新月报和订阅缓存", async () => {
+  const affected = ["analytics/insights?month=2026-03", "budgets/plans/subscriptions"]
   for (const key of affected) client.setQueryData([key], {})
   await invalidateDomainQueries("budgets")
   for (const key of affected) expect(client.getQueryState([key])?.isInvalidated).toBe(true)

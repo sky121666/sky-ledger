@@ -29,23 +29,6 @@ export type Goal = {
   version: number
   entries: { id: number; goal_id: number; amount_cents: number; occurred_on: string; note: string; revoked: boolean }[]
 }
-export type Preview = {
-  month: string
-  next_month: string
-  preview_token: string
-  items: {
-    budget_id: number
-    category_id: number
-    name: string
-    limit_cents: number
-    spent_cents: number
-    amount_cents: number
-    applied_cents: number
-    target_id: number
-    before_cents: number
-    after_cents: number
-  }[]
-}
 
 const root = "budgets/plans/"
 export function usePlanQuery<T>(resource: string) {

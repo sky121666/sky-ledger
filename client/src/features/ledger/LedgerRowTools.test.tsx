@@ -16,7 +16,7 @@ it("已保存交易的菜单按类型提供二级操作，键盘进入不会误�
   mount("/ledger?tag=travel", <LedgerRow item={transaction} checked={false} onToggle={vi.fn()} onEdit={edit} />)
   fireEvent.keyDown(screen.getByRole("button", { name: "交易操作 编号 8" }), { key: "Enter" })
   expect((await screen.findAllByRole("menuitem")).map((e) => e.getAttribute("href"))).toEqual([
-    "/tools/files?tx=8", "/tools/splits?tx=8", "/tools/sharing?tx=8", "/tools/history?tx=8",
+    "/tools/splits?tx=8", "/tools/sharing?tx=8", "/tools/history?tx=8",
   ])
   fireEvent.click(screen.getByRole("menuitem", { name: "报销与 AA 分摊" }))
   await screen.findByText("已打开 sharing")
@@ -205,4 +205,9 @@ it("汇总条显示当前搜索，清除后省略筛选横幅", () => {
   expect(reset).toHaveBeenCalledOnce()
   expect(screen.queryByText(/当前筛选/)).toBeNull()
   expect(screen.queryByText("清除筛选")).toBeNull()
+})
+
+it("带附件的明细行展示附件数量提示", () => {
+  mount("/ledger", <LedgerRow item={{ ...transaction, file_count: 2 }} checked={false} onToggle={vi.fn()} onEdit={vi.fn()} />)
+  expect(screen.getByText("2 个附件")).toBeTruthy()
 })

@@ -16,8 +16,6 @@ const planRoot = "/budgets/plans"
 const maxPlanCents = 9007199254740991
 
 func registerPlans(a httpx.API) {
-	a.Route("GET", planRoot+"/rollover", previewRollover)
-	a.Route("POST", planRoot+"/rollover", applyRollover)
 	a.Route("GET", planRoot+"/goals", listGoals)
 	a.Writes(planRoot+"/goals", saveGoal)
 	a.Route("POST", planRoot+"/goals/:id/entries", addSavings)

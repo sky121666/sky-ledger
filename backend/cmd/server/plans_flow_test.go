@@ -6,7 +6,6 @@ import (
 )
 
 const planAPI = "/budgets/plans"
-const rollPath = planAPI + "/rollover"
 const goalsPath = planAPI + "/goals"
 const subscriptionPath = planAPI + "/subscriptions"
 
@@ -19,65 +18,6 @@ func planRace(t *testing.T, f *fixture, op flowWrite, want int) {
 	if a.Code != want || b.Code != 409 {
 		t.Fatalf("expected one winner: %d %s, %d %s", a.Code, a.Body, b.Code, b.Body)
 	}
-}
-
-func TestPlansRolloverFlow(t *testing.T) {
-	f := setup(t)
-	f.account("cash", 100000)
-	budget := func(month string, limit int) object {
-		return f.request("PUT", "/budgets/monthly", object{"month": month, "limit_cents": limit}, 200, "")
-	}
-	source := budget("2024-02", 10000)
-	category := f.request("PUT", "/budgets/categories", object{"month": "2024-02", "category_id": 1, "limit_cents": 2500}, 200, "")
-	budget("2024-03", 300)
-	preview := func() object { return f.get(rollPath + "?month=2024-02") }
-	m := preview()
-	ids := []any{source["id"], category["id"]}
-	body := object{"month": "2024-02", "preview_token": m["preview_token"], "budget_ids": ids}
-	f.request("POST", rollPath, body, 400, "")
-	body["confirm"] = true
-	expense := tx("expense", 3000, "2024-02-29")
-	expense["category_id"] = 1
-	original := f.create("/transactions", expense)
-	f.request("POST", rollPath, body, 409, "")
-	// The same overall spend with a changed allocation invalidates the preview.
-	body["preview_token"] = preview()["preview_token"]
-	f.request("PUT", "/transactions/1/splits", object{"base_updated_at": original["updated_at"], "refund_versions": object{},
-		"items": []object{{"category_id": 1, "amount_cents": 2000}, {"category_id": 2, "amount_cents": 1000}}}, 200, "")
-	f.request("POST", rollPath, body, 409, "")
-	refund := tx("income", 300, "2024-02-29")
-	refund["refund_of_id"] = original["id"]
-	f.create("/transactions", refund)
-	ignored := tx("expense", 99, "2024-02-29")
-	ignored["exclude_from_stats"] = true
-	f.create("/transactions", ignored)
-	body["preview_token"] = preview()["preview_token"]
-	dest := budget("2024-03", 501)
-	f.request("POST", rollPath, body, 409, "")
-	m = preview()
-	eq(t, m["next_month"], "2024-03")
-	eq(t, rows(m)[0].(object)["amount_cents"], 7300)
-	eq(t, rows(m)[0].(object)["after_cents"], 7801)
-	eq(t, rows(m)[1].(object)["amount_cents"], 700)
-	body["preview_token"] = m["preview_token"]
-	body["budget_ids"] = []any{source["id"], source["id"]}
-	f.request("POST", rollPath, body, 409, "")
-	eq(t, preview(), m)
-	body["budget_ids"] = ids
-	planRace(t, f, flowWrite{"POST", rollPath, body}, 200)
-	f.request("POST", rollPath, body, 409, "")
-	got := f.get("/budgets?month=2024-03")
-	eq(t, got["monthly"].(object)["limit_cents"], 7801)
-	eq(t, got["categories"].([]any)[0].(object)["limit_cents"], 700)
-	eq(t, rows(preview())[0].(object)["applied_cents"], 7300)
-	f.request("DELETE", "/budgets/"+JSON(dest["id"]), nil, 200, "")
-	body["preview_token"] = preview()["preview_token"]
-	f.request("POST", rollPath, body, 409, "")
-	eq(t, rows(preview())[0].(object)["amount_cents"], 0)
-	f.request("GET", rollPath+"?month=2023-13", nil, 400, "")
-	f.request("GET", rollPath+"?month="+time.Now().Format("2006-01"), nil, 400, "")
-	budget("2023-12", 1000)
-	eq(t, f.get(rollPath + "?month=2023-12")["next_month"], "2024-01")
 }
 
 func TestPlansSavingsFlow(t *testing.T) {
@@ -171,8 +111,6 @@ func TestPlansSubscriptionFlow(t *testing.T) {
 func TestPlansBackupRoundTrip(t *testing.T) {
 	f := setup(t)
 	f.request("PUT", "/budgets/monthly", object{"month": "2024-01", "limit_cents": 99}, 200, "")
-	p := f.get(rollPath + "?month=2024-01")
-	f.request("POST", rollPath, object{"month": "2024-01", "preview_token": p["preview_token"], "budget_ids": []any{rows(p)[0].(object)["budget_id"]}, "confirm": true}, 200, "")
 	f.create(goalsPath, object{"client_key": "emergency", "name": "应急金", "target_cents": 100})
 	f.create(goalsPath+"/1/entries", object{"client_key": "one", "version": 1, "amount_cents": 70, "occurred_on": "2024-02-29"})
 	f.create(subscriptionPath, testPlanSubscription())
@@ -181,12 +119,10 @@ func TestPlansBackupRoundTrip(t *testing.T) {
 	eq(t, len(rows(f.get(goalsPath))), 0)
 	f.request("POST", "/backup/restore", snap, 200, "")
 	eq(t, f.get("/backup/export")["data"], snap["data"])
-	eq(t, rows(f.get(rollPath + "?month=2024-01"))[0].(object)["amount_cents"], 0)
 	for table, patches := range map[string][]object{
-		"savings_goals":    {{"version": 1}, {"due_on": "2023-02-29"}, {"name": " "}},
-		"savings_entries":  {{"amount_cents": 101}, {"note": "\n"}, {"client_key": "*"}},
-		"subscriptions":    {{"name_key": "other"}, {"anchor_on": ""}, {"frequency": "daily"}},
-		"budget_rollovers": {{"source_month": "2024-13"}, {"amount_cents": 77}},
+		"savings_goals":   {{"version": 1}, {"due_on": "2023-02-29"}, {"name": " "}},
+		"savings_entries": {{"amount_cents": 101}, {"note": "\n"}, {"client_key": "*"}},
+		"subscriptions":   {{"name_key": "other"}, {"anchor_on": ""}, {"frequency": "daily"}},
 	} {
 		for _, patch := range patches {
 			bad := Decode(JSON(snap))

@@ -11,7 +11,7 @@ import (
 	"sky-ledger/internal/platform/httpx"
 )
 
-const Select = `select t.*,a.name account_name,coalesce(b.name,'') to_account_name,coalesce(k.name,ok.name,'') category_name,coalesce(k.icon,ok.icon,'') category_icon,coalesce((select sum(r.amount_cents) from transactions r where r.refund_of_id=t.id),0) refunded_cents from transactions t join accounts a on a.id=t.account_id left join accounts b on b.id=t.to_account_id left join categories k on k.id=t.category_id left join transactions orig on orig.id=t.refund_of_id left join categories ok on ok.id=orig.category_id `
+const Select = `select t.*,a.name account_name,coalesce(b.name,'') to_account_name,coalesce(k.name,ok.name,'') category_name,coalesce(k.icon,ok.icon,'') category_icon,coalesce((select sum(r.amount_cents) from transactions r where r.refund_of_id=t.id),0) refunded_cents,(select count(*) from transaction_files f where f.transaction_id=t.id) file_count from transactions t join accounts a on a.id=t.account_id left join accounts b on b.id=t.to_account_id left join categories k on k.id=t.category_id left join transactions orig on orig.id=t.refund_of_id left join categories ok on ok.id=orig.category_id `
 const Order = " order by t.occurred_on desc,t.id desc "
 
 func get(q db.Query, id int64) (Transaction, error) {

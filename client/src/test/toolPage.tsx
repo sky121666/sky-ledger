@@ -15,10 +15,10 @@ vi.mock("@/tools/modules", () => {
     "ledger/tool": { TemplatesTool: page("templates"), RecurringTool: page("recurring") },
     "rules/tool": { Tool: page("rules") },
     "plans/index": {
-      GoalsTool: page("goals"), SubscriptionsTool: page("subscriptions"), RolloverTool: page("rollover"),
+      GoalsTool: page("goals"), SubscriptionsTool: page("subscriptions"),
       SubscriptionNotice: () => <span>订阅提醒</span>,
     },
-    "insights/index": { AskTool: page("ask"), ReportTool: page("report"), ForecastTool: page("forecast") },
+    "insights/index": { AskTool: page("ask"), ReportTool: page("report") },
     "history/index": { Tool: page("history"), TrashTool: page("trash") },
     "assets/index": { FxTool: page("fx"), PortfolioTool: page("portfolio") },
     "bank/index": { Tool: page("bank") },
@@ -26,7 +26,6 @@ vi.mock("@/tools/modules", () => {
     "splits/index": { Tool: page("splits") },
     "sharing/index": { Tool: page("sharing") },
     "remote/index": { Tool: page("remote") },
-    "files/index": { Tool: page("files") },
     "yearly/index": { Tool: page("yearly") },
   }
   return { modules: Object.fromEntries(Object.entries(modules).map(([path, exports]) =>

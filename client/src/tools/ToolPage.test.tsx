@@ -15,7 +15,7 @@ const account: Account = {
 
 it("只显示可用模块，支持多词、大小写和单结果回车直达，浏览列表不会预加载业务", async () => {
   mount()
-  expect(screen.getAllByRole("link")).toHaveLength(22)
+  expect(screen.getAllByRole("link")).toHaveLength(19)
   expect(screen.queryByText("小票商品识别")).toBeNull()
   const input = screen.getByRole("searchbox", { name: "搜索功能" })
   fireEvent.change(input, { target: { value: "商品识别" } })
@@ -62,21 +62,21 @@ it("加载失败保留导航并能重新加载当前模块", async () => {
 })
 
 it("拒绝重复或超限的上下文 ID，明确选择后才打开工具，并保留其他参数", async () => {
-  mount("/tools/files?account=9007199254740992&tx=0&tx=5&view=recent")
-  expect(screen.queryByText("已打开 files")).toBeNull()
+  mount("/tools/history?account=9007199254740992&tx=0&tx=5&view=recent")
+  expect(screen.queryByText("已打开 history")).toBeNull()
   fireEvent.click(screen.getByRole("link", { name: "重新选择" }))
-  await screen.findByText("已打开 files")
-  expect(screen.getByTestId("path").textContent).toBe("/tools/files?view=recent")
+  await screen.findByText("已打开 history")
+  expect(screen.getByTestId("path").textContent).toBe("/tools/history?view=recent")
 })
 
 it("归档、待同步、临时 ID 和不适用的交易类型不会生成无效直达链接", () => {
   const keys = (patch: Partial<Transaction>) => transactionTools({ ...transaction, ...patch }).map((tool) => tool.key)
   expect(keys({ id: -10 })).toEqual([])
   expect(keys({ _pending: true })).toEqual([])
-  expect(keys({ type: "transfer" })).toEqual(["files", "history"])
+  expect(keys({ type: "transfer" })).toEqual(["history"])
   expect(keys({ category_id: null })).toContain("rules")
-  expect(keys({ type: "income" })).toEqual(["files", "splits", "history"])
-  expect(keys({ type: "income", refund_of_id: 7 })).toEqual(["files", "history"])
+  expect(keys({ type: "income" })).toEqual(["splits", "history"])
+  expect(keys({ type: "income", refund_of_id: 7 })).toEqual(["history"])
   expect(accountTools({ ...account, is_archived: true })).toEqual([])
   expect(accountTools({ ...account, type: "loan" }).map((tool) => tool.key)).toEqual(["bank"])
   expect(accountTools({ ...account, type: "bank" }).map((tool) => tool.path)).toEqual(["/tools/bank?account=5", "/tools/fx?account=5", "/tools/portfolio?account=5"])
@@ -87,8 +87,8 @@ it("归档、待同步、临时 ID 和不适用的交易类型不会生成无效
 })
 
 it("信用卡账户和预算月份有独立上下文，返回时保留所选账户", async () => {
-  mount("/accounts?account_id=1", <><AccountShortcuts account={account} /><ToolShortcuts items={["rollover"]} month="2026-12" /></>)
-  expect(screen.getByRole("link", { name: "预算结转" }).getAttribute("href")).toBe("/tools/rollover?month=2026-12")
+  mount("/accounts?account_id=1", <><AccountShortcuts account={account} /><ToolShortcuts items={["report"]} month="2026-12" /></>)
+  expect(screen.getByRole("link", { name: "月度报告" }).getAttribute("href")).toBe("/tools/report?month=2026-12")
   fireEvent.click(screen.getByRole("link", { name: "信用卡账单" }))
   await screen.findByText("已打开 cards")
   expect(screen.getByTestId("path").textContent).toBe("/tools/cards?account=5")
@@ -133,7 +133,6 @@ it.each([
 it.each([
   ["plans", "goals"],
   ["plans?tab=subscriptions", "subscriptions"],
-  ["plans?month=2026-12", "rollover?month=2026-12"],
   ["history?tab=trash", "trash"],
   ["insights", "report"],
   ["assets?account=5", "fx?account=5"],
@@ -142,6 +141,11 @@ it.each([
   mount("/tools/" + from)
   await screen.findByText("已打开 " + to.split("?")[0])
   expect(screen.getByTestId("path").textContent).toBe("/tools/" + to)
+})
+
+it("旧工具 /tools/files 重定向到明细页", () => {
+  mount("/tools/files?tx=8")
+  expect(screen.getByTestId("path").textContent).toBe("/ledger")
 })
 
 it.each([
@@ -160,9 +164,9 @@ it("五组功能按目录顺序展示，工具无重复", () => {
   expect([...new Set(catalog.map(({ group }) => group))]).toEqual(groups)
   expect(groups.map((name) => catalog.filter(({ group }) => group === name).map(({ key }) => key))).toEqual([
     ["ask", "cards", "bank"],
-    ["report", "forecast", "yearly"],
-    ["goals", "subscriptions", "rollover", "installments", "lendings"],
-    ["templates", "recurring", "shopping", "files", "rules", "splits", "sharing", "history", "trash"],
+    ["report", "yearly"],
+    ["goals", "subscriptions", "installments", "lendings"],
+    ["templates", "recurring", "shopping", "rules", "splits", "sharing", "history", "trash"],
     ["fx", "portfolio", "books", "devices", "remote"],
   ])
   mount()
