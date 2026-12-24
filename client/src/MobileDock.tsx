@@ -17,7 +17,7 @@ function DockPill() {
     <motion.span
       aria-hidden layoutId={canLayout ? "mobile-dock-pill" : undefined}
       transition={{ type: "spring", stiffness: 520, damping: 40, mass: 0.7 }}
-      className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[var(--accent-soft)]"
+      className="sky-dock-pill pointer-events-none absolute inset-0 rounded-[inherit]"
     />
   )
 }
@@ -41,7 +41,8 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
   const { pathname } = useLocation()
   const { folded, unfold } = useScrollFold(isMobile)
   const compact = isMobile && folded
-  const active = [...primaryLinks, ...moreLinks].find(({ path }) => path === pathname)
+  const active = [...primaryLinks.filter((item) => !item.desktopOnly), ...moreLinks].find(({ path }) => path === pathname)
+  const ActiveIcon = active?.Icon
   const isMoreActive = moreLinks.some(({ path }) => path === pathname)
 
   function primaryLink(item: (typeof primaryLinks)[number]) {
@@ -60,7 +61,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
         {({ isActive }) => (
           <>
             {isActive && <DockPill />}
-            {isMobile && item.Icon && <item.Icon aria-hidden size={19} className="relative z-[1]" />}
+            {isMobile && item.Icon && <item.Icon aria-hidden size={18} strokeWidth={isActive ? 2 : 1.75} className="relative z-[1]" />}
             <span className="relative z-[1]">{item.label}</span>
           </>
         )}
@@ -80,8 +81,8 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
       }}
     >
       {compact ? (
-        <button type="button" className={navItem} data-active="true" onClick={unfold}>
-          <DockPill />
+        <button type="button" className={cn(navItem, "active:bg-[var(--slot)]")} data-active="true" onClick={unfold}>
+          {ActiveIcon && <ActiveIcon aria-hidden size={16} strokeWidth={2} className="relative z-[1] shrink-0" />}
           <span className="relative z-[1]">{active?.label ?? (pathname.startsWith("/tools") ? "工具" : pathname === "/liabilities" ? "负债" : pathname === "/inventory" ? "物品" : "导航")}</span>
         </button>
       ) : primaryLinks.slice(0, 2).map(primaryLink)}
@@ -93,7 +94,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
         onClick={() => quick()}
         className="sky-mobile-only sky-mobile-quick relative z-[1] motion-safe:active:scale-[0.94]"
       >
-        <Plus size={24} />
+        <Plus size={compact ? 19 : 20} strokeWidth={2.2} />
       </Button>
 
       {primaryLinks.slice(2).map(primaryLink)}
@@ -105,7 +106,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
             className={navItem}
           >
             {isMoreActive && <DockPill />}
-            <Ellipsis aria-hidden size={19} className="relative z-[1]" />
+            <Ellipsis aria-hidden size={18} strokeWidth={isMoreActive ? 2 : 1.75} className="relative z-[1]" />
             <span className="relative z-[1]">更多</span>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" sideOffset={10}>
