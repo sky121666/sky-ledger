@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
+import { MemoryRouter, useLocation } from "react-router-dom"
 import { Analytics } from "./Page"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import type { ReactNode } from "react"
 import { AppContext, defaults } from "@/core"
 import { buildSankeyLayout, type SankeyLayout } from "./sankeyLayout"
 import { CashFlowSankeyCard } from "./CashFlowSankeyCard"
@@ -70,7 +69,7 @@ function Location() {
   return <output>{pathname}{search}</output>
 }
 
-function wrap(children: ReactNode, hidden = false, path = "/") {
+function wrap(children: React.ReactNode, hidden = false, path = "/") {
   return (
     <AppContext.Provider value={{ user: 1, update: vi.fn(), quick: vi.fn(), prefs: { ...defaults, hide_amounts: hidden } }}>
       <MemoryRouter initialEntries={[path]}>{children}<Location /></MemoryRouter>
@@ -187,25 +186,35 @@ it("手机端将结余和两项收支合并为单卡", () => {
   expect(screen.getByText("环比 +20.0%").className).toContain("--warn-soft")
 })
 
-it("统计从 URL 恢复年度，切换周期保留月份", () => {
+function mountAnalytics(search: string) {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
-  render(wrap(<QueryClientProvider client={client}><Analytics /></QueryClientProvider>, false, "/analytics?period=year&month=2026-03"))
-  const year = screen.getByRole("button", { name: "年度" })
-  expect(year.getAttribute("aria-pressed")).toBe("true")
-  fireEvent.click(screen.getByRole("button", { name: "月度" }))
+  render(wrap(<QueryClientProvider client={client}><Analytics /></QueryClientProvider>, false, "/analytics?" + search))
+}
+const button = (name: string) => screen.getByRole("button", { name })
+
+it("统计从 URL 恢复年度，切换单一视图保留月份和周期", async () => {
+  mountAnalytics("period=year&month=2026-03")
+  expect(button("年度").getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(button("月度"))
   screen.getByText("/analytics?month=2026-03")
   expect(screen.queryByText(/流向与日历|净值与标签/)).toBeNull()
-  for (const [name, key] of [["资金流向", "cashflow"], ["收支日历", "calendar"], ["净值走势", "networth"], ["标签统计", "tags"]]) {
-    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/tools/${key}?month=2026-03`)
+  fireEvent.click(button("年度"))
+  const path = "/analytics?month=2026-03&period=year"
+  screen.getByText(path)
+  const views = [["流向", "flow", "资金流向"], ["日历", "calendar", "收支日历"],
+    ["净值", "networth", "净资产走势"], ["标签", "tags", "标签分析"]]
+  expect(button("概览").getAttribute("aria-pressed")).toBe("true")
+  for (const [name, key, title] of views) {
+    fireEvent.click(button(name))
+    await screen.findByText(title)
+    screen.getByText(path + "&view=" + key)
+    for (const [, other, label] of views) if (other !== key) expect(screen.queryByText(label)).toBeNull()
   }
-  fireEvent.click(year)
-  screen.getByText("/analytics?month=2026-03&period=year")
+  fireEvent.click(button("概览"))
+  screen.getByText(path)
 })
 
-it.each([["flow", "cashflow"], ["wealth", "networth"]])("旧统计视图 %s 跳转到单页并保留月份", (view, key) => {
-  render(wrap(<Routes>
-    <Route path="/analytics" element={<Analytics />} />
-    <Route path="/tools/*" element={null} />
-  </Routes>, false, `/analytics?view=${view}&month=2026-03`))
-  screen.getByText(`/tools/${key}?month=2026-03`)
+it.each([["wealth", "净值"], ["cashflow", "流向"]])("旧统计参数 %s 选中%s", (view, name) => {
+  mountAnalytics(`view=${view}&month=2026-03`)
+  expect(button(name).getAttribute("aria-pressed")).toBe("true")
 })

@@ -11,6 +11,13 @@ import { ToolHub } from "./ToolHub"
 function legacyRedirect(key: string, search: string): string | null {
   const p = new URLSearchParams(search)
   const tab = p.get("tab")
+  if (["cashflow", "calendar", "networth", "tags"].includes(key)) {
+    const params = new URLSearchParams({ view: key })
+    const month = p.get("month")
+    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) params.set("month", month)
+    if (p.get("period") === "year") params.set("period", "year")
+    return `/analytics?${params}`
+  }
   if (key === "plans") {
     if (tab === "subscriptions") return "/tools/subscriptions"
     if (tab === "rollover" || (!tab && p.has("month"))) {

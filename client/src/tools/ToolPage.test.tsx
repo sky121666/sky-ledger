@@ -15,7 +15,7 @@ const account: Account = {
 
 it("只显示可用模块，支持多词、大小写和单结果回车直达，浏览列表不会预加载业务", async () => {
   mount()
-  expect(screen.getAllByRole("link")).toHaveLength(26)
+  expect(screen.getAllByRole("link")).toHaveLength(22)
   expect(screen.queryByText("小票商品识别")).toBeNull()
   const input = screen.getByRole("searchbox", { name: "搜索功能" })
   fireEvent.change(input, { target: { value: "商品识别" } })
@@ -119,7 +119,7 @@ it("按所选统计年份打开年报，预算提醒按需加载", async () => {
 })
 
 it.each([
-  ["订阅", "subscriptions"], ["储蓄目标", "goals"], ["回收站", "trash"], ["资金流向", "cashflow"],
+  ["订阅", "subscriptions"], ["储蓄目标", "goals"], ["回收站", "trash"], ["月度报告", "report"],
 ])("搜索%s后回车直达独立单页", async (query, key) => {
   mount()
   const input = screen.getByRole("searchbox")
@@ -144,12 +144,23 @@ it.each([
   expect(screen.getByTestId("path").textContent).toBe("/tools/" + to)
 })
 
+it.each([
+  ["cashflow?month=2026-03", "/analytics?view=cashflow&month=2026-03"],
+  ["calendar?month=2026-03&period=year", "/analytics?view=calendar&month=2026-03&period=year"],
+  ["networth", "/analytics?view=networth"],
+  ["tags", "/analytics?view=tags"],
+  ["tags?month=2026-13&period=week", "/analytics?view=tags"],
+])("旧工具 /tools/%s 返回统计页", (from, to) => {
+  mount("/tools/" + from)
+  expect(screen.getByTestId("path").textContent).toBe(to)
+})
+
 it("五组功能按目录顺序展示，工具无重复", () => {
   const groups = ["常用功能", "统计与报表", "预算与借贷", "记账与整理", "资产、账本与安全"]
   expect([...new Set(catalog.map(({ group }) => group))]).toEqual(groups)
   expect(groups.map((name) => catalog.filter(({ group }) => group === name).map(({ key }) => key))).toEqual([
     ["ask", "cards", "bank"],
-    ["cashflow", "calendar", "networth", "tags", "report", "forecast", "yearly"],
+    ["report", "forecast", "yearly"],
     ["goals", "subscriptions", "rollover", "installments", "lendings"],
     ["templates", "recurring", "shopping", "files", "rules", "splits", "sharing", "history", "trash"],
     ["fx", "portfolio", "books", "devices", "remote"],

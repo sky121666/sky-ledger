@@ -1,7 +1,7 @@
 import {
-  ArrowRightLeft, BookOpen, CalendarDays, CalendarRange, CalendarSync, ChartNoAxesCombined, ChartPie, CloudUpload,
-  Coins, CreditCard, FileChartColumn, FileChartPie, GitFork, HandCoins, History, Landmark, ListFilter, MessageCircleQuestion,
-  MonitorSmartphone, Paperclip, PiggyBank, Repeat, ScanLine, Split, StickyNote, Tags, Trash2, TrendingUp, Users,
+  ArrowRightLeft, BookOpen, CalendarRange, CalendarSync, ChartPie, CloudUpload,
+  Coins, CreditCard, FileChartColumn, FileChartPie, HandCoins, History, Landmark, ListFilter, MessageCircleQuestion,
+  MonitorSmartphone, Paperclip, PiggyBank, Repeat, ScanLine, Split, StickyNote, Trash2, TrendingUp, Users,
 } from "lucide-react"
 import { modules, type ToolSlot } from "./modules"
 
@@ -10,10 +10,6 @@ export const catalog = [
   { key: "cards", group: "常用功能", label: "信用卡账单", hint: "查看账期、最低还款和到期日", aliases: "信用卡还款 已出账 未出账 欠款", Icon: CreditCard },
   { key: "bank", group: "常用功能", label: "银行账单与对账", hint: "导入银行流水，核对漏记和差额", aliases: "银行卡 银行导入 账单导入 CSV XLSX Excel 智能对账", Icon: Landmark },
 
-  { key: "cashflow", feature: "analytics", slot: "CashFlowTool", group: "统计与报表", label: "资金流向", hint: "查看收入来源、支出与储蓄去向", aliases: "桑基图 资金来源 资金去向 流向 统计", Icon: GitFork },
-  { key: "calendar", feature: "analytics", slot: "CalendarTool", group: "统计与报表", label: "收支日历", hint: "按日或按月浏览收支热力与明细", aliases: "日历 热力图 每日收支 补记 统计", Icon: CalendarDays },
-  { key: "networth", feature: "analytics", slot: "NetWorthTool", group: "统计与报表", label: "净值走势", hint: "追踪总资产、负债与净资产变化", aliases: "净资产 资产曲线 历史净值 财富 统计", Icon: ChartNoAxesCombined },
-  { key: "tags", feature: "analytics", slot: "TagStatsTool", group: "统计与报表", label: "标签统计", hint: "按标签汇总收支占比并下钻流水", aliases: "标签分析 #标签 消费排行 统计", Icon: Tags },
   { key: "report", feature: "insights", slot: "ReportTool", group: "统计与报表", label: "月度报告", hint: "自动汇总月度收支、异常与重复扣款", aliases: "自动月报 消费异常 重复扣款 月报 统计", Icon: FileChartPie },
   { key: "forecast", feature: "insights", slot: "ForecastTool", group: "统计与报表", label: "现金流预测", hint: "结合固定扣款与历史节奏预估月末结余", aliases: "余额预测 资金预测 固定支出 统计", Icon: TrendingUp },
   { key: "yearly", group: "统计与报表", label: "年度报告", hint: "回顾全年收支，导出 PDF", aliases: "年报 年度财务报告 打印", Icon: FileChartColumn },
@@ -32,7 +28,7 @@ export const catalog = [
   { key: "splits", group: "记账与整理", label: "一笔多分类", hint: "把一笔交易拆分到多个分类", aliases: "拆账 分类拆分", Icon: Split },
   { key: "sharing", group: "记账与整理", label: "报销与 AA 分摊", hint: "记录垫付、应收款和回款进度", aliases: "多人 分账 共同消费 AA制", Icon: Users },
   { key: "history", group: "记账与整理", label: "修改历史", hint: "查看交易修改记录并预览回滚", aliases: "历史版本 回滚 审计 变更记录 撤销", Icon: History },
-  { key: "trash", feature: "history", slot: "TrashTool", group: "记账与整理", label: "回收站", hint: "找回", aliases: "30 天内已删除的交易或永久清除 删除 找回 恢复 误删", Icon: Trash2 },
+  { key: "trash", feature: "history", slot: "TrashTool", group: "记账与整理", label: "回收站", hint: "找回 30 天内已删除的交易或永久清除", aliases: "删除 找回 恢复 误删", Icon: Trash2 },
 
   { key: "fx", feature: "assets", slot: "FxTool", group: "资产、账本与安全", label: "外币与汇率", hint: "换算外币记账与维护多币种汇率", aliases: "外币 汇兑 汇率 多币种", Icon: Coins },
   { key: "portfolio", feature: "assets", slot: "PortfolioTool", group: "资产、账本与安全", label: "投资持仓", hint: "追踪股票基金持仓成本与浮动盈亏", aliases: "投资 组合 理财 股票 基金 持仓 资产", Icon: ChartPie },

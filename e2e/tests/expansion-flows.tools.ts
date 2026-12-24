@@ -7,10 +7,6 @@ const entries: [string, string, (main: Locator) => Locator][] = [
   ["ask", "智能查账", (m) => m.getByLabel("查账问题")],
   ["cards", "信用卡账单", (m) => m.getByRole("button", { name: "账单设置" })],
   ["bank", "银行账单与对账", (m) => m.getByRole("combobox", { name: "对账账户" }).filter({ hasText: "日用卡" })],
-  ["cashflow", "资金流向", (m) => m.getByRole("region", { name: "资金去向" }).getByRole("button", { name: /购物/ })],
-  ["calendar", "收支日历", (m) => m.locator('button[aria-current="date"]')],
-  ["networth", "净值走势", (m) => m.getByText("净资产较期初")],
-  ["tags", "标签统计", (m) => m.getByRole("link", { name: /#周末/ })],
   ["report", "月度报告", (m) => m.getByText(/1 笔交易 · 0 笔退款/)],
   ["forecast", "现金流预测", (m) => m.locator("section").filter({ hasText: "本月现金流预测" }).getByText(/预计月底可用余额/)],
   ["yearly", "年度报告", (m) => m.getByRole("table", { name: "支出分类" }).getByRole("cell", { name: "12.34" })],
@@ -68,14 +64,14 @@ async function checkWidth(page: Page) {
 test.describe("360px 功能中心", () => {
   test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
 
-  test("从顶栏打开全部 29 个入口，搜索 PDF 只保留年度报告", async ({ page, book }) => {
+  test("从顶栏打开全部 25 个入口，搜索 PDF 只保留年度报告", async ({ page, book }) => {
     await page.goto("/#/ledger")
     await page.getByRole("button", { name: "更多" }).tap()
     await page.getByRole("dialog", { name: "更多" }).getByRole("link", { name: /功能中心/ }).tap()
     const main = page.getByRole("main")
     const links = main.getByRole("link")
     await expect(main.getByRole("heading", { name: "功能中心" })).toBeVisible()
-    await expect(links).toHaveCount(29)
+    await expect(links).toHaveCount(25)
     expect(await links.evaluateAll((els) => els.map((el) => el.getAttribute("href")).sort())).toEqual(
       entries.map(([key]) => `#/tools/${key}`).sort(),
     )
@@ -91,7 +87,7 @@ test.describe("360px 功能中心", () => {
 
   for (const [key, name, ready] of entries) {
     test(`${name}能触达并返回，无整页横向溢出`, async ({ page, book }) => {
-      if (["history", "files", "splits", "sharing", "report", "yearly", "cashflow", "calendar", "networth", "tags"].includes(key)) {
+      if (["history", "files", "splits", "sharing", "report", "yearly"].includes(key)) {
         await create(page, "transactions", {
           type: "expense", amount_cents: 1234, occurred_on: book.today, account_id: book.account,
           category_id: book.category("购物"), remark: sample, tags: ["周末"],

@@ -1,7 +1,7 @@
-import { useState } from "react"
-import { Navigate, useSearchParams } from "react-router-dom"
+import { lazy, Suspense, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
-import { RelatedTools, ToolOverflowMenu } from "@/tools/Shortcuts"
+import { ToolOverflowMenu } from "@/tools/Shortcuts"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { MonthPicker, SegmentedControl, Select, useDelayedFlag } from "@/components/ui"
 import { AnalyticsSummaryRow } from "./AnalyticsSummaryRow"
@@ -21,45 +21,34 @@ const PERIOD_ITEMS: Record<AnalyticsPeriod, string> = {
   year: "年度",
 }
 
-export function Analytics() {
-  const [params] = useSearchParams()
-  const view = params.get("view")
-  if (view === "flow" || view === "wealth") {
-    const search = new URLSearchParams(params)
-    search.delete("view")
-    const pathname = view === "flow" ? "/tools/cashflow" : "/tools/networth"
-    return <Navigate replace to={{ pathname, search: search.toString() }} />
-  }
-  return <AnalyticsOverview />
+const VIEW_ITEMS = { overview: "概览", flow: "流向", calendar: "日历", networth: "净值", tags: "标签" } as const
+type AnalyticsView = keyof typeof VIEW_ITEMS
+const AnalyticsSubView = lazy(() => import("./AnalyticsPanels").then(m => ({ default: m.AnalyticsSubView })))
+
+function parseView(raw: string | null): AnalyticsView {
+  if (raw === "wealth") return "networth"
+  if (raw === "cashflow") return "flow"
+  if (raw === "flow" || raw === "calendar" || raw === "networth" || raw === "tags") return raw
+  return "overview"
 }
 
-function AnalyticsOverview() {
+export function Analytics() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const view = parseView(searchParams.get("view"))
   const period = searchParams.get("period") === "year" ? "year" : "month"
-  const setPeriod = (next: AnalyticsPeriod) => {
-    const qs = new URLSearchParams(searchParams)
-    if (next === "year") qs.set("period", next)
-    else qs.delete("period")
-    setSearchParams(qs, { replace: true })
-  }
   const paramMonth = searchParams.get("month") || ""
   const monthValue = /^\d{4}-(0[1-9]|1[0-2])$/.test(paramMonth) ? paramMonth : monthISO()
-  const [flowType, setFlowType] = useState<AnalyticsFlowType>("expense")
 
-  const setMonthValue = (next: string) => {
+  function update(key: string, value: string | null) {
     const qs = new URLSearchParams(searchParams)
-    qs.set("month", next)
+    if (value === null) qs.delete(key)
+    else qs.set(key, value)
     setSearchParams(qs, { replace: true })
   }
-
-  const { data, isLoading } = useAnalyticsOverview(period, monthValue)
-  const trend = useAnalyticsTrend(period, monthValue)
-  const trendRows = trend.data?.items ?? []
-  const expenseCategories = useAnalyticsCategories(period, monthValue, "expense")
-  const incomeCategories = useAnalyticsCategories(period, monthValue, "income")
-  const categoryData = flowType === "income" ? incomeCategories : expenseCategories
+  const setView = (next: AnalyticsView) => update("view", next === "overview" ? null : next)
+  const setPeriod = (next: AnalyticsPeriod) => update("period", next === "month" ? null : next)
+  const setMonthValue = (next: string) => update("month", next)
   const yearOptions = getYearOptions(monthValue.slice(0, 4))
-  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
   const periodControls = (
     <>
@@ -85,25 +74,44 @@ function AnalyticsOverview() {
         <ToolOverflowMenu items={["ask", "report", "forecast", "yearly"]} month={monthValue} />
       </PageTopBar>
 
-      {showSkeleton ? (
-        <BentoSkeleton />
-      ) : isLoading && !data ? (
-        <div className="min-h-[560px]" />
+      <div className="mb-4">
+        <SegmentedControl value={view} onChange={setView} items={VIEW_ITEMS}
+          className="max-md:flex max-md:w-full max-md:[&>button]:flex-1 max-md:[&>button]:px-1" />
+      </div>
+      {view === "overview" ? (
+        <AnalyticsOverview period={period} monthValue={monthValue} />
       ) : (
-        <BentoGrid>
-          <AnalyticsSummaryRow overview={data} period={period} />
-          <TrendBentoCard rows={trendRows} overview={data} />
-          <CategoryDonutCard
-            rows={categoryData.items}
-            totalCents={categoryData.total_cents}
-            flowType={flowType}
-            onFlowTypeChange={setFlowType}
-            period={period}
-            monthValue={monthValue}
-          />
-        </BentoGrid>
+        <Suspense fallback={<BentoSkeleton />}>
+          <AnalyticsSubView view={view} period={period} monthValue={monthValue} />
+        </Suspense>
       )}
-      <RelatedTools title="专项分析" items={["cashflow", "calendar", "networth", "tags"]} month={monthValue} annual={period === "year"} />
     </>
+  )
+}
+
+function AnalyticsOverview({ period, monthValue }: { period: AnalyticsPeriod; monthValue: string }) {
+  const [flowType, setFlowType] = useState<AnalyticsFlowType>("expense")
+  const { data, isLoading } = useAnalyticsOverview(period, monthValue)
+  const trend = useAnalyticsTrend(period, monthValue)
+  const trendRows = trend.data?.items ?? []
+  const expenseCategories = useAnalyticsCategories(period, monthValue, "expense")
+  const incomeCategories = useAnalyticsCategories(period, monthValue, "income")
+  const categoryData = flowType === "income" ? incomeCategories : expenseCategories
+  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
+  if (showSkeleton) return <BentoSkeleton />
+  if (isLoading && !data) return <div className="min-h-[560px]" />
+  return (
+    <BentoGrid>
+      <AnalyticsSummaryRow overview={data} period={period} />
+      <TrendBentoCard rows={trendRows} overview={data} />
+      <CategoryDonutCard
+        rows={categoryData.items}
+        totalCents={categoryData.total_cents}
+        flowType={flowType}
+        onFlowTypeChange={setFlowType}
+        period={period}
+        monthValue={monthValue}
+      />
+    </BentoGrid>
   )
 }

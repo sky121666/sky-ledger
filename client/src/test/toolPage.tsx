@@ -11,7 +11,6 @@ import { ToolPage } from "@/tools/ToolPage"
 vi.mock("@/tools/modules", () => {
   const page = (key: string) => () => <h1>已打开 {key}</h1>
   const modules = {
-    "analytics/tool": { CashFlowTool: page("cashflow"), CalendarTool: page("calendar"), NetWorthTool: page("networth"), TagStatsTool: page("tags") },
     "liabilities/tool": { InstallmentsTool: page("installments"), LendingsTool: page("lendings") },
     "ledger/tool": { TemplatesTool: page("templates"), RecurringTool: page("recurring") },
     "rules/tool": { Tool: page("rules") },
