@@ -28,21 +28,18 @@ it.each([390, 1024])("宽度 %i 的主导航按屏幕大小展示常用入口", 
   for (const name of extensionLinks) expect(menu.queryByRole("menuitem", { name })).toBeNull()
 })
 
-it("手机下滑后按下加号不会提前展开导航，点击当前页才展开", () => {
+it("手机下滑后底栏保持常驻五格，可直接点击记一笔与切换页面", () => {
   viewport(390)
   const quick = mount("/", <Navigation dark={false} />)
-  const nav = within(screen.getByRole("navigation", { name: "主导航" }))
+  const navEl = screen.getByRole("navigation", { name: "主导航" })
+  const nav = within(navEl)
   vi.stubGlobal("scrollY", 120)
   fireEvent.scroll(window)
-  const add = nav.getByRole("button", { name: "记一笔" })
-  expect(nav.getAllByRole("button")).toHaveLength(2)
-  fireEvent.pointerDown(add, { pointerType: "touch" })
-  fireEvent.focusIn(add)
-  expect(nav.queryByRole("link", { name: "明细" })).toBeNull()
-  fireEvent.click(add)
-  expect(quick).toHaveBeenCalledTimes(1)
-  fireEvent.click(nav.getByRole("button", { name: "首页" }))
+  expect(navEl.dataset.folded).toBeUndefined()
   expect(nav.getByRole("link", { name: "明细" })).toBeTruthy()
+  expect(nav.getByRole("button", { name: "更多" })).toBeTruthy()
+  fireEvent.click(nav.getByRole("button", { name: "记一笔" }))
+  expect(quick).toHaveBeenCalledTimes(1)
 })
 
 it("侧栏主导航只展示常用页面和设置外观", () => {

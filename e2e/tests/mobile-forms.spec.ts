@@ -47,19 +47,17 @@ test("AA 输入后无需滚动，保存按钮完整露出且首次点中心提�
   await expect(page.getByRole("menu")).toHaveCount(0)
 })
 
-test("滚动后明暗主题顶栏均完全遮住底下内容，折叠导航收拢为居中紧凑胶囊", async ({ page }) => {
+test("滚动后明暗主题顶栏均完全遮住底下内容，底栏保持常驻且不遮挡底部操作", async ({ page }) => {
   for (let i = 0; i < 10; i++) {
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     await page.getByRole("button", { name: "添加付款方" }).tap()
   }
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   const nav = page.getByRole("navigation", { name: "主导航" })
-  await expect(nav.getByText("更多")).toHaveCount(0)
-  await expect(nav).toHaveAttribute("data-folded", "true")
+  await expect(nav.getByText("更多")).toBeVisible()
+  await expect(nav).not.toHaveAttribute("data-folded")
   const box = (await nav.boundingBox())!
-  expect(box.width).toBeLessThan(220)
   expect(Math.abs(box.x - (412 - box.x - box.width))).toBeLessThanOrEqual(2)
-  expect(await nav.evaluate(el => getComputedStyle(el, "::before").borderRadius)).toBe("999px")
   const save = page.getByRole("button", { name: "保存计划" })
   expect(await save.evaluate(el => {
     const box = el.getBoundingClientRect()
