@@ -63,10 +63,11 @@ export function BentoCard({
 }
 
 export function PageTopBar({ title, children }: { title: string; children?: ReactNode }) {
+  const hasActions = children !== undefined && children !== null && children !== false
   return (
-    <header className="mb-4 flex flex-wrap items-center justify-between gap-3 max-md:mt-2">
-      <h1 className="m-0 text-[22px] font-semibold tracking-[-0.025em] text-[var(--ink)] max-md:text-[20px]">{title}</h1>
-      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    <header className="sky-page-bar">
+      <h1 className="sky-page-bar-title">{title}</h1>
+      {hasActions && <div className="sky-page-bar-actions">{children}</div>}
     </header>
   )
 }

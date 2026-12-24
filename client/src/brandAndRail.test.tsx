@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { TipProvider } from "@/components/ui"
+import { Navigation } from "./Navigation"
 import { MobileDock } from "./MobileDock"
 import { RailSidebar } from "./RailSidebar"
 import { MemoryRouter } from "react-router-dom"
@@ -178,4 +179,28 @@ it("手机主导航保留五格顺序，中央记一笔直接打开编辑器", (
   fireEvent.scroll(window)
   expect(nav.dataset.folded).toBeUndefined()
   expect(nav.querySelectorAll("a, button")).toHaveLength(5)
+})
+
+it("顶栏跟随滚动切换层次，显示命令快捷键并标记当前设置页", () => {
+  const onOpenCommand = vi.fn()
+  vi.stubGlobal("scrollY", 7)
+  const { container } = render(
+    <MemoryRouter initialEntries={["/settings"]}>
+      <AppContext.Provider value={{ user: 1, update: vi.fn(), quick: vi.fn(), prefs: { ...defaultPreferences, nav_mode: "top" } }}>
+        <TipProvider><Navigation dark={false} onOpenCommand={onOpenCommand} /></TipProvider>
+      </AppContext.Provider>
+    </MemoryRouter>,
+  )
+  const header = container.querySelector(".sky-header-wrap")!
+  expect(header.getAttribute("data-scrolled")).toBe("true")
+  for (const y of [6, 24, 0]) {
+    vi.stubGlobal("scrollY", y)
+    fireEvent.scroll(window)
+    expect(header.getAttribute("data-scrolled")).toBe(y === 24 ? "true" : null)
+  }
+  const command = screen.getByRole("button", { name: "搜索与命令面板" })
+  expect(command.textContent).toContain("⌘K")
+  fireEvent.click(command)
+  expect(onOpenCommand).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole("link", { name: "设置与外观" }).getAttribute("aria-current")).toBe("page")
 })

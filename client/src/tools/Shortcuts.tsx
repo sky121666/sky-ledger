@@ -42,7 +42,7 @@ export function ToolOverflowMenu({ items, month, label = "更多功能" }: {
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button variant="soft" size="sm" aria-label={label} title={label} className="max-md:size-10 max-md:px-0">
+        <Button variant="soft" size="sm" aria-label={label} title={label} className="h-9 w-9 rounded-[var(--radius-slot)] p-0 max-md:size-10">
           <Ellipsis size={16} />
         </Button>
       </DropdownMenuTrigger>

@@ -2,6 +2,7 @@ import { useLayoutEffect, useState } from "react"
 import { Link, Navigate, useLocation, useParams } from "react-router-dom"
 import { ArrowLeft, LayoutGrid } from "lucide-react"
 import { buttonVariants, EmptyState } from "@/components/ui"
+import { cn } from "@/lib/utils"
 import { hub, tools, type ToolEntry } from "./catalog"
 import { ToolContent } from "./ToolContent"
 import { cleanContext, readOrigin } from "./context"
@@ -26,11 +27,12 @@ function ToolFrame({ entry }: { entry: ToolEntry }) {
   const [origin] = useState(() => readOrigin(state))
   const params = new URLSearchParams(search)
   const clean = cleanContext(params)
-  const linkStyle = buttonVariants({ variant: "ghost", size: "sm", className: "rounded-[var(--radius-chip)] no-underline max-md:h-11" })
+  const linkStyle = cn(buttonVariants({ variant: "ghost", size: "sm", className: "h-7 rounded-[var(--radius-chip)] px-2 text-[12.5px] text-[var(--muted)] hover:text-[var(--ink)] no-underline max-md:h-9" }))
   return (
     <>
-      <nav aria-label="功能导航" className="mb-3 -ml-2 flex flex-wrap items-center gap-1 print:hidden">
+      <nav aria-label="功能导航" className="mb-2 -ml-2 flex flex-wrap items-center gap-0.5 print:hidden">
         {origin && <Link to={origin.to} replace className={linkStyle}><ArrowLeft size={15} />返回{origin.label}</Link>}
+        {origin && <span aria-hidden className="px-0.5 text-xs text-[var(--edge-strong)]">/</span>}
         <Link to={hub.path} className={linkStyle}>{origin ? <LayoutGrid size={15} /> : <ArrowLeft size={15} />}{hub.label}</Link>
       </nav>
       {params.size === clean.size ? <ToolContent entry={entry} /> : (

@@ -54,8 +54,8 @@ export function Liabilities() {
     <>
       {routed && <LiabilityIntent setTab={setTab} setEditor={setEditor} />}
       <PageTopBar title="负债与借贷">
-        <ToolOverflowMenu items={["cards"]} />
         {!isMobile && <SegmentedControl value={tab} onChange={setTab} items={tabs} />}
+        <ToolOverflowMenu items={["cards"]} />
         <Button variant="primary" onClick={() => open()}>
           <Plus size={15} />
           新增{tab === "plans" ? "分期" : "借贷"}

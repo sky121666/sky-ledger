@@ -285,8 +285,22 @@
   :where(.sky-squircle, [data-slot="card"], [data-slot="dialog-content"], [data-slot="drawer-content"], .satin-card, .sky-popover-anim) {
     corner-shape: superellipse(1.25);
   }
-  :where(.rounded-full, .sky-nav-group, .sky-nav-group::before, .sky-nav-item, .sliding-pill, .sky-mobile-quick, .sky-dock-pill) {
+  .sky-segmented, .sky-segmented > .sky-nav-item, .sky-segmented .sliding-pill {
+    corner-shape: superellipse(1.25);
+  }
+  .rounded-full, .sky-mobile-quick {
     corner-shape: round;
+  }
+  @media (min-width: 768px) {
+    .sky-main-nav, .sky-main-nav > .sky-nav-item, .sky-main-nav .sky-dock-pill {
+      corner-shape: superellipse(1.25);
+    }
+  }
+  @media (max-width: 767px) {
+    .sky-nav-group.sky-main-nav, .sky-nav-group.sky-main-nav::before,
+    .sky-main-nav > .sky-nav-item, .sky-main-nav .sky-dock-pill {
+      corner-shape: round;
+    }
   }
 }
 
@@ -313,6 +327,15 @@
   -webkit-backdrop-filter: blur(16px) saturate(150%);
   backdrop-filter: blur(16px) saturate(150%);
   border-bottom: 1px solid var(--edge);
+  transition: box-shadow 180ms var(--ease-out-strong), border-color 180ms var(--ease-out-strong);
+}
+.sky-header-wrap[data-scrolled]::before {
+  border-bottom-color: var(--edge-strong);
+  box-shadow: 0 4px 16px -8px rgba(20, 20, 19, 0.08);
+}
+:root[data-dark="true"] .sky-header-wrap[data-scrolled]::before {
+  border-bottom-color: var(--edge-strong);
+  box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.55);
 }
 .sky-header,
 .sky-main {
@@ -331,17 +354,29 @@
 }
 
 /* Shared page title and actions, outside page cards. */
-.sky-main > header:has(> h1) {
+.sky-page-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
   margin-block: 0 14px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--edge);
+  gap: 8px 12px;
+}
+.sky-page-bar-title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.sky-page-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-}
-.sky-main > header > h1 {
-  font-size: 19px;
-  line-height: 1.35;
-}
-.sky-main > header > div {
   min-width: 0;
   max-width: 100%;
 }
@@ -430,12 +465,16 @@
 }
 
 .sky-nav-group.sky-segmented {
+  padding: 3px;
   border: 0;
   border-radius: var(--radius-slot);
 }
 .sky-nav-group.w-full {
   display: flex;
   width: 100%;
+}
+.sky-segmented > .sky-nav-item {
+  min-height: 30px;
 }
 .sky-segmented > .sky-nav-item,
 .sky-segmented .sliding-pill {
@@ -805,11 +844,38 @@
   box-shadow: var(--shadow-card);
   text-shadow: none;
 }
-.sky-main-nav > .sky-nav-item:is([aria-current="page"], [data-active="true"]) {
-  color: var(--accent-ink);
+@media (min-width: 960px) {
+  .sky-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+  }
+  .sky-header-left {
+    justify-self: start;
+    max-width: 100%;
+  }
+  .sky-header > .sky-main-nav {
+    justify-self: center;
+  }
+  .sky-header-right {
+    justify-self: end;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .sky-header-right button[aria-label^="同步状态"] {
+    flex-shrink: 1;
+    min-width: 36px;
+  }
+  .sky-header-right button[aria-label^="同步状态"] > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 @media (min-width: 768px) and (max-width: 959px) {
   .sky-header {
+    display: flex;
     flex-wrap: wrap;
     padding-block: 6px;
     row-gap: 2px;
@@ -838,16 +904,28 @@
   .sky-main {
     padding-block: 14px calc(112px + env(safe-area-inset-bottom));
   }
-  .sky-main > header:has(> h1) {
-    margin-block: 0 10px;
-    padding-bottom: 10px;
+  .sky-page-bar {
+    min-height: 40px;
+    margin-block: 0 12px;
+    gap: 8px;
+  }
+  .sky-page-bar-title {
+    font-size: 18.5px;
+  }
+  .sky-segmented > .sky-nav-item {
+    min-height: 34px;
+  }
+  .sky-page-bar-actions > :is(button, a) {
+    height: 40px;
+    min-height: 40px;
+    border-radius: var(--radius-slot);
   }
   .sky-header {
     min-height: var(--mobile-header-height);
-    padding: 8px 0;
+    padding: 4px 0;
   }
   .app-shell {
-    --mobile-header-height: 58px;
+    --mobile-header-height: 52px;
   }
   .sky-share-heading {
     position: sticky;
@@ -939,19 +1017,41 @@
 }
 @media (min-width: 768px) {
   .sky-nav-group.sky-main-nav {
-    background: transparent;
-    border: 0;
-    padding: 0;
-    border-radius: 0;
-    gap: 4px;
+    padding: 3px;
+    gap: 2px;
+    border-radius: var(--radius-slot);
+    background: color-mix(in srgb, var(--slot) 78%, transparent);
+    border: 1px solid var(--edge);
   }
   .sky-nav-group.sky-main-nav > .sky-nav-item {
+    min-height: 28px;
+    padding: 0 13px;
     border-radius: var(--radius-chip);
-    padding: 0 10px;
     font-size: 13px;
+    font-weight: 550;
+  }
+  .sky-main-nav .sky-dock-pill {
+    background: var(--card);
+    border: 1px solid var(--edge);
+    box-shadow: 0 1px 2px rgba(20, 20, 19, 0.06), inset 0 1px 0 var(--glass-edge);
+  }
+  :root[data-dark="true"] .sky-main-nav .sky-dock-pill {
+    background: var(--slot-hover);
+    border: 1px solid rgb(255 255 255 / 10%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 9%), 0 1px 3px rgb(0 0 0 / 35%);
+  }
+  .sky-main-nav > .sky-nav-item:is([aria-current="page"], [data-active="true"]) {
+    color: var(--ink);
+    text-shadow: 0 0 0.01px currentColor;
   }
   .sky-mobile-only {
     display: none !important;
+  }
+}
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .sky-main-nav > .sky-nav-item:not([aria-current="page"]):hover {
+    color: var(--ink);
+    background: color-mix(in srgb, var(--ink) 4%, transparent);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -974,10 +1074,11 @@
   }
 }
 
-.sky-embedded-tool header {
-  margin-bottom: 12px;
+.sky-embedded-tool .sky-page-bar {
+  min-height: 32px;
+  margin-bottom: 10px;
 }
-.sky-embedded-tool header h1 {
+.sky-embedded-tool .sky-page-bar-title {
   font-size: 16px;
   font-weight: 600;
   letter-spacing: -0.015em;

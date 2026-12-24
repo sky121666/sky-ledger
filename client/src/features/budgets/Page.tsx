@@ -66,7 +66,7 @@ export function Budgets() {
         )}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button variant={tab === "rollover" ? "accent" : "soft"} size="sm" className="max-md:size-10 max-md:px-0"
+            <Button variant={tab === "rollover" ? "accent" : "soft"} size="sm" className="h-9 w-9 rounded-[var(--radius-slot)] p-0 max-md:size-10"
               aria-label="更多预算操作" title="更多预算操作">
               <Ellipsis size={16} />
             </Button>

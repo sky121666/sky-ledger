@@ -51,7 +51,7 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
 
   return (
     <aside aria-label="侧栏导航" className="sky-rail" data-overlay={overlay || undefined}>
-      <div className={cn("flex items-center gap-2 px-1", collapsed ? "flex-col gap-2.5" : "justify-between")}>
+      <div className={cn("flex items-center gap-2", collapsed ? "flex-col gap-2.5 px-0" : "justify-between pl-2.5 pr-1")}>
         <Link to="/" aria-label={prefs.brand_title} className="inline-flex min-w-0 items-center text-[var(--ink)] no-underline">
           <BrandMark collapsed={collapsed} />
         </Link>
@@ -82,7 +82,7 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
               <Plus size={16} />
               <span>记一笔</span>
             </span>
-            <kbd className="rounded-[var(--radius-chip)] border border-[var(--on)]/30 px-1.5 py-0.5 text-[10.5px] font-semibold">N</kbd>
+            <kbd className="rounded-[5px] border border-white/20 bg-white/15 px-1.5 py-0.5 text-[10.5px] font-medium leading-none">N</kbd>
           </Button>
         )}
 

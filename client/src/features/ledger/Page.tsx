@@ -103,7 +103,7 @@ export function Ledger() {
       <PageTopBar title="明细">
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
-            <Button variant="soft" size="sm" className="rounded-[var(--radius-chip)]">
+            <Button variant="soft" size="sm" className="h-9 rounded-[var(--radius-slot)] px-3 max-md:h-10">
               <MoreHorizontal size={15} />
               <span>工具</span>
             </Button>

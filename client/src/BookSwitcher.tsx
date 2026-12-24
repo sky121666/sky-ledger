@@ -39,21 +39,23 @@ export function BookSwitcher({ collapsed = false, rail = false }: { collapsed?: 
   }
 
   const style = cn(
-    "inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded-[var(--radius-chip)] px-2 text-xs text-[var(--ink-secondary)]",
-    rail ? "border border-[var(--edge)] bg-[var(--card)] text-[13px] font-medium hover:border-[var(--edge-strong)]" : "bg-transparent hover:bg-[var(--slot)]",
-    collapsed ? "mx-auto w-9" : rail ? "w-full justify-start gap-2 px-3" : "max-w-40 max-lg:max-w-28 max-sm:max-w-[32vw]",
+    "inline-flex min-w-0 items-center justify-center rounded-[var(--radius-chip)] font-medium text-[var(--ink-secondary)]",
+    rail
+      ? "h-9 border border-[var(--edge)] bg-[var(--card)] text-[13px] hover:border-[var(--edge-strong)]"
+      : "h-8 max-md:h-9 max-w-40 max-lg:max-w-28 max-sm:max-w-[34vw] gap-1.5 border border-transparent bg-[var(--slot)]/65 px-2.5 text-[12.5px] [@media(hover:hover)]:hover:border-[var(--edge)] [@media(hover:hover)]:hover:bg-[var(--slot)] [@media(hover:hover)]:hover:text-[var(--ink)]",
+    collapsed ? "mx-auto w-9 px-0" : rail && "w-full justify-start gap-2 px-3",
   )
   const content = <>
-    <BookOpen size={15} className="shrink-0" />
+    <BookOpen size={rail ? 15 : 13.5} className="shrink-0 text-[var(--muted)]" />
     {!collapsed && <span className="truncate">{name}</span>}
     {!collapsed && role && <span className="shrink-0 text-[var(--muted)]">{role}</span>}
-    {!collapsed && !member && <ChevronDown size={12} className="ml-auto shrink-0" />}
+    {!collapsed && !member && <ChevronDown size={12} className={cn("shrink-0 opacity-65", rail && "ml-auto")} />}
   </>
   if (member) {
     const info = <span className={style} title={name}>{content}</span>
     return collapsed ? <Tip label={`${name} · ${role}`} side="right">{info}</Tip> : info
   }
-  const trigger = <DropdownMenuTrigger aria-label={`切换账本，当前${name}`} className={cn(style, "cursor-pointer max-md:h-10 transition-[background-color,border-color,scale] duration-150 motion-safe:active:scale-[0.98]")}>
+  const trigger = <DropdownMenuTrigger aria-label={`切换账本，当前${name}`} className={cn(style, "cursor-pointer transition-[background-color,border-color,scale] duration-150 motion-safe:active:scale-[0.98]")}>
     {content}
   </DropdownMenuTrigger>
   return (
