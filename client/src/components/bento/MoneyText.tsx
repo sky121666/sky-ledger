@@ -1,4 +1,3 @@
-import NumberFlow from "@number-flow/react"
 import { ChevronRight } from "lucide-react"
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react"
 import { useApp } from "@/core"
@@ -23,7 +22,6 @@ function RollingPart({ text, offset, fullLen, prevStr, value, rollCls }: { text:
 export function MoneyText({ value, big = false, signed = false, className }: { value?: number | null; big?: boolean; signed?: boolean; className?: string }) {
   const hidden = useApp().prefs.hide_amounts
   const valid = typeof value === "number" && Number.isSafeInteger(value)
-  const useLiveFlow = big && valid && !hidden && typeof window !== "undefined" && typeof customElements !== "undefined" && !import.meta.env.VITEST
   const sign = valid && value < 0 ? "−" : valid && signed && value > 0 ? "+" : ""
   const absStr = valid ? decimal(Math.abs(value)).replace(/\B(?=(\d{3})+\.)/g, ",") : ""
   const [intPart, decPart = "00"] = valid ? absStr.split(".") : ["", ""]
@@ -40,37 +38,19 @@ export function MoneyText({ value, big = false, signed = false, className }: { v
   }, [valid, value, fullStr])
 
   return (
-    <strong className={cn("font-semibold tabular-nums tracking-[-0.025em] transition-opacity duration-[140ms]", hidden && "font-mono opacity-60", big ? "block text-[clamp(28px,3vw,40px)] leading-[1.16] font-bold tracking-[-0.04em]" : "inline text-[inherit]", className)}>
-      {hidden ? "••••" : !valid ? "—" : (
+    <strong className={cn("font-semibold tabular-nums tracking-[-0.025em] transition-opacity duration-[140ms]", hidden && "font-mono opacity-60", big ? "block text-[clamp(28px,3vw,40px)] leading-[1.16] font-bold tracking-[-0.02em]" : "inline text-[inherit]", className)}>
+      {hidden ? "••••" : !valid ? "—" : big ? (
         <>
-          {useLiveFlow ? (
-            <>
-              <span className="sr-only">{`${sign}¥${intPart}.${decPart}`}</span>
-              <span aria-hidden="true">
-                <NumberFlow
-                  value={Math.abs(value) / 100}
-                  format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }}
-                  prefix={`${sign}¥`}
-                  trend={0}
-                  transformTiming={{ duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}
-                  spinTiming={{ duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }}
-                />
-              </span>
-            </>
-          ) : big ? (
-            <>
-              <span className="mr-[0.06em] text-[0.62em] font-semibold opacity-65 align-baseline">{sign}¥</span>
-              <span className="text-[1em] font-bold">
-                <RollingPart text={intPart} offset={0} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
-              </span>
-              <span className="text-[0.66em] opacity-50 font-semibold">
-                .<RollingPart text={decPart} offset={intPart.length + 1} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
-              </span>
-            </>
-          ) : (
-            <>{sign}¥{intPart}.{decPart}</>
-          )}
+          <span className="mr-[0.06em] text-[0.64em] font-semibold opacity-65 align-baseline">{sign}¥</span>
+          <span className="text-[1em] font-bold">
+            <RollingPart text={intPart} offset={0} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
+          </span>
+          <span className="text-[0.66em] opacity-50 font-semibold">
+            .<RollingPart text={decPart} offset={intPart.length + 1} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
+          </span>
         </>
+      ) : (
+        <>{sign}¥{intPart}.{decPart}</>
       )}
     </strong>
   )

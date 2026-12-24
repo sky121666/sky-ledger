@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { TipProvider } from "./components/ui"
 import { client } from "./core"
 import { Identity, SetupWizard } from "./features/identity"
@@ -13,6 +13,7 @@ import {
 
 afterEach(() => {
   cleanup()
+  vi.unstubAllGlobals()
   client.clear()
   localStorage.clear()
   document.documentElement.dataset.theme = "stone"
@@ -176,4 +177,21 @@ it("移动端视口登录页不自动聚焦输入框", () => {
   } finally {
     window.matchMedia = original
   }
+})
+
+it("登录页随系统切换明暗，手动选择后本页停止跟随", () => {
+  const media = new EventTarget()
+  vi.stubGlobal("matchMedia", () => media)
+  const change = (matches: boolean) => {
+    act(() => { media.dispatchEvent(Object.assign(new Event("change"), { matches })) })
+  }
+  render(<TipProvider><Identity initialized={true} /></TipProvider>)
+  change(true)
+  expect(document.documentElement.dataset.dark).toBe("true")
+  expect(readBootPrefs()).toBeUndefined()
+  fireEvent.click(screen.getByRole("button", { name: "切换浅色" }))
+  change(false)
+  change(true)
+  expect(document.documentElement.dataset.dark).toBe("false")
+  expect(readBootPrefs()?.color_mode).toBe("light")
 })

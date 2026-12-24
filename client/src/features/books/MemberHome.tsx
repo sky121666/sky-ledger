@@ -35,11 +35,11 @@ export function MemberHome({ user, verified }: { user: number; verified: boolean
     book.id === currentBook().id && book.role !== "owner"
   // WKWebView 收起键盘后可能保留文档滚动位置。把安全区留在流水的滚动范围外。
   return (
-    <main className={cn("mx-auto max-w-[1080px] px-4 pb-[calc(env(safe-area-inset-bottom)+36px)] md:px-8",
+    <main className={cn("mx-auto max-w-[1080px] px-4 pb-[calc(var(--safe-bottom)+36px)] md:px-8",
       Capacitor.getPlatform?.() === "ios"
         ? "fixed inset-x-0 top-[env(safe-area-inset-top)] bottom-0 overflow-y-auto overscroll-contain pt-6"
-        : overlay ? "min-h-dvh pt-[calc(env(safe-area-inset-top)+48px)]"
-          : "min-h-dvh pt-[calc(env(safe-area-inset-top)+24px)]",
+        : overlay ? "min-h-dvh pt-[calc(var(--safe-top)+48px)]"
+          : "min-h-dvh pt-[calc(var(--safe-top)+24px)]",
     )}>
       {overlay && <div aria-hidden data-slot="macos-drag-strip" className="fixed inset-x-0 top-0 z-[5] h-9 [-webkit-app-region:drag] [--app-region:drag]" />}
       <header className="mb-4 flex flex-wrap items-center justify-between gap-3">

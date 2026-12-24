@@ -195,3 +195,7 @@ it("MoneyText 首屏无滚动，变动时滚动更新位；BudgetTrack 展示明
   expect(screen.getByText(/总额/)).not.toBeNull()
   expect(screen.getByText("月进度 61%")).not.toBeNull()
 })
+
+it("默认外观跟随系统", () => {
+  expect(defaultPreferences.color_mode).toBe("system")
+})

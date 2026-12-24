@@ -1,4 +1,3 @@
-import NumberFlow from "@number-flow/react"
 import { ArrowUpRight } from "lucide-react"
 import { useId, type ReactNode } from "react"
 import { Link } from "react-router-dom"
@@ -28,7 +27,6 @@ export function MetricCard({
   const titleId = useId()
   const gradient = useId()
   const valid = typeof valueCents === "number" && Number.isSafeInteger(valueCents)
-  const live = valid && !hidden && typeof window !== "undefined" && typeof customElements !== "undefined" && !import.meta.env.VITEST
   const text = !hidden && !valid && valueText != null ? valueText : formatBlockMoney(valueCents, { signed, hidden })
   const tone = delta?.tone === "negative" ? "danger" : delta?.tone === "positive" ? "accent" : "neutral"
   const color = tone === "danger" ? "var(--danger)" : tone === "accent" ? "var(--income)" : "var(--accent)"
@@ -47,18 +45,7 @@ export function MetricCard({
         </div>
       </CardHeader>
       <div className="flex flex-wrap items-center gap-2">
-        <strong className="min-w-0 break-all text-3xl tracking-tight">
-          {live ? (
-            <>
-              <span className="sr-only">{text}</span>
-              <span aria-hidden>
-                <NumberFlow value={Math.abs(valueCents) / 100} locales="zh-CN"
-                  prefix={valueCents < 0 ? "−¥" : signed && valueCents > 0 ? "+¥" : "¥"}
-                  format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />
-              </span>
-            </>
-          ) : text}
-        </strong>
+        <strong className="min-w-0 break-all text-3xl tracking-tight">{text}</strong>
         {delta && <Badge tone={tone}>{delta.label}</Badge>}
       </div>
       {subtitle && <div className="mt-1 text-xs text-[var(--muted)]">{subtitle}</div>}

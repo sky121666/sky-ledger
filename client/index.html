@@ -32,6 +32,7 @@
         try { surface = sessionStorage.getItem(key) } catch {}
         if (surface === "zinc" || surface === "zinc-dark") root.dataset.theme = "zinc"
         root.dataset.dark = String(surface ? surface.endsWith("-dark") : matchMedia("(prefers-color-scheme: dark)").matches)
+        root.style.colorScheme = root.dataset.dark === "true" ? "dark" : "light"
         function syncSurface() {
           const color = getComputedStyle(root).getPropertyValue("--boot-bg").trim()
           document.querySelectorAll('meta[name="theme-color"]').forEach(meta => { meta.content = color })

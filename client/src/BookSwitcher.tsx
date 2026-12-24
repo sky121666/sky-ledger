@@ -42,7 +42,7 @@ export function BookSwitcher({ collapsed = false, rail = false }: { collapsed?: 
     "inline-flex min-w-0 items-center justify-center rounded-[var(--radius-chip)] font-medium text-[var(--ink-secondary)]",
     rail
       ? "h-9 border border-[var(--edge)] bg-[var(--card)] text-[13px] hover:border-[var(--edge-strong)]"
-      : "h-8 max-md:h-9 max-w-40 max-lg:max-w-28 max-sm:max-w-[34vw] gap-1.5 border border-transparent bg-[var(--slot)]/65 px-2.5 text-[12.5px] [@media(hover:hover)]:hover:border-[var(--edge)] [@media(hover:hover)]:hover:bg-[var(--slot)] [@media(hover:hover)]:hover:text-[var(--ink)]",
+      : "h-8 max-md:h-9 max-w-40 max-lg:max-w-28 max-sm:max-w-[34vw] gap-1.5 border border-transparent bg-transparent px-2.5 text-[12.5px] [@media(hover:hover)]:hover:bg-[var(--slot)]/75 [@media(hover:hover)]:hover:text-[var(--ink)]",
     collapsed ? "mx-auto w-9 px-0" : rail && "w-full justify-start gap-2 px-3",
   )
   const content = <>

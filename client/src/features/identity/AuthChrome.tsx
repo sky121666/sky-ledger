@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Moon, Sun } from "lucide-react"
 import { Button, Tip } from "@/components/ui"
 import { cn } from "@/lib/utils"
@@ -31,17 +31,31 @@ export function AuthTray({
     return () => observer.disconnect()
   }, [])
 
+  const manualRef = useRef(false)
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return
+    const media = matchMedia("(prefers-color-scheme: dark)")
+    const followSystem = (e: MediaQueryListEvent) => {
+      if (manualRef.current) return
+      applyThemeDom({ dark: e.matches, mode: "system" })
+      setDark(e.matches)
+    }
+    media.addEventListener?.("change", followSystem)
+    return () => media.removeEventListener?.("change", followSystem)
+  }, [])
+
   const toggleDark = () => {
+    manualRef.current = true
     const nextDark = !dark
-    applyThemeDom({ dark: nextDark })
+    applyThemeDom({ dark: nextDark, mode: nextDark ? "dark" : "light" })
     writeColorMode(nextDark)
     setDark(nextDark)
   }
 
   return (
-    <main className="auth-dot-canvas relative flex min-h-dvh flex-col items-center justify-center px-5 pt-[calc(env(safe-area-inset-top)+40px)] pb-[calc(env(safe-area-inset-bottom)+40px)]">
+    <main className="auth-dot-canvas relative flex min-h-dvh flex-col items-center justify-center px-5 pt-[calc(var(--safe-top)+40px)] pb-[calc(var(--safe-bottom)+40px)]">
       {overlay && <div aria-hidden data-slot="macos-drag-strip" className="fixed inset-x-0 top-0 z-[5] h-9 [-webkit-app-region:drag] [--app-region:drag]" />}
-      <div className="fixed top-[calc(env(safe-area-inset-top)+16px)] right-5 z-10 [-webkit-app-region:no-drag] [--app-region:no-drag]">
+      <div className="fixed top-[calc(var(--safe-top)+16px)] right-5 z-10 [-webkit-app-region:no-drag] [--app-region:no-drag]">
         <Tip label={dark ? "切换浅色" : "切换深色"}>
           <Button
             variant="icon"

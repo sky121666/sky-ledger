@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { api } from "@/platform/bridge"
-import { syncAndroidAppearance } from "@/platform/android"
+import { syncNativeAppearance } from "@/platform/appearance"
 import { bookScope, hasSessionMarker, isBookMember, principalId, server, sessionCurrent, sessionVersion } from "@/platform/bookSession"
 import type { AuthStatus, Preferences } from "@/types/api"
 
@@ -151,7 +151,7 @@ const defaultFavicon = "data:image/svg+xml," + encodeURIComponent(
   '<path d="M10.25 5.75v12.5M10.25 12h8.25" stroke="#fff" stroke-width="1.5"/><circle cx="14.4" cy="8.9" r="1.05" fill="#34d399"/></svg>',
 )
 
-export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boolean; title?: string; icon?: string }): void {
+export function applyThemeDom(opts: { mode?: Preferences["color_mode"]; theme?: string; accent?: string; dark: boolean; title?: string; icon?: string }): void {
   if (typeof document === "undefined") return
   const root = document.documentElement
   const nextTheme = opts.theme ?? root.dataset.theme ?? "stone"
@@ -178,7 +178,7 @@ export function applyThemeDom(opts: { theme?: string; accent?: string; dark: boo
   } else if (!root.style.colorScheme) {
     root.style.colorScheme = scheme
   }
-  void syncAndroidAppearance(opts.dark, nextTheme)
+  void syncNativeAppearance({ mode: opts.mode, dark: opts.dark, theme: nextTheme })
   if (opts.title) document.title = opts.title
   if (opts.icon !== undefined) {
     const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]')

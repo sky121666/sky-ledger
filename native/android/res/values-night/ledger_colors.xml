@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ledger_launch_bg">#0e0f12</color>
+    <color name="widget_bg">#09090B</color>
+    <color name="widget_surface">#121215</color>
+    <color name="widget_ink">#FAFAFA</color>
+    <color name="widget_muted">#D4D4D8</color>
+    <color name="widget_accent">#34D399</color>
+    <color name="widget_on_accent">#09090B</color>
+</resources>

@@ -4,25 +4,25 @@
     android:orientation="vertical" android:gravity="center_vertical">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
         <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
-            android:text="sky账本 · 今日支出" android:textSize="12sp" android:textColor="#D4D4D8"
+            android:text="sky账本 · 今日支出" android:textSize="12sp" android:textColor="@color/widget_muted"
             android:maxLines="1" android:ellipsize="end"/>
         <TextView android:id="@+id/alerts" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textColor="#34D399" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
+            android:textColor="@color/widget_accent" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
     </LinearLayout>
     <TextView android:id="@+id/today" android:layout_width="match_parent" android:layout_height="34dp"
-        android:textColor="#FAFAFA" android:textSize="26sp" android:textStyle="bold" android:maxLines="1"
+        android:textColor="@color/widget_ink" android:textSize="26sp" android:textStyle="bold" android:maxLines="1"
         android:gravity="center_vertical" android:ellipsize="end" android:includeFontPadding="false"
         android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp"
         android:autoSizeMaxTextSize="26sp" android:autoSizeStepGranularity="1sp"/>
     <TextView android:id="@+id/usage" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:textColor="#D4D4D8" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
+        android:textColor="@color/widget_muted" android:textSize="12sp" android:maxLines="1" android:ellipsize="end"/>
     <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal"
-        android:layout_width="match_parent" android:layout_height="16dp" android:progressTint="#34D399"/>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:background="#121215">
+        android:layout_width="match_parent" android:layout_height="16dp" android:progressTint="@color/widget_accent"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:background="@color/widget_surface">
         <TextView android:id="@+id/quick" android:layout_width="0dp" android:layout_weight="1"
             android:layout_height="match_parent" android:gravity="center" android:text="+ 记一笔"
-            android:textColor="#09090B" android:background="#34D399" android:textStyle="bold"/>
+            android:textColor="@color/widget_on_accent" android:background="@color/widget_accent" android:textStyle="bold"/>
         <TextView android:id="@+id/ai" android:layout_width="0dp" android:layout_weight="1"
-            android:layout_height="match_parent" android:gravity="center" android:text="AI 快记" android:textColor="#34D399"/>
+            android:layout_height="match_parent" android:gravity="center" android:text="AI 快记" android:textColor="@color/widget_accent"/>
     </LinearLayout>
 </LinearLayout>

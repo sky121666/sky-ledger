@@ -2,6 +2,30 @@ import fs from "node:fs"
 import path from "node:path"
 import { readMobileVersion } from "./mobile-version.mjs"
 
+function configureStyles(file) {
+  const original = fs.readFileSync(file, "utf8")
+  const styles = original.replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, style => {
+    const name = style.match(/^<style\b[^>]*\bname="([^"]+)"/)?.[1]
+    if (name === "AppTheme") {
+      const parent = 'parent="Theme.AppCompat.DayNight.NoActionBar"'
+      return style.replace(/^<style\b[^>]*>/, tag =>
+        tag.includes("parent=") ? tag.replace(/parent="[^"]*"/, parent) : tag.replace(">", ` ${parent}>`))
+    }
+    if (name !== "AppTheme.NoActionBar" && name !== "AppTheme.NoActionBarLaunch") return style
+    const items = { "android:windowBackground": "@color/ledger_launch_bg" }
+    if (name === "AppTheme.NoActionBar") items["android:windowLayoutInDisplayCutoutMode"] = "shortEdges"
+    else items.windowSplashScreenBackground = "@color/ledger_launch_bg"
+    for (const [key, value] of Object.entries(items)) {
+      const pattern = new RegExp(`<item name="${key}">[^<]*</item>`)
+      const item = `<item name="${key}">${value}</item>`
+      style = pattern.test(style) ? style.replace(pattern, item)
+        : style.replace(/\s*<\/style>$/, `\n        ${item}\n    </style>`)
+    }
+    return style
+  })
+  if (styles !== original) fs.writeFileSync(file, styles)
+}
+
 export function configureAndroid(clientDir, nativeDir) {
   const versionInfo = readMobileVersion(path.resolve(nativeDir, ".."))
   const androidApp = path.join(clientDir, "android", "app")
@@ -12,6 +36,8 @@ export function configureAndroid(clientDir, nativeDir) {
     fs.cpSync(path.join(nativeDir, "android", sub), path.join(javaBase, sub), { recursive: true })
   }
   fs.cpSync(path.join(nativeDir, "android", "res"), resBase, { recursive: true })
+
+  configureStyles(path.join(resBase, "values", "styles.xml"))
 
   // Enable biometric dependency idempotently in app/build.gradle.
   const gradlePath = path.join(androidApp, "build.gradle")

@@ -19,13 +19,16 @@ it.each([390, 1024])("宽度 %i 的主导航按屏幕大小展示常用入口", 
     expect(nav.queryByRole("button", { name: "更多" })).toBeNull()
     return
   }
-  expect(nav.getByRole("link", { name: "明细" })).toBeTruthy()
+  expect(nav.getAllByRole("link")).toHaveLength(4)
+  for (const name of ["首页", "明细", "账户", "统计"]) expect(nav.getByRole("link", { name })).toBeTruthy()
+  expect(nav.queryByRole("button", { name: "更多" })).toBeNull()
   fireEvent.click(nav.getByRole("button", { name: "记一笔" }))
   expect(quick).toHaveBeenCalledTimes(1)
-  fireEvent.keyDown(nav.getByRole("button", { name: "更多" }), { key: "Enter" })
-  const menu = within(await screen.findByRole("menu"))
-  for (const name of ["统计", "预算", "设置外观"]) expect(menu.getByRole("menuitem", { name })).toBeTruthy()
-  for (const name of extensionLinks) expect(menu.queryByRole("menuitem", { name })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "更多" }))
+  const drawer = within(await screen.findByRole("dialog", { name: "更多" }))
+  for (const name of [/^预算/, /^物品药箱/, /^借贷待还/, /^功能中心/, "设置外观"]) {
+    expect(drawer.getByRole("link", { name })).toBeTruthy()
+  }
 })
 
 it("手机下滑后底栏保持常驻五格，可直接点击记一笔与切换页面", () => {
@@ -37,7 +40,8 @@ it("手机下滑后底栏保持常驻五格，可直接点击记一笔与切换�
   fireEvent.scroll(window)
   expect(navEl.dataset.folded).toBeUndefined()
   expect(nav.getByRole("link", { name: "明细" })).toBeTruthy()
-  expect(nav.getByRole("button", { name: "更多" })).toBeTruthy()
+  expect(nav.getByRole("link", { name: "统计" })).toBeTruthy()
+  expect(screen.getByRole("button", { name: "更多" })).toBeTruthy()
   fireEvent.click(nav.getByRole("button", { name: "记一笔" }))
   expect(quick).toHaveBeenCalledTimes(1)
 })

@@ -34,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 test("AA 输入后无需滚动，保存按钮完整露出且首次点中心提交分摊", async ({ page }) => {
   const save = page.getByRole("button", { name: "保存计划" })
   const dock = page.getByRole("navigation", { name: "主导航" })
-  await expect(dock.getByText("更多")).toBeVisible()
+  await expect(dock.getByText("统计")).toBeVisible()
   // Locator.tap 会自动滚动，先检查按钮边界和中心的真实命中区域。
   const box = (await save.boundingBox())!
   const total = (await page.getByText("本人承担 ¥21.90").boundingBox())!
@@ -54,7 +54,7 @@ test("滚动后明暗主题顶栏均完全遮住底下内容，底栏保持常�
   }
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
   const nav = page.getByRole("navigation", { name: "主导航" })
-  await expect(nav.getByText("更多")).toBeVisible()
+  await expect(nav.getByText("统计")).toBeVisible()
   await expect(nav).not.toHaveAttribute("data-folded")
   const box = (await nav.boundingBox())!
   expect(Math.abs(box.x - (412 - box.x - box.width))).toBeLessThanOrEqual(2)

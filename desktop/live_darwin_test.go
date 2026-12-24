@@ -76,7 +76,7 @@ func runLive() error {
 		}()
 		q := liveQA{win, shots}
 		q.onboard(tmp)
-		q.dashboard(svc)
+		q.dashboard(svc, tmp)
 		q.quickAdd(show, open, r.health)
 		q.settings()
 		q.wait("SQLite 加密状态", `has("SQLite","已加密","本机独立账本 · 离线可用")`)
@@ -259,7 +259,7 @@ func (q liveQA) onboard(tmp string) {
 	q.click("进入工作台")
 }
 
-func (q liveQA) dashboard(svc *desktopService) {
+func (q liveQA) dashboard(svc *desktopService, tmp string) {
 	q.wait("首页导航及数据", `el('[data-overlay=true]') && el('[aria-label="今日概览"]')`)
 	q.click("记一笔")
 	q.wait("支出表单", `dialog && el('input[aria-label="金额（元）"]') && has("招行储蓄卡")`)
@@ -281,6 +281,40 @@ func (q liveQA) dashboard(svc *desktopService) {
 	})()`)
 	mygo.RunOnMain(func() { q.win.SetSize(1180, 800) })
 	q.wait("首页恢复默认宽度", `window.innerWidth === 1180`)
+	q.toggleAppearance(tmp)
+}
+
+func (q liveQA) toggleAppearance(tmp string) {
+	const toggle = `el('.sky-header button[aria-label="切换明暗"]')`
+	const dark = "document.documentElement.dataset.dark"
+	q.wait("顶栏明暗按钮", toggle+` && ["true","false"].includes(`+dark+`)`)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	before, err := q.win.Page().EvalContext(ctx, "return "+dark+";")
+	if err != nil {
+		panic(err)
+	}
+	initial := mygo.Theme.Source()
+	fmt.Printf("切换前 dark=%v source=%s\n", before, initial)
+	switchTo := func(wantDark bool) {
+		want := mygo.ThemeLight
+		if wantDark {
+			want = mygo.ThemeDark
+		}
+		q.act(toggle + ".click()")
+		q.wait("页面明暗切换", fmt.Sprintf(`%s === "%t"`, dark, wantDark))
+		poll("原生主题及持久化 "+string(want), func() (bool, error) {
+			src := mygo.Theme.Source()
+			state := loadAppearance(tmp)
+			if src != want || state.Mode != string(want) || state.Dark != wantDark {
+				return false, fmt.Errorf("source=%s appearance.json=%+v", src, state)
+			}
+			return true, nil
+		})
+	}
+	switchTo(before == "false")
+	q.shot("02b-theme-toggled.png")
+	switchTo(before == "true")
 }
 
 func (q liveQA) quickAdd(show func(), open func(string), health string) {

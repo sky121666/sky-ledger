@@ -127,3 +127,38 @@ it("设置页可替换连接表单分隔线并保留离线标记", async () => {
   const form = screen.getByText("本机独立账本 · 离线可用").closest("form")
   expect(form?.className).toBe("grid gap-3 border-b py-4")
 })
+
+it("MyGo 同步实际明暗与偏好模式，忽略重复值并兼容旧壳", async () => {
+  const { call } = await desktop()
+  const { syncNativeAppearance } = await import("./appearance")
+  await syncNativeAppearance({ mode: "system", dark: true })
+  await syncNativeAppearance({ mode: "system", dark: true, theme: "unknown" })
+  await syncNativeAppearance({ dark: true })
+  expect(call.mock.calls).toEqual([
+    ["Desktop.SetAppearance", "system", true, "stone"],
+    ["Desktop.SetAppearance", "dark", true, "stone"],
+  ])
+  call.mockRejectedValueOnce(new Error("unsupported"))
+  await expect(syncNativeAppearance({ dark: false })).resolves.toBeUndefined()
+})
+
+it.each([["ios", "LedgerWidget"], ["android", "LedgerAndroid"]])("%s 同步外观并去重", async (platform, id) => {
+  vi.resetModules()
+  const setAppearance = vi.fn(async () => {})
+  vi.doMock("@capacitor/core", () => ({
+    Capacitor: { getPlatform: () => platform },
+    registerPlugin: (name: string) => name === id ? { setAppearance } : {},
+  }))
+  try {
+    const { syncNativeAppearance } = await import("./appearance")
+    setAppearance.mockClear()
+    const prefs = { mode: "system", dark: true, theme: "zinc" } as const
+    await syncNativeAppearance(prefs)
+    await syncNativeAppearance({ ...prefs })
+    await syncNativeAppearance({ ...prefs, dark: false })
+    expect(setAppearance.mock.calls).toEqual([[prefs], [{ ...prefs, dark: false }]])
+  } finally {
+    vi.doUnmock("@capacitor/core")
+    vi.resetModules()
+  }
+})

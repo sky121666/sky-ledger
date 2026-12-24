@@ -33,7 +33,8 @@ export function ResponsiveModal({
   if (isMobile) {
     const protectTop = iosFooter && iosSafeArea
     // 输入法切换时顶部 inset 可能暂为零。加上标题上方的抓手和内边距，标题仍在状态栏下方。
-    const safeTop = protectTop ? "max(32px, env(safe-area-inset-top, 0px))" : "env(safe-area-inset-top, 0px)"
+    const inset = "var(--safe-top, env(safe-area-inset-top, 0px))"
+    const safeTop = protectTop ? `max(32px, ${inset})` : inset
     const drawerStyle: CSSProperties | undefined = visualViewport
       ? {
           maxHeight: iosFooter && (protectTop || visualViewport.keyboardInset)
@@ -61,7 +62,7 @@ export function ResponsiveModal({
             className={cn(
               "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[var(--radius-modal)] border-t border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none",
               "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-24! after:bg-[var(--card)]!",
-              !footer && "pb-[calc(18px+env(safe-area-inset-bottom))]",
+              !footer && "pb-[calc(18px+var(--safe-bottom))]",
             )}
           >
             <div className="mx-auto mt-2.5 mb-1 h-1 w-9 rounded-full bg-[var(--edge-strong)]" />
@@ -73,7 +74,7 @@ export function ResponsiveModal({
             </div>
             <div ref={bodyRef} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1", footer ? "pb-3" : "pb-2")}>{children}</div>
             {footer && (
-              <div className="shrink-0 bg-[var(--card)] px-5 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]">
+              <div className="shrink-0 bg-[var(--card)] px-5 pt-2.5 pb-[calc(12px+var(--safe-bottom))]">
                 {footer}
               </div>
             )}

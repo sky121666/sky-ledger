@@ -79,8 +79,18 @@ private struct Provider: TimelineProvider {
 private struct Bento: View {
     @Environment(\.widgetFamily) var family
     let entry: Entry
-    let mint = Color(red: 52/255, green: 211/255, blue: 153/255)
-    let card = Color(red: 18/255, green: 18/255, blue: 21/255)
+    @Environment(\.colorScheme) private var colorScheme
+    private var dark: Bool { colorScheme == .dark }
+    private var mint: Color {
+        dark ? Color(red: 52/255, green: 211/255, blue: 153/255) : Color(red: 5/255, green: 150/255, blue: 105/255)
+    }
+    private var card: Color { dark ? Color(red: 18/255, green: 18/255, blue: 21/255) : .white }
+    private var ink: Color {
+        dark ? Color(white: 250/255) : Color(red: 20/255, green: 20/255, blue: 19/255)
+    }
+    private var canvas: Color {
+        dark ? Color(red: 9/255, green: 9/255, blue: 11/255) : Color(red: 247/255, green: 247/255, blue: 245/255)
+    }
     let quick = URL(string: "skyledger://quick-add")!
     let ai = URL(string: "skyledger://ai-quick-entry")!
 
@@ -95,7 +105,7 @@ private struct Bento: View {
     func action(_ label: String, _ url: URL, _ primary: Bool) -> some View {
         Link(destination: url) {
             Text(label).bold().frame(maxWidth: .infinity).padding(.vertical, 7)
-                .foregroundStyle(primary ? Color.black : mint)
+                .foregroundStyle(primary ? (dark ? Color.black : .white) : mint)
                 .background(primary ? mint : card, in: Capsule())
         }
     }
@@ -175,8 +185,8 @@ private struct Bento: View {
             }
         }
         .font(.caption).monospacedDigit().lineLimit(1).minimumScaleFactor(0.55)
-        .foregroundStyle(.white).widgetURL(quick)
-        .containerBackground(for: .widget) { Color(red: 9/255, green: 9/255, blue: 11/255) }
+        .foregroundStyle(ink).widgetURL(quick)
+        .containerBackground(for: .widget) { canvas }
     }
 }
 

@@ -24,7 +24,7 @@ const UI_PKGS = [
   "lucide-react",
 ]
 
-const MOTION_PKGS = ["motion", "framer-motion", "@number-flow", "number-flow"]
+const MOTION_PKGS = ["motion", "framer-motion"]
 const QUERY_PKGS = ["@tanstack"]
 
 function chunkNameForModule(id: string): string | null {

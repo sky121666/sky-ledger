@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { TipProvider } from "@/components/ui"
 import { Navigation } from "./Navigation"
-import { MobileDock } from "./MobileDock"
 import { RailSidebar } from "./RailSidebar"
 import { MemoryRouter } from "react-router-dom"
 import * as books from "@/features/books"
@@ -161,17 +160,21 @@ it("账户树过滤归档账户，前六项同类时给另一组保留一个位�
 })
 
 it("手机主导航保留五格顺序，中央记一笔直接打开编辑器", () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({
+    matches: q === "(max-width: 767px)", addEventListener: vi.fn(), removeEventListener: vi.fn(),
+  }))
+  const update = vi.fn()
   const quick = vi.fn()
   render(
     <MemoryRouter initialEntries={["/ledger"]}>
-      <AppContext.Provider value={{ user: 1, update: vi.fn(), quick, prefs: defaultPreferences }}>
-        <MobileDock isMobile />
+      <AppContext.Provider value={{ user: 1, update, quick, prefs: defaultPreferences }}>
+        <TipProvider><Navigation dark={false} /></TipProvider>
       </AppContext.Provider>
     </MemoryRouter>,
   )
   const nav = screen.getByRole("navigation", { name: "主导航" })
   const controls = Array.from(nav.querySelectorAll("a, button"))
-  expect(controls.map(el => el.getAttribute("aria-label") ?? el.textContent)).toEqual(["首页", "明细", "记一笔", "账户", "更多"])
+  expect(controls.map(el => el.getAttribute("aria-label") ?? el.textContent)).toEqual(["首页", "明细", "记一笔", "账户", "统计"])
   expect(controls[1].getAttribute("aria-current")).toBe("page")
   fireEvent.click(controls[2])
   expect(quick).toHaveBeenCalledTimes(1)
@@ -179,6 +182,15 @@ it("手机主导航保留五格顺序，中央记一笔直接打开编辑器", (
   fireEvent.scroll(window)
   expect(nav.dataset.folded).toBeUndefined()
   expect(nav.querySelectorAll("a, button")).toHaveLength(5)
+  fireEvent.click(screen.getByRole("button", { name: "更多" }))
+  const drawer = within(screen.getByRole("dialog", { name: "更多" }))
+  for (const label of ["预算", "物品药箱", "借贷待还", "功能中心", "设置外观"]) {
+    expect(drawer.getByRole("link", { name: new RegExp(label) })).toBeTruthy()
+  }
+  for (const [mode, name] of Object.entries({ light: "浅色", dark: "深色", system: "系统" })) {
+    fireEvent.click(drawer.getByRole("button", { name }))
+    expect(update).toHaveBeenLastCalledWith({ color_mode: mode })
+  }
 })
 
 it("顶栏跟随滚动切换层次，显示命令快捷键并标记当前设置页", () => {

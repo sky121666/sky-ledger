@@ -4,7 +4,11 @@ import (
 	"bytes"
 	"image/color"
 	"image/png"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/egoist/mygo"
 )
 
 func TestTrayTemplateIcon(t *testing.T) {
@@ -74,6 +78,68 @@ func TestParseQuickDeepLink(t *testing.T) {
 	} {
 		if got := parseQuickDeepLink(raw); got != want {
 			t.Errorf("%q: got %q want %q", raw, got, want)
+		}
+	}
+}
+
+func TestAppearanceColor(t *testing.T) {
+	for _, tc := range []struct {
+		mode, theme, want string
+		source            mygo.ThemeSource
+	}{
+		{"system", "stone", "light-dark(#f7f7f5, #0e0f12)", mygo.ThemeSystem},
+		{"light", "stone", "#f7f7f5", mygo.ThemeLight},
+		{"dark", "stone", "#0e0f12", mygo.ThemeDark},
+		{"system", "zinc", "light-dark(#f5f6f8, #0d0f13)", mygo.ThemeSystem},
+		{"light", "zinc", "#f5f6f8", mygo.ThemeLight},
+		{"dark", "zinc", "#0d0f13", mygo.ThemeDark},
+		{"", "", "light-dark(#f7f7f5, #0e0f12)", mygo.ThemeSystem},
+	} {
+		for _, dark := range []bool{false, true} {
+			got, err := appearanceBackground(tc.mode, dark, tc.theme)
+			if err != nil || got != tc.want {
+				t.Errorf("%q/%q dark=%t: got %q, %v, want %q", tc.mode, tc.theme, dark, got, err, tc.want)
+			}
+			state, src, err := normalizeAppearance(tc.mode, dark, tc.theme)
+			if err != nil || src != tc.source || state.Mode != string(src) || state.Theme == "" || (src == mygo.ThemeSystem && state.Dark != dark) {
+				t.Errorf("normalize %q/%q dark=%t: %+v %q %v", tc.mode, tc.theme, dark, state, src, err)
+			}
+		}
+	}
+	for _, tc := range [][2]string{{"auto", "stone"}, {"light", "blue"}} {
+		if _, err := appearanceBackground(tc[0], false, tc[1]); err == nil {
+			t.Errorf("accepted %q", tc)
+		}
+	}
+}
+
+func TestAppearancePersistence(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "appearance.json")
+	fallback := appearanceState{Mode: "system", Theme: "stone"}
+	if got := loadAppearance(dir); got != fallback {
+		t.Fatalf("missing file: %+v", got)
+	}
+	want := appearanceState{Mode: "dark", Dark: true, Theme: "zinc"}
+	if err := saveAppearance(dir, want); err != nil {
+		t.Fatal(err)
+	}
+	if got := loadAppearance(dir); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Errorf("appearance.json permissions %04o, want 0600", perm)
+	}
+	for _, raw := range []string{`{"mode":`, `{"mode":"dark","theme":"invalid"}`} {
+		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := loadAppearance(dir); got != fallback {
+			t.Errorf("invalid file %q: %+v", raw, got)
 		}
 	}
 }

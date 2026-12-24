@@ -2,8 +2,8 @@ import { useState } from "react"
 import { DayPicker } from "react-day-picker"
 import { format, parseISO, isValid } from "date-fns"
 import { zhCN } from "date-fns/locale"
-import { Calendar, ChevronLeft, ChevronRight } from "lucide-react"
-import { cn, monthISO } from "@/lib/utils"
+import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { cn, formatMonthHeading, monthISO } from "@/lib/utils"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover"
 import { Button } from "./button"
 
@@ -99,10 +99,12 @@ export function DatePicker({
 export function MonthPicker({
   value,
   onChange,
+  variant = "button",
   className,
 }: {
   value: string
   onChange: (ym: string) => void
+  variant?: "button" | "heading"
   className?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -118,18 +120,28 @@ export function MonthPicker({
       }}
     >
       <PopoverTrigger asChild>
-        <button
-          type="button"
-          className={cn(
-            "btn-keycap inline-flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-slot)] px-3.5 text-[13.5px] font-medium tabular-nums max-md:h-10 transition-[transform,translate,scale,background-color,box-shadow] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.98]",
+        {variant === "heading" ? (
+          <button type="button" className={cn(
+            "-ml-2 inline-flex h-10 cursor-pointer items-center gap-1 rounded-[var(--radius-slot)] px-2 transition-colors hover:bg-[var(--slot)]/75 active:bg-[var(--slot)]",
             className,
-          )}
-        >
-          <Calendar size={14} className="text-[var(--muted)]" />
-          <span>{safe.replace("-", " / ")}</span>
-        </button>
+          )}>
+            <h1 className="m-0 text-[20px] max-md:text-[19px] font-bold tracking-[-0.025em] tabular-nums">{formatMonthHeading(safe)}</h1>
+            <ChevronDown size={16} strokeWidth={1.75} className="text-[var(--muted)]" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={cn(
+              "btn-keycap inline-flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-slot)] px-3.5 text-[13.5px] font-medium tabular-nums max-md:h-10 transition-[transform,translate,scale,background-color,box-shadow] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.98]",
+              className,
+            )}
+          >
+            <Calendar size={14} className="text-[var(--muted)]" />
+            <span>{safe.replace("-", " / ")}</span>
+          </button>
+        )}
       </PopoverTrigger>
-      <PopoverContent className="w-[248px] p-3" align="end">
+      <PopoverContent className="w-[248px] p-3" align={variant === "heading" ? "start" : "end"}>
         <div className="mb-2.5 flex items-center justify-between">
           <Button variant="icon" size="icon-sm" aria-label="上一年" onClick={() => setYear((y) => y - 1)}>
             <ChevronLeft size={15} />

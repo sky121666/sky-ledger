@@ -57,7 +57,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 ```json
 {
   "theme": "stone",
-  "color_mode": "light",
+  "color_mode": "system",
   "accent": "emerald",
   "brand_mode": "both",
   "brand_title": "sky账本",
@@ -70,6 +70,12 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
   "inventory_bg_opacity": 20
 }
 ```
+默认 `color_mode` 为 `system`。原生外观同步时，`mode` 为用户选择的模式，`dark` 为当前实际明暗（布尔值），`theme` 为 `stone` 或 `zinc`。跟随系统时，系统明暗变化也会触发同步。
+
+- 桌面 MyGo 使用 `Desktop.SetAppearance(mode: "system" | "light" | "dark", dark: boolean, theme: "stone" | "zinc")`。
+- iOS 使用 `LedgerWidget.setAppearance({ mode, dark, theme })`。
+- Android 使用 `LedgerAndroid.setAppearance({ mode?, dark, theme })`，兼容未传 `mode` 的旧调用。
+
 枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`brand_icon` 为预设图标 slug（默认 `bento`，小写字母/数字/`-`，最长 32）或安全位图 Data URL（`image/png`、`image/webp`、`image/jpeg`，解码后 `<= 24 KB`，拒绝 SVG）；`nav_mode` ∈ `top|rail`；`rail_collapsed` 为布尔值（默认 `false`）；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`。
 
 ### 账本选择与家庭成员

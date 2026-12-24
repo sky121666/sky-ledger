@@ -1,7 +1,8 @@
+import { Link } from "react-router-dom"
 import { useState, type ReactNode } from "react"
-import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar, WorkspaceSyncNotice } from "@/components/bento"
+import { BentoCard, BentoGrid, BentoSkeleton, WorkspaceSyncNotice } from "@/components/bento"
 import { Button, MonthPicker, SegmentedControl, useDelayedFlag } from "@/components/ui"
-import { formatMonthHeading, monthISO, useApp } from "@/core"
+import { monthISO, useApp } from "@/core"
 import type { PendingPaymentsProps } from "@/features/ledger"
 import { WIDGET_TITLES } from "@/features/widgetLayout"
 import type { WidgetId, WidgetsBundle } from "@/types/api"
@@ -44,17 +45,26 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
   const transition = `motion-safe:transition-opacity motion-safe:duration-200 ${switching ? "opacity-65" : ""}`
   const isLoading = query.isLoading || query.isPlaceholderData
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
+  const expiringCount = (data?.alerts?.expired_count ?? 0) + (data?.alerts?.expiring_soon_count ?? 0)
+  const dueCount = data?.alerts?.upcoming_bills_count ?? 0
+  const pill = "rounded-full bg-[var(--slot)] px-2.5 py-1.5 text-xs font-medium tabular-nums text-[var(--ink-secondary)] no-underline hover:text-[var(--accent-ink)]"
 
   return (
     <>
-      <PageTopBar title={formatMonthHeading(ym)}>
-        <MonthPicker value={ym} onChange={setYm} />
-        {ym !== currentYm && (
-          <Button variant="ghost" size="sm" onClick={() => setYm(currentYm)}>
-            回到本月
-          </Button>
+      <div className="sky-page-bar">
+        <div className="flex items-center gap-1">
+          <MonthPicker variant="heading" value={ym} onChange={setYm} />
+          {ym !== currentYm && (
+            <Button variant="ghost" size="sm" onClick={() => setYm(currentYm)}>回到本月</Button>
+          )}
+        </div>
+        {(expiringCount > 0 || dueCount > 0) && (
+          <div className="ml-auto flex items-center gap-1.5">
+            {expiringCount > 0 && <Link className={pill} to="/inventory">临期 {expiringCount}</Link>}
+            {dueCount > 0 && <Link className={pill} to="/liabilities">待还 {dueCount}</Link>}
+          </div>
         )}
-      </PageTopBar>
+      </div>
       {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
       <WorkspaceQuickBar />
       {data && (
@@ -63,7 +73,7 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
         </div>
       )}
       <WorkspaceTasks payments={payments} month={ym} current={ym === currentYm}
-        expiringCount={(data?.alerts?.expired_count ?? 0) + (data?.alerts?.expiring_soon_count ?? 0)} />
+        expiringCount={expiringCount} />
       {!data && isLoading && showSkeleton ? (
         <BentoSkeleton />
       ) : isLoading && !data ? (

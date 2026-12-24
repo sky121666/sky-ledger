@@ -77,7 +77,7 @@ test("the WebView drawing policy runs once before Capacitor inflates the WebView
 })
 
 test("reapplying Android integration preserves the renderer, plugin registration and manifest", () => {
-  const files = ["AndroidManifest.xml", "../../build.gradle", java + "/MainActivity.java"]
+  const files = ["res/values/styles.xml", "res/values-night/ledger_colors.xml", "AndroidManifest.xml", "../../build.gradle", java + "/MainActivity.java"]
   const snapshot = () => files.map(read)
   const initial = snapshot()
   configureAndroid(temp, path.join(root, "native"))
@@ -92,6 +92,35 @@ test("reapplying Android integration preserves the renderer, plugin registration
   assert.equal(read(java + "/bridge/WebViewRendering.kt"),
     fs.readFileSync(path.join(root, "native/android/bridge/WebViewRendering.kt"), "utf8"))
   assert.ok(read(java + "/platform/LedgerAndroidPlugin.kt"))
+})
+
+test("Capacitor leaves insets to LedgerAndroid and uses DayNight launch backgrounds", () => {
+  assert.equal(config.plugins.SystemBars.insetsHandling, "disable")
+  assert.equal(JSON.parse(read("assets/capacitor.config.json")).plugins.SystemBars.insetsHandling, "disable")
+  const styles = xml("res/values/styles.xml")
+  assert.equal(styles.querySelector('style[name="AppTheme"]').getAttribute("parent"), "Theme.AppCompat.DayNight.NoActionBar")
+  const check = (suffix, key, value) => {
+    const items = styles.querySelectorAll(`style[name="AppTheme.${suffix}"] > item[name="${key}"]`)
+    assert.deepEqual([...items].map(item => item.textContent), [value])
+  }
+  for (const suffix of ["NoActionBar", "NoActionBarLaunch"]) {
+    check(suffix, "android:windowBackground", "@color/ledger_launch_bg")
+  }
+  check("NoActionBar", "android:windowLayoutInDisplayCutoutMode", "shortEdges")
+  check("NoActionBarLaunch", "windowSplashScreenBackground", "@color/ledger_launch_bg")
+})
+
+test("launcher and widget resources resolve in both day and night palettes", () => {
+  const keys = ["ledger_launch_bg", "widget_bg", "widget_surface", "widget_ink", "widget_muted", "widget_accent", "widget_on_accent"]
+  for (const [folder, expected] of [
+    ["values", ["#f7f7f5", "#F7F7F5", "#FFFFFF", "#141413", "#57534E", "#059669", "#FFFFFF"]],
+    ["values-night", ["#0e0f12", "#09090B", "#121215", "#FAFAFA", "#D4D4D8", "#34D399", "#09090B"]],
+  ]) {
+    const palette = xml(`res/${folder}/ledger_colors.xml`)
+    assert.deepEqual(keys.map(key => palette.querySelector(`color[name="${key}"]`).textContent), expected)
+  }
+  const widget = read("res/drawable/widget_bento_bg.xml") + read("res/layout/widget_ledger_bento.xml")
+  for (const key of keys.slice(1)) assert.ok(widget.includes(`"@color/${key}"`))
 })
 
 test("native system bar backgrounds use the current Stone and Zinc light and dark colors", () => {

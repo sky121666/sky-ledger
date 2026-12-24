@@ -9,7 +9,7 @@ export function cn(...inputs: ClassValue[]) {
 export const defaultPreferences: Preferences = {
   theme: "stone",
   accent: "emerald",
-  color_mode: "light",
+  color_mode: "system",
   brand_title: "sky账本",
   brand_icon: "bento",
   brand_mode: "both",

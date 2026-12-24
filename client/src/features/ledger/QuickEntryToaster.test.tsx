@@ -66,7 +66,7 @@ it("同一窗口从桌面切到窄屏，回执避开导航、键盘和新抽屉�
   resize()
   expect(toaster().dataset.yPosition).toBe("bottom")
   for (const prefix of ["--offset", "--mobile-offset"]) {
-    expect(toaster().style.getPropertyValue(prefix + "-bottom")).toBe("calc(env(safe-area-inset-bottom) + 80px)")
+    expect(toaster().style.getPropertyValue(prefix + "-bottom")).toBe("calc(var(--safe-bottom) + 80px)")
   }
   expect(getComputedStyle(toaster()).pointerEvents).toBe("none")
   await waitFor(() => expect(getComputedStyle(button("改这笔")).pointerEvents).toBe("auto"))
@@ -80,7 +80,7 @@ it("同一窗口从桌面切到窄屏，回执避开导航、键盘和新抽屉�
     viewport.offsetTop = 28
     viewport.dispatchEvent(new Event("resize"))
   })
-  expect(toaster().style.getPropertyValue("--mobile-offset-bottom")).toBe("calc(env(safe-area-inset-bottom) + 430px)")
+  expect(toaster().style.getPropertyValue("--mobile-offset-bottom")).toBe("calc(var(--safe-bottom) + 430px)")
   fireEvent.click(button("改这笔"))
   expect(editTransaction).toHaveBeenCalledWith(expect.objectContaining({ id: 42, amount_cents: 1850 }))
 })

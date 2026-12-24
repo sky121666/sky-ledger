@@ -13,7 +13,7 @@
 - **唯一令牌源**：[style.css](../client/src/style.css)。默认 Stone 浅暖灰 / Zinc 中性底，浅深双色 + 单主色（`emerald` / `indigo` / `mono`），发丝描边 `var(--edge)`，零斜向背景渐变。
 - **材质与 60fps 保护**：正文卡片一律纯实色（`var(--card)` / `var(--slot)`）；`backdrop-filter` 磨砂仅允许出现在手机底栏与弹层遮罩，避免 Android WebView / Windows WebView2 滚动掉帧。
 - **图标与排版**：统一 `lucide-react` `1.75px` 线性图标；所有金额与数字开启 `tabular-nums`，并使用整数分 `*_cents` 经 `formatBlockMoney` 渲染（隐私态显示 `••••`）。
-- **动效与无障碍**：尊重 `prefers-reduced-motion`；滚动数字仅在非测试浏览器环境启用 `@number-flow/react` 并附带 `sr-only` 完整可读文本；全站交互元件支持键盘访问与清晰焦点环。
+- **动效与无障碍**：金额使用纯 CSS 逐位滚动（`RollingPart` 配合 `digit-roll-up` / `digit-roll-down`），无 Shadow DOM，尊重 `prefers-reduced-motion`；全站交互元件支持键盘访问与清晰焦点环。
 - **三端安全区**：桌面保持 macOS MyGo Overlay 顶部留白，取 32px、`--mygo-titlebar-height` 与顶部安全区的最大值，移动端遵守 `env(safe-area-inset-*)` 与底部 5 格导航安全距离。
 
 ### 操作层级与导航

@@ -162,7 +162,7 @@ it("切换到其他月份，查看最近交易并关闭后仍停在选择的月�
   const [, current] = month.split("-")
   const target = current === "01" ? "02" : "01"
   const year = month.slice(0, 4)
-  fireEvent.click(screen.getByText(`${year} / ${current}`))
+  fireEvent.click(screen.getByRole("button", { name: `${year} 年 ${Number(current)} 月` }))
   fireEvent.click(await screen.findByRole("button", { name: `${Number(target)} 月` }))
   await waitFor(() => expect(screen.getByRole("link", { name: "展开" }).getAttribute("href")).toBe(`/ledger?month=${year}-${target}`))
   fireEvent.click(await screen.findByText("午餐"))
@@ -186,7 +186,7 @@ it("切月时保留旧卡片但立即隐藏今日入口，响应后展示所选�
   const { container } = mount({ widgets: ["budget"], delayMonth })
   const [year, current] = month.split("-")
   const target = current === "01" ? "02" : "01"
-  fireEvent.click(screen.getByText(`${year} / ${current}`))
+  fireEvent.click(screen.getByRole("button", { name: `${year} 年 ${Number(current)} 月` }))
   fireEvent.click(await screen.findByRole("button", { name: `${Number(target)} 月` }))
   expect(screen.queryByText("今天花费")).toBeNull()
   expect(screen.getByText("总预算").closest("[inert]")).toBeTruthy()

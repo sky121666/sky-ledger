@@ -13,6 +13,12 @@ export const isDesktop = () => typeof window !== "undefined" && Boolean(window.m
 export const desktopLocalApi = () => (typeof window !== "undefined" && window.__SKY_LOCAL_API__?.trim()) || ""
 export const hasLocalLedger = () => isDesktop() && Boolean(desktopLocalApi())
 
+export async function syncDesktopAppearance(
+  mode: "system" | "light" | "dark", dark: boolean, theme: "stone" | "zinc",
+): Promise<void> {
+  await window.mygo!.call("Desktop.SetAppearance", mode, dark, theme)
+}
+
 export async function syncDesktopWidget(json: string): Promise<void> {
   await window.mygo!.call("Desktop.SyncWidgetBundle", json)
 }

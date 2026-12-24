@@ -1,15 +1,15 @@
 import { Capacitor, registerPlugin } from "@capacitor/core"
 
 type LedgerAndroid = {
-  setAppearance: (options: { dark: boolean; theme: "stone" | "zinc" }) => Promise<void>
+  setAppearance: (options: { mode?: "system" | "light" | "dark"; dark: boolean; theme: "stone" | "zinc" }) => Promise<void>
   requestLocalNetwork: () => Promise<{ granted: boolean }>
 }
 
 const plugin = Capacitor.getPlatform?.() === "android" ? registerPlugin<LedgerAndroid>("LedgerAndroid") : undefined
 
-export async function syncAndroidAppearance(dark: boolean, theme?: string) {
+export async function syncAndroidAppearance(dark: boolean, theme?: string, mode?: "system" | "light" | "dark") {
   try {
-    await plugin?.setAppearance({ dark, theme: theme === "zinc" ? "zinc" : "stone" })
+    await plugin?.setAppearance({ ...(mode && { mode }), dark, theme: theme === "zinc" ? "zinc" : "stone" })
   } catch {
     // Older native shells may lack this plugin. Keep the web theme usable.
   }

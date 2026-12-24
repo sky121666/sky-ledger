@@ -57,7 +57,7 @@ export function InspectorDrawer({ open, title, subtitle, onClose, footer, childr
             tabIndex={-1}
             onOpenAutoFocus={focusPanel}
             aria-describedby={undefined}
-            className={cn(panel, "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[var(--radius-modal)] border-t pb-[env(safe-area-inset-bottom)]", className)}
+            className={cn(panel, "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[var(--radius-modal)] border-t pb-[var(--safe-bottom)]", className)}
           >
             <div aria-hidden className="mx-auto mt-2.5 h-1 w-9 shrink-0 rounded-full bg-[var(--edge-strong)]" />
             {content}

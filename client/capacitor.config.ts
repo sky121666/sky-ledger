@@ -5,6 +5,7 @@ const config: CapacitorConfig = {
   appName: "sky账本",
   webDir: "dist",
   loggingBehavior: "none",
+  plugins: { SystemBars: { insetsHandling: "disable" } },
   server: {
     androidScheme: "https",
     cleartext: true,

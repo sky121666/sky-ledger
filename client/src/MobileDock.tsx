@@ -1,9 +1,9 @@
 import { motion } from "motion/react"
 import type { MouseEvent } from "react"
 import { createPortal } from "react-dom"
-import { Link, NavLink, useLocation } from "react-router-dom"
-import { Ellipsis, LayoutDashboard, LineChart, Plus, ReceiptText, Settings, Target, Wallet } from "lucide-react"
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui"
+import { NavLink, useLocation } from "react-router-dom"
+import { LayoutDashboard, LineChart, Plus, ReceiptText, Wallet } from "lucide-react"
+import { Button } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
 
@@ -25,20 +25,13 @@ const primaryLinks = [
   { path: "/", label: "首页", Icon: LayoutDashboard },
   { path: "/ledger", label: "明细", Icon: ReceiptText },
   { path: "/accounts", label: "账户", Icon: Wallet },
-  { path: "/analytics", label: "统计", desktopOnly: true },
-  { path: "/budgets", label: "预算", desktopOnly: true },
-]
-
-const moreLinks = [
   { path: "/analytics", label: "统计", Icon: LineChart },
-  { path: "/budgets", label: "预算", Icon: Target },
-  { path: "/settings", label: "设置外观", Icon: Settings },
+  { path: "/budgets", label: "预算", desktopOnly: true },
 ]
 
 export function MobileDock({ isMobile }: { isMobile: boolean }) {
   const { quick } = useApp()
   const { pathname } = useLocation()
-  const isMoreActive = moreLinks.some(({ path }) => path === pathname)
 
   function primaryLink(item: (typeof primaryLinks)[number]) {
     if (isMobile && item.desktopOnly) return null
@@ -79,39 +72,6 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
       </Button>
 
       {primaryLinks.slice(2).map(primaryLink)}
-
-      {isMobile && (
-        <DropdownMenu modal={false}>
-          <DropdownMenuTrigger
-            data-active={isMoreActive ? "true" : undefined}
-            className={navItem}
-          >
-            {isMoreActive && <DockPill />}
-            <Ellipsis aria-hidden size={18} strokeWidth={isMoreActive ? 2 : 1.75} className="relative z-[1]" />
-            <span className="relative z-[1]">更多</span>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" sideOffset={10}>
-            {moreLinks.map(({ path, label, Icon }) => (
-              <DropdownMenuItem
-                key={path}
-                asChild
-                className="max-md:min-h-11"
-              >
-                <Link
-                  to={path}
-                  className={cn(
-                    "no-underline",
-                    pathname === path && "bg-[var(--slot)] text-[var(--accent-ink)]",
-                  )}
-                >
-                  <Icon size={15} className="opacity-75" />
-                  <span>{label}</span>
-                </Link>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
     </nav>
   )
 

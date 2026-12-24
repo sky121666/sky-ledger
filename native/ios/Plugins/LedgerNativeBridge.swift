@@ -2,6 +2,7 @@
 import LocalAuthentication
 import UIKit
 import Vision
+import WebKit
 import WidgetKit
 
 @objc(LedgerNativeBridge)
@@ -9,10 +10,53 @@ public final class LedgerNativeBridge: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LedgerNativeBridge"
     public let jsName = "LedgerWidget"
     public let pluginMethods: [CAPPluginMethod] = [
-        "syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings", "saveFile", "printPage"
+        "syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings", "saveFile", "printPage", "setAppearance"
     ].compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     private let exports = LedgerExportWriter()
+
+    public override func load() {
+        super.load()
+        DispatchQueue.main.async { [bridge] in
+            let defaults = UserDefaults.standard
+            Self.applyAppearance(bridge, mode: defaults.string(forKey: "ledger_appearance_mode") ?? "system",
+                                 dark: defaults.bool(forKey: "ledger_appearance_dark"),
+                                 theme: defaults.string(forKey: "ledger_appearance_theme") ?? "stone")
+        }
+    }
+
+    @objc func setAppearance(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { [bridge] in
+            let dark = call.getBool("dark") ?? false
+            let mode = call.getString("mode") ?? (dark ? "dark" : "light")
+            let theme = call.getString("theme") ?? "stone"
+            let defaults = UserDefaults.standard
+            defaults.set(mode, forKey: "ledger_appearance_mode")
+            defaults.set(dark, forKey: "ledger_appearance_dark")
+            defaults.set(theme, forKey: "ledger_appearance_theme")
+            Self.applyAppearance(bridge, mode: mode, dark: dark, theme: theme)
+            call.resolve()
+        }
+    }
+
+    @MainActor private static func applyAppearance(_ bridge: CAPBridgeProtocol?, mode: String, dark: Bool, theme: String) {
+        let style: UIUserInterfaceStyle = mode == "system" ? .unspecified : (dark ? .dark : .light)
+        let zinc = theme == "zinc"
+        let lightColor = zinc ? UIColor(red: 245/255, green: 246/255, blue: 248/255, alpha: 1)
+                              : UIColor(red: 247/255, green: 247/255, blue: 245/255, alpha: 1)
+        let darkColor = UIColor(red: (zinc ? 13 : 14)/255, green: 15/255, blue: (zinc ? 19 : 18)/255, alpha: 1)
+        let background = mode == "system" ? UIColor { traits in
+            traits.userInterfaceStyle == .dark ? darkColor : lightColor
+        } : (dark ? darkColor : lightColor)
+        let controller = bridge?.viewController
+        let window = controller?.view.window
+        window?.overrideUserInterfaceStyle = style
+        controller?.overrideUserInterfaceStyle = style
+        window?.backgroundColor = background
+        controller?.view.backgroundColor = background
+        bridge?.webView?.backgroundColor = background
+        bridge?.webView?.scrollView.backgroundColor = background
+    }
 
     @objc func saveFile(_ call: CAPPluginCall) {
         Task { @MainActor [exports, bridge] in
