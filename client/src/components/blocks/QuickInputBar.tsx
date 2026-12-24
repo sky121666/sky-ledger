@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Sparkles } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { Badge } from "@/components/ui/badge"
@@ -17,13 +18,14 @@ export interface QuickInputBarProps {
   onSelectPhrase?: (phrase: string) => void
   disabled?: boolean
   ariaLabel?: string
+  trailing?: ReactNode
   className?: string
 }
 
 export function QuickInputBar({
   value, onChange, onSubmit, placeholder = "例如：午餐 28 元", submitLabel = "记一笔",
   modes, mode, onModeChange, predictions, phrases, onSelectPhrase, disabled,
-  ariaLabel = "一句话记账", className,
+  ariaLabel = "一句话记账", trailing, className,
 }: QuickInputBarProps) {
   const text = value.trim()
   const reducedMotion = useReducedMotion()
@@ -70,6 +72,7 @@ export function QuickInputBar({
           placeholder={placeholder}
           className="min-w-0 flex-1 bg-transparent py-1 text-base outline-none placeholder:text-[var(--muted)] md:text-sm"
         />
+        {trailing}
         <button
           type="submit"
           disabled={disabled || !text}

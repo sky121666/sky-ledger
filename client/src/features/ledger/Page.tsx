@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { FileSpreadsheet, MoreHorizontal, Repeat, StickyNote } from "lucide-react"
+import { FileSpreadsheet, ListChecks, MoreHorizontal, Repeat, StickyNote } from "lucide-react"
 import { BentoCard, PageTopBar, Pager } from "@/components/bento"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, useDebouncedValue } from "@/components/ui"
 import { formatMoney, monthISO, txTypeLabels, useApp } from "@/core"
@@ -109,6 +109,10 @@ export function Ledger() {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
+            <DropdownMenuItem onSelect={() => selectionMode ? exitBatch() : setBatchOpen(true)}>
+              <ListChecks size={15} strokeWidth={1.75} className="opacity-75" />
+              <span>{selectionMode ? "退出批量选择" : "批量选择"}</span>
+            </DropdownMenuItem>
             {TOOL_ITEMS.map(([key, label, Icon]) => (
               <DropdownMenuItem key={key} onSelect={() => setModalMode(key)}>
                 <Icon size={15} className="opacity-75" />
@@ -126,7 +130,7 @@ export function Ledger() {
       <DuplicateSuspectBanner />
       <BentoCard>
         <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters}
-          selectionMode={selectionMode} onToggleSelection={() => selectionMode ? exitBatch() : setBatchOpen(true)} />
+          amountLabel={prefs.hide_amounts ? "金额区间" : `金额：${amount}`} selectionMode={selectionMode} onToggleSelection={exitBatch} />
         <LedgerDayList items={data?.items} isLoading={isLoading} isFetching={isFetching}
           filters={filters} updateFilters={updateFilters} resetFilters={resetFilters}
           selectedIds={selectedIds} selectionMode={selectionMode} onToggle={batch.toggle} onEdit={setEditing} />

@@ -54,7 +54,6 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
             回到本月
           </Button>
         )}
-        <Layout />
       </PageTopBar>
       {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
       <WorkspaceQuickBar />

@@ -1,15 +1,16 @@
 import { useState } from "react"
-import { CalendarDays, ListChecks, RotateCcw, SlidersHorizontal } from "lucide-react"
-import { FilterChip, SearchPillInput } from "@/components/bento"
+import { CalendarDays, RotateCcw, SlidersHorizontal, X } from "lucide-react"
+import { SearchPillInput } from "@/components/bento"
 import { Button, MonthPicker } from "@/components/ui"
 import { monthISO, txTypeLabels } from "@/core"
 import type { Account, Category, Tag } from "@/types/api"
 import { hasActiveFilters, type LedgerFilters } from "./api"
 import { LedgerCalendarPanel } from "./LedgerCalendarPanel"
-import { LedgerAdvancedFilters, OptionList } from "./LedgerAdvancedFilters"
+import { LedgerAdvancedFilters } from "./LedgerAdvancedFilters"
 
 export function LedgerFilterBar({
   filters,
+  amountLabel = "金额区间",
   accounts,
   categories,
   tags,
@@ -19,6 +20,7 @@ export function LedgerFilterBar({
   onToggleSelection,
 }: {
   filters: LedgerFilters
+  amountLabel?: string
   accounts: Account[]
   categories: Category[]
   tags: Tag[]
@@ -30,19 +32,29 @@ export function LedgerFilterBar({
   const defaultMonth = monthISO()
   const active = hasActiveFilters(filters, defaultMonth)
   const isAllTime = !filters.month && !filters.start && !filters.end
-  const secondaryCount = [
-    filters.account_id,
-    filters.category_id,
-    filters.tag,
-    filters.start || filters.end,
-    filters.min_amount_cents || filters.max_amount_cents,
-  ].filter(Boolean).length
-  const [showSecondary, setShowSecondary] = useState(secondaryCount > 0)
-
+  const { type, account_id, category_id, tag, start, end, min_amount_cents, max_amount_cents } = filters
+  const chips: { label: string; clear: Partial<LedgerFilters> }[] = []
+  if (isAllTime) chips.push({ label: "全部时间", clear: { month: defaultMonth } })
+  if (type) chips.push({ label: `类型：${txTypeLabels[type as keyof typeof txTypeLabels] || type}`, clear: { type: "" } })
+  if (account_id) chips.push({
+    label: `账户：${accounts.find((a) => String(a.id) === account_id)?.name || account_id}`, clear: { account_id: "" },
+  })
+  if (category_id) chips.push({
+    label: `分类：${categories.find((c) => String(c.id) === category_id)?.name || category_id}`, clear: { category_id: "" },
+  })
+  if (tag) chips.push({ label: `标签：#${tag}`, clear: { tag: "" } })
+  if (start || end) chips.push({
+    label: `日期：${start === end ? start : (start || "起") + " ~ " + (end || "止")}`,
+    clear: { start: "", end: "", month: defaultMonth },
+  })
+  if (min_amount_cents || max_amount_cents) chips.push({
+    label: amountLabel, clear: { min_amount_cents: "", max_amount_cents: "" },
+  })
+  const secondaryCount = chips.length
+  const [showSecondary, setShowSecondary] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const selectedDate = filters.start && filters.start === filters.end ? filters.start : ""
   const calendarMonth = filters.month || (selectedDate ? selectedDate.slice(0, 7) : defaultMonth)
-  const typeLabel = filters.type ? txTypeLabels[filters.type as keyof typeof txTypeLabels] || "类型" : "类型"
 
   return (
     <div className="mb-4 [&_input]:rounded-[var(--radius-slot)]">
@@ -64,43 +76,10 @@ export function LedgerFilterBar({
             <span className="max-md:sr-only">筛选</span>
             {secondaryCount > 0 && <span className="tabular-nums">{secondaryCount}</span>}
           </Button>
-          <Button variant={selectionMode ? "accent" : "soft"} size="sm" aria-pressed={selectionMode}
-            className="rounded-[var(--radius-chip)] max-md:size-10 max-md:px-0 md:order-8 md:ml-auto md:h-9"
-            onClick={onToggleSelection}>
-            <ListChecks size={17} className="md:hidden" />
-            <span className="max-md:sr-only">批量选择</span>
-          </Button>
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-1.5 md:contents">
-          <MonthPicker value={calendarMonth} className="whitespace-nowrap max-md:gap-1 max-md:px-2 md:order-2"
-            onChange={(month) => onChange({ month, start: "", end: "" })} />
-          <Button variant={isAllTime ? "accent" : "soft"} size="sm" aria-pressed={isAllTime}
-            onClick={() => {
-              if (!isAllTime) setCalendarOpen(false)
-              onChange({ month: isAllTime ? defaultMonth : "", start: "", end: "" })
-            }}
-            className="h-9 rounded-[var(--radius-chip)] text-[13px] max-md:h-10 max-md:px-2 md:order-3">
-            全部时间
-          </Button>
-          <div className="md:order-4 [&>button]:rounded-[var(--radius-chip)] [&>button]:border-transparent max-md:[&>button]:px-2">
-            <FilterChip label={typeLabel} active={Boolean(filters.type)} onClear={() => onChange({ type: "" })}>
-              {(close) => (
-                <OptionList
-                  value={filters.type}
-                  onSelect={(type) => {
-                    onChange({ type })
-                    close()
-                  }}
-                  options={[
-                    { value: "", label: "全部类型" },
-                    { value: "expense", label: "支出" },
-                    { value: "income", label: "收入" },
-                    { value: "transfer", label: "转账" },
-                  ]}
-                />
-              )}
-            </FilterChip>
-          </div>
+          {!isAllTime && <MonthPicker value={calendarMonth} className="whitespace-nowrap max-md:gap-1 max-md:px-2 md:order-2"
+            onChange={(month) => onChange({ month, start: "", end: "" })} />}
           {active && (
             <Button variant="ghost" size="sm" onClick={onReset}
               className="rounded-[var(--radius-chip)] max-md:h-10 max-md:gap-1 max-md:px-1 md:order-7">
@@ -108,12 +87,33 @@ export function LedgerFilterBar({
               <span>重置</span>
             </Button>
           )}
+          {selectionMode && (
+            <Button variant="accent" size="sm" aria-pressed={selectionMode} onClick={onToggleSelection}
+              className="rounded-[var(--radius-chip)] max-md:h-10 md:order-8 md:ml-auto md:h-9">
+              退出批量
+            </Button>
+          )}
         </div>
       </div>
+      {!showSecondary && secondaryCount > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          {chips.map(({ label, clear }) => (
+            <button type="button" key={label} aria-label={`清除${label}`} onClick={() => onChange(clear)}
+              className="inline-flex min-h-7 max-w-full cursor-pointer items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 text-xs text-[var(--accent-ink)] hover:bg-[var(--slot-hover)]">
+              <span className="truncate">{label}</span>
+              <X size={13} strokeWidth={1.75} className="shrink-0" />
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="collapse-grid motion-reduce:transition-none" data-open={showSecondary} inert={!showSecondary} aria-hidden={!showSecondary}>
         <div className="collapse-grid-inner">
-          <LedgerAdvancedFilters filters={filters} accounts={accounts} categories={categories} tags={tags} onChange={onChange} />
+          <LedgerAdvancedFilters filters={filters} accounts={accounts} categories={categories} tags={tags} onChange={onChange}
+            isAllTime={isAllTime} onAllTime={() => {
+              if (!isAllTime) setCalendarOpen(false)
+              onChange({ month: isAllTime ? defaultMonth : "", start: "", end: "" })
+            }} />
         </div>
       </div>
       <div className="collapse-grid motion-reduce:transition-none" data-open={calendarOpen} inert={!calendarOpen} aria-hidden={!calendarOpen}>

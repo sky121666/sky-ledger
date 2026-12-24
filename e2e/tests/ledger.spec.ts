@@ -647,6 +647,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await page.getByRole("button", { name: "记一笔" }).and(page.locator(":visible")).click()
     await page.getByLabel("金额（元）").fill("200")
     await page.getByLabel("备注", { exact: true }).fill("垫付不计统计")
+    await page.getByRole("dialog", { name: "记一笔" }).getByRole("button", { name: "标签与统计选项" }).click()
     await page.getByRole("switch", { name: "不计入收支统计" }).click()
     await page.getByRole("button", { name: "保存", exact: true }).click()
     const exclRow = ledgerRow("垫付不计统计")
@@ -665,7 +666,8 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("已退 ¥100.00")).toBeVisible()
 
     // 批量编辑追加标签
-    await page.getByRole("button", { name: "批量选择" }).click()
+    await page.getByRole("button", { name: "工具" }).click()
+    await page.getByRole("menuitem", { name: "批量选择" }).click()
     for (const row of [origRow, exclRow]) {
       await row.hover()
       const checkbox = row.getByRole("checkbox", { name: /选择交易/ })
@@ -688,8 +690,8 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("#批量整理")).toHaveCount(2)
 
     // 全部时间 + 金额区间筛选
-    await page.getByRole("button", { name: "全部时间" }).click()
     await page.getByRole("button", { name: /筛选/ }).click()
+    await page.getByRole("button", { name: "全部时间" }).click()
     await page.getByRole("button", { name: "金额", exact: true }).click()
     await page.getByLabel("最低金额").fill("250")
     await page.getByRole("button", { name: "应用金额" }).click()

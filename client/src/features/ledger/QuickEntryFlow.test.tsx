@@ -9,6 +9,7 @@ import { button, fetchMock, fill, mount, remove, sample, transaction, version, w
 
 it("首笔保存并继续只消费一次支付通知，下一笔仅沿用可见的账户和分类", async () => {
   const { close, onSaved } = mount()
+  expect(button("收起标签与统计").getAttribute("aria-expanded")).toBe("true")
   fireEvent.click(button("现金"))
   fireEvent.click(button("交通"))
   fireEvent.click(button("保存并继续"))
@@ -19,6 +20,8 @@ it("首笔保存并继续只消费一次支付通知，下一笔仅沿用可见�
   expect((screen.getByLabelText("金额（元）") as HTMLInputElement).value).toBe("")
   expect((screen.getByLabelText("备注") as HTMLInputElement).value).toBe("")
   for (const name of ["现金", "交通", "今天"]) expect(button(name).getAttribute("aria-pressed")).toBe("true")
+  expect(screen.queryByRole("switch")).toBeNull()
+  fireEvent.click(button("标签与统计选项"))
   expect(button("#报销").getAttribute("aria-pressed")).toBe("false")
   expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false")
   fill("金额（元）", "42")

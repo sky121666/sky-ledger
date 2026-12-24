@@ -8,6 +8,7 @@ import { filtersFromParams } from "./api"
 import { LedgerDayList } from "./LedgerDayList"
 import { LedgerFilterBar } from "./LedgerFilterBar"
 import { LedgerSummaryStrip } from "./LedgerSummaryStrip"
+import { Ledger } from "./Page"
 import { LedgerRow } from "./LedgerRow"
 
 it("已保存交易的菜单按类型提供二级操作，键盘进入不会误触原行编辑，返回保留原筛选", async () => {
@@ -88,22 +89,50 @@ it("桌面列头与明细对应，标签和次级状态位于交易标题下方"
   expect(screen.getByText(item.account_name).className).toContain("lg:col-start-3")
 })
 
-it("高级筛选收起后保留节点并禁用交互，批量选择有独立开关", () => {
-  const toggle = vi.fn()
-  mount("/ledger", <LedgerFilterBar filters={filtersFromParams(new URLSearchParams(), "2026-10")}
-    accounts={[]} categories={[]} tags={[]} onChange={vi.fn()} onReset={vi.fn()}
-    selectionMode={false} onToggleSelection={toggle} />)
-  const filter = screen.getByRole("button", { name: /筛选/ })
-  const batch = screen.getByRole("button", { name: "批量选择", pressed: false })
-  fireEvent.click(batch)
-  expect(toggle).toHaveBeenCalledOnce()
+it("高级筛选默认禁用交互，收起保留节点并可逐个清除激活条件", async () => {
+  function Filters() {
+    const [filters, setFilters] = useState(() => filtersFromParams(new URLSearchParams(), "2026-10"))
+    return <LedgerFilterBar filters={filters} accounts={[]} categories={[]} tags={[]} onReset={vi.fn()}
+      selectionMode={false} onToggleSelection={vi.fn()} onChange={(patch) => setFilters({ ...filters, ...patch })} />
+  }
+  mount("/ledger", <Filters />)
+  const filter = screen.getByRole("button", { name: /筛选/, expanded: false })
+  for (const name of ["全部时间", "类型", "金额"]) {
+    expect(screen.getByText(name).closest("[inert]")?.getAttribute("data-open")).toBe("false")
+    expect(screen.queryByRole("button", { name })).toBeNull()
+  }
   fireEvent.click(filter)
   const amount = screen.getByRole("button", { name: "金额" })
+  const all = screen.getByRole("button", { name: "全部时间", pressed: false })
+  fireEvent.click(all)
+  expect(all.getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(screen.getByRole("button", { name: "类型" }))
+  fireEvent.click(await screen.findByRole("button", { name: "支出" }))
   fireEvent.click(filter)
   expect(amount.isConnected).toBe(true)
   expect(amount.closest("[inert]")?.getAttribute("data-open")).toBe("false")
   expect(screen.queryByRole("button", { name: "金额" })).toBeNull()
+  expect(filter.textContent).toBe("筛选2")
+  fireEvent.click(screen.getByRole("button", { name: "清除类型：支出" }))
+  expect(filter.textContent).toBe("筛选1")
+  fireEvent.click(screen.getByRole("button", { name: "清除全部时间" }))
+  expect(filter.textContent).toBe("筛选")
   expect(document.querySelector("button button")).toBeNull()
+})
+
+it("工具菜单首项开启批量选择，可独立退出", async () => {
+  vi.spyOn(bridge, "api").mockImplementation(async (path) =>
+    path.startsWith("transactions?") ? { items: [transaction], total: 1 } : { items: [] })
+  mount("/ledger", <Ledger />)
+  await screen.findByText("午餐")
+  expect(screen.queryByRole("button", { name: "批量选择" })).toBeNull()
+  fireEvent.keyDown(screen.getByRole("button", { name: "工具" }), { key: "Enter" })
+  const batch = await screen.findByRole("menuitem", { name: "批量选择" })
+  expect(screen.getAllByRole("menuitem")[0]).toBe(batch)
+  fireEvent.click(batch)
+  expect(screen.getAllByRole("checkbox", { name: /选择交易/ })).toHaveLength(1)
+  fireEvent.click(screen.getByRole("button", { name: "退出批量", pressed: true }))
+  expect(screen.queryByRole("checkbox", { name: /选择交易/ })).toBeNull()
 })
 
 it.each([0, 2])("批量操作栏随已选笔数 %i 展开或收起", (selectedCount) => {

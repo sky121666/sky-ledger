@@ -1,6 +1,6 @@
 import { FilterChip } from "@/components/bento"
 import { Button, DatePicker, Input } from "@/components/ui"
-import { monthISO } from "@/core"
+import { monthISO, txTypeLabels } from "@/core"
 import type { Account, Category, Tag } from "@/types/api"
 import type { LedgerFilters } from "./api"
 import { LedgerAmountFilterChip } from "./LedgerAmountFilterChip"
@@ -31,7 +31,9 @@ export function OptionList({
   )
 }
 
-export function LedgerAdvancedFilters({ filters, accounts, categories, tags, onChange }: {
+export function LedgerAdvancedFilters({ filters, accounts, categories, tags, onChange, isAllTime, onAllTime }: {
+  isAllTime: boolean
+  onAllTime: () => void
   filters: LedgerFilters
   accounts: Account[]
   categories: Category[]
@@ -39,6 +41,7 @@ export function LedgerAdvancedFilters({ filters, accounts, categories, tags, onC
   onChange: (patch: Partial<LedgerFilters>) => void
 }) {
   const defaultMonth = monthISO()
+  const typeLabel = txTypeLabels[filters.type as keyof typeof txTypeLabels] || "类型"
   const accountLabel = accounts.find((a) => String(a.id) === filters.account_id)?.name || "账户"
   const catLabel = categories.find((c) => String(c.id) === filters.category_id)?.name || "分类"
   const tagLabel = filters.tag ? `#${filters.tag}` : "标签"
@@ -46,6 +49,27 @@ export function LedgerAdvancedFilters({ filters, accounts, categories, tags, onC
 
   return (
     <div className="flex flex-wrap items-center gap-2 pt-2 [&>button]:rounded-[var(--radius-chip)] [&>button]:border-transparent">
+      <Button variant={isAllTime ? "accent" : "soft"} size="sm" aria-pressed={isAllTime}
+        onClick={onAllTime} className="h-9 text-[13px] max-md:h-10 max-md:px-2">
+        全部时间
+      </Button>
+      <FilterChip label={typeLabel} active={Boolean(filters.type)} onClear={() => onChange({ type: "" })}>
+        {(close) => (
+          <OptionList
+            value={filters.type}
+            onSelect={(type) => {
+              onChange({ type })
+              close()
+            }}
+            options={[
+              { value: "", label: "全部类型" },
+              { value: "expense", label: "支出" },
+              { value: "income", label: "收入" },
+              { value: "transfer", label: "转账" },
+            ]}
+          />
+        )}
+      </FilterChip>
       <FilterChip label={accountLabel} active={Boolean(filters.account_id)} onClear={() => onChange({ account_id: "" })}>
         {(close) => (
           <OptionList

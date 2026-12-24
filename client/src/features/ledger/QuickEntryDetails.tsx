@@ -28,6 +28,9 @@ export function QuickEntryDetails({
   onExcludeChange?: (value: boolean) => void
 }) {
   const [expanded, setExpanded] = useState(false)
+  const [manualOpen, setManualOpen] = useState(false)
+  const hasExtra = tags.length > 0 || Boolean(excludeFromStats)
+  const extraOpen = manualOpen || hasExtra
   const remarkRef = useRef<HTMLInputElement>(null)
   const [mobile, setMobile] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches === true)
   useEffect(() => {
@@ -70,9 +73,9 @@ export function QuickEntryDetails({
     tags.length ? `${tags.length} 个标签` : "无标签",
     ...(excludeFromStats ? ["不计统计"] : []),
   ].join(" · ")
-  const fields = (
-    <div className="grid gap-3">
-      <QuickDateRow value={occurredOn} onChange={onDateChange} remark={remark} remarkRef={remarkRef} onRemarkChange={onRemarkChange} />
+  const dateRow = <QuickDateRow value={occurredOn} onChange={onDateChange} remark={remark} remarkRef={remarkRef} onRemarkChange={onRemarkChange} />
+  const extras = (
+    <>
       <TagChipPicker existingTags={existingTags} selected={tags} onChange={onTagsChange} />
       {onExcludeChange && (
         <label className="flex items-center justify-between gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)]/70 px-3 py-2 text-[12.5px]">
@@ -80,11 +83,32 @@ export function QuickEntryDetails({
           <Switch checked={Boolean(excludeFromStats)} onCheckedChange={onExcludeChange} aria-label="不计入收支统计" />
         </label>
       )}
-    </div>
+    </>
   )
+  const extraSummary = [
+    tags.length ? tags.slice(0, 3).map((tag) => "#" + tag).join(" ") : "无标签",
+    ...(excludeFromStats ? ["不计统计"] : []),
+  ].join(" · ")
   return (
     <>
-      {!mobile ? fields : (
+      {!mobile ? (
+        <div className="grid min-w-0 gap-3">
+          {dateRow}
+          <div className="min-w-0">
+            <button type="button" aria-expanded={extraOpen} onClick={() => setManualOpen(!extraOpen)}
+              className="flex min-h-9 w-full cursor-pointer items-center justify-between rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-left text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">
+              <span className="shrink-0">{extraOpen ? "收起标签与统计" : "标签与统计选项"}</span>
+              <span className="ml-3 min-w-0 truncate text-[11.5px] font-normal" aria-hidden>{extraSummary}</span>
+              <ChevronDown size={15} strokeWidth={1.75} className={cn("ml-2 shrink-0 motion-safe:transition-transform", extraOpen && "rotate-180")} />
+            </button>
+            <div className="collapse-grid motion-reduce:transition-none" data-open={extraOpen} inert={!extraOpen} aria-hidden={!extraOpen}>
+              <div className="collapse-grid-inner">
+                <div className="grid gap-2.5 pt-2">{extras}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
         <div className="min-w-0">
           <button
             type="button"
@@ -98,7 +122,7 @@ export function QuickEntryDetails({
           </button>
           <div className="collapse-grid motion-reduce:transition-none" data-open={expanded}>
             <div className="collapse-grid-inner">
-              {expanded && <div className="mt-2 rounded-[var(--radius-slot)] bg-[var(--slot)]/65 p-2.5">{fields}</div>}
+              {expanded && <div className="mt-2 rounded-[var(--radius-slot)] bg-[var(--slot)]/65 p-2.5"><div className="grid gap-3">{dateRow}{extras}</div></div>}
             </div>
           </div>
         </div>

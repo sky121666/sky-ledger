@@ -36,6 +36,7 @@ const NAV_ITEMS = [
 ] as const
 
 const SEARCH_ITEMS = [
+  ["/settings?tab=home", "首页布局", LayoutGrid],
   ["/liabilities", "负债借贷", CreditCard],
   ["/inventory", "物品药箱", Package],
 ] as const

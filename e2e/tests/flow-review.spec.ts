@@ -60,6 +60,7 @@ test("A1 离线写入回滚后保留表单，重试联网只同步一笔", async
   const save = form.getByRole("button", { name: "保存", exact: true })
   await amount.fill("18.50")
   await remark.fill("离线咖啡")
+  await form.getByRole("button", { name: "标签与统计选项" }).click()
   await form.getByLabel("标签", { exact: true }).fill("通勤,")
   const account = form.getByRole("group", { name: "付款账户" }).getByRole("button", { name: "招行储蓄卡" })
   await account.click()
