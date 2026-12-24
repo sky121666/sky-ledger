@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { hapticTap } from "@/lib/haptics"
 import { decimal, evalMoneyCents } from "@/lib/utils"
 
@@ -15,13 +15,7 @@ const labels: Record<string, string> = {
 function nextAmount(value: string, key: string) {
   if (key === "⌫") return value.slice(0, -1)
   if (key === "C") return ""
-  if (key === "=") {
-    try {
-      return decimal(evalMoneyCents(value)).replace(/\.?0+$/, "")
-    } catch {
-      return value
-    }
-  }
+  if (key === "=") return decimal(evalMoneyCents(value)).replace(/\.?0+$/, "")
   const operand = value.split(/[+＋−－-]/).at(-1)?.trim()
   if (key === "＋" || key === "−") {
     return operand ? value + (key === "＋" ? "+" : "-") : value
@@ -42,9 +36,18 @@ export function MobileExpressionControls({
 }) {
   const [expanded, setExpanded] = useState(false)
 
+  const [error, setError] = useState("")
+  useEffect(() => setError(""), [value])
+
   function press(key: string) {
     hapticTap("light")
-    const next = nextAmount(value, key)
+    let next: string
+    try {
+      next = nextAmount(value, key)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "金额格式无效")
+      return
+    }
     if (next !== value) onChange(next)
   }
 
@@ -61,6 +64,7 @@ export function MobileExpressionControls({
           {expanded ? "收起键盘" : "输入算式"}
         </button>
       </div>
+      {error && <p role="alert" className="mt-1 text-xs text-[var(--danger)] md:hidden">{error}</p>}
       {expanded && (
         <div className="mt-2 grid grid-cols-4 gap-1.5 md:hidden">
           {keys.map((key) => (

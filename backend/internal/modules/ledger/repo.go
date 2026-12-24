@@ -52,8 +52,15 @@ func filter(c *httpx.C) (string, []any, error) {
 			case "start", "end":
 				_, e = httpx.Date(v, time.DateOnly)
 			case "account_id", "category_id":
-				_, e = httpx.Positive(v)
+				if k == "category_id" && v == "0" {
+					cond = "(t.type<>'transfer' and ((t.refund_of_id is null and t.category_id is null) or (t.refund_of_id is not null and exists(select 1 from transactions orig where orig.id=t.refund_of_id and orig.category_id is null))))"
+				} else {
+					_, e = httpx.Positive(v)
+				}
 			case "type":
+				if v == "expense" && c.Query("category_id") == "0" {
+					cond = "(t.type=? or (t.type='income' and t.refund_of_id is not null))"
+				}
 				if !httpx.In(v, "income expense transfer") {
 					e = errs.Invalid()
 				}

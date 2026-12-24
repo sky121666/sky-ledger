@@ -74,12 +74,24 @@ export function formatMoney(value: number | undefined | null, withSymbol = true)
   return `${neg}${withSymbol ? "¥" : ""}${body}`
 }
 
+function normalizeExpression(raw: string) {
+  const expression = raw.trim().replace(/^[¥￥]/, "").replace(/＋/g, "+").replace(/[－−]/g, "-")
+  return expression.split(/([+-])/).map((part) => {
+    const value = part.trim()
+    if (/\s/.test(value)) throw Error("金额格式无效")
+    if (!value.includes(",")) return value
+    if (!/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(value)) throw Error("金额格式无效")
+    return value.replace(/,/g, "")
+  }).join("")
+}
+
 /**
  * Evaluates simple +/- arithmetic expressions like "12.5+28" or "100-36.8"
  * in exact integer cents without using eval().
  */
 export function evalMoneyCents(raw: string): number {
-  const cleaned = raw.replace(/\s+/g, "").replace(/＋/g, "+").replace(/－/g, "-")
+  const cleaned = normalizeExpression(raw)
+  if (/[+-]$/.test(cleaned)) throw Error("请补充加减号后的金额")
   if (!cleaned) throw Error("请输入金额")
   if (/^-?\d+(\.\d{1,2})?$/.test(cleaned)) return cents(cleaned)
   if (!/^[+-]?\d+(\.\d{1,2})?([+-]\d+(\.\d{1,2})?)*$/.test(cleaned)) {
@@ -95,8 +107,11 @@ export function evalMoneyCents(raw: string): number {
 }
 
 export function hasArithmeticOp(raw: string): boolean {
-  const s = raw.replace(/\s+/g, "").replace(/＋/g, "+").replace(/－/g, "-")
-  return /^[+-]?\d+(\.\d{1,2})?([+-]\d+(\.\d{1,2})?)+$/.test(s)
+  try {
+    return /^[+-]?\d+(\.\d{1,2})?([+-]\d+(\.\d{1,2})?)+$/.test(normalizeExpression(raw))
+  } catch {
+    return false
+  }
 }
 
 export function formatDeltaPercent(current: number, previous: number): string | null {

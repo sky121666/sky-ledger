@@ -11,6 +11,8 @@ import { Analytics } from "./Page"
 import { CategoryDonutCard } from "./CategoryDonutCard"
 import { TagAnalyticsCard } from "./TagAnalyticsCard"
 import { buildAnalyticsQuery } from "./api"
+import { buildSankeyLayout } from "./sankeyLayout"
+import { CashFlowSankeyCard } from "./CashFlowSankeyCard"
 
 const month = { period: "month", monthValue: "2024-02" } as const
 const food = { category_id: 2, name: "餐饮", icon: "wallet", amount_cents: 500, percent: 100 }
@@ -36,6 +38,7 @@ afterEach(() => {
   cleanup()
   client.clear()
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 it.each(["expense", "income"])("缺少 %s 缓存时不显示虚假流向，重试重新加载两侧", async missing => {
@@ -117,4 +120,85 @@ it("自定义标签显示底部细进度条，链接保留区间", async () => {
   expect(bar.parentElement?.className).toContain("h-[5px]")
   expect(bar.style.width).toBe("100%")
   expect(link.search).toContain("&start=2024-01-20&end=2024-02-10")
+})
+
+it("手机点其他扇区仅合并第七项起的正额，再点取消", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  const rows = Array.from({ length: 9 }, (_, i) => ({
+    ...food, category_id: i, name: "分类" + i, amount_cents: i ? 100 : -50, tx_count: i, percent: i ? 12.5 : 0,
+  }))
+  mount(<CategoryDonutCard {...month} flowType="expense" rows={rows} totalCents={750} onFlowTypeChange={vi.fn()} />)
+  const other = screen.getByRole("img", { name: "分类构成" }).querySelectorAll(".recharts-pie-sector")[6]
+  fireEvent.click(other)
+  expect(other.querySelector("path")?.getAttribute("fill-opacity")).toBe("1")
+  screen.getByText("其他 · 共 2 项")
+  screen.getByText("15 笔")
+  screen.getByText("占比 25.0%")
+  screen.getByText("¥2.00", { selector: "strong" })
+  expect(screen.queryByText("查看明细 →")).toBeNull()
+  fireEvent.click(other)
+  screen.getByText("合计")
+  expect(screen.queryByText(/其他 · 共/)).toBeNull()
+})
+
+it("跨月退款计入净支出，流带守恒且按净收入计算储蓄率", () => {
+  const rows = {
+    incomeRows: [{ ...food, category_id: 1, name: "工资", amount_cents: 1000 }],
+    expenseRows: [food, { ...food, category_id: 3, name: "购物", amount_cents: -400 }],
+  }
+  const layout = buildSankeyLayout(rows)
+  expect(layout).toMatchObject({ incomeTotal: 1000, expenseTotal: 100, savingsCents: 900, totalFlow: 1400 })
+  expect(layout.sources.at(-1)).toMatchObject({ kind: "refund", value: 400 })
+  for (const list of [layout.sources, layout.targets, layout.links]) {
+    expect(list.reduce((sum, item) => sum + item.value, 0)).toBe(layout.totalFlow)
+  }
+  mount(<CashFlowSankeyCard {...month} {...rows} />)
+  screen.getByText("储蓄率 90.0%")
+})
+
+it.each(["expense", "income"] as const)("未分类 %s 从榜单与趋势钻取均限定类型和分类", flowType => {
+  vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
+  const rows = [{ ...food, category_id: null, name: "未分类" }]
+  mount(<CategoryDonutCard {...month} flowType={flowType} rows={rows} totalCents={500} onFlowTypeChange={vi.fn()} />)
+  fireEvent.click(screen.getByText("未分类"))
+  for (const key of ["month", "start"]) {
+    if (key === "start") {
+      click("查看未分类近月趋势")
+      click("查看该分类明细 →")
+    }
+    const url = new URL(location(), "https://example.test")
+    expect(url.pathname).toBe("/ledger")
+    expect(url.searchParams.get("category_id")).toBe("0")
+    expect(url.searchParams.get("type")).toBe(flowType)
+    expect(url.searchParams.has(key)).toBe(true)
+  }
+})
+
+it.each(["categories", "overview"])("%s 失败时仅重试对应卡片", async endpoint => {
+  const api = vi.spyOn(bridge, "api").mockImplementation(async path => {
+    if (path.startsWith("analytics/" + endpoint) && !path.endsWith("income")) throw Error("offline")
+    return { items: [] }
+  })
+  mount(<Analytics />, "/analytics?month=2024-02")
+  const overview = endpoint === "overview"
+  await screen.findByText(overview ? "统计概览暂不可用" : "分类构成暂不可用")
+  expect(screen.queryByText(overview ? /储蓄率|^0 笔$/ : /暂无分类数据/)).toBeNull()
+  api.mockClear()
+  click("重试")
+  expect(api).toHaveBeenCalledTimes(1)
+  expect(api.mock.calls[0][0]).toContain("analytics/" + endpoint)
+})
+
+it("收入冲减与退款同时出现，赤字和流带均按实际净额结算", () => {
+  const layout = buildSankeyLayout({
+    incomeRows: [food, { ...food, amount_cents: -200 }],
+    expenseRows: [food, { ...food, amount_cents: -50 }],
+  })
+  expect(layout).toMatchObject({ incomeTotal: 300, expenseTotal: 450, savingsCents: -150, totalFlow: 700 })
+  expect(layout.targets.at(-1)).toMatchObject({ kind: "reversal", value: 200 })
+  expect(layout.sources.at(-1)).toMatchObject({ kind: "deficit", value: 150 })
+  for (const node of [...layout.sources, ...layout.targets]) {
+    const links = layout.links.filter(link => link.sourceId === node.id || link.targetId === node.id)
+    expect(links.reduce((sum, link) => sum + link.value, 0)).toBe(node.value)
+  }
 })

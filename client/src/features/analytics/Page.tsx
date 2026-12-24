@@ -6,7 +6,7 @@ import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { SegmentedControl, useDelayedFlag } from "@/components/ui"
 import { AnalyticsSummaryRow } from "./AnalyticsSummaryRow"
 import {
-  useAnalyticsCategories,
+  useAnalyticsCategoriesQuery,
   useAnalyticsOverview,
   useAnalyticsTrend,
   type AnalyticsFlowType,
@@ -90,26 +90,28 @@ type PeriodProps = { period: AnalyticsPeriod; monthValue: string; start?: string
 
 function AnalyticsOverview({ period, monthValue, start, end }: PeriodProps) {
   const [flowType, setFlowType] = useState<AnalyticsFlowType>("expense")
-  const { data, isLoading } = useAnalyticsOverview(period, monthValue, start, end)
+  const { data, isLoading, isError, refetch } = useAnalyticsOverview(period, monthValue, start, end)
   const trend = useAnalyticsTrend(period, monthValue, start, end)
   const trendRows = trend.data?.items ?? []
   // 趋势卡按 period 选择均值单位，自定义区间沿用接口实际返回的日或月粒度。
   const chartPeriod: "month" | "year" | undefined = data?.period === "custom"
     ? (trendRows[0]?.label?.length === 7 ? "year" : "month") : data?.period
   const chartOverview = data && chartPeriod ? { ...data, period: chartPeriod } : undefined
-  const expenseCategories = useAnalyticsCategories(period, monthValue, "expense", start, end)
-  const incomeCategories = useAnalyticsCategories(period, monthValue, "income", start, end)
-  const categoryData = flowType === "income" ? incomeCategories : expenseCategories
+  const expenseCategories = useAnalyticsCategoriesQuery(period, monthValue, "expense", start, end)
+  const incomeCategories = useAnalyticsCategoriesQuery(period, monthValue, "income", start, end)
+  const categories = flowType === "income" ? incomeCategories : expenseCategories
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
   if (showSkeleton) return <BentoSkeleton />
   if (isLoading && !data) return <div className="min-h-[560px]" />
   return (
     <BentoGrid>
-      <AnalyticsSummaryRow overview={data} period={period} start={start} end={end} />
+      <AnalyticsSummaryRow overview={data} isError={isError} onRetry={() => void refetch()} period={period} start={start} end={end} />
       <TrendBentoCard rows={trendRows} overview={chartOverview} />
       <CategoryDonutCard
-        rows={categoryData.items}
-        totalCents={categoryData.total_cents}
+        rows={categories.data?.items ?? []}
+        isError={categories.isError}
+        onRetry={() => void categories.refetch()}
+        totalCents={categories.data?.total_cents ?? 0}
         flowType={flowType}
         onFlowTypeChange={setFlowType}
         period={period}

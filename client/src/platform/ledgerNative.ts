@@ -7,6 +7,7 @@ type FilePart = { name: string; mimeType: string; base64: string } & (
 
 export const android = Capacitor.getPlatform?.() === "android"
 export const ledgerPlugin = registerPlugin<{
+  haptic: (args: { style: "light" | "medium" | "success" }) => Promise<void>
   saveFile: (args: FilePart) => Promise<{ status: SaveStatus | "pending" }>
   printPage: (args: { name: string }) => Promise<{ status: "presented" | "cancelled" }>
   setPendingNotificationScope: (args: { scope: string }) => Promise<void>

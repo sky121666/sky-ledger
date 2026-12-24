@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react"
+import { useId, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react"
 import { ChevronDown } from "lucide-react"
 import { accountKindLabels, decimal, evalMoneyCents, formatMoney, hasArithmeticOp, todayISO } from "@/core"
 import type { Account, AccountType } from "@/types/api"
@@ -132,11 +132,17 @@ export function AccountAdjustModal({ account, onClose }: { account: Account; onC
   const [remark, setRemark] = useState("")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
+  const mountedRef = useRef(false)
+  useLayoutEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
   const liability = isLiabilityType(account.type)
   const preview = parsePreview(targetRaw)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (busy) return
     let targetCents = 0
     try {
       targetCents = evalMoneyCents(targetRaw)
@@ -147,8 +153,10 @@ export function AccountAdjustModal({ account, onClose }: { account: Account; onC
     if (!occurredOn) return setError("请选择业务日期")
     setError("")
     setBusy(true)
-    await adjustAccount(account.id, { target_balance_cents: targetCents, occurred_on: occurredOn, remark: remark.trim() }, onClose)
-    setBusy(false)
+    await adjustAccount(account.id, { target_balance_cents: targetCents, occurred_on: occurredOn, remark: remark.trim() }, () => {
+      if (mountedRef.current) onClose()
+    })
+    if (mountedRef.current) setBusy(false)
   }
 
   const formId = useId()
@@ -156,10 +164,10 @@ export function AccountAdjustModal({ account, onClose }: { account: Account; onC
   return (
     <ResponsiveModal
       title={`校准 · ${account.name}`}
-      onClose={onClose}
+      onClose={() => { if (!busy) onClose() }}
       footer={
         <div className="flex justify-end gap-2">
-          <Button variant="soft" onClick={onClose}>取消</Button>
+          <Button variant="soft" disabled={busy} onClick={onClose}>取消</Button>
           <Button form={formId} type="submit" variant="primary" loading={busy}>确认校准</Button>
         </div>
       }

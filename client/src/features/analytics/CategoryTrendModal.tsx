@@ -27,8 +27,8 @@ export function CategoryTrendModal({ row, type, endMonth, onClose }: {
 
   function drill() {
     const params = new URLSearchParams({ start, end: monthEnd(endMonth) })
-    if (row.category_id !== null) params.set("category_id", String(row.category_id))
-    if (income) params.set("type", type)
+    params.set("category_id", String(row.category_id ?? 0))
+    if (income || row.category_id == null) params.set("type", type)
     onClose()
     navigate(`/ledger?${params}`)
   }

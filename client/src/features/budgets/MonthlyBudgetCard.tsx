@@ -56,7 +56,7 @@ export function MonthlyBudgetCard({
               <MoneyText
                 value={Math.abs(monthly.remaining_cents)}
                 big
-                className={over ? "mt-1 text-[var(--danger)]" : "mt-1"}
+                className={`mt-1 [overflow-wrap:anywhere] ${over ? "text-[var(--danger)]" : ""}`}
               />
               <div className="mt-1.5 text-xs tabular-nums text-[var(--muted)]">
                 {over && `已用 ${monthly.usage_percent}% · `}月进度 {monthly.month_progress_percent}%
@@ -64,10 +64,11 @@ export function MonthlyBudgetCard({
             </div>
           </div>
 
-          <div className="col-span-7 grid grid-cols-3 gap-2 sm:gap-2.5 max-md:col-span-1 [&>*]:min-w-0 max-sm:[&>*]:px-2.5 max-sm:[&_strong]:text-[12px]">
+          <div className="col-span-7 grid grid-cols-3 gap-2 sm:gap-2.5 max-md:col-span-1 [&>*]:min-w-0 max-sm:[&>*]:px-2.5 max-sm:grid-cols-2 [&_strong]:block [&_strong]:whitespace-normal [&_strong]:[overflow-wrap:anywhere]">
             <StatTile label="已花" value={<MoneyText value={monthly.spent_cents} />} dotColor="var(--ink)" />
             <StatTile label="总预算" value={<MoneyText value={limit} />} dotColor="var(--accent)" />
             <StatTile
+              className="max-sm:col-span-2"
               label="日均可用"
               value={<MoneyText value={monthly.daily_available_cents} />}
               hint={`剩 ${monthly.days_remaining} 天`}

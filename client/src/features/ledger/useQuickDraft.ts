@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { decimal, makeIdempotencyKey, todayISO } from "@/core"
 import { useCategorySuggestion } from "@/features/rules"
 import type { QuickEntryDraft, RecurringItem, TemplateItem, Transaction, TxType } from "@/types/api"
@@ -36,6 +36,7 @@ export function useQuickDraft(seed: InitialQuick, transaction = true) {
     [raw, initial.account_id, initial.account_name, initial.to_account_id, initial.to_account_name],
   )
   const [draft, setDraft] = useState(() => newDraft(initial, true))
+  const selections = useRef<Partial<Record<TxType, { categoryId: number | null; toAccountId: number | null }>>>({})
   const [formError, setFormError] = useState("")
   const isRefund = Boolean(initial.refund_source || initial.refund_of_id)
   const { type } = draft
@@ -62,7 +63,14 @@ export function useQuickDraft(seed: InitialQuick, transaction = true) {
     setDraft((current) => ({ ...current, ...patch }))
   }
   function changeType(next: TxType) {
-    if (!isRefund && type !== next) update({ type: next, categoryId: null, categoryChosen: false, toAccountId: null })
+    if (isRefund || type === next) return
+    selections.current[type] = { categoryId, toAccountId }
+    const saved = selections.current[next]
+    const options = next === "income" ? incomeCats : expenseCats
+    const category = next !== "transfer" && saved && options.some((c) => c.id === saved.categoryId) ? saved.categoryId : null
+    const destination = next === "transfer" && saved && saved.toAccountId !== accountId &&
+      accounts.some((a) => a.id === saved.toAccountId) ? saved.toAccountId : null
+    update({ type: next, categoryId: category, categoryChosen: category != null, toAccountId: destination })
   }
   function applyAI(result: QuickEntryDraft) {
     const keepChosen = draft.categoryChosen && type === result.type
@@ -89,10 +97,15 @@ export function useQuickDraft(seed: InitialQuick, transaction = true) {
       remark: item.remark ?? "", tags: item.tags ?? [],
     })
   }
-  function startNext() {
-    setDraft(newDraft({ type, account_id: accountId ?? undefined, to_account_id: toAccountId, category_id: categoryId }, false))
+  function startNext(keepDate = Boolean(initial.occurred_on)) {
+    selections.current = {}
+    setDraft(newDraft({
+      type, account_id: accountId ?? undefined, to_account_id: toAccountId, category_id: categoryId,
+      occurred_on: keepDate ? draft.occurredOn : undefined,
+    }, false))
   }
   function loadTransaction(next: Transaction) {
+    selections.current = {}
     setInitial(next)
     setDraft(newDraft(next, true))
     setFormError("")

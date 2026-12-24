@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react"
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent } from "react"
 import { Trash2 } from "lucide-react"
 import { decimal, evalMoneyCents, formatMoney, hasArithmeticOp } from "@/core"
 import type { Category } from "@/types/api"
@@ -6,8 +6,8 @@ import { Button, Field, Input, ResponsiveModal, Select, useConfirm } from "@/com
 import { deleteBudget, saveCategoryBudget, saveMonthlyBudget } from "./api"
 
 export type BudgetEditTarget =
-  | { kind: "monthly"; id?: number; limit_cents?: number }
-  | { kind: "category"; id?: number; category_id?: number; category_name?: string; limit_cents?: number }
+  | { kind: "monthly"; sourceMonth: string; id?: number; limit_cents?: number }
+  | { kind: "category"; sourceMonth: string; id?: number; category_id?: number; category_name?: string; limit_cents?: number }
 
 function parsePreview(raw: string): string | undefined {
   if (!hasArithmeticOp(raw)) return undefined
@@ -34,19 +34,24 @@ export function BudgetModal({
   const confirm = useConfirm()
   const isCategory = target.kind === "category"
   const isNewCategory = isCategory && !target.category_id
-  const firstAvailable =
-    categories.find((c) => !existingCategoryIds.includes(c.id)) ?? categories[0]
-
-  const [categoryId, setCategoryId] = useState(() =>
-    isCategory && target.category_id ? String(target.category_id) : firstAvailable ? String(firstAvailable.id) : "",
-  )
+  const available = isNewCategory ? categories.filter((c) => !existingCategoryIds.includes(c.id)) : categories
+  const firstAvailable = String(available[0]?.id ?? "")
+  const [categoryId, setCategoryId] = useState(() => isCategory && target.category_id ? String(target.category_id) : firstAvailable)
+  useEffect(() => {
+    if (isNewCategory && !categoryId && firstAvailable) setCategoryId(firstAvailable)
+  }, [categoryId, firstAvailable, isNewCategory])
+  const currentMonth = useRef<string | null>(month)
+  useLayoutEffect(() => {
+    currentMonth.current = month
+    return () => { currentMonth.current = null }
+  }, [month])
   const [limitRaw, setLimitRaw] = useState(() =>
     typeof target.limit_cents === "number" && target.limit_cents > 0 ? decimal(target.limit_cents) : "",
   )
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
 
-  const categoryOptions = categories.map((c) => ({ value: String(c.id), label: c.name }))
+  const categoryOptions = available.map((c) => ({ value: String(c.id), label: c.name }))
   const preview = parsePreview(limitRaw)
   const title = isCategory
     ? target.category_name
@@ -57,6 +62,7 @@ export function BudgetModal({
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
+    if (busy || target.sourceMonth !== month) return
     let limitCents = 0
     try {
       limitCents = evalMoneyCents(limitRaw || "0")
@@ -67,7 +73,7 @@ export function BudgetModal({
     }
     if (isCategory) {
       const catId = Number(categoryId)
-      if (!Number.isInteger(catId) || catId <= 0) {
+      if (!Number.isInteger(catId) || catId <= 0 || (isNewCategory && !available.some((c) => c.id === catId))) {
         setError("请选择支出分类")
         return
       }
@@ -84,14 +90,14 @@ export function BudgetModal({
   }
 
   const handleDelete = async () => {
-    if (!canDelete || !target.id) return
+    if (busy || target.sourceMonth !== month || !canDelete || !target.id) return
     const ok = await confirm({
       title: `删除${title}`,
       description: `${month} 的这项预算将被移除。`,
       confirmLabel: "删除",
       destructive: true,
     })
-    if (!ok) return
+    if (!ok || currentMonth.current !== target.sourceMonth) return
     setBusy(true)
     await deleteBudget(target.id, onClose)
     setBusy(false)
@@ -107,7 +113,7 @@ export function BudgetModal({
         <div className="flex items-center justify-between gap-2">
           <div>
             {canDelete && (
-              <Button variant="danger" size="sm" disabled={busy} onClick={handleDelete}>
+              <Button variant="danger" size="sm" disabled={busy || target.sourceMonth !== month} onClick={handleDelete}>
                 <Trash2 size={14} />
                 删除预算
               </Button>
@@ -121,7 +127,7 @@ export function BudgetModal({
               form={formId} type="submit"
               variant="primary"
               loading={busy}
-              disabled={isNewCategory && categoryOptions.length === 0}
+              disabled={target.sourceMonth !== month || (isNewCategory && !categoryOptions.some((c) => c.value === categoryId))}
             >
               保存
             </Button>
@@ -141,7 +147,7 @@ export function BudgetModal({
                 ariaLabel="支出分类"
               />
             ) : (
-              <p className="m-0 py-2 text-[13px] text-[var(--muted)]">暂无支出分类</p>
+              <p className="m-0 py-2 text-[13px] text-[var(--muted)]">{categories.length ? "所有支出分类已设置预算，可直接点击对应卡片编辑" : "暂无支出分类"}</p>
             )}
           </Field>
         )}

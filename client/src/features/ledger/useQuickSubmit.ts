@@ -60,7 +60,9 @@ export function useQuickSubmit({ draft, review, mode, editing, deleting, close, 
         if (editing) dismissQuickSaved(user, editing)
         if (draft.first) onSaved?.()
         if (keepOpen && receipt) {
-          draft.startNext()
+          // 支付通知和识图回填的日期只属于这一笔。
+          const singleReceipt = onSaved && initial.amount_cents != null
+          draft.startNext(singleReceipt ? false : undefined)
           onContinue?.(receipt)
           return
         }

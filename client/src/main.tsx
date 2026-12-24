@@ -5,14 +5,14 @@ import { QueryClientProvider, useQuery } from "@tanstack/react-query"
 import { useWidgetSync } from "./useWidgetSync"
 import { sessionCurrent, sessionVersion } from "@/platform/bookSession"
 import { AppContext, client, defaultPreferences, invalidateDomainQueries, monthISO, notify, useApiData } from "@/core"
-import { api, setActiveSyncUser } from "@/platform/bridge"
+import { api, isOffline, setActiveSyncUser } from "@/platform/bridge"
 import { listenPendingPayments, removePendingPayment, type PendingPayment } from "@/platform/nativePayments"
 import { ensureSnapshotOverlay, startSyncLoop } from "@/platform/syncQueue"
 import { PullToRefresh } from "@/components/bento"
 import { Button } from "@/components/ui"
 import type { AuthStatus, Preferences } from "@/types/api"
 import { Navigation } from "./Navigation"
-import { applyThemeDom, prefetchPrimaryRoutes, readBootPrefs, writeBootPrefs } from "@/lib/bootCache"
+import { applyThemeDom, prefetchPrimaryRoutes, readBootPrefs, readHideOverride, writeBootPrefs, writeHideOverride } from "@/lib/bootCache"
 import { PendingPaymentsBanner, LazyQuick, useQuickDialog } from "@/features/ledger"
 import { BookNotice } from "@/features/books"
 import { App, AppRoutes, type ShellProps } from "./AppRoutes"
@@ -32,7 +32,11 @@ function Shell({ user, verified, shortcut }: ShellProps) {
   const { quickState, openQuick, openPendingPayment, editTransaction, closeQuick } = useQuickDialog()
   const [cmdOpen, setCmdOpen] = useState(false)
   const [systemDark, setSystemDark] = useState(media.matches)
-  const prefs = useMemo(() => local ? { ...(data ?? defaultPreferences), ...local } : data ?? defaultPreferences, [data, local])
+  const hidden = readHideOverride()
+  const prefs = useMemo(() => {
+    const merged = { ...(data ?? defaultPreferences), ...local }
+    return hidden ? { ...merged, hide_amounts: true } : merged
+  }, [data, local, hidden])
   const prefsRef = useRef(prefs)
   useLayoutEffect(() => { prefsRef.current = prefs }, [prefs])
   const dark = prefs.color_mode === "system" ? systemDark : prefs.color_mode === "dark"
@@ -55,9 +59,15 @@ function Shell({ user, verified, shortcut }: ShellProps) {
     if (data && !isPlaceholderData && !local) writeBootPrefs(data)
   }, [data, isPlaceholderData, local])
 
-  useWidgetSync(prefs.hide_amounts, verified && !isPlaceholderData && data?.hide_amounts === false)
+  useWidgetSync(prefs.hide_amounts, verified && !hidden && !isPlaceholderData && data?.hide_amounts === false)
+  const hideRevision = useRef(0)
   const pending = useRef(Promise.resolve())
   const update = useCallback((patch: Partial<Preferences>) => {
+    if (patch.hide_amounts === true) {
+      hideRevision.current++
+      writeHideOverride(true)
+    }
+    const revision = hideRevision.current
     const next = { ...prefsRef.current, ...patch }
     prefsRef.current = next
     setLocal(next)
@@ -70,6 +80,7 @@ function Shell({ user, verified, shortcut }: ShellProps) {
         if (!current()) return
         const saved = await api("auth/preferences", "PUT", next)
         if (!current()) return
+        if (patch.hide_amounts === false && saved.hide_amounts === false && !isOffline() && revision === hideRevision.current) writeHideOverride(false)
         void client.cancelQueries({ queryKey: ["preferences"] })
         client.setQueryData(["preferences"], saved)
       } catch (e) {

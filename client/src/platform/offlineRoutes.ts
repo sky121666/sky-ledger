@@ -1,5 +1,5 @@
 import { onlineManager } from "@tanstack/react-query"
-import { isBookMember, mobile, principalId, sessionCurrent } from "./bookSession"
+import { apiOrigin, server, isBookMember, mobile, principalId, sessionCurrent } from "./bookSession"
 
 export class OfflineCacheMiss extends Error {
   constructor() { super("当前处于离线状态且无本地缓存") }
@@ -9,14 +9,19 @@ export class OfflineCacheMiss extends Error {
 const offlineRoutes = new Set([
   "auth/status", "auth/preferences", "accounts", "categories", "tags", "transactions", "templates", "recurring",
   "budgets", "widgets/bundle", "analytics/overview", "analytics/categories", "analytics/trend", "analytics/tags", "analytics/category-trend", "net-worth", "analytics/net-worth-history",
-  "inventory", "liabilities/overview", "liabilities/plans", "rules",
+  "inventory", "liabilities/overview", "liabilities/plans", "liabilities/lendings", "rules",
 ])
 
 export function shouldCacheGet(path: string): boolean {
   return !isBookMember() && offlineRoutes.has(path.split("?")[0])
 }
 
+export function isLocalLoopback(): boolean {
+  return !server() && Boolean(apiOrigin())
+}
+
 export function networkUnavailable() {
+  if (isLocalLoopback()) return false
   return !onlineManager.isOnline() || (typeof navigator !== "undefined" && navigator.onLine === false)
 }
 

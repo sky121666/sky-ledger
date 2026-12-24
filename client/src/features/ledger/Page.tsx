@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Download, FileSpreadsheet, ListChecks, MoreHorizontal } from "lucide-react"
 import { BentoCard, PageTopBar, Pager } from "@/components/bento"
@@ -68,11 +68,18 @@ export function Ledger() {
     period,
     txTypeLabels[filters.type as keyof typeof txTypeLabels],
     filters.account_id && (accounts.find((a) => String(a.id) === filters.account_id)?.name || "账户"),
-    filters.category_id && (allCats.find((c) => String(c.id) === filters.category_id)?.name || "分类"),
+    filters.category_id === "0" ? "未分类" : filters.category_id && (allCats.find((c) => String(c.id) === filters.category_id)?.name || "分类"),
     filters.tag && `#${filters.tag}`,
     amount && (prefs.hide_amounts ? "金额区间" : amount),
   ].filter(Boolean).join(" · ")
-  const { data, isLoading, isFetching, isPlaceholderData } = useTransactionsQuery(queryFilters, page)
+  const { data, isLoading, isFetching, isPlaceholderData, isError, refetch } = useTransactionsQuery(queryFilters, page)
+  const stale = isPlaceholderData || debouncedQ !== filters.q
+  const expired = !stale && !!data && selectedIds.some((id) => !data.items?.some((item) => item.id === id))
+  useEffect(() => {
+    if (!expired) return
+    batch.clearSelection()
+    setBatchEditOpen(false)
+  }, [expired, batch.clearSelection])
   const latest = data?.items?.find((item) => item.id === (editing ?? refundSource)?.id)
   const pageToShow = useRef<number | null>(null)
   useLayoutEffect(() => {
@@ -97,7 +104,7 @@ export function Ledger() {
     batch.clearSelection()
     if (searchParams.size) setSearchParams({}, { replace: true })
   }
-  useLedgerAction(searchParams, setSearchParams, quick, () => setCsvOpen(true))
+  useLedgerAction(searchParams, setSearchParams, quick, () => setCsvOpen(true), setQuickDate)
 
   return (
     <>
@@ -134,7 +141,8 @@ export function Ledger() {
         </DropdownMenu>
       </PageTopBar>
 
-      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total}
+      <LedgerSummaryStrip isError={isError} disabled={stale || expired || !data}
+        incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total}
         filterContext={filterContext} onResetFilters={resetFilters}
         selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void batch.remove()} onClearSelection={exitBatch} />
       <DuplicateSuspectBanner />
@@ -142,7 +150,8 @@ export function Ledger() {
         <LedgerFilterBar hideMonthPicker={isMobile} filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters}
           onQuickAddDate={setQuickDate}
           amountLabel={prefs.hide_amounts ? "金额区间" : `金额：${amount}`} selectionMode={selectionMode} onToggleSelection={exitBatch} />
-        <LedgerDayList items={data?.items} isLoading={isLoading} isFetching={isFetching}
+        <LedgerDayList disabled={stale} isError={isError} onRetry={() => void refetch()}
+          items={data?.items} isLoading={isLoading} isFetching={isFetching}
           filters={filters} updateFilters={updateFilters} resetFilters={resetFilters}
           selectedIds={selectedIds} selectionMode={selectionMode} onToggle={batch.toggle} onEdit={setEditing} />
         <Pager page={page} total={data?.total} size={30} onChange={changePage} />

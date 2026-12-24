@@ -4,7 +4,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import type { OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction } from "@/types/api"
 import { api, getActiveSyncUser, isOffline, onNetworkStateChange, server, setActiveSyncUser, setOfflineState, setSnapshotOverlay } from "./bridge"
 import { buildScope, listOutbox, mutateOutbox, OfflineStorageError } from "./offlineStore"
-import { networkUnavailable, recoverMobileNetwork } from "./offlineRoutes"
+import { isLocalLoopback, networkUnavailable, recoverMobileNetwork } from "./offlineRoutes"
 import { canForceConflict, coalesceCreate, coalesceDelete, coalesceUpdate, migrateLegacyLocalStorage, prepareUploads, reconcileUploads, retryReviewedConflict } from "./syncOutbox"
 import { isReplacingLedger, replaceLedger, writeLedger } from "./syncGate"
 import { clearSnapshots, overlaySnapshot, refreshSnapshots } from "./syncSnapshots"
@@ -144,7 +144,7 @@ export function saveTransactionOfflineAware(args: { user: number; editId?: numbe
     // 继续编辑已排队的记录时，沿用同一条队列，避免在线成功后误删并发写入的新版本。
     const unconfirmed = unconfirmedCreates.get(key)
     if (unconfirmed && JSON.stringify(unconfirmed) !== JSON.stringify(body)) return saveLocal()
-    if (isOffline() || (editId && (editId < 0 || itemsCache.some((i) => i.transaction_id === editId)))) return saveLocal()
+    if ((!isLocalLoopback() && isOffline()) || (editId && (editId < 0 || itemsCache.some((i) => i.transaction_id === editId)))) return saveLocal()
     try {
       if (editId) return await api(`transactions/${editId}`, "PUT", body, undefined, baseUpdatedAt ? { "If-Unmodified-Since": baseUpdatedAt } : undefined)
       const saved = await api("transactions", "POST", body, clientKey)
@@ -160,7 +160,7 @@ export function saveTransactionOfflineAware(args: { user: number; editId?: numbe
 
 export async function deleteTransactionOfflineAware(user: number, id: number, baseUpdatedAt?: string, prevTx?: Transaction): Promise<string> {
   return writeLedger(async () => {
-    if (id < 0 || isOffline() || itemsCache.some((i) => i.transaction_id === id)) return enqueueOutboxDelete(user, id, baseUpdatedAt, prevTx)
+    if (id < 0 || (!isLocalLoopback() && isOffline()) || itemsCache.some((i) => i.transaction_id === id)) return enqueueOutboxDelete(user, id, baseUpdatedAt, prevTx)
     try {
       await api(`transactions/${id}`, "DELETE", undefined, undefined, baseUpdatedAt ? { "If-Unmodified-Since": baseUpdatedAt } : undefined)
       return "已删除"
@@ -255,8 +255,8 @@ export function startSyncLoop(user: number, queryClient: QueryClient, onApplied:
   void writeLedger(() => migrateLegacyLocalStorage(server(), user, scope)).catch(() => undefined)
     .then(() => current() ? hydrateOutbox(user) : [])
     .then((items) => { if (items.length) runSync() })
-  const onOnline = () => { setOfflineState(false); queueMicrotask(runSync) }
-  const onOffline = () => setOfflineState(true)
+  const onOnline = () => { if (!isLocalLoopback()) setOfflineState(false); queueMicrotask(runSync) }
+  const onOffline = () => { if (!isLocalLoopback()) setOfflineState(true) }
   const onVisible = () => {
     if (document.visibilityState !== "visible" || !current() || isReplacingLedger()) return
     if (recoverMobileNetwork(user)) setOfflineState(false)

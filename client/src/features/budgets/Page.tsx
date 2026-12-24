@@ -21,45 +21,43 @@ function readMonth(sp: URLSearchParams): string {
 export function Budgets() {
   const [searchParams, setSearchParams] = useSearchParams()
   const monthValue = readMonth(searchParams)
-  const [target, setTarget] = useState<BudgetEditTarget | null>(null)
   const tab = searchParams.get("tab")
   if (tab === "rollover") return <Navigate replace to={`/tools/rollover?month=${monthValue}`} />
   if (tab === "goals" || tab === "subscriptions") return <Navigate replace to={`/tools/${tab}`} />
 
-  const setMonthValue = (next: string) => {
+  return <BudgetPanel monthValue={monthValue} onMonthChange={(next) => {
     const qs = new URLSearchParams(searchParams)
     qs.set("month", next)
     setSearchParams(qs, { replace: true })
-  }
+  }} />
+}
 
+function BudgetPanel({ monthValue, onMonthChange }: { monthValue: string; onMonthChange: (month: string) => void }) {
+  const [target, setTarget] = useState<BudgetEditTarget | null>(null)
+  if (target && target.sourceMonth !== monthValue) setTarget(null)
+  const setMonthValue = (next: string) => {
+    setTarget(null)
+    onMonthChange(next)
+  }
+  const { data, isLoading, isPlaceholderData } = useBudgets(monthValue)
+  const expenseCategories = useExpenseCategories()
+  const categoryItems = data?.categories ?? []
+  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
+
+  const disabled = isPlaceholderData || !data
+  const addCategory = () => {
+    if (!disabled) setTarget({ kind: "category", sourceMonth: monthValue })
+  }
   return (
     <>
       <PageTopBar title="预算">
         <MonthPicker value={monthValue} onChange={setMonthValue} className="max-sm:gap-1 max-sm:px-2" />
-        <Button variant="primary" aria-label="添加分类预算" className="max-sm:px-2" onClick={() => setTarget({ kind: "category" })}>
+        <Button variant="primary" aria-label="添加分类预算" className="max-sm:px-2" disabled={disabled} onClick={addCategory}>
           <Plus size={15} />
           <span><span className="max-sm:hidden">添加</span>分类预算</span>
         </Button>
         <ToolOverflowMenu items={planningTools} month={monthValue} />
       </PageTopBar>
-      <BudgetPanel monthValue={monthValue} target={target} setTarget={setTarget} />
-      <RelatedTools title="相关规划" items={planningTools} month={monthValue} />
-    </>
-  )
-}
-
-function BudgetPanel({ monthValue, target, setTarget }: {
-  monthValue: string
-  target: BudgetEditTarget | null
-  setTarget: (target: BudgetEditTarget | null) => void
-}) {
-  const { data, isLoading } = useBudgets(monthValue)
-  const expenseCategories = useExpenseCategories()
-  const categoryItems = data?.categories ?? []
-  const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
-
-  return (
-    <>
       <PlanNotice />
 
       {showSkeleton ? (
@@ -67,38 +65,41 @@ function BudgetPanel({ monthValue, target, setTarget }: {
       ) : isLoading && !data ? (
         <div className="min-h-[560px]" />
       ) : (
-        <BentoGrid>
-          {data?.monthly && (
-            <MonthlyBudgetCard
-              monthly={data.monthly}
-              onEdit={() =>
-                setTarget({
-                  kind: "monthly",
-                  id: data.monthly.id,
-                  limit_cents: data.monthly.limit_cents ?? data.monthly.monthly_limit_cents,
+        <div inert={disabled} className="contents">
+          <BentoGrid>
+            {data?.monthly && (
+              <MonthlyBudgetCard
+                monthly={data.monthly}
+                onEdit={() =>
+                  !disabled && setTarget({
+                    kind: "monthly", sourceMonth: monthValue,
+                    id: data.monthly.id,
+                    limit_cents: data.monthly.limit_cents ?? data.monthly.monthly_limit_cents,
+                  })
+                }
+              />
+            )}
+
+            <CategoryBudgetGrid
+              month={monthValue}
+              items={categoryItems}
+              onAdd={addCategory}
+              onEdit={(item) =>
+                !disabled && setTarget({
+                  kind: "category", sourceMonth: monthValue,
+                  id: item.id,
+                  category_id: item.category_id,
+                  category_name: item.category_name,
+                  limit_cents: item.limit_cents,
                 })
               }
             />
-          )}
-
-          <CategoryBudgetGrid
-            month={monthValue}
-            items={categoryItems}
-            onAdd={() => setTarget({ kind: "category" })}
-            onEdit={(item) =>
-              setTarget({
-                kind: "category",
-                id: item.id,
-                category_id: item.category_id,
-                category_name: item.category_name,
-                limit_cents: item.limit_cents,
-              })
-            }
-          />
-        </BentoGrid>
+          </BentoGrid>
+        </div>
       )}
 
-      {target && (
+      <RelatedTools title="相关规划" items={planningTools} month={monthValue} />
+      {target && !disabled && target.sourceMonth === monthValue && (
         <BudgetModal
           key={`${target.kind}-${target.kind === "category" ? (target.category_id ?? "new") : "monthly"}-${monthValue}`}
           target={target}

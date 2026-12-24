@@ -137,15 +137,15 @@ export function RankList({
             <EntityIcon name={r.icon} size="sm" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2 text-[13.5px]">
-                <span className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="truncate font-medium text-[var(--ink)]">{r.name}</span>
-                  <span className="shrink-0 text-[12px] tabular-nums text-[var(--muted)]">{Number(r.percent).toFixed(1)}%</span>
-                </span>
-                <MoneyText value={r.amount_cents} className="shrink-0 text-[13.5px] font-semibold text-[var(--ink)]" />
+                <span className="min-w-0 truncate font-medium text-[var(--ink)]">{r.name}</span>
+                <MoneyText value={r.amount_cents} className="shrink-0 whitespace-nowrap text-[13.5px] font-semibold text-[var(--ink)]" />
               </div>
-              <div className="mt-1.5 h-[5px] w-full overflow-hidden rounded-full bg-[var(--slot)]">
-                <span aria-hidden className="rank-bar-fill block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-strong)]"
-                  style={{ width: `${barWidth}%`, "--bar-tint": categoryTint(r), "--mono-opacity": monoOpacity(i) } as CSSProperties} />
+              <div className="mt-1.5 flex items-center gap-2">
+                <div className="h-[5px] min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--slot)]">
+                  <span aria-hidden className="rank-bar-fill block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-strong)]"
+                    style={{ width: `${barWidth}%`, "--bar-tint": categoryTint(r), "--mono-opacity": monoOpacity(i) } as CSSProperties} />
+                </div>
+                <span className="shrink-0 text-[11.5px] tabular-nums text-[var(--muted)]">{Number(r.percent).toFixed(1)}%</span>
               </div>
             </div>
             {onSelectRow && <ChevronRight aria-hidden size={14} className="shrink-0 text-[var(--muted)]/55" />}

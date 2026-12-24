@@ -168,7 +168,7 @@
   --accent-ink: var(--ink);
   --income: var(--ink);
   --income-soft: rgba(120, 113, 108, 0.12);
-  --chart-expense: var(--ink);
+  --chart-expense: color-mix(in srgb, var(--ink) 46%, var(--card));
   --on: var(--card);
 }
 

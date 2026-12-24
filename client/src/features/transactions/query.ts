@@ -16,20 +16,34 @@ export interface LedgerFilters {
 }
 
 export function filtersFromParams(sp: URLSearchParams, fallbackMonth: string): LedgerFilters {
-  const start = sp.get("start") || ""
-  const end = sp.get("end") || ""
+  function date(key: string) {
+    const value = sp.get(key) ?? ""
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return ""
+    const parsed = new Date(value)
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().startsWith(value) ? value : ""
+  }
+  function integer(key: string, allowZero = true) {
+    const value = sp.get(key) ?? ""
+    if (allowZero && value === "0") return value
+    return /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value)) ? value : ""
+  }
+  const start = date("start")
+  const end = date("end")
+  const month = sp.get("month")
+  const type = sp.get("type") ?? ""
   const all = sp.get("all") === "1"
   return {
-    month: sp.get("month") || (start || end || all ? "" : fallbackMonth),
+    month: month === null ? (start || end || all ? "" : fallbackMonth)
+      : /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : "",
     q: sp.get("q") || "",
-    type: sp.get("type") || "",
-    account_id: sp.get("account_id") || "",
-    category_id: sp.get("category_id") || "",
+    type: ["income", "expense", "transfer"].includes(type) ? type : "",
+    account_id: integer("account_id", false),
+    category_id: integer("category_id"),
     tag: sp.get("tag") || "",
     start,
     end,
-    min_amount_cents: sp.get("min_amount_cents") || "",
-    max_amount_cents: sp.get("max_amount_cents") || "",
+    min_amount_cents: integer("min_amount_cents"),
+    max_amount_cents: integer("max_amount_cents"),
   }
 }
 

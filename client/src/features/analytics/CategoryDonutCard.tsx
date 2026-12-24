@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router-dom"
 import type { CategoryRank } from "@/types/api"
 import { BentoCard, MoneyText, RankList, RoundedDonutChart } from "@/components/bento"
-import { SegmentedControl } from "@/components/ui"
+import { Button, SegmentedControl } from "@/components/ui"
 import { ledgerPeriod, type AnalyticsFlowType, type AnalyticsPeriod } from "./api"
 
 const FLOW_ITEMS: Record<AnalyticsFlowType, string> = { expense: "支出", income: "收入" }
@@ -15,8 +15,10 @@ export function CategoryDonutCard({
   flowType,
   onFlowTypeChange,
   period,
-  monthValue, start, end,
+  monthValue, start, end, isError, onRetry,
 }: {
+  isError?: boolean
+  onRetry?: () => void
   rows: CategoryRank[]
   totalCents: number
   flowType: AnalyticsFlowType
@@ -30,10 +32,19 @@ export function CategoryDonutCard({
   const endMonth = period === "year" ? monthValue.slice(0, 4) + "-12" : period === "custom" ? end?.slice(0, 7) || monthValue : monthValue
   const nav = useNavigate()
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
-  const hoverRow = hoverIdx !== null ? rows[hoverIdx] : undefined
+  const selected = hoverIdx !== null ? rows[hoverIdx] : undefined
 
   const positiveRows = rows.filter((row) => row.amount_cents > 0)
   const positiveCount = positiveRows.length
+  const tail = hoverIdx === -1 ? positiveRows.slice(6) : []
+  const amount = tail.reduce((sum, row) => sum + row.amount_cents, 0)
+  const other = tail.length ? {
+    name: "其他",
+    amount_cents: amount,
+    tx_count: tail.reduce((sum, row) => sum + (row.tx_count ?? 0), 0),
+    percent: amount / positiveRows.reduce((sum, row) => sum + row.amount_cents, 0) * 100,
+  } : undefined
+  const hoverRow = selected ?? other
   const topPct = positiveRows[0]?.percent ?? 0
   const centerLabel = hoverRow && (isMobile
     ? `${Number(hoverRow.percent).toFixed(0)}%`
@@ -41,9 +52,9 @@ export function CategoryDonutCard({
 
   const drillToLedger = (row: CategoryRank) => {
     const qs = new URLSearchParams()
-    if (flowType === "income") qs.set("type", flowType)
+    if (flowType === "income" || row.category_id == null) qs.set("type", flowType)
     for (const [key, value] of Object.entries(ledgerPeriod(period, monthValue, start, end))) qs.set(key, value)
-    if (row.category_id) qs.set("category_id", String(row.category_id))
+    qs.set("category_id", String(row.category_id ?? 0))
     nav(`/ledger?${qs.toString()}`)
   }
 
@@ -78,11 +89,12 @@ export function CategoryDonutCard({
             />
             {isMobile && (
               <div className="min-w-0 flex-1 text-xs text-[var(--muted)]">
-                <p>{hoverRow ? `当前选中 · ${hoverRow.tx_count} 笔` : `共 ${positiveCount} 个分类 · 点环图切换`}</p>
-                <MoneyText value={hoverRow?.amount_cents ?? totalCents} className="mt-0.5 block text-[18px] font-bold text-[var(--ink)]" />
+                {other && <p>其他 · 共 {tail.length} 项</p>}
+                <p>{other ? `${other.tx_count} 笔` : hoverRow ? `当前选中 · ${hoverRow.tx_count} 笔` : `共 ${positiveCount} 个分类 · 点环图切换`}</p>
+                <MoneyText value={hoverRow?.amount_cents ?? totalCents} className="mt-0.5 block [overflow-wrap:anywhere] text-[18px] font-bold text-[var(--ink)]" />
                 <p>{hoverRow ? "占比" : "榜首占比"} {Number(hoverRow?.percent ?? topPct).toFixed(1)}%</p>
-                {hoverRow && (
-                  <button type="button" className="mt-1 py-1 font-medium text-[var(--accent)]" onClick={() => drillToLedger(hoverRow)}>
+                {selected && (
+                  <button type="button" className="mt-1 py-1 font-medium text-[var(--accent)]" onClick={() => drillToLedger(selected)}>
                     查看明细 →
                   </button>
                 )}
@@ -91,7 +103,14 @@ export function CategoryDonutCard({
           </div>
         )}
         <div className={isMobile ? "min-w-0" : "min-w-0 flex-[1_1_250px]"}>
-          <RankList rows={rows} activeIndex={hoverIdx} onHoverIndex={setHoverIdx} onSelectRow={drillToLedger} onInspectRow={setTrendRow} />
+          {isError && !rows.length ? (
+            <div className="flex flex-col items-center gap-3 py-6 text-sm">
+              <p>分类构成暂不可用</p>
+              <Button variant="secondary" size="sm" onClick={onRetry}>重试</Button>
+            </div>
+          ) : (
+            <RankList rows={rows} activeIndex={hoverIdx} onHoverIndex={setHoverIdx} onSelectRow={drillToLedger} onInspectRow={setTrendRow} />
+          )}
         </div>
       </div>
       {trendRow && <CategoryTrendModal row={trendRow} type={flowType} endMonth={endMonth} onClose={() => setTrendRow(null)} />}

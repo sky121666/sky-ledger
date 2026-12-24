@@ -23,7 +23,9 @@ export function CashFlowSankeyCard({ incomeRows, expenseRows, period, monthValue
   const { hide_amounts: hidden, accent } = useApp().prefs
   const mono = accent === "mono"
   const layout = useMemo(() => buildSankeyLayout({ incomeRows, expenseRows }), [incomeRows, expenseRows])
-  const { sources, targets, links, totalFlow, savingsCents } = layout
+  const { sources, targets, links, totalFlow, savingsCents, incomeTotal: incomeNet } = layout
+  const savingsBase = incomeNet > 0 ? incomeNet : totalFlow
+  const savingsRate = savingsBase > 0 ? savingsCents / savingsBase * 100 : 0
   const [hover, setHover] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
   const nodes = [...sources, ...targets]
@@ -56,7 +58,7 @@ export function CashFlowSankeyCard({ incomeRows, expenseRows, period, monthValue
               ) : savingsCents < 0 ? (
                 <Badge tone="danger">动用存款 <MoneyText value={-savingsCents} /></Badge>
               ) : (
-                <Badge tone="accent">储蓄率 {percent(savingsCents / totalFlow * 100)}</Badge>
+                <Badge tone="accent">储蓄率 {percent(savingsRate)}</Badge>
               )}
             </div>
           </div>

@@ -55,6 +55,7 @@ export function groupTransactionsByDate(items: Transaction[]): TransactionDayGro
 }
 
 export function LedgerSummaryStrip({
+  disabled, isError,
   incomeCents,
   expenseCents,
   totalCount,
@@ -65,6 +66,8 @@ export function LedgerSummaryStrip({
   filterContext,
   onResetFilters,
 }: {
+  disabled?: boolean
+  isError?: boolean
   incomeCents?: number
   expenseCents?: number
   totalCount?: number
@@ -75,6 +78,7 @@ export function LedgerSummaryStrip({
   filterContext?: string
   onResetFilters?: () => void
 }) {
+  const failed = isError && incomeCents == null && expenseCents == null
   const income = incomeCents ?? 0
   const expense = expenseCents ?? 0
   const net = income - expense
@@ -93,18 +97,18 @@ export function LedgerSummaryStrip({
           )}
         </div>
       )}
-      <div className="grid grid-cols-3 divide-x divide-[var(--edge)] py-3.5">
+      <div className="grid grid-cols-3 max-sm:grid-cols-2 sm:divide-x divide-[var(--edge)] py-3.5">
         <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
           <span className="text-[11.5px] font-medium text-[var(--muted)]">收入</span>
-          <MoneyText value={income} signed className="text-[15.5px] font-bold tracking-[-0.02em] text-[var(--income)] max-sm:text-[14px]" />
+          {failed ? "—" : <MoneyText value={income} signed className="max-w-full overflow-x-auto whitespace-nowrap text-[15.5px] font-bold tracking-[-0.02em] text-[var(--income)] max-sm:text-[14px]" />}
         </div>
         <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
           <span className="text-[11.5px] font-medium text-[var(--muted)]">支出</span>
-          <MoneyText value={-expense} className="text-[15.5px] font-bold tracking-[-0.02em] text-[var(--ink)] max-sm:text-[14px]" />
+          {failed ? "—" : <MoneyText value={-expense} className="max-w-full overflow-x-auto whitespace-nowrap text-[15.5px] font-bold tracking-[-0.02em] text-[var(--ink)] max-sm:text-[14px]" />}
         </div>
-        <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
-          <span className="truncate text-[11.5px] font-medium text-[var(--muted)]">结余 · 共 {totalCount ?? 0} 笔</span>
-          <MoneyText value={net} signed className="text-[15.5px] font-bold tracking-[-0.02em] text-[var(--ink)] max-sm:text-[14px]" />
+        <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center max-sm:order-first max-sm:col-span-2 max-sm:mb-2">
+          <span className="truncate text-[11.5px] font-medium text-[var(--muted)]">结余 · 共 {failed ? "—" : totalCount ?? 0} 笔</span>
+          {failed ? "—" : <MoneyText value={net} signed className="max-w-full overflow-x-auto whitespace-nowrap text-[15.5px] font-bold tracking-[-0.02em] text-[var(--ink)] max-sm:text-[14px]" />}
         </div>
       </div>
       <div className="collapse-grid motion-reduce:transition-none" data-open={selectedCount > 0} inert={!selectedCount} aria-hidden={!selectedCount}>
@@ -115,11 +119,11 @@ export function LedgerSummaryStrip({
               {selectedCount > 0 && (
                 <>
                   <Button variant="ghost" size="sm" onClick={onClearSelection}>取消</Button>
-                  <Button variant="soft" size="sm" onClick={onBatchEdit}>
+                  <Button variant="soft" size="sm" disabled={disabled} onClick={onBatchEdit}>
                     <Pencil size={13} />
                     <span>批量编辑</span>
                   </Button>
-                  <Button variant="danger" size="sm" onClick={onBatchDelete}>
+                  <Button variant="danger" size="sm" disabled={disabled} onClick={onBatchDelete}>
                     <Trash2 size={13} />
                     <span>删除所选</span>
                   </Button>

@@ -28,9 +28,9 @@ export function QuickEntryDetails({
   onExcludeChange?: (value: boolean) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const [manualOpen, setManualOpen] = useState(false)
+  const [manualOpen, setManualOpen] = useState<boolean | null>(null)
   const hasExtra = tags.length > 0 || Boolean(excludeFromStats)
-  const extraOpen = manualOpen || hasExtra
+  const extraOpen = manualOpen ?? hasExtra
   const remarkRef = useRef<HTMLInputElement>(null)
   const [mobile, setMobile] = useState(() => typeof window !== "undefined" && window.matchMedia?.("(max-width: 767px)").matches === true)
   useEffect(() => {

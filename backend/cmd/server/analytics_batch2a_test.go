@@ -122,3 +122,35 @@ func TestAnalyticsBatch2AEmptyAndArchived(t *testing.T) {
 	}
 	eq(t, f.get("/analytics/tags?period=month&value=2024-02&type=expense"), object{"total_cents": 0, "items": []object{}})
 }
+
+func TestUncategorizedExpenseFilter(t *testing.T) {
+	f := setup(t)
+	f.account("bank", 10000)
+	f.account("cash", 0)
+	expense := tx("expense", 500, "2024-02-01")
+	id := objID(f.create("/transactions", expense))
+	expense["category_id"] = 1
+	classified := objID(f.create("/transactions", expense))
+	refund := tx("income", 120, "2024-02-02")
+	refund["refund_of_id"] = id
+	refundID := objID(f.create("/transactions", refund))
+	refund["refund_of_id"] = classified
+	f.create("/transactions", refund)
+	f.create("/transactions", tx("income", 300, "2024-02-03"))
+	transfer := tx("transfer", 100, "2024-02-03")
+	transfer["to_account_id"] = 2
+	f.create("/transactions", transfer)
+
+	const path = "/transactions?category_id="
+	result := f.get(path + "0&type=expense")
+	eq(t, result["total"], 2)
+	eq(t, result["expense_cents"], 380)
+	eq(t, result["income_cents"], 0)
+	eq(t, rows(result)[0].(object)["id"], refundID)
+	eq(t, rows(result)[1].(object)["id"], id)
+	eq(t, f.get(path + "0")["total"], 3)
+	eq(t, f.get(path + "1&type=expense")["total"], 1)
+	for _, invalid := range []string{"-1", "abc"} {
+		f.request("GET", path+invalid, nil, 400, "")
+	}
+}

@@ -10,7 +10,7 @@ public final class LedgerNativeBridge: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LedgerNativeBridge"
     public let jsName = "LedgerWidget"
     public let pluginMethods: [CAPPluginMethod] = [
-        "syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings", "saveFile", "printPage", "setAppearance"
+        "syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings", "saveFile", "printPage", "setAppearance", "haptic"
     ].compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     private let exports = LedgerExportWriter()
@@ -22,6 +22,17 @@ public final class LedgerNativeBridge: CAPPlugin, CAPBridgedPlugin {
             Self.applyAppearance(bridge, mode: defaults.string(forKey: "ledger_appearance_mode") ?? "system",
                                  dark: defaults.bool(forKey: "ledger_appearance_dark"),
                                  theme: defaults.string(forKey: "ledger_appearance_theme") ?? "stone")
+        }
+    }
+
+    @objc func haptic(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            switch call.getString("style") ?? "light" {
+            case "success": UINotificationFeedbackGenerator().notificationOccurred(.success)
+            case "medium": UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            default: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            }
+            call.resolve()
         }
     }
 

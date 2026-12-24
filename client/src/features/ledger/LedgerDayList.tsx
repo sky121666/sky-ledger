@@ -9,9 +9,12 @@ import { LedgerRow } from "./LedgerRow"
 import { groupTransactionsByDate } from "./LedgerSummaryStrip"
 
 export function LedgerDayList({
-  items, isLoading, isFetching, filters, updateFilters, resetFilters,
+  items, isError, onRetry, disabled, isLoading, isFetching, filters, updateFilters, resetFilters,
   selectedIds, selectionMode, onToggle, onEdit,
 }: {
+  isError?: boolean
+  onRetry?: () => void
+  disabled?: boolean
   items?: Transaction[]
   isLoading: boolean
   isFetching: boolean
@@ -30,6 +33,9 @@ export function LedgerDayList({
   const hasFilters = Boolean(filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end || filters.min_amount_cents || filters.max_amount_cents)
   const scopedByTime = Boolean(filters.month || filters.start || filters.end)
 
+  if (isError && !items?.length) {
+    return <EmptyState kind="failed" title="交易明细加载失败" action={<Button size="sm" onClick={onRetry}>重试</Button>} />
+  }
   return (
     <>
       {showSkeleton ? (
@@ -55,7 +61,7 @@ export function LedgerDayList({
           <EmptyState kind="first-use" title="本月还没有记账" description="记下第一笔收支，或通过 AI 一句话快速录入" action={<Button variant="primary" size="sm" className="rounded-[var(--radius-chip)]" onClick={() => quick()}>记一笔</Button>} />
         )
       ) : (
-        <div className={cn("flex flex-col motion-safe:transition-opacity motion-safe:duration-150", dimList && "opacity-65")}>
+        <div inert={disabled} className={cn("flex flex-col motion-safe:transition-opacity motion-safe:duration-150", disabled ? "pointer-events-none opacity-65" : dimList && "opacity-65")}>
           {!isLoading && (
             <div className="mb-1 hidden items-center gap-3 border-b border-[var(--edge)] pb-2 text-[11.5px] font-medium text-[var(--muted)] lg:flex">
               <span aria-hidden className="h-8 w-8 shrink-0" />
@@ -78,7 +84,7 @@ export function LedgerDayList({
               </div>
               <div className="divide-y divide-[var(--edge)]/55">
                 {group.items.map((t) => (
-                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectionMode} hideDate onToggle={() => onToggle(t)} onEdit={onEdit} />
+                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectionMode} hideDate onToggle={() => !disabled && onToggle(t)} onEdit={() => !disabled && onEdit(t)} />
                 ))}
               </div>
             </div>

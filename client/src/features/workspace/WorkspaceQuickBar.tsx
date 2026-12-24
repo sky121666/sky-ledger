@@ -27,6 +27,10 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
     function paste(event: ClipboardEvent) {
       const clipboard = event.clipboardData
       if (!clipboard || event.defaultPrevented || isBookMember()) return
+      if (document.querySelector('[role="dialog"], [data-vaul-drawer][data-state="open"]')) return
+      const target = event.target
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable], [role="textbox"]') &&
+        !picker.current?.form?.contains(target)) return
       const images = Array.from(clipboard.files ?? []).filter(file => file.type.startsWith("image/"))
       if (!images.length) {
         for (const item of Array.from(clipboard.items ?? [])) {

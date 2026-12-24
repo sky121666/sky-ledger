@@ -2,7 +2,7 @@ import { categoryTint } from "@/components/bento/chartPalette"
 import type { CategoryRank } from "@/types/api"
 
 type Entry = {
-  kind: "category" | "other" | "savings" | "deficit"
+  kind: "category" | "other" | "savings" | "deficit" | "refund" | "reversal"
   name: string
   value: number
   color: string
@@ -106,12 +106,21 @@ function connect(sources: SankeyNode[], targets: SankeyNode[], total: number) {
 export function buildSankeyLayout({
   incomeRows, expenseRows, width = 760, height = 288,
 }: SankeyRows & { width?: number; height?: number }): SankeyLayout {
-  const { entries: income, total: incomeTotal } = categories(incomeRows, 5, "其他收入")
-  const { entries: expense, total: expenseTotal } = categories(expenseRows, 6, "其他支出")
-  const totalFlow = Math.max(incomeTotal, expenseTotal)
-  const savingsCents = incomeTotal - expenseTotal
-  const totals = { totalFlow, incomeTotal, expenseTotal, savingsCents }
-  if (!totalFlow) return { ...totals, sources: [], targets: [], links: [] }
+  const { entries: income, total: incomePositive } = categories(incomeRows, 5, "其他收入")
+  const { entries: expense, total: expensePositive } = categories(expenseRows, 6, "其他支出")
+  if (!incomePositive && !expensePositive) {
+    return { sources: [], targets: [], links: [], totalFlow: 0, incomeTotal: 0, expenseTotal: 0, savingsCents: 0 }
+  }
+  const incomeNet = incomeRows.reduce((sum, row) => sum + row.amount_cents, 0)
+  const expenseNet = expenseRows.reduce((sum, row) => sum + row.amount_cents, 0)
+  const savingsCents = incomeNet - expenseNet
+  // 负净额移至对侧，流带保持正值，储蓄仍按净额计算。
+  const refundTotal = expensePositive - expenseNet
+  const reversalTotal = incomePositive - incomeNet
+  if (refundTotal) income.push({ kind: "refund", name: "退款冲减", value: refundTotal, color: "var(--income)" })
+  if (reversalTotal) expense.push({ kind: "reversal", name: "收入冲减", value: reversalTotal, color: "var(--chart-expense)" })
+  const totalFlow = Math.max(incomePositive + refundTotal, expensePositive + reversalTotal)
+  const totals = { totalFlow, incomeTotal: incomeNet, expenseTotal: expenseNet, savingsCents }
   if (savingsCents > 0) {
     expense.push({ kind: "savings", name: "本期储蓄", value: savingsCents, color: "var(--income)" })
   } else if (savingsCents < 0) {

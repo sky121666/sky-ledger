@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.webkit.WebView
 import androidx.biometric.BiometricPrompt
@@ -42,6 +43,18 @@ class LedgerNativePlugin : Plugin() {
 
     override fun handleOnDestroy() {
         documents.destroy()
+    }
+
+    @PluginMethod fun haptic(call: PluginCall) {
+        activity.runOnUiThread {
+            val constant = when (call.getString("style")) {
+                "success" -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CONTEXT_CLICK
+                "medium" -> HapticFeedbackConstants.CONTEXT_CLICK
+                else -> HapticFeedbackConstants.CLOCK_TICK
+            }
+            bridge.webView.performHapticFeedback(constant)
+            call.resolve()
+        }
     }
 
     @PluginMethod fun saveFile(call: PluginCall) = documents.save(call)

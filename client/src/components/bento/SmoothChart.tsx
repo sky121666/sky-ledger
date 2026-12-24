@@ -163,7 +163,7 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
   const sectors = useMemo(() => donutPaths(data, radius), [data, radius])
   const [hover, setHover] = useState(-1)
   const touch = useRef(false)
-  const active = activeIndex === null || !(rows[activeIndex]?.amount_cents > 0)
+  const active = activeIndex === null || (activeIndex !== -1 && !(rows[activeIndex]?.amount_cents > 0))
     ? -1 : data.findIndex(d => d.index === activeIndex || d.index === null)
   if (!data.length) return null
   return (
@@ -174,7 +174,7 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
             <g key={d.index ?? "other"} className="recharts-pie-sector"
               onMouseEnter={() => { if (!touch.current) { setHover(i); onHoverIndex?.(d.index) } }}
               onMouseLeave={() => { if (!touch.current) { setHover(-1); onHoverIndex?.(null) } }}
-              onClick={() => onHoverIndex?.(active === i ? null : d.index)}>
+              onClick={() => onHoverIndex?.(active === i ? null : (d.index ?? -1))}>
               <path d={sectors[i].d} fill={accent === "mono" ? "var(--ink)" : categoryTint(d.index === null ? null : rows[d.index])}
                 fillOpacity={active === i ? 1 : (accent === "mono" ? monoOpacity(d.index ?? i) : 0.9) * (active < 0 ? 1 : 0.4)} />
             </g>

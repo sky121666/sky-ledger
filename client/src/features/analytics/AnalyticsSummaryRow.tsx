@@ -1,7 +1,7 @@
 import { useIsMobile } from "@/lib/useScrollFold"
 import { formatDeltaPercent, useApp } from "@/core"
 import { BentoCard, MoneyText } from "@/components/bento"
-import { Badge } from "@/components/ui"
+import { Badge, Button } from "@/components/ui"
 import type { AnalyticsOverviewResponse, AnalyticsPeriod } from "./api"
 
 const caption = "text-xs tabular-nums text-[var(--muted)]"
@@ -12,13 +12,20 @@ function deltaTone(delta: string, income: boolean) {
   return change < 0 ? "accent" : "warn"
 }
 
-export function AnalyticsSummaryRow({ overview, period }: {
+export function AnalyticsSummaryRow({ overview, period, isError, onRetry }: {
+  isError?: boolean
+  onRetry?: () => void
   overview?: AnalyticsOverviewResponse
   period: AnalyticsPeriod
   start?: string; end?: string
 }) {
   const isMobile = useIsMobile()
   const hidden = useApp().prefs.hide_amounts
+  if (!overview && isError) return (
+    <BentoCard span={12} title="统计概览暂不可用">
+      <Button variant="secondary" size="sm" onClick={onRetry}>重试</Button>
+    </BentoCard>
+  )
   const compareLabel = period === "custom" ? "较上期" : period === "year" ? "同比" : "环比"
   const savings = (overview?.savings_rate_bps ?? 0) / 100
   const metrics = [
@@ -39,7 +46,7 @@ export function AnalyticsSummaryRow({ overview, period }: {
         {comparison}
       </div>
     ) : (
-      <BentoCard key={title} span={4} title={title} action={title === "总支出" && warning}>
+      <BentoCard key={title} className="md:col-span-6 lg:col-span-4" title={title} action={title === "总支出" && warning}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <MoneyText value={value} big />
           {comparison}
@@ -50,7 +57,7 @@ export function AnalyticsSummaryRow({ overview, period }: {
 
   return (
     <>
-      <BentoCard span={isMobile ? 12 : 4} title="本期结余"
+      <BentoCard className="md:col-span-12 lg:col-span-4" title="本期结余"
         action={<span className={caption}>{overview?.tx_count ?? 0} 笔</span>}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <MoneyText value={overview?.balance_cents} big />

@@ -94,6 +94,23 @@ function write<T>(key: string, value: T, parse: (value: T) => T | undefined): vo
   }
 }
 
+const HIDE_OVERRIDE = "sky_hide_override_v1"
+
+export function readHideOverride(): boolean {
+  return !isBookMember() && sessionCurrent() && read<boolean>(scoped(HIDE_OVERRIDE), (value) => value === true) === true
+}
+
+export function writeHideOverride(enabled: boolean): void {
+  if (isBookMember() || !sessionCurrent()) return
+  try {
+    const key = scoped(HIDE_OVERRIDE)
+    if (enabled) localStorage.setItem(key, "true")
+    else localStorage.removeItem(key)
+  } catch {
+    // 私密浏览模式可能禁止本地存储。
+  }
+}
+
 export function readBootPrefs(): Preferences | undefined {
   return isBookMember() || !sessionCurrent() ? undefined : read(scoped(PREFS), preferences)
 }
