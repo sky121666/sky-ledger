@@ -4,7 +4,9 @@ import { BentoCard, MoneyText } from "@/components/bento"
 import { monoOpacity } from "@/components/bento/chartPalette"
 import { Badge } from "@/components/ui"
 import { useApp } from "@/core"
+import { useIsMobile } from "@/lib/useScrollFold"
 import type { AnalyticsPeriod } from "./api"
+import { MobileCashFlowView } from "./MobileCashFlowView"
 import { buildSankeyLayout, type SankeyNode, type SankeyRows } from "./sankeyLayout"
 
 type Props = SankeyRows & { period: AnalyticsPeriod; monthValue: string }
@@ -17,6 +19,7 @@ function NodeName({ name }: { name: string }) {
 
 export function CashFlowSankeyCard({ incomeRows, expenseRows, period, monthValue }: Props) {
   const navigate = useNavigate()
+  const isMobile = useIsMobile()
   const { hide_amounts: hidden, accent } = useApp().prefs
   const mono = accent === "mono"
   const layout = useMemo(() => buildSankeyLayout({ incomeRows, expenseRows }), [incomeRows, expenseRows])
@@ -24,7 +27,7 @@ export function CashFlowSankeyCard({ incomeRows, expenseRows, period, monthValue
   const [hover, setHover] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
   const nodes = [...sources, ...targets]
-  const active = [...nodes, ...links].find(item => item.id === (hover ?? focus))
+  const active = isMobile ? undefined : [...nodes, ...links].find(item => item.id === (hover ?? focus))
   const label = !active ? "总流量" : "name" in active ? active.name : `${active.sourceName} → ${active.targetName}`
   const percent = (share: number) => hidden ? "••••" : `${share.toFixed(1)}%`
 
@@ -63,46 +66,50 @@ export function CashFlowSankeyCard({ incomeRows, expenseRows, period, monthValue
               )}
             </div>
           </div>
-          <svg viewBox="0 0 760 288" className="h-auto w-full select-none" role="img" aria-label="收支资金流向图">
-            {links.map(link => {
-              const related = active && [link.id, link.sourceId, link.targetId].includes(active.id)
-              const target = targets.find(node => node.id === link.targetId)!
-              return (
-                <path key={link.id} d={link.path} fill={mono ? "var(--ink)" : link.color}
-                  fillOpacity={!active ? 0.34 : related ? 0.72 : 0.1}
-                  opacity={mono && !active ? monoOpacity(target.index) : 1}
-                  onMouseEnter={() => setHover(link.id)} onMouseLeave={() => setHover(null)} />
-              )
-            })}
-            {nodes.map(node => {
-              const left = node.side === "source"
-              const clickable = node.kind === "category" && Boolean(node.categoryId)
-              const center = node.y + node.h / 2
-              return (
-                <g key={node.id} onMouseEnter={() => setHover(node.id)} onMouseLeave={() => setHover(null)}
-                  {...(clickable ? {
-                    role: "button", tabIndex: 0, "aria-label": node.name, className: "cursor-pointer",
-                    onFocus: () => setFocus(node.id), onBlur: () => setFocus(null),
-                    onClick: () => drill(node),
-                    onKeyDown: (event: React.KeyboardEvent<SVGGElement>) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault()
-                        drill(node)
-                      }
-                    },
-                  } : {})}>
-                  <rect x={node.x} y={node.y} width={node.w} height={node.h} rx={node.rx}
-                    fill={mono ? "var(--ink)" : node.color} fillOpacity={mono ? monoOpacity(node.index) : 1} />
-                  <rect x={left ? 0 : node.x} y={center - 9} width={148} height={18} fill="transparent" />
-                  <text x={left ? node.x - 10 : node.x + node.w + 10} y={center} dominantBaseline="middle"
-                    fontSize="12" fill="var(--ink)" textAnchor={left ? "end" : "start"}>
-                    <NodeName name={node.name} />
-                    <tspan dx="4" fill="var(--muted)">{hidden ? "••••" : node.share > 0 && node.share < 1 ? "<1%" : `${node.share.toFixed(0)}%`}</tspan>
-                  </text>
-                </g>
-              )
-            })}
-          </svg>
+          {isMobile ? (
+            <MobileCashFlowView layout={layout} hidden={hidden} mono={mono} onDrill={drill} />
+          ) : (
+            <svg viewBox="0 0 760 288" className="h-auto w-full select-none" role="img" aria-label="收支资金流向图">
+              {links.map(link => {
+                const related = active && [link.id, link.sourceId, link.targetId].includes(active.id)
+                const target = targets.find(node => node.id === link.targetId)!
+                return (
+                  <path key={link.id} d={link.path} fill={mono ? "var(--ink)" : link.color}
+                    fillOpacity={!active ? 0.34 : related ? 0.72 : 0.1}
+                    opacity={mono && !active ? monoOpacity(target.index) : 1}
+                    onMouseEnter={() => setHover(link.id)} onMouseLeave={() => setHover(null)} />
+                )
+              })}
+              {nodes.map(node => {
+                const left = node.side === "source"
+                const clickable = node.kind === "category" && Boolean(node.categoryId)
+                const center = node.y + node.h / 2
+                return (
+                  <g key={node.id} onMouseEnter={() => setHover(node.id)} onMouseLeave={() => setHover(null)}
+                    {...(clickable ? {
+                      role: "button", tabIndex: 0, "aria-label": node.name, className: "cursor-pointer",
+                      onFocus: () => setFocus(node.id), onBlur: () => setFocus(null),
+                      onClick: () => drill(node),
+                      onKeyDown: (event: React.KeyboardEvent<SVGGElement>) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault()
+                          drill(node)
+                        }
+                      },
+                    } : {})}>
+                    <rect x={node.x} y={node.y} width={node.w} height={node.h} rx={node.rx}
+                      fill={mono ? "var(--ink)" : node.color} fillOpacity={mono ? monoOpacity(node.index) : 1} />
+                    <rect x={left ? 0 : node.x} y={center - 9} width={148} height={18} fill="transparent" />
+                    <text x={left ? node.x - 10 : node.x + node.w + 10} y={center} dominantBaseline="middle"
+                      fontSize="12" fill="var(--ink)" textAnchor={left ? "end" : "start"}>
+                      <NodeName name={node.name} />
+                      <tspan dx="4" fill="var(--muted)">{hidden ? "••••" : node.share > 0 && node.share < 1 ? "<1%" : `${node.share.toFixed(0)}%`}</tspan>
+                    </text>
+                  </g>
+                )
+              })}
+            </svg>
+          )}
         </>
       )}
     </BentoCard>

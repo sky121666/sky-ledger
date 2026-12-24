@@ -8,7 +8,10 @@ import { buildSankeyLayout, type SankeyLayout } from "./sankeyLayout"
 import { CashFlowSankeyCard } from "./CashFlowSankeyCard"
 import { AnalyticsSummaryRow } from "./AnalyticsSummaryRow"
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 function row(category_id: number, name: string, amount_cents: number) {
   return { category_id, name, amount_cents, icon: "wallet", percent: 0 }
@@ -154,4 +157,17 @@ it("长名称保留完整可访问标签，未分类节点与真实分类互不�
   expect(view.container.querySelector("strong")?.textContent).toBe("¥10.00")
   fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" })
   screen.getByText("/ledger?type=income&month=2026-03&category_id=1")
+})
+
+it("手机端改为可读资金来源去向列表，支持下钻和隐私遮罩", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+  const view = render(wrap(<CashFlowSankeyCard {...props} expenseRows={[row(2, "餐饮", 47)]} />))
+  expect(screen.queryByRole("img", { name: "收支资金流向图" })).toBeNull()
+  screen.getByRole("region", { name: "资金来源" })
+  screen.getByRole("region", { name: "资金去向" })
+  expect(screen.getAllByText("<1%").length).toBeGreaterThanOrEqual(2)
+  fireEvent.click(screen.getByRole("button", { name: /餐饮/ }))
+  screen.getByText("/ledger?month=2026-03&category_id=2")
+  view.rerender(wrap(<CashFlowSankeyCard {...props} />, true))
+  expect(view.container.querySelector('[data-slot="card"]')?.textContent).not.toMatch(/[¥%\d]/)
 })
