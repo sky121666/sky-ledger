@@ -9,7 +9,7 @@ import * as bridge from "@/platform/bridge"
 import type { Account } from "@/types/api"
 import { AccountBalanceChart } from "./AccountBalanceChart"
 import { AccountDetailPanel } from "./AccountDetailPanel"
-import { AccountFormModal } from "./AccountModals"
+import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
 import { AccountSidebarList } from "./AccountSidebarList"
 import { AccountOverviewCanvas } from "./AccountOverviewCanvas"
 import { Accounts } from "./Page"
@@ -80,9 +80,14 @@ it("总览隐私模式遮蔽金额、负债率、分段和权重", () => {
 })
 
 it("侧栏按资产与负债筛选，隐藏金额时清空额度条和负债率", () => {
+  const toggle = vi.fn()
   const sidebar = <AccountSidebarList mode="detail" onOverview={vi.fn()} netWorth={netWorth}
-    accounts={accounts} onSelectAccount={vi.fn()} includeArchived={false} onIncludeArchivedChange={vi.fn()} />
+    accounts={accounts} onSelectAccount={vi.fn()} includeArchived={false} onIncludeArchivedChange={toggle} />
   const view = render(wrap(sidebar))
+  const archived = screen.getByRole("switch", { name: "包含归档账户" })
+  expect(screen.getByRole("complementary").lastElementChild?.contains(archived)).toBe(true)
+  fireEvent.click(archived)
+  expect(toggle).toHaveBeenCalledWith(true)
   screen.getByText("负债率 25.0%")
   screen.getByText("资产账户")
   screen.getByText("信用与负债")
@@ -118,6 +123,7 @@ it("同日取最大流水 ID，按日末余额绘制曲线并显示净变动", a
 })
 
 it("储蓄卡优先记账，信用卡欠款优先还款，走势与流水共用查询", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   const fetchLogs = vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
   const props = {
     onQuick: vi.fn(), onRepay: vi.fn(), onTransfer: vi.fn(), canTransfer: true,
@@ -132,12 +138,29 @@ it("储蓄卡优先记账，信用卡欠款优先还款，走势与流水共用�
   expect(props.onQuick).toHaveBeenCalledWith(bank)
   fireEvent.click(screen.getByText("转账"))
   expect(props.onTransfer).toHaveBeenCalledWith(bank)
+  expect(screen.queryByText("校准")).toBeNull()
+  expect(screen.queryByText("银行账单与对账")).toBeNull()
+  const openMenu = () => fireEvent.keyDown(screen.getByRole("button", { name: "更多账户操作" }), { key: "Enter" })
+  openMenu()
+  expect(screen.getByRole("menuitem", { name: "银行账单与对账" }).getAttribute("href")).toBe("/tools/bank?account=1")
+  expect(screen.getByRole("menuitem", { name: "多币种与持仓" }).getAttribute("href")).toBe("/tools/assets?account=1")
+  fireEvent.click(screen.getByRole("menuitem", { name: "校准" }))
+  expect(props.onAdjust).toHaveBeenCalledOnce()
   view.rerender(wrap(<AccountDetailPanel account={credit} {...props} />))
   await screen.findByRole("button", { name: "去还款" })
   expect(primary().textContent).toBe("去还款")
   fireEvent.click(primary())
   expect(props.onRepay).toHaveBeenCalledWith(credit)
   expect(screen.queryByText("转账")).toBeNull()
+  const bill = () => screen.getByRole("link", { name: "信用卡账单" }).getAttribute("href")
+  expect(bill()).toBe("/tools/cards?account=2")
+  view.rerender(wrap(<AccountDetailPanel account={{ ...credit, credit_limit_cents: 0 }} {...props} />))
+  expect(bill()).toBe("/tools/cards?account=2")
+  openMenu()
+  expect(screen.getByRole("menuitem", { name: "信用卡账单" }).getAttribute("href")).toBe("/tools/cards?account=2")
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" })
+  view.rerender(wrap(<AccountDetailPanel account={{ ...credit, is_archived: true }} {...props} />))
+  expect(screen.queryByRole("link", { name: "信用卡账单" })).toBeNull()
 })
 
 it("新建账户仅信用类型显示额度，切回银行后按零提交", async () => {
@@ -145,18 +168,37 @@ it("新建账户仅信用类型显示额度，切回银行后按零提交", asyn
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { value: vi.fn(), configurable: true })
   const create = vi.spyOn(api, "createAccount").mockResolvedValue(true)
-  render(wrap(<AccountFormModal onClose={vi.fn()} />))
+  const view = render(wrap(<AccountFormModal onClose={vi.fn()} />))
   expect(screen.queryByText("信用额度")).toBeNull()
+  const icon = screen.getByRole("button", { name: "账户图标" })
+  expect(icon.textContent).toBe("")
+  expect(icon.nextElementSibling).toBe(screen.getByLabelText("名称"))
+  expect(screen.getByLabelText("初始余额").closest(".collapse-grid")).toBeNull()
+  const more = screen.getByRole("button", { name: /更多选填/, expanded: false })
+  const note = screen.getByPlaceholderText("可选")
+  expect(note.closest("[inert]")).toBeTruthy()
+  fireEvent.click(more)
+  fireEvent.change(screen.getByRole("textbox", { name: "备注" }), { target: { value: "备用" } })
+  fireEvent.click(more)
+  expect(screen.getByDisplayValue("备用")).toBe(note)
+  expect(more.textContent).toContain("含备注")
   async function choose(name: string) {
     fireEvent.keyDown(screen.getByRole("combobox", { name: "账户类型" }), { key: "Enter" })
     fireEvent.click(await screen.findByRole("option", { name }))
   }
   await choose("信用")
   screen.getByText("信用额度")
+  expect(screen.getByLabelText("信用额度").closest(".collapse-grid")).toBeNull()
+  screen.getByLabelText("初始欠款")
   fireEvent.change(screen.getAllByPlaceholderText("0.00")[1], { target: { value: "500" } })
   await choose("银行")
   expect(screen.queryByText("信用额度")).toBeNull()
   fireEvent.change(screen.getByPlaceholderText("如：招行储蓄卡"), { target: { value: "工资卡" } })
   fireEvent.click(screen.getByText("保存"))
   await waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ credit_limit_cents: 0 }), expect.any(Function)))
+  view.rerender(wrap(<AccountAdjustModal account={bank} onClose={vi.fn()} />))
+  expect(screen.getByLabelText("实际余额").closest(".collapse-grid")).toBeNull()
+  expect(screen.getByLabelText("校准业务日期").closest("[inert]")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: /更多选填/, expanded: false }))
+  expect(screen.getByLabelText("校准业务日期").closest("[inert]")).toBeNull()
 })

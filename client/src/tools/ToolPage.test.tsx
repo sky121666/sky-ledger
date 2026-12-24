@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest"
 import { cleanup, fireEvent, screen } from "@testing-library/react"
 import type { Account, Transaction } from "@/types/api"
 import { PlanNotice } from "./ToolContent"
-import { AccountShortcuts, ToolShortcuts } from "./Shortcuts"
+import { AccountShortcuts, ToolOverflowMenu, ToolShortcuts } from "./Shortcuts"
 import { catalog, tools } from "./catalog"
 import { accountTools, readOrigin, toolOrigin, transactionTools } from "./context"
 
@@ -93,6 +93,19 @@ it("信用卡账户和预算月份有独立上下文，返回时保留所选账�
   expect(screen.getByText("已切换")).toBeTruthy()
   fireEvent.click(screen.getByRole("link", { name: "返回账户" }))
   expect(screen.getByTestId("path").textContent).toBe("/accounts?account_id=5")
+})
+
+it("更多功能菜单按统计年份打开年报，返回时保留视图与月份", async () => {
+  const source = "/analytics?month=2025-11&view=wealth"
+  mount(source, <ToolOverflowMenu items={["yearly"]} month="2025-11" />)
+  fireEvent.keyDown(screen.getByRole("button", { name: "更多功能" }), { key: "Enter" })
+  const report = await screen.findByRole("menuitem", { name: "年度报告" })
+  expect(report.getAttribute("href")).toBe("/tools/yearly?year=2025")
+  fireEvent.click(report)
+  await screen.findByText("已打开 yearly")
+  expect(screen.getByTestId("path").textContent).toBe("/tools/yearly?year=2025")
+  fireEvent.click(screen.getByRole("link", { name: "返回统计" }))
+  expect(screen.getByTestId("path").textContent).toBe(source)
 })
 
 it("按所选统计年份打开年报，预算提醒按需加载，搜索直达计划子页", async () => {

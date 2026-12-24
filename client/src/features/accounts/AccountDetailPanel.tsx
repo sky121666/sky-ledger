@@ -7,7 +7,8 @@ import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, Dro
 import { deleteAccount, isLiabilityType, toAccountUpdatePayload, updateAccount } from "./api"
 import { AccountBalanceChart } from "./AccountBalanceChart"
 import { AccountLogs } from "./AccountLogs"
-import { AccountShortcuts } from "@/tools/Shortcuts"
+import { Link, useLocation } from "react-router-dom"
+import { accountTools, toolOrigin } from "@/tools/context"
 
 export function AccountDetailPanel({
   account,
@@ -30,6 +31,7 @@ export function AccountDetailPanel({
   onCreate: () => void
   onDeleted: () => void
 }) {
+  const { pathname } = useLocation()
   const confirm = useConfirm()
   const hidden = useApp().prefs.hide_amounts
 
@@ -51,6 +53,7 @@ export function AccountDetailPanel({
     )
   }
 
+  const origin = toolOrigin({ pathname, search: `?account_id=${account.id}` })
   const archived = Boolean(account.is_archived)
   const liability = isLiabilityType(account.type)
   const canRepay = liability && account.balance_cents > 0 && !archived && onRepay
@@ -101,15 +104,20 @@ export function AccountDetailPanel({
             {!archived && !canRepay && canTransfer && onTransfer && (
               <Button variant="secondary" size="sm" onClick={() => onTransfer(account)}>转账</Button>
             )}
-            <Button variant="soft" size="sm" onClick={onAdjust}>
-              <Scale size={14} />
-              校准
-            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="soft" size="sm" aria-label="更多账户操作"><Ellipsis size={16} /></Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent className="rounded-[var(--radius-slot)]">
+                <DropdownMenuItem onSelect={onAdjust} className="rounded-[var(--radius-chip)]">
+                  <Scale size={14} />校准
+                </DropdownMenuItem>
+                {accountTools(account).map(({ path, Icon, label }) => (
+                  <DropdownMenuItem key={path} asChild className="rounded-[var(--radius-chip)]">
+                    <Link to={path} state={origin}><Icon size={14} />{label}</Link>
+                  </DropdownMenuItem>
+                ))}
+                <div role="separator" className="my-1 h-px bg-[var(--edge)]" />
                 <DropdownMenuItem onSelect={onEdit} className="rounded-[var(--radius-chip)]">
                   <Pencil size={14} />编辑
                 </DropdownMenuItem>
@@ -140,10 +148,13 @@ export function AccountDetailPanel({
             </div>
           </div>
         )}
+        {!archived && account.type === "credit" && (
+          <div className="mt-2 text-xs">
+            <Link to={`/tools/cards?account=${account.id}`} state={origin}
+              className="font-medium text-[var(--accent-ink)] no-underline hover:underline">信用卡账单</Link>
+          </div>
+        )}
         {account.note && <p className="mt-2 truncate text-[12.5px] text-[var(--muted)]">{account.note}</p>}
-        <div className="mt-2 empty:hidden [&_a]:bg-transparent [&_a]:px-2 [&_a]:text-[var(--muted)] [@media(hover:hover)]:[&_a:hover]:bg-[var(--slot)] [@media(hover:hover)]:[&_a:hover]:text-[var(--ink)] [&_a]:active:bg-[var(--slot)]">
-          <AccountShortcuts account={account} />
-        </div>
 
         <div className="mt-6 border-t border-[var(--edge)] pt-5">
           <AccountBalanceChart account={account} />

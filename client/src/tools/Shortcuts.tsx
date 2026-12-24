@@ -15,16 +15,42 @@ export function HubShortcut() {
   )
 }
 
-export function ToolShortcuts({ items, month }: { items: readonly ToolKey[]; month?: string }) {
-  const links = selectTools(items).map((tool) => {
+function toolLinks(items: readonly ToolKey[], month?: string) {
+  return selectTools(items).map((tool) => {
     if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
       if (tool.key === "plans") return { ...tool, path: `${tool.path}?month=${month}` }
       if (tool.key === "yearly") return { ...tool, path: `${tool.path}?year=${month.slice(0, 4)}` }
     }
     return tool
   })
+}
+
+export function ToolShortcuts({ items, month }: { items: readonly ToolKey[]; month?: string }) {
+  const links = toolLinks(items, month)
   const routed = useInRouterContext()
   return routed && links.length ? <ShortcutRow links={links} /> : null
+}
+
+export function ToolOverflowMenu({ items, month, label = "更多功能" }: {
+  items: readonly ToolKey[]
+  month?: string
+  label?: string
+}) {
+  const routed = useInRouterContext()
+  const links = toolLinks(items, month)
+  if (!routed || !links.length) return null
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="soft" size="sm" aria-label={label} title={label} className="max-md:size-10 max-md:px-0">
+          <Ellipsis size={16} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <ToolMenuItems links={links} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 
 export function AccountShortcuts({ account }: { account: Account }) {

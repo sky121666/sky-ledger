@@ -2,7 +2,7 @@ import { useIsMobile } from "@/lib/useScrollFold"
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
-import { ToolShortcuts } from "@/tools/Shortcuts"
+import { ToolOverflowMenu } from "@/tools/Shortcuts"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { MonthPicker, SegmentedControl, Select, useDelayedFlag } from "@/components/ui"
 import { AnalyticsSummaryRow } from "./AnalyticsSummaryRow"
@@ -21,6 +21,8 @@ import { TagAnalyticsCard } from "./TagAnalyticsCard"
 import { CategoryDonutCard } from "./CategoryDonutCard"
 import { TrendBentoCard } from "./TrendBentoCard"
 
+const VIEW_ITEMS = { overview: "收支概览", flow: "流向与日历", wealth: "净值与标签" }
+
 const PERIOD_ITEMS: Record<AnalyticsPeriod, string> = {
   month: "月度",
   year: "年度",
@@ -29,6 +31,14 @@ const PERIOD_ITEMS: Record<AnalyticsPeriod, string> = {
 export function Analytics() {
   const isMobile = useIsMobile()
   const [searchParams, setSearchParams] = useSearchParams()
+  const requested = searchParams.get("view")
+  const view = requested === "flow" || requested === "wealth" ? requested : "overview"
+  const setView = (next: keyof typeof VIEW_ITEMS) => {
+    const qs = new URLSearchParams(searchParams)
+    if (next === "overview") qs.delete("view")
+    else qs.set("view", next)
+    setSearchParams(qs, { replace: true })
+  }
   const [period, setPeriod] = useState<AnalyticsPeriod>("month")
   const paramMonth = searchParams.get("month") || ""
   const monthValue = /^\d{4}-\d{2}$/.test(paramMonth) ? paramMonth : monthISO()
@@ -49,6 +59,10 @@ export function Analytics() {
   const yearOptions = getYearOptions(monthValue.slice(0, 4))
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
 
+  const viewControls = (
+    <SegmentedControl value={view} onChange={setView} items={VIEW_ITEMS}
+      className={isMobile ? "flex w-full [&>button]:flex-1 [&>button]:px-1.5 [&>button]:text-[12.5px]" : undefined} />
+  )
   const periodControls = (
     <>
       <SegmentedControl value={period} onChange={setPeriod} items={PERIOD_ITEMS} />
@@ -61,7 +75,7 @@ export function Analytics() {
           className="h-9 w-[108px] rounded-[var(--radius-slot)] text-[13.5px] font-medium tabular-nums max-md:h-11"
         />
       ) : (
-        <MonthPicker value={monthValue} onChange={setMonthValue} />
+        <MonthPicker value={monthValue} onChange={setMonthValue} className="max-sm:gap-1 max-sm:px-2" />
       )}
     </>
   )
@@ -69,10 +83,11 @@ export function Analytics() {
   return (
     <>
       <PageTopBar title="统计">
-        <ToolShortcuts items={["insights", "yearly"]} month={monthValue} />
-        {!isMobile && periodControls}
+        {!isMobile && viewControls}
+        {periodControls}
+        <ToolOverflowMenu items={["insights", "yearly"]} month={monthValue} />
       </PageTopBar>
-      {isMobile && <div className="mb-3.5 flex items-center justify-between gap-2">{periodControls}</div>}
+      {isMobile && <div className="mb-3.5">{viewControls}</div>}
 
       {showSkeleton ? (
         <BentoSkeleton />
@@ -80,32 +95,44 @@ export function Analytics() {
         <div className="min-h-[360px]" />
       ) : (
         <BentoGrid>
-          <AnalyticsSummaryRow overview={data} period={period} />
-          <CashFlowSankeyCard
-            incomeRows={incomeCategories.items}
-            expenseRows={expenseCategories.items}
-            period={period}
-            monthValue={monthValue}
-          />
-          <TrendBentoCard rows={trendRows} overview={data} />
-          <CategoryDonutCard
-            rows={categoryData.items}
-            totalCents={categoryData.total_cents}
-            flowType={flowType}
-            onFlowTypeChange={setFlowType}
-            period={period}
-            monthValue={monthValue}
-          />
-          <NetWorthHistoryCard period={period} monthValue={monthValue} />
-          <TagAnalyticsCard period={period} monthValue={monthValue} />
-          <CalendarFlowCard
-            period={period}
-            monthValue={monthValue}
-            rows={trendRows}
-            loading={trend.isPending && !trend.data}
-            refreshing={trend.isPlaceholderData}
-            failed={trend.isError && !trend.data}
-          />
+          {view === "overview" && (
+            <>
+              <AnalyticsSummaryRow overview={data} period={period} />
+              <TrendBentoCard rows={trendRows} overview={data} />
+              <CategoryDonutCard
+                rows={categoryData.items}
+                totalCents={categoryData.total_cents}
+                flowType={flowType}
+                onFlowTypeChange={setFlowType}
+                period={period}
+                monthValue={monthValue}
+              />
+            </>
+          )}
+          {view === "flow" && (
+            <>
+              <CashFlowSankeyCard
+                incomeRows={incomeCategories.items}
+                expenseRows={expenseCategories.items}
+                period={period}
+                monthValue={monthValue}
+              />
+              <CalendarFlowCard
+                period={period}
+                monthValue={monthValue}
+                rows={trendRows}
+                loading={trend.isPending && !trend.data}
+                refreshing={trend.isPlaceholderData}
+                failed={trend.isError && !trend.data}
+              />
+            </>
+          )}
+          {view === "wealth" && (
+            <>
+              <NetWorthHistoryCard period={period} monthValue={monthValue} />
+              <TagAnalyticsCard period={period} monthValue={monthValue} />
+            </>
+          )}
         </BentoGrid>
       )}
     </>

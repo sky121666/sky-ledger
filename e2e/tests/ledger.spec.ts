@@ -702,9 +702,9 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
 
   test("8c. 净资产历史趋势、标签消费分析与日历收支视图", async () => {
     await page.goto(`${baseUrl}/#/analytics`)
+    await page.getByRole("button", { name: "净值与标签" }).click()
     await expect(page.getByRole("heading", { name: "净资产走势" })).toBeVisible()
     await expect(page.getByRole("heading", { name: "标签分析" })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "收支日历" })).toBeVisible()
 
     // 切换净资产三态指标
     await page.getByRole("button", { name: "总资产", exact: true }).click()
@@ -722,6 +722,8 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
 
     // 返回统计页验证收支日历点击选中、当日明细入口及 390x844 无横向溢出
     await page.goto(`${baseUrl}/#/analytics`)
+    await page.getByRole("button", { name: "流向与日历" }).click()
+    await expect(page.getByRole("heading", { name: "收支日历" })).toBeVisible()
     const todayCell = page.locator('button[aria-current="date"]')
     await expect(todayCell).toBeVisible()
     await todayCell.click()

@@ -3,7 +3,8 @@ import { useInRouterContext, useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { BentoGrid, PageTopBar } from "@/components/bento"
 import { Button, SegmentedControl } from "@/components/ui"
-import { ToolShortcuts } from "@/tools/Shortcuts"
+import { useIsMobile } from "@/lib/useScrollFold"
+import { ToolOverflowMenu } from "@/tools/Shortcuts"
 import { tabs, type Tab, type Entry } from "./api"
 import { LiabilityHero } from "./LiabilityHero"
 import { PlanGrid } from "./PlanGrid"
@@ -44,6 +45,7 @@ function LiabilityIntent({ setTab, setEditor }: { setTab: (tab: Tab) => void; se
 }
 
 export function Liabilities() {
+  const isMobile = useIsMobile()
   const routed = useInRouterContext()
   const [tab, setTab] = useState<Tab>("plans")
   const [editor, setEditor] = useState<Editor>()
@@ -52,13 +54,18 @@ export function Liabilities() {
     <>
       {routed && <LiabilityIntent setTab={setTab} setEditor={setEditor} />}
       <PageTopBar title="负债与借贷">
-        <ToolShortcuts items={["cards"]} />
-        <SegmentedControl value={tab} onChange={setTab} items={tabs} />
+        <ToolOverflowMenu items={["cards"]} />
+        {!isMobile && <SegmentedControl value={tab} onChange={setTab} items={tabs} />}
         <Button variant="primary" onClick={() => open()}>
           <Plus size={15} />
           新增{tab === "plans" ? "分期" : "借贷"}
         </Button>
       </PageTopBar>
+      {isMobile && (
+        <div className="mb-3.5">
+          <SegmentedControl value={tab} onChange={setTab} items={tabs} className="flex w-full [&>button]:flex-1" />
+        </div>
+      )}
       <BentoGrid>
         <LiabilityHero tab={tab} />
         {tab === "plans" ? <PlanGrid open={open} /> : <LendingGrid open={open} />}

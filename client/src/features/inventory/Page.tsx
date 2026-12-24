@@ -5,7 +5,7 @@ import { BentoCard, BentoGrid, PageTopBar, SearchPillInput, StatTile } from "@/c
 import { Button, EmptyState, Skeleton, useDebouncedValue, useDelayedFlag } from "@/components/ui"
 import { cn } from "@/core"
 import { useIsMobile } from "@/lib/useScrollFold"
-import { ToolShortcuts } from "@/tools/Shortcuts"
+import { ToolOverflowMenu } from "@/tools/Shortcuts"
 import { tabs, useInventory, type EditorState } from "./api"
 import { InventoryItemCard } from "./InventoryItemCard"
 import { InventoryModals } from "./InventoryModals"
@@ -90,7 +90,7 @@ export function Inventory() {
     <>
       <PageTopBar title="物品">
         {!isMobile && <SearchPillInput placeholder="搜索名称或条码" value={q} onChange={search} />}
-        <ToolShortcuts items={["shopping"]} />
+        <ToolOverflowMenu items={["shopping"]} />
         <Button variant="primary" onClick={() => open({ mode: "新增物品" })}>
           <Plus size={15} />
           新增物品

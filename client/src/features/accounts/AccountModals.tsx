@@ -1,4 +1,5 @@
-import { useId, useState, type FormEvent } from "react"
+import { useId, useState, type FormEvent, type ReactNode } from "react"
+import { ChevronDown } from "lucide-react"
 import { accountKindLabels, decimal, evalMoneyCents, formatMoney, hasArithmeticOp, todayISO } from "@/core"
 import type { Account, AccountType } from "@/types/api"
 import { IconPicker } from "@/components/bento"
@@ -16,6 +17,29 @@ function parsePreview(raw: string): string | undefined {
   } catch {
     return undefined
   }
+}
+
+function MoreFields({ initiallyOpen = false, summary, children }: {
+  initiallyOpen?: boolean
+  summary: string
+  children: ReactNode
+}) {
+  const [moreOpen, setMoreOpen] = useState(initiallyOpen)
+  return (
+    <div>
+      <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}
+        className="flex min-h-10 w-full cursor-pointer items-center gap-2 text-sm font-medium">
+        更多选填
+        <span className="ml-auto text-xs text-[var(--muted)]">{summary}</span>
+        <ChevronDown size={15} className={moreOpen ? "rotate-180" : undefined} />
+      </button>
+      <div className="collapse-grid motion-reduce:transition-none" data-open={moreOpen} inert={!moreOpen} aria-hidden={!moreOpen}>
+        <div className="collapse-grid-inner">
+          <div className="grid gap-3 pt-2">{children}</div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export function AccountFormModal({ account, onClose }: { account?: Account; onClose: () => void }) {
@@ -67,34 +91,35 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
       }
     >
       <form id={formId} className="grid gap-3.5" onSubmit={handleSubmit}>
-        <Field label="名称">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="如：招行储蓄卡" />
-        </Field>
-        <div className="grid grid-cols-2 gap-3 max-sm:grid-cols-1">
+        <div className="grid min-w-0 gap-1.5">
+          <label htmlFor={`${formId}-name`} className="text-[12.5px] font-medium text-[var(--muted)]">名称</label>
+          <div className="flex items-center gap-2">
+            <IconPicker compact value={icon} onChange={setIcon} ariaLabel="账户图标" />
+            <Input id={`${formId}-name`} className="min-w-0 flex-1" value={name} onChange={(e) => setName(e.target.value)} placeholder="如：招行储蓄卡" />
+          </div>
+        </div>
+        <div className={isEdit ? undefined : "grid grid-cols-2 gap-3 max-sm:grid-cols-1"}>
           <Field label="类型">
             <Select value={type} onValueChange={(v) => setType(v as AccountType)} options={ACCOUNT_TYPE_OPTIONS} ariaLabel="账户类型" />
           </Field>
-          <Field label="图标">
-            <IconPicker value={icon} onChange={setIcon} ariaLabel="账户图标" />
-          </Field>
-        </div>
-        <div className={isEdit || !showCreditLimit ? "grid gap-3 empty:hidden" : "grid grid-cols-2 gap-3 max-sm:grid-cols-1"}>
           {!isEdit && (
             <Field label={isLiabilityType(type) ? "初始欠款" : "初始余额"}>
               <Input value={initialRaw} onChange={(e) => setInitialRaw(e.target.value)} inputMode="decimal" placeholder="0.00" />
               {parsePreview(initialRaw) && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{parsePreview(initialRaw)}</span>}
             </Field>
           )}
-          {showCreditLimit && (
-            <Field label="信用额度">
-              <Input value={limitRaw} onChange={(e) => setLimitRaw(e.target.value)} inputMode="decimal" placeholder="0.00" />
-              {parsePreview(limitRaw) && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{parsePreview(limitRaw)}</span>}
-            </Field>
-          )}
         </div>
-        <Field label="备注">
-          <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="可选" />
-        </Field>
+        {showCreditLimit && (
+          <Field label="信用额度">
+            <Input value={limitRaw} onChange={(e) => setLimitRaw(e.target.value)} inputMode="decimal" placeholder="0.00" />
+            {parsePreview(limitRaw) && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{parsePreview(limitRaw)}</span>}
+          </Field>
+        )}
+        <MoreFields initiallyOpen={Boolean(account?.note?.trim())} summary={note.trim() ? "含备注" : "备注"}>
+          <Field label="备注">
+            <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="可选" />
+          </Field>
+        </MoreFields>
         {error && <p className="m-0 text-[12.5px] font-medium text-[var(--danger)]">{error}</p>}
       </form>
     </ResponsiveModal>
@@ -144,12 +169,14 @@ export function AccountAdjustModal({ account, onClose }: { account: Account; onC
           <Input value={targetRaw} onChange={(e) => setTargetRaw(e.target.value)} inputMode="decimal" placeholder="0.00" />
           {preview && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{preview}</span>}
         </Field>
-        <Field label="业务日期">
-          <DatePicker value={occurredOn} onChange={setOccurredOn} ariaLabel="校准业务日期" />
-        </Field>
-        <Field label="备注">
-          <Input value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="可选" />
-        </Field>
+        <MoreFields summary={`${occurredOn} · ${remark.trim() ? "含备注" : "备注"}`}>
+          <Field label="业务日期">
+            <DatePicker value={occurredOn} onChange={setOccurredOn} ariaLabel="校准业务日期" />
+          </Field>
+          <Field label="备注">
+            <Input value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="可选" />
+          </Field>
+        </MoreFields>
         {error && <p className="m-0 text-[12.5px] font-medium text-[var(--danger)]">{error}</p>}
       </form>
     </ResponsiveModal>

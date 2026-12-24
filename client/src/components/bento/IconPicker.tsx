@@ -6,10 +6,12 @@ import { ICON_CATALOG, resolveIcon } from "./EntityIcon"
 export function IconPicker({
   value,
   onChange,
+  compact = false,
   ariaLabel = "选择图标",
 }: {
   value: string
   onChange: (name: string) => void
+  compact?: boolean
   ariaLabel?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -26,12 +28,20 @@ export function IconPicker({
         <button
           type="button"
           aria-label={ariaLabel}
-          className="inline-flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-[var(--edge)] bg-[var(--slot)] px-3 text-[13.5px] font-medium text-[var(--ink)] transition-colors outline-none hover:border-[var(--edge-strong)] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)] max-md:h-11"
+          title={compact ? activeMeta?.label || "选择图标" : undefined}
+          className={cn(
+            "inline-flex cursor-pointer items-center rounded-xl border border-[var(--edge)] bg-[var(--slot)] text-[13.5px] font-medium text-[var(--ink)] transition-colors outline-none hover:border-[var(--edge-strong)] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)]",
+            compact ? "h-10 w-10 shrink-0 justify-center max-md:h-11 max-md:w-11" : "h-10 w-full gap-2.5 px-3 max-md:h-11",
+          )}
         >
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--card)] shadow-[var(--shadow-key)]">
-            <ActiveIcon size={14} />
-          </span>
-          <span className="truncate">{activeMeta?.label || value || "选择图标"}</span>
+          {compact ? <ActiveIcon size={17} /> : (
+            <>
+              <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--card)] shadow-[var(--shadow-key)]">
+                <ActiveIcon size={14} />
+              </span>
+              <span className="truncate">{activeMeta?.label || value || "选择图标"}</span>
+            </>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-[292px] p-3" align="start">

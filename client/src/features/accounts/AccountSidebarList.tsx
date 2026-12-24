@@ -112,13 +112,7 @@ export function AccountSidebarList({
         </span>
         <MoneyText value={netWorth?.net_assets_cents ?? 0} className="text-xl wrap-anywhere" />
       </button>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {mixed && <SegmentedControl items={filters} value={visible} onChange={changeFilter} className="[&>button]:px-2" />}
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-[var(--muted)]">
-          含归档
-          <Switch checked={includeArchived} onCheckedChange={onIncludeArchivedChange} aria-label="包含归档账户" />
-        </label>
-      </div>
+      {mixed && <SegmentedControl items={filters} value={visible} onChange={changeFilter} className="[&>button]:px-2" />}
       <div role="group" aria-label="账户列表" className={cn("grid gap-5 transition-opacity", dimmed && "opacity-70")}>
         {groups.filter(group => visible === "all" || group.key === visible).map(group => (
           <section key={group.key} className="min-w-0">
@@ -134,6 +128,10 @@ export function AccountSidebarList({
           </section>
         ))}
       </div>
+      <label className="mt-auto flex cursor-pointer items-center justify-between border-t border-[var(--edge)] px-2.5 pt-3 text-xs text-[var(--muted)]">
+        含归档
+        <Switch checked={includeArchived} onCheckedChange={onIncludeArchivedChange} aria-label="包含归档账户" />
+      </label>
     </aside>
   )
 }

@@ -131,7 +131,7 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
               <Input name="unit" required defaultValue={item?.unit ?? seed?.unit ?? (seed?.is_medicine ? "盒" : "件")} placeholder="盒 / 瓶 / 件" />
             </Field>
             {item && categoryField}
-            <label className={toggleCls + (item || showExpiry ? "" : " col-span-2")}>
+            <label className={toggleCls + (item ? "" : showExpiry ? " self-end" : " col-span-2")}>
               <span>放入药箱</span>
               <Switch checked={medicine} onCheckedChange={setMedicine} />
             </label>
