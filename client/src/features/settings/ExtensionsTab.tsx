@@ -31,7 +31,7 @@ export function ExtensionsPanel() {
     <>
       <BentoCard title="扩展功能与进阶工具">
         {LINKS.map(({ to, title, sub }) => (
-          <Link key={to} to={to} aria-label={title} className="block rounded-[var(--radius-slot)] hover:bg-[var(--slot)]">
+          <Link key={to} to={to} aria-label={title} className="block rounded-[var(--radius-slot)] [@media(hover:hover)]:hover:bg-[var(--slot)] active:bg-[var(--slot)] transition-colors">
             <CleanRow title={title} sub={sub}>
               <ChevronRight size={16} aria-hidden="true" className="text-[var(--muted)]" />
             </CleanRow>

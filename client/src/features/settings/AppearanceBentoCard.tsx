@@ -58,7 +58,7 @@ export function AppearanceBentoCard() {
             />
           </CleanRow>
           {BRAND_GROUPS.map(([key, label, items]) => (
-            <CleanRow key={key} title={label}>
+            <CleanRow key={key} title={label} sub={key === "nav_mode" ? "桌面宽屏切换顶部或侧栏，移动端固定底部五格导航" : undefined}>
               <SegmentedControl<string> value={prefs[key]} items={items} onChange={(v) => update({ [key]: v })} />
             </CleanRow>
           ))}

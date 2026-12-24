@@ -39,7 +39,7 @@ export function CatalogIconManager() {
   return (
     <BentoCard
       span={12}
-      title={<SegmentedControl value={tab} items={tabs} onChange={setTab} />}
+      title={<SegmentedControl value={tab} items={tabs} onChange={setTab} className="[&>button]:max-sm:px-2.5 [&>button]:max-sm:text-[12.5px]" />}
       action={
         <Button variant="primary" size="sm" onClick={() => open()}>
           <Plus size={14} />
@@ -66,7 +66,7 @@ export function CatalogIconManager() {
               type="button"
               aria-label={"编辑" + row.name}
               onClick={() => open(row)}
-              className="group flex min-h-[58px] cursor-pointer items-center gap-2.5 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/55 px-3 py-2 text-left transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]"
+              className="group flex min-h-[58px] cursor-pointer items-center gap-2.5 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/55 px-3 py-2 text-left [@media(hover:hover)]:hover:border-[var(--edge-strong)] [@media(hover:hover)]:hover:bg-[var(--slot)] motion-safe:active:scale-[0.98] transition-[border-color,background-color,scale] duration-150"
             >
               <EntityIcon name={"icon" in row ? row.icon : "tag"} size="sm" className="bg-[var(--card)]" />
               <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[var(--ink)]">{row.name}</span>

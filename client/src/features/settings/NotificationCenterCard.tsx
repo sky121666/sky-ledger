@@ -72,14 +72,14 @@ export function NotificationCenterCard() {
       <BentoCard
         title="通知渠道"
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Select
               value=""
               onValueChange={(value) => setModal({ type: value as NotificationChannelType })}
               ariaLabel="添加通知渠道"
               placeholder="添加通知渠道"
               disabled={CHANNEL_ORDER.length === 0}
-              className="h-9 w-[160px] rounded-[var(--radius-slot)] text-[12px]"
+              className="h-9 w-[140px] sm:w-[160px] rounded-[var(--radius-slot)] text-[12px]"
               options={CHANNEL_ORDER.map((type) => ({
                 value: type,
                 label: `添加 ${CHANNEL_META[type].short}`,

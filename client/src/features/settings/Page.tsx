@@ -91,10 +91,10 @@ export function Settings() {
                   aria-selected={active}
                   onClick={() => setTab(id)}
                   className={cn(
-                    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-chip)] px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors",
+                    "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-[var(--radius-chip)] px-3.5 text-[13px] font-medium whitespace-nowrap transition-colors motion-safe:active:scale-[0.97]",
                     active
-                      ? "bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-key)]"
-                      : "bg-[var(--slot)]/75 text-[var(--muted)]",
+                      ? "border border-[var(--accent)]/35 bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]"
+                      : "border border-transparent bg-[var(--slot)]/75 text-[var(--muted)] active:bg-[var(--slot)]",
                   )}
                 >
                   <Icon size={14} />
@@ -126,10 +126,10 @@ export function Settings() {
                     aria-current={active ? "page" : undefined}
                     onClick={() => setTab(id)}
                     className={cn(
-                      "relative flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-slot)] px-3 text-left text-[13.5px] font-medium transition-colors",
+                      "relative flex h-10 w-full cursor-pointer items-center gap-2.5 rounded-[var(--radius-slot)] px-3 text-left text-[13.5px] font-medium transition-colors motion-safe:active:scale-[0.985]",
                       active
                         ? "text-[var(--ink)]"
-                        : "text-[var(--ink-secondary)] hover:bg-[var(--slot)]/80 hover:text-[var(--ink)]",
+                        : "text-[var(--ink-secondary)] [@media(hover:hover)]:hover:bg-[var(--slot)]/80 [@media(hover:hover)]:hover:text-[var(--ink)]",
                     )}
                   >
                     <Icon size={16} className={active ? "text-[var(--accent-ink)]" : "text-[var(--muted)]"} />

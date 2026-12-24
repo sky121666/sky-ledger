@@ -433,6 +433,10 @@
   border: 0;
   border-radius: var(--radius-slot);
 }
+.sky-nav-group.w-full {
+  display: flex;
+  width: 100%;
+}
 .sky-segmented > .sky-nav-item,
 .sky-segmented .sliding-pill {
   border: 0;
