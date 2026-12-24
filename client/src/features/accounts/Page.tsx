@@ -50,7 +50,7 @@ export function Accounts() {
   return (
     <>
       <PageTopBar title="账户">
-        <Button variant="primary" onClick={() => setModal("create")}>
+        <Button variant={!isLoading && items.length === 0 ? "primary" : "secondary"} onClick={() => setModal("create")}>
           <Plus size={15} />
           新增账户
         </Button>
@@ -59,7 +59,7 @@ export function Accounts() {
       {showSkeleton ? (
         <BentoSkeleton />
       ) : isLoading && !data ? (
-        <div className="min-h-[360px]" />
+        <div className="min-h-[560px]" />
       ) : !data ? (
         <EmptyState kind="failed" title="账户数据暂不可用" description={error?.message ?? "请联网后重试"}
           action={<Button onClick={() => void refetch()}>重试</Button>}

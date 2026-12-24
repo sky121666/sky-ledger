@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Pencil, Plus, Sparkles } from "lucide-react"
+import { Cpu, Pencil, Plus } from "lucide-react"
 import { notify, useApiList } from "@/core"
 import type { AIProvider } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
@@ -47,7 +47,7 @@ export function AiProviderCard({ onConfigured }: { onConfigured?: () => void } =
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-slot)] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-              <Sparkles size={18} />
+              <Cpu size={18} />
             </span>
             <div className="min-w-0">
               <div className="flex items-center gap-2">

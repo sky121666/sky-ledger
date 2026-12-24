@@ -9,7 +9,7 @@ import { LedgerCalendarPanel } from "./LedgerCalendarPanel"
 import { LedgerAdvancedFilters } from "./LedgerAdvancedFilters"
 
 export function LedgerFilterBar({
-  filters,
+  filters, hideMonthPicker,
   amountLabel = "金额区间",
   accounts,
   categories,
@@ -20,6 +20,7 @@ export function LedgerFilterBar({
   onToggleSelection,
 }: {
   filters: LedgerFilters
+  hideMonthPicker?: boolean
   amountLabel?: string
   accounts: Account[]
   categories: Category[]
@@ -77,23 +78,25 @@ export function LedgerFilterBar({
             {secondaryCount > 0 && <span className="tabular-nums">{secondaryCount}</span>}
           </Button>
         </div>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 md:contents">
-          {!isAllTime && <MonthPicker value={calendarMonth} className="whitespace-nowrap max-md:gap-1 max-md:px-2 md:order-2"
-            onChange={(month) => onChange({ month, start: "", end: "" })} />}
-          {active && (
-            <Button variant="ghost" size="sm" onClick={onReset}
-              className="rounded-[var(--radius-chip)] max-md:h-10 max-md:gap-1 max-md:px-1 md:order-7">
-              <RotateCcw size={13} />
-              <span>重置</span>
-            </Button>
-          )}
-          {selectionMode && (
-            <Button variant="accent" size="sm" aria-pressed={selectionMode} onClick={onToggleSelection}
-              className="rounded-[var(--radius-chip)] max-md:h-10 md:order-8 md:ml-auto md:h-9">
-              退出批量
-            </Button>
-          )}
-        </div>
+        {((!hideMonthPicker && !isAllTime) || active || selectionMode) && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 md:contents">
+            {!hideMonthPicker && !isAllTime && <MonthPicker value={calendarMonth} className="whitespace-nowrap max-md:gap-1 max-md:px-2 md:order-2"
+              onChange={(month) => onChange({ month, start: "", end: "" })} />}
+            {active && (
+              <Button variant="ghost" size="sm" onClick={onReset}
+                className="rounded-[var(--radius-chip)] max-md:h-10 max-md:gap-1 max-md:px-1 md:order-7">
+                <RotateCcw size={13} />
+                <span>重置</span>
+              </Button>
+            )}
+            {selectionMode && (
+              <Button variant="accent" size="sm" aria-pressed={selectionMode} onClick={onToggleSelection}
+                className="rounded-[var(--radius-chip)] max-md:h-10 md:order-8 md:ml-auto md:h-9">
+                退出批量
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       {!showSecondary && secondaryCount > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">

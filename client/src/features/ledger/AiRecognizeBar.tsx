@@ -1,5 +1,5 @@
-import { useRef, useState } from "react"
-import { Camera, ChevronDown, Sparkles } from "lucide-react"
+import { useRef, useState, type ReactNode } from "react"
+import { Camera } from "lucide-react"
 import { AiProviderSettingsDialog } from "./AiProviderSettingsDialog"
 import { AiReceiptPreview } from "./AiReceiptPreview"
 import { compressReceiptImage, extractClipboardImage, type CompressedReceipt } from "@/lib/receiptImage"
@@ -14,16 +14,17 @@ import { recognizeQuickEntry, type QuickEntryRecognizeResult } from "./api"
 
 export function AiRecognizeBar({
   initialText = "",
-  initialExpanded = false,
+  open, onOpenChange, children,
   onApply,
 }: {
   initialText?: string
-  initialExpanded?: boolean
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  children?: ReactNode
   onApply: (draft: QuickEntryDraft) => void
 }) {
   const { user } = useApp()
   const original = useRef<File | undefined>(undefined)
-  const [expanded, setExpanded] = useState(initialExpanded || Boolean(initialText))
   const [text, setText] = useState(initialText)
   const [file, setFile] = useState<CompressedReceipt | null>(null)
   const [busy, setBusy] = useState(false)
@@ -37,7 +38,7 @@ export function AiRecognizeBar({
 
   const selectImage = async (image?: File) => {
     if (!image || locked) return
-    setExpanded(true)
+    onOpenChange(true)
     setCompressing(true)
     try {
       setFile(await compressReceiptImage(image))
@@ -52,6 +53,7 @@ export function AiRecognizeBar({
 
   function background(files?: FileList) {
     if (locked || isBookMember()) return
+    if (files?.length) onOpenChange(true)
     const images = files ?? (file && original.current ? [original.current] : undefined)
     if (images ? enqueueAiReceipts(user, images, text) : enqueueAiText(user, text)) {
       original.current = undefined
@@ -104,35 +106,22 @@ export function AiRecognizeBar({
         if (e.dataTransfer.files.length > 1 && !isBookMember()) background(e.dataTransfer.files)
         else void selectImage(e.dataTransfer.files[0])
       }}
-      className={cn(
-        "min-w-0 overflow-hidden rounded-[var(--radius-slot)] bg-[var(--slot)] motion-safe:transition-colors",
-        (initialExpanded || initialText) && "order-first",
-        !expanded && "hover:bg-[var(--slot-hover)]",
-        dragging && "bg-[var(--accent-soft)]",
-      )}
+      className="min-w-0"
     >
+      {children}
       {settings && <AiProviderSettingsDialog onReturn={() => {
         setSettings(false)
         setConfirmSend(true)
         setResult((previous) => previous?.draft ? { ...previous, message: undefined } : null)
       }} />}
 
-      <button
-        type="button"
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-        className="flex h-9 w-full cursor-pointer items-center justify-between px-3.5 text-[12.5px] font-medium text-[var(--accent-ink)] motion-safe:transition-colors hover:text-[var(--ink)] outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--accent)]"
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Sparkles size={14} className="text-[var(--accent)]" />
-          <span>AI 一句话 / 小票识别</span>
-        </span>
-        <ChevronDown size={14} className={cn("motion-safe:transition-transform", expanded && "rotate-180")} />
-      </button>
-
-      <div aria-hidden={!expanded} inert={!expanded} data-open={expanded} className="collapse-grid motion-reduce:transition-none">
+      <div aria-hidden={!open} inert={!open} data-open={open} className={cn(
+        "collapse-grid motion-reduce:transition-none",
+        open && "mt-2.5 overflow-hidden rounded-[var(--radius-slot)] bg-[var(--slot)]",
+        open && dragging && "bg-[var(--accent-soft)]",
+      )}>
         <div className="collapse-grid-inner">
-          <div className="px-2.5 pb-2.5">
+          <div className="p-2.5">
             <div className="flex items-center gap-1.5 rounded-[var(--radius-slot)] bg-[var(--card)]/70 px-1.5 py-1">
               <Input
                 value={text}

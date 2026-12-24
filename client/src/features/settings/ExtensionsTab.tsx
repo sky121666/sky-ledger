@@ -1,13 +1,10 @@
-import { lazy, Suspense } from "react"
 import { ChevronRight } from "lucide-react"
 import { Link } from "react-router-dom"
-import { BentoCard, BentoSkeleton, CleanRow } from "@/components/bento"
+import { BentoCard, CleanRow } from "@/components/bento"
 import { tools, type ToolKey } from "@/tools/catalog"
+import { ToolSlotView } from "@/tools/ToolSlotView"
 import { SettingsSectionFold } from "./SettingsSectionFold"
 import { InventoryStyleCard } from "./InventoryStyleCard"
-
-// ToolContent 通过记账页引用设置，按需加载以避免静态循环依赖。
-const ToolContent = lazy(() => import("@/tools/ToolContent").then((m) => ({ default: m.ToolContent })))
 
 const LINKS = [
   { to: "/liabilities", title: "负债借贷", sub: "管理分期、借出与借入往来" },
@@ -20,9 +17,7 @@ export function EmbeddedSettingTool({ toolKey }: { toolKey: ToolKey }) {
   if (!entry) return null
   return (
     <div className="sky-embedded-tool">
-      <Suspense fallback={<BentoSkeleton />}>
-        <ToolContent entry={entry} />
-      </Suspense>
+      <ToolSlotView entry={entry} />
     </div>
   )
 }

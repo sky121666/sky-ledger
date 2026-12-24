@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Sparkles, X } from "lucide-react"
+import { ReceiptText, X } from "lucide-react"
 import { MoneyText } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
 import { notify, todayISO, useApp } from "@/core"
@@ -54,7 +54,7 @@ export function AiInboxPanel({ user, onReview }: { user: number; onReview: (item
               className="flex min-w-0 flex-[1_1_12rem] items-center gap-2 rounded-xl text-left enabled:cursor-pointer enabled:hover:bg-[var(--slot)]">
               <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[var(--slot)] text-[var(--accent-ink)]">
                 {!hidden && item.thumbDataUrl ? <img alt="" className="size-full object-cover" src={item.thumbDataUrl} />
-                  : <Sparkles size={17} strokeWidth={1.75} />}
+                  : <ReceiptText size={17} strokeWidth={1.75} />}
               </span>
               <span className="min-w-0">
                 <span className="block truncate font-medium">{title}</span>

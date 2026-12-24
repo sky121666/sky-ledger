@@ -2,8 +2,9 @@ import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { FileSpreadsheet, ListChecks, MoreHorizontal, Repeat, StickyNote } from "lucide-react"
 import { BentoCard, PageTopBar, Pager } from "@/components/bento"
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, useDebouncedValue } from "@/components/ui"
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, MonthPicker, useDebouncedValue } from "@/components/ui"
 import { formatMoney, monthISO, txTypeLabels, useApp } from "@/core"
+import { useIsMobile } from "@/lib/useScrollFold"
 import { LedgerMenuItems } from "@/tools/Shortcuts"
 import type { Transaction } from "@/types/api"
 import { filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
@@ -57,6 +58,10 @@ export function Ledger() {
   const { accounts, expenseCats, incomeCats, tags } = useLedgerRefs()
   const allCats = useMemo(() => [...expenseCats, ...incomeCats], [expenseCats, incomeCats])
   const { start, end, month, min_amount_cents: min, max_amount_cents: max } = filters
+  const isMobile = useIsMobile()
+  const isAllTime = !month && !start && !end
+  const selectedDate = start && start === end ? start : ""
+  const calendarMonth = month || (selectedDate ? selectedDate.slice(0, 7) : monthISO())
   const period = start || end
     ? start === end ? start : `${start || "起"} ~ ${end || "止"}`
     : month === monthISO() ? "" : month || "全部时间"
@@ -101,6 +106,10 @@ export function Ledger() {
   return (
     <>
       <PageTopBar title="明细">
+        {isMobile && !isAllTime && (
+          <MonthPicker value={calendarMonth} className="max-sm:gap-1 max-sm:px-2"
+            onChange={(m) => updateFilters({ month: m, start: "", end: "" })} />
+        )}
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger asChild>
             <Button variant="soft" size="sm" className="h-9 rounded-[var(--radius-slot)] px-3 max-md:h-10">
@@ -129,7 +138,7 @@ export function Ledger() {
         selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void batch.remove()} onClearSelection={exitBatch} />
       <DuplicateSuspectBanner />
       <BentoCard>
-        <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters}
+        <LedgerFilterBar hideMonthPicker={isMobile} filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters}
           amountLabel={prefs.hide_amounts ? "金额区间" : `金额：${amount}`} selectionMode={selectionMode} onToggleSelection={exitBatch} />
         <LedgerDayList items={data?.items} isLoading={isLoading} isFetching={isFetching}
           filters={filters} updateFilters={updateFilters} resetFilters={resetFilters}

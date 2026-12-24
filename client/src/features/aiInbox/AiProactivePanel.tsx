@@ -1,7 +1,8 @@
 import { X } from "lucide-react"
 import { Link } from "react-router-dom"
 import { MoneyText } from "@/components/bento"
-import { Button } from "@/components/ui"
+import { cn } from "@/lib/utils"
+import { Button, buttonVariants } from "@/components/ui"
 import { useApp } from "@/core"
 import type { useProactiveDigest } from "./proactiveDigest"
 
@@ -26,9 +27,9 @@ export function AiProactivePanel({ digest, month }: Props) {
             </div>
           </div>
           {"href" in item ? (
-            <Link className="px-2 py-2 font-medium text-[var(--accent)]" to={item.href}>{item.actionLabel}</Link>
+            <Link className={cn(buttonVariants({ variant: "soft", size: "sm" }), "no-underline")} to={item.href}>{item.actionLabel}</Link>
           ) : (
-            <Button size="sm" variant="ghost" disabled={!!digest.busyKey} onClick={() => void digest.runAction(item)}>
+            <Button size="sm" variant="soft" disabled={!!digest.busyKey} onClick={() => void digest.runAction(item)}>
               {digest.busyKey === item.key ? "处理中…" : item.actionLabel}
             </Button>
           )}

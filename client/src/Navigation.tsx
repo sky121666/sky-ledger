@@ -35,8 +35,8 @@ export function Navigation({
   if (isRail) return <RailSidebar overlay={overlay} dark={dark} onOpenCommand={onOpenCommand} />
 
   return (
-    <div className="sky-header-wrap" data-scrolled={scrolled || undefined} data-overlay={overlay || undefined}>
-      <div className="sky-header">
+    <div className="sky-header-wrap" data-tauri-drag-region={overlay ? "" : undefined} data-scrolled={scrolled || undefined} data-overlay={overlay || undefined}>
+      <div className="sky-header" data-tauri-drag-region={overlay ? "" : undefined}>
         <div className="sky-header-left flex min-w-0 items-center gap-2 max-sm:gap-1.5">
           <Link to="/" aria-label={prefs.brand_title} className="inline-flex min-w-0 items-center overflow-hidden text-[var(--ink)] no-underline rounded-[var(--radius-chip)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] motion-safe:active:scale-[0.985] transition-transform">
             <BrandMark className="min-w-0" />

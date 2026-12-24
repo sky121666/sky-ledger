@@ -9,8 +9,8 @@ export function ScrollFadeRow({ children, className, style, ...props }: HTMLAttr
     const update = () => {
       const left = el.scrollLeft > 0.5
       const right = el.scrollWidth - el.clientWidth - el.scrollLeft > 0.5
-      const start = left ? "transparent, black 18px" : "black"
-      const end = right ? "black calc(100% - 18px), transparent" : "black"
+      const start = left ? "transparent, black 32px" : "black"
+      const end = right ? "black calc(100% - 32px), transparent" : "black"
       setMask(left || right ? `linear-gradient(to right, ${start}, ${end})` : undefined)
     }
     update()

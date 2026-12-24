@@ -2,6 +2,8 @@
 import { afterEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter, useLocation } from "react-router-dom"
+import { Analytics } from "./Page"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { AppContext, defaults } from "@/core"
 import { buildSankeyLayout, type SankeyLayout } from "./sankeyLayout"
@@ -68,10 +70,10 @@ function Location() {
   return <output>{pathname}{search}</output>
 }
 
-function wrap(children: ReactNode, hidden = false) {
+function wrap(children: ReactNode, hidden = false, path = "/") {
   return (
     <AppContext.Provider value={{ user: 1, update: vi.fn(), quick: vi.fn(), prefs: { ...defaults, hide_amounts: hidden } }}>
-      <MemoryRouter>{children}<Location /></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>{children}<Location /></MemoryRouter>
     </AppContext.Provider>
   )
 }
@@ -137,12 +139,13 @@ it("涨跌胶囊区分收入和支出方向、零涨幅与缺少基期", () => {
     savings_rate_bps: -909, tx_count: 2, prev_income_cents: 1000, prev_expense_cents: 1000,
   }
   const view = render(wrap(<AnalyticsSummaryRow overview={overview} period="month" />))
+  expect(view.container.querySelectorAll('[data-slot="card"]')).toHaveLength(3)
   screen.getByText("入不敷出")
   expect(screen.getByText("环比 +10.0%").className).toContain("--accent-soft")
   expect(screen.getByText("环比 +20.0%").className).toContain("--warn-soft")
   const next = { ...overview, prev_income_cents: 1100, prev_expense_cents: 0 }
   view.rerender(wrap(<AnalyticsSummaryRow overview={next} period="year" />))
-  expect(screen.getByText(/同比/).className).toContain("--slot")
+  expect(screen.getByText("同比 0.0%").className).toContain("--muted")
   view.rerender(wrap(<AnalyticsSummaryRow overview={overview} period="month" />, true))
   screen.getByText("储蓄率 ••••")
   expect(view.container.textContent).not.toMatch(/[¥%]/)
@@ -170,4 +173,27 @@ it("手机端改为可读资金来源去向列表，支持下钻和隐私遮罩"
   screen.getByText("/ledger?month=2026-03&category_id=2")
   view.rerender(wrap(<CashFlowSankeyCard {...props} />, true))
   expect(view.container.querySelector('[data-slot="card"]')?.textContent).not.toMatch(/[¥%\d]/)
+})
+
+it("手机端将结余和两项收支合并为单卡", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+  const view = render(wrap(<AnalyticsSummaryRow period="month" overview={{
+    period: "month", value: "2026-03", income_cents: 1000, expense_cents: 1200, balance_cents: -200,
+    savings_rate_bps: -2000, tx_count: 2, prev_income_cents: 1000, prev_expense_cents: 1000,
+  }} />))
+  expect(view.container.querySelectorAll('[data-slot="card"]')).toHaveLength(1)
+  for (const label of ["本期结余", "2 笔", "总收入", "总支出", "入不敷出", "储蓄率 -20.0%"]) screen.getByText(label)
+  expect(screen.getByText("环比 0.0%").className).toContain("--muted")
+  expect(screen.getByText("环比 +20.0%").className).toContain("--warn-soft")
+})
+
+it("统计从 URL 恢复年度，切换周期保留月份", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } })
+  render(wrap(<QueryClientProvider client={client}><Analytics /></QueryClientProvider>, false, "/analytics?period=year&month=2026-03"))
+  const year = screen.getByRole("button", { name: "年度" })
+  expect(year.getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(screen.getByRole("button", { name: "月度" }))
+  screen.getByText("/analytics?month=2026-03")
+  fireEvent.click(year)
+  screen.getByText("/analytics?month=2026-03&period=year")
 })

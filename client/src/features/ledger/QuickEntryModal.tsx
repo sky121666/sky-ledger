@@ -1,8 +1,9 @@
 import { useId, useRef, useState } from "react"
+import { ScanText } from "lucide-react"
 import { Link } from "react-router-dom"
 import { QuickEntryFooter } from "./QuickEntryFooter"
 import { useAiFeedback } from "./AiStagePreview"
-import { Field, Input, ResponsiveModal, SegmentedControl, Select } from "@/components/ui"
+import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select } from "@/components/ui"
 import { evalMoneyCents, txTypeLabels, useApp } from "@/core"
 import type { RecurringItem, Transaction, TxType } from "@/types/api"
 import { AiRecognizeBar } from "./AiRecognizeBar"
@@ -64,6 +65,9 @@ function QuickForm({
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
   const { initial, update, formError, setFormError } = draft
   const [submitting, setSubmitting] = useState(false)
+  const [aiToggled, setAiToggled] = useState<{ key: string; open: boolean } | null>(null)
+  const aiOpen = aiToggled?.key === idempotencyKey ? aiToggled.open : Boolean(draft.first && (initialAiOpen || prefillText))
+  const setAiOpen = (open: boolean) => setAiToggled({ key: idempotencyKey, open })
   const inFlight = useRef(false)
   const formId = useId()
   const transaction = mode === "transactions"
@@ -137,6 +141,7 @@ function QuickForm({
   }
 
   const title = initial.id ? (isRefund ? "编辑退款 / 报销" : "编辑交易") : isRefund ? "退款 / 报销" : transaction ? "记一笔" : mode === "templates" ? "新建模板" : "周期记账"
+  const amount = <AmountFocalInput highlighted={changed?.amount} value={amountRaw} onChange={(value) => update({ amountRaw: value })} />
   const emptyNext = !draft.first && !amountRaw.trim()
   const actions = accounts.length ? (
     <QuickEntryFooter alert={review.alert} blocked={review.blocked} formError={formError} lastSaved={lastSaved}
@@ -147,8 +152,7 @@ function QuickForm({
 
   return (
     <ResponsiveModal title={title} onClose={() => { if (!busy) void review.requestClose(close) }} footer={actions}
-      placement={editing ? "drawer" : "center"}
-      className={editing ? "w-[min(94vw,460px)]" : "w-[min(94vw,520px)]"}
+      placement={editing ? "drawer" : "center"} className={editing ? "w-[min(94vw,460px)]" : "w-[min(94vw,520px)]"}
     >
       {!accounts.length ? (
         <div className="flex flex-col items-center gap-3 py-8">
@@ -162,15 +166,26 @@ function QuickForm({
             {!isRefund && (
               <div className="flex items-center justify-between gap-2">
                 <SegmentedControl<TxType> value={type} items={txTypeLabels} onChange={draft.changeType} />
-                {canKeepOpen && <QuickEntryTemplate onApply={draft.applyTemplate} />}
+                {transaction && (
+                  <div className="flex items-center gap-1.5">
+                    <Button type="button" variant={aiOpen ? "accent" : "soft"} size="sm" aria-expanded={aiOpen}
+                      onClick={() => setAiOpen(!aiOpen)} className="h-8 gap-1.5 rounded-[var(--radius-chip)] px-2.5 text-xs">
+                      <ScanText size={13.5} />
+                      <span className="sr-only">AI 一句话 / 小票识别</span>
+                      <span aria-hidden="true">识票</span>
+                    </Button>
+                    {canKeepOpen && <QuickEntryTemplate onApply={draft.applyTemplate} />}
+                  </div>
+                )}
                 {mode === "recurring" && <Select value={draft.frequency} onValueChange={(v) => update({ frequency: v as RecurringItem["frequency"] })} options={freqOptions} ariaLabel="周期" className="h-9 w-[108px] rounded-[var(--radius-chip)]" />}
               </div>
             )}
             {!transaction && <Field label="名称"><Input value={draft.name} onChange={(e) => update({ name: e.target.value })} placeholder="如：房租 / 咖啡" /></Field>}
-            <AmountFocalInput highlighted={changed?.amount} value={amountRaw} onChange={(value) => update({ amountRaw: value })} />
-            {transaction && !isRefund && (
-              <AiRecognizeBar initialExpanded={draft.first && initialAiOpen} initialText={draft.first ? prefillText : ""} onApply={applyAI} />
-            )}
+            {transaction && !isRefund ? (
+              <AiRecognizeBar open={aiOpen} onOpenChange={setAiOpen} initialText={draft.first ? prefillText : ""} onApply={applyAI}>
+                {amount}
+              </AiRecognizeBar>
+            ) : amount}
             <QuickPickersSection highlightedCategory={changed?.category} highlightedAccount={changed?.account}
               type={type} accounts={accounts} categories={isRefund ? [] : categories}
               accountId={accountId} toAccountId={toAccountId} categoryId={categoryId}

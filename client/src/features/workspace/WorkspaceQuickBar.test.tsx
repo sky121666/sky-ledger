@@ -86,7 +86,8 @@ it("首页查账按意图查询，隐藏金额与备注，支持重算和关闭"
   </AppContext.Provider>)
   fireEvent.change(screen.getByRole("textbox"), { target: { value: question } })
   fireEvent.click(screen.getByRole("button", { name: "查账" }))
-  expect(await screen.findByText("本地速查")).toBeTruthy()
+  expect(await screen.findByText("共 1 笔")).toBeTruthy()
+  expect(screen.queryByText("本地速查")).toBeNull()
   expect(api.mock.calls).toEqual([
     ["ai/insight-intent", "POST", { question, use_ai: false }], ["analytics/insights/query", "POST", intent],
   ])

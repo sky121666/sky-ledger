@@ -1,4 +1,4 @@
-import { Sparkles } from "lucide-react"
+import { Tags } from "lucide-react"
 import { Button } from "@/components/ui"
 import type { CsvImportResult } from "@/types/csv"
 import { useCsvAiCategoryAssist } from "./useCsvAiCategoryAssist"
@@ -25,7 +25,7 @@ export function CsvAiCategoryPanel({ preview, applied, enabled, onChange }: {
           确认后，仅分析待入账且未分类的记录。系统会向已授权的默认 AI 服务商分批发送商户和商品描述、收支类型、分类清单与临时行号。描述可能含个人信息。建议需逐项采纳。
         </p>
         <Button size="md" variant="soft" disabled={!enabled} loading={!!progress} onClick={() => void run()}>
-          <Sparkles size={15} /> 确认范围并分析 {remaining} 笔
+          <Tags size={15} /> 确认范围并分析 {remaining} 笔
         </Button>
       </>}
       {message && <span role="status" className="text-[var(--muted)]">{message}</span>}

@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { Ellipsis, Plus } from "lucide-react"
 import { useIsMobile } from "@/lib/useScrollFold"
 import { monthISO } from "@/core"
-import { EmbeddedPlanPanel, PlanNotice } from "@/tools/ToolContent"
+import { EmbeddedPlanPanel, PlanNotice } from "@/tools/ToolSlotView"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import {
   Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -107,7 +107,7 @@ function BudgetPanel({ monthValue, target, setTarget }: {
       {showSkeleton ? (
         <BentoSkeleton />
       ) : isLoading && !data ? (
-        <div className="min-h-[360px]" />
+        <div className="min-h-[560px]" />
       ) : (
         <BentoGrid>
           {data?.monthly && (

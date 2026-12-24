@@ -844,7 +844,7 @@
   box-shadow: var(--shadow-card);
   text-shadow: none;
 }
-@media (min-width: 960px) {
+@media (min-width: 768px) {
   .sky-header {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -875,17 +875,27 @@
 }
 @media (min-width: 768px) and (max-width: 959px) {
   .sky-header {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    padding-block: 8px;
-    row-gap: 6px;
+    gap: 8px;
   }
-  .sky-header > .sky-main-nav {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    justify-self: center;
-    width: fit-content;
+  .sky-header > .sky-main-nav > .sky-nav-item {
+    padding: 0 11px;
+    font-size: 13px;
+  }
+  .sky-header-right {
+    gap: 3px;
+  }
+  .sky-header-right > span[aria-hidden] {
+    display: none;
+  }
+  .sky-header-right .btn-primary-key {
+    padding-inline: 7px;
+  }
+  .sky-header-right:has(button[aria-label^="同步状态"]) .btn-primary-key > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 

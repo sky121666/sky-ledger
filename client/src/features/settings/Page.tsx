@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { VerticalIndicator } from "@/RailSidebar"
 import { useSearchParams } from "react-router-dom"
-import { Database, Palette, Puzzle, ShieldCheck, Sparkles, Tags } from "lucide-react"
+import { Bot, Database, Palette, Puzzle, ShieldCheck, Tags } from "lucide-react"
 import { BentoCard, PageTopBar, ScrollFadeRow } from "@/components/bento"
 import { cn } from "@/lib/utils"
 import { WidgetLayoutList } from "@/features/widgetLayout"
@@ -27,7 +27,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     { id: "catalog", label: "分类与标签", Icon: Tags },
   ] },
   { title: "智能与扩展", items: [
-    { id: "ai", label: "AI 快记", Icon: Sparkles },
+    { id: "ai", label: "AI 快记", Icon: Bot },
     { id: "extensions", label: "扩展模块", Icon: Puzzle },
   ] },
   { title: "数据与安全", items: [
@@ -62,7 +62,7 @@ function revealSelectedTab(button: HTMLButtonElement | null) {
   if (!viewport.width) return
   const item = button.getBoundingClientRect()
   // 仅横向移动分组栏，避开 ScrollFadeRow 两端的淡出区域。
-  const inset = Math.min(18, Math.max(0, (viewport.width - item.width) / 2))
+  const inset = Math.min(34, Math.max(0, (viewport.width - item.width) / 2))
   if (item.left < viewport.left) row.scrollLeft += item.left - viewport.left - inset
   else if (item.right > viewport.right) row.scrollLeft += item.right - viewport.right + inset
 }

@@ -15,7 +15,7 @@ import {
   Plus,
   Search,
   Settings,
-  Sparkles,
+  PenLine,
   Sun,
   Target,
   Wallet,
@@ -107,7 +107,7 @@ export function CommandPalette({
                     onSelect={() => quick(q)}
                     className="bg-[var(--accent-soft)]/55 ring-1 ring-[var(--accent)]/18"
                   >
-                    <Sparkles size={16} className="text-[var(--accent)]" />
+                    <PenLine size={16} className="text-[var(--accent)]" />
                     <span>AI 识别记账：{q}</span>
                   </Command.Item>
                 </Command.Group>

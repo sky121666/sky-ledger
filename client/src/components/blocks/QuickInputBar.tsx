@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { Sparkles } from "lucide-react"
+import { PenLine } from "lucide-react"
 import { AnimatePresence, motion, useReducedMotion } from "motion/react"
 import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
@@ -46,7 +46,7 @@ export function QuickInputBar({
           if (!disabled && text) onSubmit(text)
         }}
       >
-        <Sparkles aria-hidden size={17} strokeWidth={1.75} className="shrink-0 text-[var(--accent)]" />
+        <PenLine aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-[var(--accent)]" />
         {!!modes?.length && (
           <div className="flex max-w-[38%] shrink-0 overflow-x-auto rounded-[8px] bg-[var(--slot)] p-0.5">
             {modes.map(({ id, label }) => (

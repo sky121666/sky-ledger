@@ -39,7 +39,13 @@ export function Analytics() {
     else qs.set("view", next)
     setSearchParams(qs, { replace: true })
   }
-  const [period, setPeriod] = useState<AnalyticsPeriod>("month")
+  const period = searchParams.get("period") === "year" ? "year" : "month"
+  const setPeriod = (next: AnalyticsPeriod) => {
+    const qs = new URLSearchParams(searchParams)
+    if (next === "year") qs.set("period", next)
+    else qs.delete("period")
+    setSearchParams(qs, { replace: true })
+  }
   const paramMonth = searchParams.get("month") || ""
   const monthValue = /^\d{4}-\d{2}$/.test(paramMonth) ? paramMonth : monthISO()
   const [flowType, setFlowType] = useState<AnalyticsFlowType>("expense")
@@ -92,7 +98,7 @@ export function Analytics() {
       {showSkeleton ? (
         <BentoSkeleton />
       ) : isLoading && !data ? (
-        <div className="min-h-[360px]" />
+        <div className="min-h-[560px]" />
       ) : (
         <BentoGrid>
           {view === "overview" && (

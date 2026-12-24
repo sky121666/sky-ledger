@@ -99,7 +99,7 @@ export function AccountDetailPanel({
               <Button variant="primary" size="sm" onClick={() => onRepay(account)}>去还款</Button>
             )}
             {!archived && onQuick && (
-              <Button variant={canRepay ? "secondary" : "primary"} size="sm" onClick={() => onQuick(account)}>记一笔</Button>
+              <Button variant="secondary" size="sm" onClick={() => onQuick(account)}>记一笔</Button>
             )}
             {!archived && !canRepay && canTransfer && onTransfer && (
               <Button variant="secondary" size="sm" onClick={() => onTransfer(account)}>转账</Button>

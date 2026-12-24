@@ -24,12 +24,17 @@ const UI_PKGS = [
   "lucide-react",
 ]
 
+const MOTION_PKGS = ["motion", "framer-motion", "@number-flow", "number-flow"]
+const QUERY_PKGS = ["@tanstack"]
+
 function chunkNameForModule(id: string): string | null {
   const norm = id.replaceAll("\\", "/")
   if (!norm.includes("/node_modules/")) return null
   const tail = norm.split("/node_modules/").pop() || ""
   if (CHART_PKGS.some((p) => tail.startsWith(p))) return "charts"
   if (UI_PKGS.some((p) => tail.startsWith(p))) return "ui"
+  if (MOTION_PKGS.some((p) => tail.startsWith(p))) return "motion"
+  if (QUERY_PKGS.some((p) => tail.startsWith(p))) return "query"
   return "vendor"
 }
 
