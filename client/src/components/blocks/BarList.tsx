@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
 import { Card, CardHeader, CardTitle, EmptyState, SegmentedControl } from "@/components/ui"
 import { cn } from "@/lib/utils"
@@ -36,7 +37,7 @@ export function BarList({
   const peak = Math.max(...values, 0)
   const sum = values.reduce((a, b) => a + b, 0)
   const Container = embedded ? "div" : Card
-  const row = "relative flex w-full items-center gap-2 rounded-[var(--radius-slot)] px-3 py-2.5 text-left text-sm"
+  const row = "flex w-full items-center gap-3 rounded-[var(--radius-slot)] px-2 py-2 text-left text-sm"
   return (
     <Container className={cn("tabular-nums", className)}>
       {(title || action || allowModeToggle) && (
@@ -57,19 +58,31 @@ export function BarList({
           const share = item.sharePct ?? (sum ? values[index] / sum * 100 : 0)
           const content = (
             <>
-              <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 rounded-[var(--radius-slot)] opacity-15 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-strong)]"
-                style={{ width: `${width}%`, backgroundColor: item.color ?? "var(--accent)" }} />
-              {item.icon && <span className="relative">{item.icon}</span>}
-              <span className="relative min-w-0 flex-1 truncate font-medium">{item.label}</span>
-              {item.count != null && <span className="relative text-xs text-[var(--muted)]">{item.count} 笔</span>}
-              <strong className="relative font-semibold">
-                {hidden ? "••••" : percent ? `${share.toFixed(1)}%` : formatBlockMoney(item.valueCents)}
-              </strong>
+              {item.icon && <span className="shrink-0">{item.icon}</span>}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-2 text-[13.5px]">
+                  <span className="flex min-w-0 items-baseline gap-1.5">
+                    <span className="truncate font-medium text-[var(--ink)]">{item.label}</span>
+                    {!hidden && !percent && item.sharePct != null && (
+                      <span className="shrink-0 text-[12px] text-[var(--muted)]">{share.toFixed(1)}%</span>
+                    )}
+                    {item.count != null && <span className="shrink-0 text-xs text-[var(--muted)]">{item.count} 笔</span>}
+                  </span>
+                  <strong className="shrink-0 font-semibold text-[var(--ink)]">
+                    {hidden ? "••••" : percent ? `${share.toFixed(1)}%` : formatBlockMoney(item.valueCents)}
+                  </strong>
+                </div>
+                <div className="mt-1.5 h-[5px] w-full overflow-hidden rounded-full bg-[var(--slot)]">
+                  <span aria-hidden className="block h-full rounded-full opacity-90 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-strong)]"
+                    style={{ width: `${width}%`, backgroundColor: item.color ?? "var(--accent)" }} />
+                </div>
+              </div>
+              {onSelect && <ChevronRight aria-hidden size={14} className="shrink-0 text-[var(--muted)]/55" />}
             </>
           )
           return onSelect ? (
             <button type="button" key={item.id} onClick={() => onSelect(item)}
-              className={cn(row, "cursor-pointer transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.99] hover:bg-[var(--slot)] active:bg-[var(--slot)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]")}>
+              className={cn(row, "cursor-pointer transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.99] hover:bg-[var(--slot)]/65 active:bg-[var(--slot)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]")}>
               {content}
             </button>
           ) : <div key={item.id} className={row}>{content}</div>

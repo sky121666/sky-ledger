@@ -114,7 +114,7 @@ export const SmoothAreaChart = memo(function SmoothAreaChart({
   return (
     <div ref={boxRef} style={{ width: "100%", height }}>
       {width > 0 && (
-        <AreaChart width={width} height={height} data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} onMouseMove={handleMove} onMouseLeave={handleLeave}>
+        <AreaChart width={width} height={height} accessibilityLayer={false} data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} onMouseMove={handleMove} onMouseLeave={handleLeave}>
           <defs>
             <linearGradient id={`area-${gid}`} x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor={color} stopOpacity={0.22} />
@@ -152,7 +152,7 @@ export const RoundedBarChart = memo(function RoundedBarChart({
   return (
     <div ref={boxRef} style={{ width: "100%", height }}>
       {width > 0 && (
-        <BarChart width={width} height={height} data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={3} onMouseMove={handleMove} onMouseLeave={handleLeave}>
+        <BarChart width={width} height={height} accessibilityLayer={false} data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }} barGap={3} onMouseMove={handleMove} onMouseLeave={handleLeave}>
           <AmountGuides series={[[data.map(r => r.收入), "var(--income)"], [data.map(r => r.支出), "var(--chart-expense)"]]} />
           <XAxis dataKey="x" axisLine={false} tickLine={false} padding={{ left: 8, right: 8 }} minTickGap={28} tick={{ fill: "var(--muted)", fontSize: 11 }} tickFormatter={(v: string) => (v.length === 10 ? v.slice(5) : v)} />
           <Tooltip isAnimationActive={false} content={<ChartTooltipBox />} cursor={{ fill: "var(--slot)", radius: 8 }} />
@@ -186,8 +186,9 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
   if (!data.length) return null
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <PieChart width={size} height={size}>
-        <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius="68%" outerRadius="92%" paddingAngle={3} cornerRadius={6} stroke="none" isAnimationActive={false}
+      <PieChart width={size} height={size} accessibilityLayer={false}>
+        <Pie data={data} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius="68%" outerRadius="92%" paddingAngle={3} cornerRadius={6} stroke="none" isAnimationActive={false} className="cursor-pointer"
+          onClick={(_, i) => onHoverIndex?.(active === i ? null : (data[i]?.index ?? null))}
           onMouseEnter={(_, i) => onHoverIndex?.(data[i]?.index ?? null)}
           onMouseLeave={() => onHoverIndex?.(null)}>
           {data.map((d, i) => (

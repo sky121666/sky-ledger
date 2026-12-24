@@ -1,4 +1,5 @@
 import NumberFlow from "@number-flow/react"
+import { ChevronRight } from "lucide-react"
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react"
 import { useApp } from "@/core"
 import { cn, decimal } from "@/lib/utils"
@@ -145,29 +146,32 @@ export function RankList({
   const peak = Math.max(0, ...list.map(r => Math.max(0, Number(r.percent) || 0)))
   if (!list.length) return <p className="py-6 text-center text-[13px] text-[var(--muted)]">暂无分类数据</p>
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-1">
       {list.map((r, i) => {
         const dimmed = activeIndex !== null && activeIndex !== i
+        const barWidth = peak > 0 && r.percent > 0 ? Math.min(100, (r.percent / peak) * 100) : 0
         const inner = (
-          <>
-            <span aria-hidden className="rank-bar-fill pointer-events-none absolute inset-y-0.5 left-0 rounded-[var(--radius-slot)] transition-[width] duration-300 ease-[var(--ease-out-strong)]"
-              style={{
-                width: `${peak > 0 && r.percent > 0 ? Math.min(100, (r.percent / peak) * 100) : 0}%`,
-                "--bar-tint": categoryTint(r),
-                "--mono-opacity": monoOpacity(i),
-              } as CSSProperties}
-            />
-            <span className="relative z-[1] flex w-full items-center gap-3 text-[13.5px]">
-              <EntityIcon name={r.icon} size="sm" />
-              <span className="min-w-0 flex-1 truncate font-medium text-[var(--ink)]">{r.name}</span>
-              <span className="shrink-0 text-right text-xs text-[var(--muted)] tabular-nums">{Number(r.percent).toFixed(1)}%</span>
-              <span className="min-w-[78px] text-right text-[var(--ink)]"><MoneyText value={r.amount_cents} /></span>
-            </span>
-          </>
+          <div className="flex w-full items-center gap-3">
+            <EntityIcon name={r.icon} size="sm" />
+            <div className="min-w-0 flex-1">
+              <div className="flex items-baseline justify-between gap-2 text-[13.5px]">
+                <span className="flex min-w-0 items-baseline gap-1.5">
+                  <span className="truncate font-medium text-[var(--ink)]">{r.name}</span>
+                  <span className="shrink-0 text-[12px] tabular-nums text-[var(--muted)]">{Number(r.percent).toFixed(1)}%</span>
+                </span>
+                <MoneyText value={r.amount_cents} className="shrink-0 text-[13.5px] font-semibold text-[var(--ink)]" />
+              </div>
+              <div className="mt-1.5 h-[5px] w-full overflow-hidden rounded-full bg-[var(--slot)]">
+                <span aria-hidden className="rank-bar-fill block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-strong)]"
+                  style={{ width: `${barWidth}%`, "--bar-tint": categoryTint(r), "--mono-opacity": monoOpacity(i) } as CSSProperties} />
+              </div>
+            </div>
+            {onSelectRow && <ChevronRight aria-hidden size={14} className="shrink-0 text-[var(--muted)]/55" />}
+          </div>
         )
-        const baseCls = cn("relative overflow-hidden rounded-[var(--radius-slot)] px-2.5 py-2 transition-opacity duration-150", dimmed && "opacity-45")
+        const baseCls = cn("rounded-[var(--radius-slot)] px-2 py-2 transition-[background-color,scale,opacity] duration-150", dimmed && "opacity-45")
         return onSelectRow ? (
-          <button type="button" key={r.category_id ?? r.name} onClick={() => onSelectRow(r, i)} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={cn(baseCls, "cursor-pointer text-left hover:bg-[var(--slot)]/80 hover:ring-1 hover:ring-[var(--edge-strong)]")}>
+          <button type="button" key={r.category_id ?? r.name} onClick={() => onSelectRow(r, i)} onMouseEnter={() => onHoverIndex?.(i)} onMouseLeave={() => onHoverIndex?.(null)} className={cn(baseCls, "w-full cursor-pointer text-left hover:bg-[var(--slot)]/65 active:bg-[var(--slot)] motion-safe:active:scale-[0.99]")}>
             {inner}
           </button>
         ) : (

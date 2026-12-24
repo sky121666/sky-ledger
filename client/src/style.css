@@ -21,14 +21,14 @@
   --accent-ink: #0a6b4d;
   --income: #059669;
   --income-soft: rgba(5, 150, 105, 0.11);
-  --tone-amber: #b45309;
-  --tone-amber-bg: rgba(217, 119, 6, 0.11);
+  --tone-amber: #ca8a04;
+  --tone-amber-bg: rgba(202, 138, 4, 0.12);
   --tone-blue: #2563a8;
   --tone-blue-bg: rgba(37, 99, 168, 0.10);
   --tone-indigo: #4f46a5;
   --tone-indigo-bg: rgba(79, 70, 165, 0.10);
-  --tone-ochre: #a16207;
-  --tone-ochre-bg: rgba(161, 98, 7, 0.11);
+  --tone-ochre: #ea580c;
+  --tone-ochre-bg: rgba(234, 88, 12, 0.11);
   --tone-rose: #be3b5b;
   --tone-rose-bg: rgba(190, 59, 91, 0.10);
   --tone-purple: #7c4daf;
@@ -102,14 +102,14 @@
   --accent-ink: #6ee7b7;
   --income: #34d399;
   --income-soft: rgba(52, 211, 153, 0.14);
-  --tone-amber: #fbbf24;
-  --tone-amber-bg: rgba(245, 158, 11, 0.14);
+  --tone-amber: #facc15;
+  --tone-amber-bg: rgba(250, 204, 21, 0.15);
   --tone-blue: #60a5fa;
   --tone-blue-bg: rgba(59, 130, 246, 0.15);
   --tone-indigo: #a5b4fc;
   --tone-indigo-bg: rgba(99, 102, 241, 0.16);
-  --tone-ochre: #f5b841;
-  --tone-ochre-bg: rgba(234, 179, 8, 0.14);
+  --tone-ochre: #fb923c;
+  --tone-ochre-bg: rgba(251, 146, 60, 0.16);
   --tone-rose: #fda4af;
   --tone-rose-bg: rgba(244, 63, 94, 0.15);
   --tone-purple: #c4b5fd;
@@ -177,16 +177,21 @@
   color: var(--ink-secondary);
 }
 .rank-bar-fill {
-  background: color-mix(in srgb, var(--bar-tint, var(--accent)) 15%, transparent);
-  opacity: 1;
+  background: var(--bar-tint, var(--accent));
+  opacity: 0.92;
 }
 :root[data-dark="true"] .rank-bar-fill {
-  background: color-mix(in srgb, var(--bar-tint, var(--accent)) 18%, transparent);
-  opacity: 1;
+  background: var(--bar-tint, var(--accent));
+  opacity: 0.92;
 }
 :root[data-accent="mono"] .rank-bar-fill {
   background: var(--ink);
-  opacity: calc(var(--mono-opacity, 0.72) * 0.16);
+  opacity: var(--mono-opacity, 0.72);
+}
+.recharts-wrapper,
+.recharts-wrapper *,
+.recharts-surface {
+  outline: none !important;
 }
 
 /* Inventory Photo Card Styles */
@@ -389,6 +394,11 @@
   transition: transform 180ms var(--ease-out-strong), width 180ms var(--ease-out-strong), height 180ms var(--ease-out-strong);
   pointer-events: none;
   z-index: 0;
+}
+:root[data-dark="true"] .sliding-pill {
+  background: var(--slot-hover);
+  border-color: rgb(255 255 255 / 10%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%), 0 1px 3px rgb(0 0 0 / 35%);
 }
 .sky-nav-item {
   position: relative;

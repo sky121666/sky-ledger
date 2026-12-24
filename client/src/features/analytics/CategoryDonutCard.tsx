@@ -52,6 +52,7 @@ export function CategoryDonutCard({
             onFlowTypeChange(next)
           }}
           items={FLOW_ITEMS}
+          className="p-0.5 [&>button]:min-h-7 [&>button]:px-2.5 [&>button]:text-xs"
         />
       }
     >
@@ -63,7 +64,7 @@ export function CategoryDonutCard({
               size={168}
               activeIndex={hoverIdx}
               onHoverIndex={setHoverIdx}
-              centerLabel={hoverRow?.name}
+              centerLabel={hoverRow ? `${hoverRow.name} · ${Number(hoverRow.percent).toFixed(1)}%` : undefined}
               centerValue={hoverRow?.amount_cents ?? totalCents}
             />
           </div>
