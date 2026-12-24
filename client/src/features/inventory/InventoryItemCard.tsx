@@ -26,7 +26,7 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
   const showAmbient = hasPhoto && style === "ambient"
   const showCover = hasPhoto && style === "cover"
   const showThumb = hasPhoto && (style === "ambient" || style === "thumb")
-  const showSnooze =
+  const showStatus =
     item.urgency_status === "expired" ||
     item.urgency_status === "expiring_soon" ||
     item.needs_restock
@@ -92,12 +92,12 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {item.is_medicine && <Badge>药箱</Badge>}
-            <ExpiryBadge status={item.urgency_status} />
-            {item.needs_restock && <Badge tone="accent">待买</Badge>}
-            {item.barcode && <Badge className="max-w-full truncate font-mono">{item.barcode}</Badge>}
-          </div>
+          {showStatus && (
+            <div className="flex flex-wrap gap-1.5">
+              <ExpiryBadge status={item.urgency_status} />
+              {item.needs_restock && <Badge tone="accent">待买</Badge>}
+            </div>
+          )}
 
           {item.batches && item.batches.length > 0 && (
             <div className="mt-3 rounded-2xl bg-[var(--slot)]/80 px-3 py-1.5">
@@ -109,7 +109,7 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
             <Button variant="secondary" size="sm" onClick={() => open({ mode: "补货", item })}>
               补货
             </Button>
-            {showSnooze && (
+            {showStatus && (
               <Button variant="soft" size="sm" onClick={() => save(items + "/" + item.id + "/snooze", { hours: 24 })}>
                 <Clock size={14} />
                 24h 稍后

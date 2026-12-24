@@ -58,16 +58,8 @@ export function MonthlyBudgetCard({
                 big
                 className={over ? "mt-1 text-[var(--danger)]" : "mt-1"}
               />
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] tabular-nums text-[var(--muted)]">
-                {over ? (
-                  <span>本月剩 {monthly.days_remaining} 天 · 已用 {monthly.usage_percent}%（月进度 {monthly.month_progress_percent}%）</span>
-                ) : (
-                  <>
-                    <span>剩 {monthly.days_remaining} 天 · 日均可用 <MoneyText value={monthly.daily_available_cents} className="font-semibold text-[var(--ink-secondary)]" /></span>
-                    <span aria-hidden className="max-sm:hidden">·</span>
-                    <span>月进度 {monthly.month_progress_percent}%</span>
-                  </>
-                )}
+              <div className="mt-1.5 text-xs tabular-nums text-[var(--muted)]">
+                {over && `已用 ${monthly.usage_percent}% · `}月进度 {monthly.month_progress_percent}%
               </div>
             </div>
           </div>

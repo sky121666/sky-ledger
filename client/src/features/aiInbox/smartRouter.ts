@@ -81,14 +81,14 @@ export function predictSmartChips(intent: SmartIntent | null, hidden: boolean) {
   if (!intent) return []
   switch (intent.kind) {
     case "lending":
-      return [accent(intent.direction === "lent" ? "借条 · 借出" : "借条 · 借入"), { label: intent.counterparty }, accent(fmt(intent.amountCents))]
+      return [accent(`${intent.direction === "lent" ? "借出" : "借入"} · ${intent.counterparty}`), accent(fmt(intent.amountCents))]
     case "installment":
-      return [accent(`分期 · ${intent.periods} 期`), { label: `每期约 ${fmt(intent.installmentCents)}` }, accent(fmt(intent.totalCents))]
+      return [accent(`分期 ${intent.periods} 期 · 约 ${fmt(intent.installmentCents)}/期`), accent(fmt(intent.totalCents))]
     case "inventory":
       return [
-        accent(`${intent.isMedicine ? "药箱入库" : "物品入库"} · ${intent.qty}${intent.unit}`),
-        ...(intent.expiresOn ? [{ label: `效期 ${intent.expiresOn}` }] : []),
-        ...(intent.expenseCents ? [accent(`同步支出 ${fmt(intent.expenseCents)}`)] : []),
+        accent(`${intent.isMedicine ? "药箱" : "入库"} · ${intent.qty}${intent.unit}`),
+        ...(intent.expenseCents ? [accent(`记支出 ${fmt(intent.expenseCents)}`)]
+          : intent.expiresOn ? [{ label: `效期 ${intent.expiresOn}` }] : []),
       ]
     case "aa_expense":
       return [accent(`支出 · #${intent.tag}`), accent(fmt(intent.amountCents))]
@@ -98,22 +98,21 @@ export function predictSmartChips(intent: SmartIntent | null, hidden: boolean) {
 }
 
 export function buildIntentUrl(intent: SmartIntent): string | null {
-  const note = intent.raw
   switch (intent.kind) {
     case "lending":
       return "/liabilities?" + new URLSearchParams({
-        intent: "lending", direction: intent.direction, counterparty: intent.counterparty, amount_cents: String(intent.amountCents), note,
+        intent: "lending", direction: intent.direction, counterparty: intent.counterparty, amount_cents: String(intent.amountCents),
       })
     case "installment":
       return "/liabilities?" + new URLSearchParams({
         intent: "plan", name: intent.name, total_cents: String(intent.totalCents),
-        periods: String(intent.periods), installment_cents: String(intent.installmentCents), note,
+        periods: String(intent.periods), installment_cents: String(intent.installmentCents),
       })
     case "inventory":
       return "/inventory?" + new URLSearchParams({
         intent: "create", name: intent.name, is_medicine: intent.isMedicine ? "1" : "0", qty: String(intent.qty),
         unit: intent.unit, category: intent.isMedicine ? "常备药" : "", expires_on: intent.expiresOn,
-        expense_cents: String(intent.expenseCents), note,
+        expense_cents: String(intent.expenseCents),
       })
     default: return null
   }

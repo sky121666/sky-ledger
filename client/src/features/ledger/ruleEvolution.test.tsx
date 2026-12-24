@@ -94,7 +94,9 @@ async function openIntent(path: string) {
   </MemoryRouter>)
   const dialog = within(await screen.findByRole("dialog"))
   await waitFor(() => expect(screen.getByTestId("route").textContent).toBe("REPLACE?keep=yes"))
-  expect(dialog.getByDisplayValue("测试备注")).toBeTruthy()
+  const note = dialog.getByDisplayValue("测试备注")
+  expect(note.closest("[inert]")).toBeTruthy()
+  expect(dialog.getByRole("button", { name: /更多选填/ }).getAttribute("aria-expanded")).toBe("false")
   expect(dialog.queryByText("删除")).toBeNull()
   expect(writes).toHaveLength(0)
   return dialog
@@ -108,17 +110,41 @@ async function submit(path: string) {
   return writes[0].body
 }
 
+it.each([
+  ["/inventory?intent=create&name=牙膏&category=日用品", "条码"],
+  ["/liabilities?intent=lending&counterparty=小张&amount_cents=1025", "到期日"],
+])("%s 展开与收起选填项时保留同一组字段", async (path, label) => {
+  const dialog = await openIntent(path)
+  const toggle = dialog.getByRole("button", { name: /更多选填/ })
+  const field = dialog.getByText(label)
+  const note = dialog.getByDisplayValue("测试备注")
+  const panel = note.closest("[inert]")
+  expect(field.closest("[inert]")).toBe(panel)
+  if (label === "条码") {
+    expect(dialog.getByDisplayValue("日用品").closest("[inert]")).toBe(panel)
+    expect(dialog.queryByText("批次备注")).toBeNull()
+  }
+  fireEvent.click(toggle)
+  expect(toggle.getAttribute("aria-expanded")).toBe("true")
+  expect(field.closest("[inert]")).toBeNull()
+  expect(note.closest("[inert]")).toBeNull()
+  fireEvent.change(note, { target: { value: "修改备注" } })
+  fireEvent.click(toggle)
+  expect(dialog.getByDisplayValue("修改备注")).toBe(note)
+  expect(note.closest("[inert]")).toBe(panel)
+})
+
 it("借入预填只新建借贷记录", async () => {
   const dialog = await openIntent("/liabilities?intent=lending&direction=borrowed&counterparty=小张&amount_cents=1025")
   expect(dialog.getByDisplayValue("小张")).toBeTruthy()
   expect(dialog.getByDisplayValue("10.25")).toBeTruthy()
-  expect(await submit("liabilities/lendings")).toMatchObject({ counterparty: "小张", direction: "borrowed", principal_cents: 1025 })
+  expect(await submit("liabilities/lendings")).toMatchObject({ counterparty: "小张", direction: "borrowed", principal_cents: 1025, note: "测试备注" })
 })
 
 it("分期预填以分提交总额和每期金额", async () => {
   const dialog = await openIntent("/liabilities?intent=plan&name=电脑&total_cents=6000&periods=3&installment_cents=2000")
   for (const value of ["电脑", "60.00", "3", "20.00"]) expect(dialog.getByDisplayValue(value)).toBeTruthy()
-  expect(await submit("liabilities/plans")).toMatchObject({ total_cents: 6000, installment_cents: 2000, total_periods: 3 })
+  expect(await submit("liabilities/plans")).toMatchObject({ total_cents: 6000, installment_cents: 2000, total_periods: 3, note: "测试备注" })
 })
 
 it("无效分期数字留空", async () => {

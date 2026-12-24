@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
-import { AppContext, client, defaults } from "@/core"
+import { AppContext, client, defaults, todayISO } from "@/core"
 import * as bridge from "@/platform/bridge"
 import * as session from "@/platform/bookSession"
 import * as sync from "@/platform/syncQueue"
@@ -23,7 +23,6 @@ afterEach(() => {
   vi.restoreAllMocks()
   localStorage.clear()
 })
-
 it("区分借出借入，金额按分编码", () => {
   for (const text of ["借给小王 ￥88.08", "借小王88.08"]) {
     expect(parse(text)).toMatchObject({ kind: "lending", direction: "lent", counterparty: "小王", amountCents: 8808 })
@@ -31,21 +30,23 @@ it("区分借出借入，金额按分编码", () => {
   for (const text of ["小林借我300", "跟小林借了300", "向小林借入 300"]) {
     const intent = parse(text)!
     expect(intent).toMatchObject({ direction: "borrowed", counterparty: "小林" })
+    expect(buildIntentUrl(intent)).not.toContain("note=")
     expect(buildIntentUrl(intent)).toContain("amount_cents=30000")
   }
 })
-
 it("分期向上取整，避免把期数当作总价", () => {
   const intent = parse("分3期 买手机 100元")!
   expect(intent).toMatchObject({ kind: "installment", name: "手机", totalCents: 10000, periods: 3, installmentCents: 3334 })
+  expect(buildIntentUrl(intent)).not.toContain("note=")
   expect(buildIntentUrl(intent)).toContain("total_cents=10000&periods=3&installment_cents=3334")
   for (const raw of ["分3期", "分61期 100", "分1期 100"]) expect(parse(raw)?.kind).not.toBe("installment")
 })
-
 it("药品取闰月月末，普通入库数量和日期不计价", () => {
   const intent = parse("布洛芬 2盒 2028-02到期 ￥19.90")!
   expect(intent).toMatchObject({ kind: "inventory", name: "布洛芬", isMedicine: true, qty: 2, unit: "盒", expiresOn: "2028-02-29", expenseCents: 1990 })
   const params = new URLSearchParams(buildIntentUrl(intent)!.split("?")[1])
+  expect(params.has("note")).toBe(false)
+  expect(predictSmartChips(intent, true).map(c => c.label)).toEqual(["药箱 · 2盒", "记支出 ••••"])
   expect(Object.fromEntries(params)).toMatchObject({ intent: "create", is_medicine: "1", category: "常备药", expense_cents: "1990" })
   expect(parse("补货 牛奶 3瓶 2027年3月9日")).toMatchObject({ name: "牛奶", isMedicine: false, qty: 3, expiresOn: "2027-03-09", expenseCents: 0 })
   expect(parse("阿莫西林")).toMatchObject({ qty: 1, unit: "盒" })
@@ -57,7 +58,10 @@ it("AA、报销和普通收支保留快记，隐私预览遮蔽金额", () => {
   expect(parse("工资 18500")).toMatchObject({ kind: "transaction", income: true, amountCents: 1850000 })
   expect(parse("  午餐 38  ")).toMatchObject({ income: false, raw: "午餐 38" })
   for (const raw of ["AA 38", "工资 38", "借给小林38", "手机 38 分3期", "布洛芬38元"]) {
-    const chips = JSON.stringify(predictSmartChips(parse(raw), true))
+    const labels = predictSmartChips(parse(raw), true).map(c => c.label)
+    expect(labels).toHaveLength(2)
+    const chips = labels.join(" ")
+    if (raw.includes("分3期")) expect(chips).toBe("分期 3 期 · 约 ••••/期 ••••")
     expect(chips).toContain("••••")
     expect(chips).not.toContain("38")
   }
@@ -86,6 +90,9 @@ it("多图串行，标示相邻日重复与大额，不保留原图和可见金�
     <AiInboxPanel user={11} onReview={review} />
   </AppContext.Provider>)
   expect(screen.getAllByText("••••")).toHaveLength(2)
+  expect(screen.getAllByText("疑似重复")).toHaveLength(2)
+  expect(screen.getAllByText("大额")).toHaveLength(2)
+  expect(screen.queryByText("本地兜底")).toBeNull()
   expect(screen.queryByText(/500/)).toBeNull()
   fireEvent.click(screen.getAllByText("微调")[0])
   expect(review).toHaveBeenCalledWith(result.current.items[0])
@@ -122,6 +129,20 @@ it("无建议账户时标记风险，无可用账户时保留草稿", async () =
   client.setQueryData(["accounts"], { items: [] })
   await expect(commitAiInboxItem(13, result.current.items[0].id)).rejects.toThrow("没有可用账户")
   expect(result.current.readyCount).toBe(1)
+})
+
+it("收件箱精简摘要，点击主体微调时保留完整备注", async () => {
+  const review = vi.fn()
+  const transfer = { ...draft, type: "transfer", occurred_on: todayISO(), suggested_account_id: null }
+  client.setQueryData(["accounts"], { items: [{ id: 1 }, { id: 2 }] })
+  vi.spyOn(bridge, "api").mockResolvedValue({ source: "local", draft: transfer })
+  enqueueAiText(20, "聚餐 500")
+  const { container } = render(<AiInboxPanel user={20} onReview={review} />)
+  fireEvent.click(await screen.findByText("聚餐"))
+  expect(review).toHaveBeenCalledWith(expect.objectContaining({ draft: expect.objectContaining({ remark: "聚餐 500" }) }))
+  expect(screen.getByText("待确认转入账户")).toBeTruthy()
+  expect(container.textContent).not.toMatch(/待选账户|本地兜底|默认账户|聚餐 500/)
+  expect(container.textContent).not.toContain(transfer.occurred_on)
 })
 
 it("切换用户和账本隔离结果，禁用成员入队", async () => {

@@ -2,12 +2,12 @@ import { useState } from "react"
 import { Sparkles, X } from "lucide-react"
 import { MoneyText } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
-import { notify, useApp } from "@/core"
+import { notify, todayISO, useApp } from "@/core"
 import { clearFailedAiInboxItems, commitAiInboxItem, commitAllCleanAiInboxItems, removeAiInboxItem, useAiInbox } from "./aiQueueStore"
 import type { AiQueueItem, AiRiskTag } from "./types"
 
-const labels: Record<AiRiskTag, string> = {
-  duplicate: "疑似重复", large: "大额", account_missing: "待选账户", local_fallback: "本地兜底", transfer: "待确认转入账户",
+const labels: Partial<Record<AiRiskTag, string>> = {
+  duplicate: "疑似重复", large: "大额", transfer: "待确认转入账户",
 }
 
 export function AiInboxPanel({ user, onReview }: { user: number; onReview: (item: AiQueueItem) => void }) {
@@ -41,22 +41,29 @@ export function AiInboxPanel({ user, onReview }: { user: number; onReview: (item
       )}
       {items.map(item => {
         const { id, draft, status } = item
-        const title = hidden ? "识别摘要已隐藏" : draft?.remark || item.text || "票据识别"
-        const meta = draft ? [draft.suggested_category_name || "未分类", draft.suggested_account_name || "默认账户", draft.occurred_on].join(" · ")
+        const risks = item.risks.filter(risk => Object.hasOwn(labels, risk))
+        const title = hidden ? "识别摘要已隐藏"
+          : draft?.remark?.replace(/\s+[¥￥]?\d+(?:\.\d{1,2})?\s*[元块]?$/, "").trim() || draft?.remark || item.text || "票据识别"
+        const meta = draft ? [
+          draft.suggested_category_name || "未分类", draft.suggested_account_name, draft.occurred_on !== todayISO() ? draft.occurred_on : "",
+        ].filter(Boolean).join(" · ")
           : status === "failed" ? (hidden ? "识别失败" : item.message) : status === "queued" ? "排队中" : "识别中…"
         return (
           <div key={id} className="flex flex-wrap items-center gap-2 border-b border-[var(--edge)] py-2 last:border-0">
-            <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[var(--slot)] text-[var(--accent-ink)]">
-              {!hidden && item.thumbDataUrl ? <img alt="" className="size-full object-cover" src={item.thumbDataUrl} />
-                : <Sparkles size={17} strokeWidth={1.75} />}
-            </div>
-            <div className="min-w-0 flex-[1_1_9rem]">
-              <div className="truncate font-medium">{title}</div>
-              <div className="wrap-anywhere text-xs text-[var(--muted)]">{meta}</div>
-              {!!item.risks.length && <div className="mt-1 flex flex-wrap gap-1">
-                {item.risks.map(risk => <Badge key={risk} tone={risk === "local_fallback" ? "neutral" : "warn"}>{labels[risk]}</Badge>)}
-              </div>}
-            </div>
+            <button type="button" disabled={busy || status !== "ready"} onClick={() => onReview(item)}
+              className="flex min-w-0 flex-[1_1_12rem] items-center gap-2 rounded-xl text-left enabled:cursor-pointer enabled:hover:bg-[var(--slot)]">
+              <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-[var(--slot)] text-[var(--accent-ink)]">
+                {!hidden && item.thumbDataUrl ? <img alt="" className="size-full object-cover" src={item.thumbDataUrl} />
+                  : <Sparkles size={17} strokeWidth={1.75} />}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-medium">{title}</span>
+                <span className="block wrap-anywhere text-xs text-[var(--muted)]">{meta}</span>
+                {!!risks.length && <span className="mt-1 flex flex-wrap gap-1">
+                  {risks.map(risk => <Badge key={risk} tone="warn">{labels[risk]}</Badge>)}
+                </span>}
+              </span>
+            </button>
             {draft && <MoneyText value={draft.amount_cents} />}
             <div className="ml-auto flex items-center gap-1">
               {status === "ready" && <>

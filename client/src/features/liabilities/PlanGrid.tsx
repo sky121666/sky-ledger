@@ -75,12 +75,7 @@ export function PlanGrid({ open }: { open: OpenEditor }) {
           />
         </div>
 
-        <div className="flex items-center justify-between gap-2">
-          {!settled && row.next_due_date ? (
-            <Badge tone="warn">到期 {row.next_due_date}</Badge>
-          ) : (
-            <span />
-          )}
+        <div className="flex items-center justify-end">
           {settled ? (
             <Badge tone="accent">已结清</Badge>
           ) : (

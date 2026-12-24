@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
+import { ChevronDown } from "lucide-react"
 import { MoneyText } from "@/components/bento"
 import { Button, DatePicker, Field, Input, ResponsiveModal, Select, useConfirm } from "@/components/ui"
 import { decimal, save, todayISO, useApiList } from "@/core"
@@ -34,6 +35,8 @@ export function LiabilityModals({ tab, row, pay, close, seed }: {
   }, [pay, account, accounts])
   const [direction, setDirection] = useState<string>(loan?.direction ?? seed?.direction ?? "lent")
   const [date, setDate] = useState(pay || (plans && !plan && seed) ? todayISO() : (plan?.next_due_date ?? loan?.due_date ?? ""))
+  const [moreOpen, setMoreOpen] = useState(Boolean(row && !pay && (row.note || loan?.due_date || plan?.account_id)))
+  const [note, setNote] = useState(pay ? "" : row?.note ?? seed?.note ?? "")
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const ask = useConfirm()
@@ -89,6 +92,21 @@ export function LiabilityModals({ tab, row, pay, close, seed }: {
 
   const principal = initial ?? seed?.total_cents ?? seed?.principal_cents
   const installment = plan?.installment_cents ?? seed?.installment_cents
+  const accountField = (
+    <Field label={pay ? "收付账户" : "关联账户"}>
+      <Select value={account} onValueChange={setAccount} options={accountOptions} />
+    </Field>
+  )
+  const dateField = (
+    <Field label={pay ? "业务日期" : plans ? "下次还款" : "到期日"}>
+      <DatePicker allowClear={!pay && !plans} value={date} onChange={setDate} />
+    </Field>
+  )
+  const accountName = accountOptions.find((option) => option.value === account)?.label ?? "已关联账户"
+  const summary = [
+    !pay && (plans ? accountName + " · 还款日" : date ? "到期 " + date : "到期日"),
+    note.trim() ? "含备注" : "备注",
+  ].filter(Boolean).join(" · ")
   return (
     <ResponsiveModal title={pay ? "登记" + action : plans ? "分期计划" : "借贷记录"} onClose={close}>
       <form className="grid gap-3" onSubmit={submit}>
@@ -119,31 +137,44 @@ export function LiabilityModals({ tab, row, pay, close, seed }: {
           </p>
         )}
         {plans && !pay && (
-          <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="总期数">
+              <Input required type="number" name="periods" min={1} defaultValue={plan?.total_periods ?? seed?.total_periods} />
+            </Field>
             <Field label="每期金额">
               <Input required name="installment" inputMode="decimal" defaultValue={installment != null ? decimal(installment) : ""} />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="总期数">
-                <Input required type="number" name="periods" min={1} defaultValue={plan?.total_periods ?? seed?.total_periods} />
-              </Field>
-              <Field label="每月还款日">
-                <Input type="number" name="day" min={1} max={31} defaultValue={plan?.due_day} placeholder={date.slice(-2) || "随下次还款日"} />
+          </div>
+        )}
+        {pay && accountField}
+        {(pay || plans) && dateField}
+        <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}
+          className="flex min-h-10 cursor-pointer items-center justify-between rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">
+          <span className="shrink-0">{moreOpen ? "收起选填项" : "更多选填"}</span>
+          <span className="ml-2 flex min-w-0 items-center gap-1">
+            <span className="truncate">{summary}</span>
+            <ChevronDown size={15} className={`shrink-0 transition-transform motion-reduce:transition-none ${moreOpen ? "rotate-180" : ""}`} />
+          </span>
+        </button>
+        <div className="collapse-grid motion-reduce:transition-none" data-open={moreOpen} inert={!moreOpen}>
+          <div className="collapse-grid-inner">
+            <div className="grid gap-3 pt-1">
+              {!pay && !plans && dateField}
+              {!pay && plans && (
+                <>
+                  {accountField}
+                  <Field label="每月还款日">
+                    <Input type="number" name="day" min={1} max={31} defaultValue={plan?.due_day}
+                      onInvalid={() => setMoreOpen(true)} placeholder={date.slice(-2) || "随下次还款日"} />
+                  </Field>
+                </>
+              )}
+              <Field label="备注">
+                <Input name="note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="可选" />
               </Field>
             </div>
-          </>
-        )}
-        {(pay || plans) && (
-          <Field label={pay ? "收付账户" : "关联账户"}>
-            <Select value={account} onValueChange={setAccount} options={accountOptions} />
-          </Field>
-        )}
-        <Field label={pay ? "业务日期" : plans ? "下次还款" : "到期日"}>
-          <DatePicker allowClear={!pay && !plans} value={date} onChange={setDate} />
-        </Field>
-        <Field label="备注">
-          <Input name="note" defaultValue={pay ? "" : row?.note ?? seed?.note} placeholder="可选" />
-        </Field>
+          </div>
+        </div>
         {error && (
           <p role="alert" className="m-0 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">
             {error}

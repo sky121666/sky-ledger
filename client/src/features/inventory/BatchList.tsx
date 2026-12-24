@@ -13,13 +13,15 @@ export function ExpiryBadge({ status }: { status: ExpiryStatus }) {
 }
 
 function DaysCountdown({ days }: { days: number | null }) {
-  if (days === null || !Number.isFinite(days)) return null
+  if (days === null || days > 30 || !Number.isFinite(days)) return null
   if (days < 0) return <Badge tone="danger">过期 {Math.abs(days)} 天</Badge>
   if (days <= 7) return <Badge tone="warn">剩 {days} 天</Badge>
   return <span className="text-[11.5px] font-medium tabular-nums text-[var(--muted)]">剩 {days} 天</span>
 }
 
 export function BatchList({ item, edit }: { item: InventoryItem; edit: (batch: InventoryBatch) => void }) {
+  const [expanded, setExpanded] = useState(false)
+  const rows = item.batches ?? []
   const ask = useConfirm()
   const [busy, setBusy] = useState(false)
   async function step(batch: InventoryBatch, delta: number) {
@@ -41,7 +43,7 @@ export function BatchList({ item, edit }: { item: InventoryItem; edit: (batch: I
   }
   return (
     <div className="divide-y divide-[var(--edge)]">
-      {item.batches?.map((b) => (
+      {(expanded ? rows : rows.slice(0, 2)).map((b) => (
         <div key={b.id} className="flex items-center gap-2 py-1">
           <CleanRow
             className="min-w-0 flex-1 border-0 py-1.5"
@@ -52,7 +54,7 @@ export function BatchList({ item, edit }: { item: InventoryItem; edit: (batch: I
                 <DaysCountdown days={b.days_until_expiry} />
               </span>
             }
-            sub={[b.opened_on && "开封 " + b.opened_on, b.location].filter(Boolean).join(" · ")}
+            sub={b.location || ""}
           />
           <Tip label="减少库存">
             <Button
@@ -81,6 +83,12 @@ export function BatchList({ item, edit }: { item: InventoryItem; edit: (batch: I
           </Tip>
         </div>
       ))}
+      {rows.length > 2 && (
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+          className="w-full cursor-pointer py-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)]">
+          {expanded ? "收起批次" : `展开其余 ${rows.length - 2} 个批次`}
+        </button>
+      )}
     </div>
   )
 }

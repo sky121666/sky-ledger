@@ -18,6 +18,7 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
   const rows = data.sparkline_7d ?? []
   const average = (field: "income_cents" | "expense_cents") =>
     rows.length ? Math.round(rows.reduce((sum, row) => sum + row[field], 0) / rows.length) : null
+  const avgIncome = average("income_cents")
   const monthQs = encodeURIComponent(data.month)
 
   return (
@@ -28,10 +29,12 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
           <MoneyText value={hovered ? hovered.expense_cents : average("expense_cents")}
             className="mt-1 block text-2xl leading-7 wrap-anywhere text-[var(--ink)]" />
         </Link>
-        <Link to={`/ledger?month=${monthQs}&type=income`} className="min-w-0 text-right no-underline hover:underline">
-          近 7 天日均收入
-          <MoneyText value={average("income_cents")} className="mt-1 block text-base wrap-anywhere text-[var(--income)]" />
-        </Link>
+        {(avgIncome ?? 0) > 0 && (
+          <Link to={`/ledger?month=${monthQs}&type=income`} className="min-w-0 text-right no-underline hover:underline">
+            近 7 天日均收入
+            <MoneyText value={avgIncome} className="mt-1 block text-base wrap-anywhere text-[var(--income)]" />
+          </Link>
+        )}
       </div>
       <SmoothAreaChart rows={rows} field="expense_cents" height={124} color="var(--chart-expense)" onHoverPoint={setHovered} />
     </div>
@@ -60,18 +63,13 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
   const fill = budget.status === "over" ? "bg-[var(--danger)]" : budget.status === "near" ? "bg-[var(--warn)]" : "bg-[var(--accent)]"
   return (
     <div className="flex flex-1 flex-col justify-between gap-3 text-xs tabular-nums text-[var(--muted)]">
-      <div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <span>{switching && `${data.month} · `}{over ? "已超支" : "剩余可用"}</span>
-            <MoneyText value={Math.abs(budget.remaining_cents)} big
-              className={`mt-1 wrap-anywhere ${over ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
-          </div>
-          {!over && (budget.status === "near"
-            ? <Badge tone={meta.tone}>{meta.label}</Badge>
-            : <span>{meta.label}</span>)}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <span>{switching && `${data.month} · `}{over ? "已超支" : "剩余可用"}</span>
+          <MoneyText value={Math.abs(budget.remaining_cents)} big
+            className={`mt-1 wrap-anywhere ${over ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
         </div>
-        {current && <div className="mt-1"><span>总预算</span> <MoneyText value={limit} /></div>}
+        {!over && budget.status === "near" && <Badge tone={meta.tone}>{meta.label}</Badge>}
       </div>
       <div>
         <div className="mb-2 flex justify-between">
@@ -86,9 +84,10 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
         </div>
       </div>
       <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--edge)] pt-3 wrap-anywhere">
-        <span>已花 <MoneyText value={budget.spent_cents} className="text-[var(--ink)]" /></span>
-        {current ? <span>剩余天数 {budget.days_remaining} 天</span> : <span>总预算 <MoneyText value={limit} /></span>}
-        <span>日均可用 <MoneyText value={budget.daily_available_cents} className="text-[var(--ink)]" /></span>
+        <span>总预算 <MoneyText value={limit} className="text-[var(--ink)]" /></span>
+        {current && !over
+          ? <span>日均可用 <MoneyText value={budget.daily_available_cents} className="text-[var(--ink)]" /></span>
+          : <span>已花 <MoneyText value={budget.spent_cents} className="text-[var(--ink)]" /></span>}
       </div>
     </div>
   )
@@ -132,8 +131,10 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
       {!rows.length && <p className="py-8 text-center text-[13px] text-[var(--muted)]">暂无交易</p>}
       {rows.map((t, idx) => {
         const transfer = t.type === "transfer"
-        const title = t.remark || t.category_name || (transfer ? `${t.account_name || "转出账户"} → ${t.to_account_name || "转入账户"}` : "未命名")
-        const subtitle = [t.occurred_on, t.account_name].filter(Boolean).join(" · ")
+        const remark = t.remark?.includes(" · ") ? t.remark.split(" · ", 1)[0].trim() || t.remark : t.remark
+        const title = remark || t.category_name || (transfer ? `${t.account_name || "转出账户"} → ${t.to_account_name || "转入账户"}` : "未命名")
+        const date = t.occurred_on?.startsWith(data.month.slice(0, 4) + "-") ? t.occurred_on.slice(5) : t.occurred_on
+        const subtitle = [date, transfer ? undefined : (t.category_name || t.account_name)].filter(Boolean).join(" · ")
         const icon = <EntityIcon name={t.category_icon || (transfer ? "transfer" : "tag")} size="sm" />
         // LedgerItemRow 强制显示收支符号，转账需保持中性且整行可点击。
         if (t.type === "transfer" || t.amount_cents == null) return (
