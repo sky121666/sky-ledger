@@ -26,9 +26,9 @@ export function CalendarHeatmap({
   const maxExpense = Math.max(0, ...dates.map((day) => days[day]?.expenseCents ?? 0))
   const prefix = `${String(year).padStart(4, "0")}-${pad(month)}`
   return (
-    <section className={cn("min-w-0 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-3 text-[var(--ink)] tabular-nums", className)}>
+    <section className={cn("min-w-0 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-2 text-[var(--ink)] tabular-nums sm:p-3", className)}>
       {title != null && <div className="mb-3 text-sm font-medium">{title}</div>}
-      <div className="grid grid-cols-7 gap-1 text-center text-xs">
+      <div className="grid grid-cols-7 gap-0.5 text-center text-xs sm:gap-1">
         {weekdays.map((label) => <span className="py-1 text-[var(--muted)]" key={label}>{label}</span>)}
         {Array.from({ length: offset }, (_, i) => <span aria-hidden key={`blank-${i}`} />)}
         {dates.map((day) => {
@@ -47,7 +47,7 @@ export function CalendarHeatmap({
               onClick={() => onSelectDate?.(selected ? "" : date)}
               style={heat ? { backgroundColor: `color-mix(in srgb, var(--accent) ${heat}%, transparent)` } : undefined}
               className={cn(
-                "flex min-h-14 sm:min-h-16 min-w-0 flex-col items-center rounded-[var(--radius-chip)] border border-transparent py-1 cursor-pointer transition-[border-color,background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.96] hover:border-[var(--edge-strong)]",
+                "flex min-h-12 sm:min-h-[54px] min-w-0 flex-col items-center justify-center rounded-[var(--radius-chip)] border border-transparent py-1 cursor-pointer transition-[border-color,background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.96] hover:border-[var(--edge-strong)]",
                 selected && "ring-1 ring-[var(--accent)] ring-inset",
               )}
             >
@@ -58,8 +58,8 @@ export function CalendarHeatmap({
                 (out > 0 || inc > 0 || count > 0) && <span className="text-[var(--muted)]">•</span>
               ) : (
                 <>
-                  {out > 0 && <span className="max-w-full truncate text-[10px] sm:text-xs">−{formatCompactCents(out, hidden)}</span>}
-                  {inc > 0 && <span className="max-w-full truncate text-[10px] text-[var(--income)] sm:text-xs">+{formatCompactCents(inc, hidden)}</span>}
+                  {out > 0 && <span className="max-w-full truncate text-[9.5px] leading-tight tracking-[-0.03em] sm:text-xs">−{formatCompactCents(out, hidden)}</span>}
+                  {inc > 0 && <span className="max-w-full truncate text-[9.5px] leading-tight tracking-[-0.03em] text-[var(--income)] sm:text-xs">+{formatCompactCents(inc, hidden)}</span>}
                 </>
               )}
             </button>

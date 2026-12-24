@@ -92,6 +92,8 @@ it.each([false, true])("检查器显示全部区域并可关闭，移动端 %s",
     </InspectorDrawer>,
   )
   const dialog = screen.getByRole("dialog", { name: "账单详情" })
+  expect(dialog.classList.contains("z-50")).toBe(true)
+  expect(dialog.classList.contains("z-[80]")).toBe(false)
   expect(dialog.hasAttribute("data-vaul-drawer")).toBe(mobile)
   for (const text of ["今天", "午餐记录", "保存"]) expect(screen.getByText(text)).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "关闭" }))

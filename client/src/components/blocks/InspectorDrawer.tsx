@@ -21,8 +21,12 @@ export function InspectorDrawer({ open, title, subtitle, onClose, footer, childr
   const onOpenChange = (next: boolean) => {
     if (!next) onClose()
   }
-  const overlay = "sky-fade-anim fixed inset-0 z-[79] bg-black/36"
-  const panel = "fixed z-[80] flex w-full flex-col border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-pop)] outline-none"
+  const focusPanel = (e: Event) => {
+    e.preventDefault()
+    if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus({ preventScroll: true })
+  }
+  const overlay = "sky-fade-anim fixed inset-0 z-40 bg-black/36"
+  const panel = "fixed z-50 flex w-full flex-col border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-pop)] outline-none"
   const content = (
     <>
       <header className="sticky top-0 flex shrink-0 items-center gap-3 border-b border-[var(--edge)] px-5 py-4">
@@ -45,11 +49,13 @@ export function InspectorDrawer({ open, title, subtitle, onClose, footer, childr
   )
   if (isMobile) {
     return (
-      <Drawer.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
+      <Drawer.Root open={open} onOpenChange={onOpenChange} shouldScaleBackground={false} repositionInputs={false}>
         <Drawer.Portal>
           <Drawer.Overlay className={overlay} />
           <Drawer.Content
             data-slot="drawer-content"
+            tabIndex={-1}
+            onOpenAutoFocus={focusPanel}
             aria-describedby={undefined}
             className={cn(panel, "inset-x-0 bottom-0 max-h-[92dvh] rounded-t-[var(--radius-modal)] border-t pb-[env(safe-area-inset-bottom)]", className)}
           >
@@ -66,6 +72,8 @@ export function InspectorDrawer({ open, title, subtitle, onClose, footer, childr
         <Dialog.Overlay className={overlay} />
         <Dialog.Content
           data-slot="drawer-content"
+          tabIndex={-1}
+          onOpenAutoFocus={focusPanel}
           aria-describedby={undefined}
           className={cn(panel, "sky-drawer-anim top-0 right-0 bottom-0 max-w-[440px] border-l", className)}
         >

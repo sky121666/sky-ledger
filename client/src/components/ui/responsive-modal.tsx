@@ -14,6 +14,7 @@ export function ResponsiveModal({
   children,
   footer,
   className,
+  placement = "center",
   iosSafeArea = false,
 }: {
   open?: boolean
@@ -22,6 +23,7 @@ export function ResponsiveModal({
   children: ReactNode
   footer?: ReactNode
   className?: string
+  placement?: "center" | "drawer"
   iosSafeArea?: boolean
 }) {
   const isMobile = useIsMobile()
@@ -81,6 +83,7 @@ export function ResponsiveModal({
     )
   }
 
+  const drawer = placement === "drawer"
   return (
     <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
@@ -94,11 +97,13 @@ export function ResponsiveModal({
             if (e.currentTarget instanceof HTMLElement) e.currentTarget.focus({ preventScroll: true })
           }}
           className={cn(
-            "sky-dialog-anim fixed top-1/2 left-1/2 z-50 flex max-h-[88dvh] w-[min(94vw,496px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-modal)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none",
+            drawer
+              ? "sky-drawer-anim fixed top-0 right-0 bottom-0 z-50 flex w-[min(94vw,460px)] flex-col overflow-hidden border-l border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none"
+              : "sky-dialog-anim fixed top-1/2 left-1/2 z-50 flex max-h-[88dvh] w-[min(94vw,496px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--radius-modal)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none",
             className,
           )}
         >
-          <div className="shrink-0 flex items-center justify-between gap-2 px-6 pt-6 pb-4">
+          <div className={cn("shrink-0 flex items-center justify-between gap-2 px-6 pt-6 pb-4", drawer && "border-b border-[var(--edge)]")}>
             <Dialog.Title className="m-0 text-[15.5px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
               {title}
             </Dialog.Title>
@@ -108,10 +113,10 @@ export function ResponsiveModal({
               </Button>
             </Dialog.Close>
           </div>
-          <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-6", footer ? "pb-2" : "pb-6")}>
+          <div className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-6", drawer && "pt-4", footer ? "pb-2" : "pb-6")}>
             {children}
           </div>
-          {footer && <div className="shrink-0 bg-[var(--card)] px-6 pt-3 pb-6">{footer}</div>}
+          {footer && <div className={cn("shrink-0 bg-[var(--card)] px-6 pt-3 pb-6", drawer && "border-t border-[var(--edge)]")}>{footer}</div>}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { mount, transaction } from "@/test/toolPage"
+import { useState } from "react"
+import * as bridge from "@/platform/bridge"
 import { expect, it, vi } from "vitest"
 import { fireEvent, screen } from "@testing-library/react"
 import { filtersFromParams } from "./api"
@@ -110,4 +112,46 @@ it.each([0, 2])("批量操作栏随已选笔数 %i 展开或收起", (selectedCo
   const edit = screen.getByText(`已选 ${selectedCount} 笔`)
   expect(edit.closest(".collapse-grid")?.getAttribute("data-open")).toBe(String(selectedCount > 0))
   expect(Boolean(screen.queryByRole("button", { name: "批量编辑" }))).toBe(selectedCount > 0)
+})
+
+it("展开日历后点选单日，再点同一天恢复原月", () => {
+  const api = vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
+  const onChange = vi.fn()
+  function CalendarFilters() {
+    const [filters, setFilters] = useState(() => filtersFromParams(new URLSearchParams(), "2026-10"))
+    return <LedgerFilterBar filters={filters} accounts={[]} categories={[]} tags={[]} onReset={vi.fn()}
+      selectionMode={false} onToggleSelection={vi.fn()} onChange={(patch) => {
+        onChange(patch)
+        setFilters({ ...filters, ...patch })
+      }} />
+  }
+  mount("/ledger", <CalendarFilters />)
+  expect(api).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByRole("button", { name: "日历", expanded: false }))
+  expect(api).toHaveBeenCalledWith("analytics/trend?period=month&value=2026-10")
+  const day = screen.getByText("15", { selector: "span" }).closest("button")!
+  expect(day.closest("[inert]")).toBeNull()
+  fireEvent.click(day)
+  expect(onChange).toHaveBeenLastCalledWith({ start: "2026-10-15", end: "2026-10-15", month: "" })
+  expect(day.getAttribute("aria-pressed")).toBe("true")
+  fireEvent.click(day)
+  expect(onChange).toHaveBeenLastCalledWith({ start: "", end: "", month: "2026-10" })
+})
+
+it("汇总条显示当前搜索，清除后省略筛选横幅", () => {
+  const reset = vi.fn()
+  function Summary() {
+    const [context, setContext] = useState<string | undefined>("搜索“午餐”")
+    return <LedgerSummaryStrip selectedCount={0} onBatchEdit={vi.fn()} onBatchDelete={vi.fn()}
+      onClearSelection={vi.fn()} filterContext={context} onResetFilters={() => { reset(); setContext(undefined) }} />
+  }
+  mount("/ledger", <Summary />)
+  expect(screen.getByText("当前筛选：搜索“午餐”")).toBeTruthy()
+  const clear = screen.getByRole("button", { name: "清除当前条件" })
+  expect(clear.textContent).toBe("清除筛选")
+  expect(screen.queryByRole("button", { name: /筛选/ })).toBeNull()
+  fireEvent.click(clear)
+  expect(reset).toHaveBeenCalledOnce()
+  expect(screen.queryByText(/当前筛选/)).toBeNull()
+  expect(screen.queryByText("清除筛选")).toBeNull()
 })

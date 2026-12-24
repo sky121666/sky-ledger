@@ -37,7 +37,7 @@ export function AmountFocalInput({
   }
 
   return (
-    <div className="min-w-0 rounded-[var(--radius-slot)] px-2 py-1 focus-within:bg-[var(--slot)]/45 data-[highlighted=true]:bg-[var(--accent-soft)] motion-safe:transition-colors" data-highlighted={highlighted}>
+    <div className="min-w-0 rounded-[var(--radius-card)] bg-[var(--slot)]/55 px-3.5 py-2.5 ring-1 ring-transparent focus-within:bg-[var(--slot)]/85 focus-within:ring-[var(--edge-strong)] data-[highlighted=true]:bg-[var(--accent-soft)] motion-safe:transition-colors" data-highlighted={highlighted}>
       <div className="flex items-baseline gap-1.5">
         <span className="text-[24px] font-medium text-[var(--muted)]">¥</span>
         <input

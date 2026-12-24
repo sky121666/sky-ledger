@@ -1,5 +1,6 @@
 import { MoneyText } from "@/components/bento"
-import { Button, ResponsiveModal } from "@/components/ui"
+import { InspectorDrawer } from "@/components/blocks"
+import { Button } from "@/components/ui"
 import { txTypeLabels, useApp } from "@/core"
 import { useSyncStatus } from "@/platform/syncQueue"
 import type { Transaction } from "@/types/api"
@@ -53,7 +54,7 @@ function TransactionDetail({ preview, close, match, isFetching, retry }: Omit<De
   ) : null
 
   return (
-    <ResponsiveModal title="交易详情" onClose={close} footer={actions}>
+    <InspectorDrawer open title="交易详情" onClose={close} footer={actions}>
       <div className="rounded-2xl bg-[var(--slot)] px-4 py-3">
         <p className="mb-1 text-[13px] text-[var(--muted)]">
           {tx.refund_of_id ? "退款 / 报销" : tx.type && txTypeLabels[tx.type]}{tx._pending && " · 待同步"}
@@ -68,6 +69,6 @@ function TransactionDetail({ preview, close, match, isFetching, retry }: Omit<De
           </div>
         ))}
       </dl>
-    </ResponsiveModal>
+    </InspectorDrawer>
   )
 }

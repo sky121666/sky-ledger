@@ -3,7 +3,7 @@ import { Button } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import type { Account, Category, TxType } from "@/types/api"
 
-const feedback = "motion-safe:transition-colors data-[highlighted=true]:bg-[var(--accent)]/25 motion-reduce:transition-none"
+const feedback = "border border-transparent motion-safe:active:scale-[0.96] data-[highlighted=true]:bg-[var(--accent)]/25 motion-reduce:transition-none"
 
 export function CategoryIconGrid({
   categories,
@@ -19,7 +19,7 @@ export function CategoryIconGrid({
   if (!categories.length) return null
   return (
     <div role="group" aria-label="分类" className="min-w-0">
-      {/* 两行各 68px（图标 32、间距 4、文字 20、内边距 12），另留 6px 行距和上下各 1px 选中环。 */}
+      {/* 两行各 68px（图标 32、间距 4、文字 20、内边距 10、边框 2），另留 6px 行距和上下各 1px 留白。 */}
       <div className="grid max-h-36 min-w-0 auto-rows-[4.25rem] grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain p-px md:max-h-none md:auto-rows-auto md:overflow-visible">
         {categories.map((cat) => {
           const active = selectedId === cat.id
@@ -29,14 +29,14 @@ export function CategoryIconGrid({
               aria-pressed={active}
               data-highlighted={active && highlighted}
               size="sm"
-              variant="ghost"
+              variant={null}
               onClick={() => onSelect(cat.id)}
               className={cn(
-                "h-auto min-w-0 flex-col gap-1 rounded-[var(--radius-slot)] px-1 py-1.5 text-[12px] font-medium md:gap-1.5 md:py-2",
+                "h-auto min-w-0 flex-col gap-1 rounded-[var(--radius-slot)] px-1 py-[5px] text-[12px] font-medium md:gap-1.5 md:py-2",
                 feedback,
                 active
-                  ? "bg-[var(--accent-soft)] text-[var(--accent-ink)] ring-1 ring-[var(--accent)]/40 hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
-                  : "bg-[var(--slot)]/60 text-[var(--ink-secondary)] hover:bg-[var(--slot)]",
+                  ? "bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent)]/35 [@media(hover:hover)]:hover:bg-[var(--accent)]/15"
+                  : "bg-[var(--slot)]/60 text-[var(--ink-secondary)] [@media(hover:hover)]:hover:bg-[var(--slot)] [@media(hover:hover)]:hover:text-[var(--ink)]",
               )}
             >
               <EntityIcon
@@ -84,11 +84,16 @@ export function AccountChips({
               key={acc.id}
               aria-pressed={active}
               data-highlighted={active && highlighted}
-              variant={active ? "accent" : "soft"}
+              variant={null}
               size="sm"
               disabled={disabledId === acc.id}
               onClick={() => onSelect(acc.id)}
-              className={cn(feedback, "shrink-0 rounded-[var(--radius-chip)] px-3", active && "ring-1 ring-[var(--accent)]/35")}
+              className={cn(
+                feedback, "shrink-0 rounded-[var(--radius-chip)] px-3",
+                active
+                  ? "border-[var(--accent)]/35 bg-[var(--accent-soft)] text-[var(--accent-ink)] [@media(hover:hover)]:hover:bg-[var(--accent)]/15"
+                  : "bg-[var(--slot)] text-[var(--ink)] [@media(hover:hover)]:hover:bg-[var(--slot-hover)]",
+              )}
             >
               {acc.name}
             </Button>

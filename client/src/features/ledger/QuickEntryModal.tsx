@@ -140,7 +140,10 @@ function QuickForm({
   ) : undefined
 
   return (
-    <ResponsiveModal title={title} onClose={() => { if (!busy) void review.requestClose(close) }} footer={actions} className="w-[min(94vw,520px)]">
+    <ResponsiveModal title={title} onClose={() => { if (!busy) void review.requestClose(close) }} footer={actions}
+      placement={editing ? "drawer" : "center"}
+      className={editing ? "w-[min(94vw,460px)]" : "w-[min(94vw,520px)]"}
+    >
       {!accounts.length ? (
         <div className="flex flex-col items-center gap-3 py-8">
           <p className="m-0 text-[13.5px] text-[var(--muted)]">请先创建至少一个账户</p>

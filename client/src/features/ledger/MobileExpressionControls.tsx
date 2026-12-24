@@ -18,7 +18,7 @@ export function MobileExpressionControls({
           aria-expanded={expanded}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setExpanded((current) => !current)}
-          className="h-7 rounded-full bg-[var(--card)] px-2.5 text-[11.5px] font-medium text-[var(--muted)] shadow-sm transition-colors hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          className="h-8 rounded-full border border-[var(--edge)] bg-[var(--card)] px-3 text-[11.5px] font-medium text-[var(--muted)] shadow-sm motion-safe:transition-[color,background-color,scale] motion-safe:active:scale-[0.95] [@media(hover:hover)]:hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         >
           {expanded ? "收起算式" : "输入算式"}
         </button>
@@ -33,7 +33,7 @@ export function MobileExpressionControls({
               disabled={!value.trim()}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onInsert(operator)}
-              className="h-8 min-w-10 rounded-lg bg-[var(--card)] px-3 text-[15px] font-semibold text-[var(--ink)] shadow-sm transition-colors hover:bg-[var(--slot-hover)] disabled:opacity-40"
+              className="h-9 min-w-11 rounded-[var(--radius-chip)] border border-[var(--edge)] bg-[var(--card)] px-3 text-[15px] font-semibold text-[var(--ink)] shadow-sm motion-safe:transition-[background-color,scale] motion-safe:active:scale-[0.95] disabled:opacity-40 [@media(hover:hover)]:hover:bg-[var(--slot-hover)]"
             >
               {symbol}
             </button>

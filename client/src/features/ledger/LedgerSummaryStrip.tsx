@@ -62,6 +62,8 @@ export function LedgerSummaryStrip({
   onBatchEdit,
   onBatchDelete,
   onClearSelection,
+  filterContext,
+  onResetFilters,
 }: {
   incomeCents?: number
   expenseCents?: number
@@ -70,6 +72,8 @@ export function LedgerSummaryStrip({
   onBatchEdit: () => void
   onBatchDelete: () => void
   onClearSelection: () => void
+  filterContext?: string
+  onResetFilters?: () => void
 }) {
   const income = incomeCents ?? 0
   const expense = expenseCents ?? 0
@@ -77,6 +81,18 @@ export function LedgerSummaryStrip({
 
   return (
     <Card className="mb-3.5 overflow-hidden rounded-[var(--radius-card)] p-0 max-md:p-0">
+      {filterContext && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] bg-[var(--slot)]/45 px-4 py-2 text-[12px]">
+          <span className="min-w-0 flex-1 truncate font-medium text-[var(--ink-secondary)]" title={filterContext}>
+            当前筛选：{filterContext}
+          </span>
+          {onResetFilters && (
+            <button type="button" aria-label="清除当前条件" onClick={onResetFilters} className="shrink-0 cursor-pointer text-[var(--accent-ink)] hover:underline">
+              清除筛选
+            </button>
+          )}
+        </div>
+      )}
       <div className="grid grid-cols-3 divide-x divide-[var(--edge)] py-3.5">
         <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
           <span className="text-[11.5px] font-medium text-[var(--muted)]">收入</span>

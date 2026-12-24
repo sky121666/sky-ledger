@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { FileSpreadsheet, MoreHorizontal, Repeat, StickyNote } from "lucide-react"
 import { BentoCard, PageTopBar, Pager } from "@/components/bento"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, useDebouncedValue } from "@/components/ui"
-import { monthISO, useApp } from "@/core"
+import { formatMoney, monthISO, txTypeLabels, useApp } from "@/core"
 import { LedgerMenuItems } from "@/tools/Shortcuts"
 import type { Transaction } from "@/types/api"
 import { filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
@@ -27,7 +27,7 @@ const TOOL_ITEMS = [
 ] as const
 
 export function Ledger() {
-  const { quick } = useApp()
+  const { quick, prefs } = useApp()
   const [searchParams, setSearchParams] = useSearchParams()
   const paramsKey = searchParams.toString()
   const [prevKey, setPrevKey] = useState(paramsKey)
@@ -56,6 +56,21 @@ export function Ledger() {
   const queryFilters = useMemo(() => ({ ...filters, q: debouncedQ }), [filters, debouncedQ])
   const { accounts, expenseCats, incomeCats, tags } = useLedgerRefs()
   const allCats = useMemo(() => [...expenseCats, ...incomeCats], [expenseCats, incomeCats])
+  const { start, end, month, min_amount_cents: min, max_amount_cents: max } = filters
+  const period = start || end
+    ? start === end ? start : `${start || "起"} ~ ${end || "止"}`
+    : month === monthISO() ? "" : month || "全部时间"
+  const amount = min && max ? `${formatMoney(Number(min))} ~ ${formatMoney(Number(max))}`
+    : min ? `最低 ${formatMoney(Number(min))}` : max ? `最高 ${formatMoney(Number(max))}` : ""
+  const filterContext = [
+    filters.q.trim() && `搜索“${filters.q.trim()}”`,
+    period,
+    txTypeLabels[filters.type as keyof typeof txTypeLabels],
+    filters.account_id && (accounts.find((a) => String(a.id) === filters.account_id)?.name || "账户"),
+    filters.category_id && (allCats.find((c) => String(c.id) === filters.category_id)?.name || "分类"),
+    filters.tag && `#${filters.tag}`,
+    amount && (prefs.hide_amounts ? "金额区间" : amount),
+  ].filter(Boolean).join(" · ")
   const { data, isLoading, isFetching, isPlaceholderData } = useTransactionsQuery(queryFilters, page)
   const latest = data?.items?.find((item) => item.id === (editing ?? refundSource)?.id)
   const pageToShow = useRef<number | null>(null)
@@ -105,7 +120,9 @@ export function Ledger() {
         </DropdownMenu>
       </PageTopBar>
 
-      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total} selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void batch.remove()} onClearSelection={exitBatch} />
+      <LedgerSummaryStrip incomeCents={data?.income_cents} expenseCents={data?.expense_cents} totalCount={data?.total}
+        filterContext={filterContext} onResetFilters={resetFilters}
+        selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void batch.remove()} onClearSelection={exitBatch} />
       <DuplicateSuspectBanner />
       <BentoCard>
         <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters}
