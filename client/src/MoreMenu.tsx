@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { ChevronRight, Compass, CreditCard, LayoutGrid, Moon, Package, Settings, Sun, Target } from "lucide-react"
+import { CalendarRange, ChevronRight, Compass, HandCoins, LayoutGrid, Moon, Package, Settings, Sun, Target } from "lucide-react"
 import { InspectorDrawer } from "@/components/blocks"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, SegmentedControl } from "@/components/ui"
 import { useApp } from "@/core"
@@ -8,11 +8,12 @@ import { cn } from "@/lib/utils"
 
 const budget = { path: "/budgets", label: "预算", Icon: Target, hint: "月度与分类限额" }
 const inventory = { path: "/inventory", label: "物品药箱", Icon: Package, hint: "库存与临期提醒" }
-const liabilities = { path: "/liabilities", label: "借贷待还", Icon: CreditCard, hint: "分期、借款与还款" }
-const tools = { path: "/tools", label: "功能中心", Icon: Compass, hint: "账单、小票、年报与规则" }
+const installments = { path: "/tools/installments", label: "分期计划", Icon: CalendarRange, hint: "期数与还款进度" }
+const lendings = { path: "/tools/lendings", label: "往来借条", Icon: HandCoins, hint: "借出借入与收还款" }
+const tools = { path: "/tools", label: "功能中心", Icon: Compass, hint: "专项分析、储蓄、订阅与全部工具" }
 const settings = { path: "/settings", label: "设置外观", Icon: Settings }
-const cards = [budget, inventory, liabilities, tools]
-const desktopLinks = [inventory, liabilities, budget, tools, settings]
+const cards = [budget, inventory, installments, lendings]
+const desktopLinks = [inventory, installments, lendings, budget, tools, settings]
 
 export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean }) {
   const { pathname } = useLocation()
@@ -20,7 +21,7 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
   const matches = ({ path }: { path: string }) => pathname === path || pathname.startsWith(path + "/")
-  const active = (isMobile ? desktopLinks : [inventory, liabilities, tools]).some(matches)
+  const active = (isMobile ? desktopLinks : [inventory, tools]).some(matches)
   const ModeIcon = dark ? Moon : Sun
   const trigger = (
     <Button variant="icon" size="icon-sm" aria-label="更多"
@@ -63,6 +64,17 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
             </Link>
           ))}
         </div>
+        <Link to={tools.path} onClick={close}
+          className="mt-2.5 flex items-center gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 text-[var(--ink)] no-underline active:bg-[var(--slot-hover)]">
+          <span className="grid size-8 shrink-0 place-items-center rounded-[var(--radius-chip)] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
+            <tools.Icon size={17} strokeWidth={1.75} />
+          </span>
+          <span>
+            <span className="block text-sm font-semibold">{tools.label}</span>
+            <span className="mt-0.5 block text-xs text-[var(--muted)]">{tools.hint}</span>
+          </span>
+          <ChevronRight className="ml-auto shrink-0 text-[var(--muted)]" size={16} strokeWidth={1.75} />
+        </Link>
         <h3 className="mt-5 mb-2 text-xs font-medium text-[var(--muted)]">外观与设置</h3>
         <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] text-sm font-medium">
           <div className="flex flex-wrap items-center justify-between gap-2 p-3">

@@ -8,7 +8,7 @@ import { AppContext, client, defaults, monthISO, todayISO } from "./core"
 import { Workspace } from "./features/workspace"
 import * as bridge from "./platform/bridge"
 import * as sync from "./platform/syncQueue"
-import type { BudgetSummary, OutboxItem, Transaction, TrendPoint, WidgetId } from "./types/api"
+import type { BudgetSummary, OutboxItem, Transaction, WidgetId } from "./types/api"
 
 const month = monthISO()
 const tx: Transaction = {
@@ -28,14 +28,14 @@ const conflict: OutboxItem = {
 }
 
 function mount(opts: {
-  sparkline?: TrendPoint[]; hidden?: boolean; delayMonth?: Promise<void>; budget?: BudgetSummary
+  hidden?: boolean; delayMonth?: Promise<void>; budget?: BudgetSummary
   widgets?: WidgetId[]; payments?: typeof payment[]; outbox?: OutboxItem[]; duplicate?: boolean; goal?: boolean
 } = {}) {
   const bundle = {
     goals_preview: opts.goal ? [{ id: 1, name: "旅行", target_cents: 50000, saved_cents: 25000, due_on: "2027-01-01", completed: false }] : [],
     prev_month_expense_cents: 40000, active_days: 9, streak_days: 3,
     month_balance_cents: 65800, month_income_cents: 100000, month_expense_cents: 34200,
-    tx_count: 7, savings_rate_bps: 6580, sparkline_7d: opts.sparkline ?? [{ income_cents: 100000, expense_cents: 34200 }],
+    tx_count: 7, savings_rate_bps: 6580, sparkline_7d: [],
     month, today_expense_cents: 1234, budget: opts.budget ?? budget, recent_transactions: [tx], updated_at: tx.updated_at,
   }
   client.setQueryData([`widgets/bundle?month=${month}`], bundle)
@@ -90,12 +90,17 @@ it("当天和月预算链接按日期下钻，按用户顺序展示卡片，普�
   const summary = within(screen.getByRole("region", { name: "今日概览" }))
   const day = summary.getByRole("link", { name: /今天花费/ })
   const card = screen.getByRole("heading", { name: "本月预算" }).closest("section")!
+  const toggle = summary.getByRole("button", { name: "本月结余", pressed: false })
+  expect(summary.getAllByRole("strong")[0].textContent).toBe("¥658.00")
+  for (const label of ["7 笔", "已记 9 天", "连续 3 天", "收入", "储蓄率", "65.8%"]) expect(summary.getByText(label)).toBeTruthy()
+  expect(summary.getByText("支出").textContent).toContain("较上月 -14.5%")
+  expect(summary.getByText("¥342.00")).toBeTruthy()
+  fireEvent.click(toggle)
+  expect(summary.getByRole("button", { name: "本月支出", pressed: true })).toBe(toggle)
+  expect(summary.getAllByRole("strong")[0].textContent).toBe("¥342.00")
+  expect(summary.getByText("结余").nextElementSibling?.textContent).toBe("¥658.00")
+  expect(summary.queryByText("支出")).toBeNull()
   expect(summary.getByText("较上月 -14.5%")).toBeTruthy()
-  expect(summary.getByText("已记 9 天")).toBeTruthy()
-  expect(summary.getByText("连续 3 天")).toBeTruthy()
-  expect(summary.getByText("65.8%")).toBeTruthy()
-  expect(summary.getByRole("img", { name: /近 7 日收支/ })).toBeTruthy()
-  expect(summary.getByText("本月结余").textContent).toContain("¥658.00")
   expect(day.textContent).toContain("¥12.34")
   expect(day.getAttribute("href")).toBe(`/ledger?start=${todayISO()}&end=${todayISO()}`)
   expect(card.textContent).toContain("剩余可用¥345.68")
@@ -141,9 +146,12 @@ it("统一计数，分别处理指定支付通知、疑似重复和同步冲突"
 it("隐藏金额时遮盖今日、预算、重复项、冲突双方和支付商户", async () => {
   const { container } = mount({ hidden: true, payments: [payment], duplicate: true, outbox: [conflict] })
   expect(await screen.findByText("待处理 3 项")).toBeTruthy()
-  expect(screen.queryByRole("img", { name: /近 7 日收支/ })).toBeNull()
-  expect(screen.queryByText(/较上月/)).toBeNull()
-  expect(screen.queryByText("65.8%")).toBeNull()
+  const overview = screen.getByRole("region", { name: "今日概览" })
+  for (const name of ["本月结余", "本月支出"]) {
+    expect(within(overview).getAllByText("••••")).toHaveLength(5)
+    expect(overview.textContent).not.toMatch(/¥|较上月|%|658\.00|342\.00|1,000\.00|12\.34/)
+    fireEvent.click(within(overview).getByRole("button", { name }))
+  }
   for (const name of ["支付通知 1", "疑似重复 1", "同步冲突 1"]) {
     fireEvent.click(screen.getByRole("button", { name }))
     expect(container.textContent).not.toMatch(/茶馆|6\.80|12\.34|345\.68|89\.00|192\.00|¥/)
@@ -162,6 +170,8 @@ it("切换到其他月份，查看最近交易并关闭后仍停在选择的月�
   expect(api).toHaveBeenCalledWith(`transactions?month=${year}-${target}&page=1&page_size=30`)
   fireEvent.click(screen.getByRole("button", { name: "关闭" }))
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(`${year} 年 ${Number(target)} 月`)
+  fireEvent.click(screen.getByRole("button", { name: "月结余" }))
+  expect(screen.getByRole("button", { name: "月支出", pressed: true })).toBeTruthy()
   expect(screen.queryByText("连续 3 天")).toBeNull()
   expect(screen.queryByText("今天花费")).toBeNull()
 })
@@ -189,24 +199,12 @@ it("切月时保留旧卡片但立即隐藏今日入口，响应后展示所选�
 })
 it("零提醒保留配置的直达入口", () => {
   mount({ widgets: ["liabilities_due", "inventory_alerts"] })
-  expect(screen.getByRole("link", { name: /待还 0 笔/ }).getAttribute("href")).toBe("/liabilities")
+  expect(screen.getByRole("link", { name: /待还 0 笔/ }).getAttribute("href")).toBe("/tools/installments")
   expect(screen.getByRole("link", { name: "暂无提醒" }).getAttribute("href")).toBe("/inventory")
-})
-it("高额工资仅标记收入日，支出柱按支出峰值缩放", () => {
-  const sparkline = [30000, 0, 15000, 0, 0, 0, 0].map((expense_cents, i) => ({
-    date: `${month}-0${i + 1}`, expense_cents, income_cents: i === 1 ? 1850000 : 0,
-  }))
-  mount({ sparkline })
-  const pulse = screen.getByRole("img", { name: /近 7 日收支/ })
-  const bars = pulse.querySelectorAll<HTMLElement>('[data-pulse-expense="true"]')
-  expect(Array.from(bars, bar => bar.style.height)).toEqual(["28px", "2px", "14px", "2px", "2px", "2px", "2px"])
-  const dots = pulse.querySelectorAll('[data-pulse-income="true"]')
-  expect(dots).toHaveLength(1)
-  expect(pulse.children[1].contains(dots[0])).toBe(true)
 })
 it("目标空态直达计划，底部可打开布局", async () => {
   mount({ widgets: ["savings_goals"] })
-  expect(screen.getByRole("link", { name: "添加储蓄目标" }).getAttribute("href")).toBe("/tools/plans?tab=goals")
+  expect(screen.getByRole("link", { name: "添加储蓄目标" }).getAttribute("href")).toBe("/tools/goals")
   fireEvent.click(screen.getByRole("button", { name: "自定义首页模块" }))
   expect(await screen.findByRole("dialog", { name: "首页布局" })).toBeTruthy()
 })

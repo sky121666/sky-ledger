@@ -1,1 +1,1 @@
-export { InsightsPage as Tool } from "./InsightsPage"
+export { AskTool, ReportTool, ForecastTool } from "./InsightsPage"

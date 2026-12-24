@@ -1,8 +1,9 @@
 import { useMemo, useRef, useState, type ChangeEvent } from "react"
-import { RotateCcw, Upload } from "lucide-react"
+import { ChevronsUpDown, RotateCcw, Upload } from "lucide-react"
 import { BRAND_PRESET_ICONS, BrandIconGlyph, ICON_CATALOG } from "@/components/bento"
-import { Button, Input, Popover, PopoverContent, PopoverTrigger } from "@/components/ui"
+import { Button, Input, Popover, PopoverContent, PopoverTrigger, ResponsiveModal } from "@/components/ui"
 import { notify } from "@/core"
+import { useIsMobile } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
 
 const MAX_DATA_URL_LEN = 32768
@@ -39,6 +40,7 @@ async function rasterizeBrandImage(file: File): Promise<string> {
 }
 
 export function BrandIconPicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const mobile = useIsMobile()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState("")
   const fileRef = useRef<HTMLInputElement>(null)
@@ -79,83 +81,108 @@ export function BrandIconPicker({ value, onChange }: { value: string; onChange: 
     }
   }
 
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          aria-label="选择品牌图标"
-          className="inline-flex h-9 w-44 cursor-pointer items-center gap-2 rounded-xl border border-[var(--edge)] bg-[var(--slot)] px-2.5 text-[13px] font-medium text-[var(--ink)] transition-colors outline-none hover:border-[var(--edge-strong)] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)] max-md:w-36"
-        >
-          <BrandIconGlyph icon={value} size={22} />
-          <span className="truncate">{currentLabel}</span>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-[308px] p-3">
-        <Input
-          placeholder="搜索图标"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          className="mb-2.5 h-9 text-[13px]"
-        />
-        <div className="grid max-h-[212px] grid-cols-6 gap-1.5 overflow-y-auto pr-0.5">
-          {filtered.map(({ name, label }) => {
-            const active = (value || "bento") === name
-            return (
-              <button
-                type="button"
-                key={name}
-                title={label}
-                aria-label={label}
-                onClick={() => {
-                  onChange(name)
-                  setOpen(false)
-                }}
-                className={cn(
-                  "flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl transition-colors",
-                  active
-                    ? "bg-[var(--accent)] text-[var(--on)] shadow-sm"
-                    : "bg-[var(--slot)]/70 text-[var(--ink-secondary)] hover:bg-[var(--slot-hover)] hover:text-[var(--ink)]",
-                )}
-              >
-                <BrandIconGlyph
-                  icon={name}
-                  size={18}
-                  framed={false}
-                  className={cn("h-[18px] w-[18px]", active && "text-[var(--on)]")}
-                />
-              </button>
-            )
-          })}
-        </div>
-        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[var(--edge)] pt-2.5">
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp,image/svg+xml"
-            className="hidden"
-            onChange={(e) => void handleUpload(e)}
-          />
-          <Button type="button" variant="soft" size="sm" onClick={() => fileRef.current?.click()}>
-            <Upload size={14} />
-            <span>上传图片</span>
-          </Button>
-          {(value && value !== "bento") && (
-            <Button
+  const trigger = (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      onClick={mobile ? () => setOpen(true) : undefined}
+      aria-label="选择品牌图标"
+      className="inline-flex h-9 w-44 cursor-pointer items-center justify-between gap-2 rounded-xl border border-[var(--edge-strong)] bg-[var(--slot)] px-2.5 text-[13px] font-medium text-[var(--ink)] transition outline-none hover:bg-[var(--slot-hover)] active:bg-[var(--slot-hover)] motion-safe:active:scale-[0.99] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)] max-md:w-36"
+    >
+      <BrandIconGlyph icon={value} size={22} />
+      <span className="truncate">{currentLabel}</span>
+      <ChevronsUpDown size={14} className="ml-auto shrink-0 text-[var(--muted)]" />
+    </button>
+  )
+  const body = (
+    <>
+      <Input
+        aria-label="搜索图标"
+        placeholder="搜索图标"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        className="mb-2.5 h-9 text-[13px]"
+      />
+      <div className="grid max-h-[212px] grid-cols-6 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
+        {filtered.map(({ name, label }) => {
+          const active = (value || "bento") === name
+          return (
+            <button
               type="button"
-              variant="ghost"
-              size="sm"
+              key={name}
+              title={label}
+              aria-label={label}
               onClick={() => {
-                onChange("bento")
+                onChange(name)
                 setOpen(false)
               }}
+              className={cn(
+                "flex h-10 w-full cursor-pointer items-center justify-center rounded-xl transition-colors",
+                active
+                  ? "bg-[var(--accent)] text-[var(--on)] shadow-sm"
+                  : "bg-[var(--slot)]/70 text-[var(--ink-secondary)] hover:bg-[var(--slot-hover)] hover:text-[var(--ink)]",
+              )}
             >
-              <RotateCcw size={13} />
-              <span>恢复默认</span>
-            </Button>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+              <BrandIconGlyph
+                icon={name}
+                size={18}
+                framed={false}
+                className={cn("h-[18px] w-[18px]", active && "text-[var(--on)]")}
+              />
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+  const footer = (
+    <div className="flex items-center justify-between gap-2">
+      <Button type="button" variant="soft" size="sm" onClick={() => fileRef.current?.click()}>
+        <Upload size={14} />
+        <span>上传图片</span>
+      </Button>
+      {(value && value !== "bento") && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            onChange("bento")
+            setOpen(false)
+          }}
+        >
+          <RotateCcw size={13} />
+          <span>恢复默认</span>
+        </Button>
+      )}
+    </div>
+  )
+  return (
+    <>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+        className="hidden"
+        onChange={(e) => void handleUpload(e)}
+      />
+      {mobile ? (
+        <>
+          {trigger}
+          <ResponsiveModal open={open} title="选择品牌图标" iosSafeArea onClose={() => setOpen(false)} footer={footer}>
+            {body}
+          </ResponsiveModal>
+        </>
+      ) : (
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+          <PopoverContent side="bottom" align="end" onOpenAutoFocus={(e) => e.preventDefault()} className="w-[308px] p-3">
+            {body}
+            <div className="mt-2.5 border-t border-[var(--edge)] pt-2.5">{footer}</div>
+          </PopoverContent>
+        </Popover>
+      )}
+    </>
   )
 }

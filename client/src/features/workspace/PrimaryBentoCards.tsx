@@ -36,7 +36,7 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
           </Link>
         )}
       </div>
-      <SmoothAreaChart rows={rows} field="expense_cents" height={124} color="var(--chart-expense)" onHoverPoint={setHovered} />
+      <SmoothAreaChart rows={rows} field="expense_cents" height={124} color="var(--accent)" onHoverPoint={setHovered} />
     </div>
   )
 }

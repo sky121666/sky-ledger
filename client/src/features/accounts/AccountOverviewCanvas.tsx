@@ -6,8 +6,10 @@ import type { Account, NetWorthSummary } from "@/types/api"
 import { isLiabilityType } from "./api"
 
 const links = [
-  ["/liabilities", "负债借贷"],
-  ["/tools/assets", "多币种与持仓"],
+  ["/tools/installments", "分期计划"],
+  ["/tools/lendings", "往来借条"],
+  ["/tools/fx", "外币与汇率"],
+  ["/tools/portfolio", "投资持仓"],
   ["/tools/cards", "信用卡账单"],
 ]
 

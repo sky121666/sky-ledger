@@ -3,37 +3,35 @@ import { BentoSkeleton } from "@/components/bento"
 import { Button, EmptyState } from "@/components/ui"
 import type { Transaction } from "@/types/api"
 import { tools, type ToolEntry } from "./catalog"
-import type { ToolModule } from "./modules"
+import type { ToolSlot } from "./modules"
 
 export function PlanNotice() {
-  const plans = tools.find((entry) => entry.key === "plans")
+  const plans = tools.find((entry) => entry.feature === "plans")
   return plans ? <ToolSlotView entry={plans} slot="SubscriptionNotice" /> : null
-}
-
-export function EmbeddedPlanPanel() {
-  const plans = tools.find((entry) => entry.key === "plans")
-  return plans ? <ToolSlotView entry={plans} slot="EmbeddedPlans" /> : null
 }
 
 type ToolSlotProps = {
   entry: ToolEntry
-  slot?: keyof ToolModule
+  slot?: ToolSlot
   repaymentEditor?: ComponentType<{ close: () => void; initial: Partial<Transaction> }>
 }
 
-export function ToolSlotView({ entry, slot = "Tool", repaymentEditor }: ToolSlotProps) {
+export function ToolSlotView({ entry, slot, repaymentEditor }: ToolSlotProps) {
+  const targetSlot = slot ?? entry.slot
   const [attempt, setAttempt] = useState(0)
   const View = useMemo(() => lazy<ComponentType>(async () => {
     const loaded = await entry.load()
-    if (!loaded[slot]) throw Error("功能入口缺失")
     if ("requiresRepaymentEditor" in loaded) {
+      if (targetSlot !== "Tool") throw Error("功能入口缺失")
       if (!repaymentEditor) throw Error("缺少还款编辑器")
       return { default: () => <loaded.Tool RepaymentEditor={repaymentEditor} /> }
     }
-    return { default: loaded[slot] }
-  }), [entry, slot, attempt, repaymentEditor])
+    const Target = loaded[targetSlot]
+    if (!Target) throw Error("功能入口缺失")
+    return { default: Target }
+  }), [entry, targetSlot, attempt, repaymentEditor])
   const retry = () => setAttempt((n) => n + 1)
-  const page = slot !== "SubscriptionNotice"
+  const page = targetSlot !== "SubscriptionNotice"
   const loading = page && (
     <div role="status" aria-label={`正在加载${entry.label}`}>
       <BentoSkeleton />

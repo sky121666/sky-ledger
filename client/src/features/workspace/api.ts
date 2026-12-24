@@ -7,10 +7,10 @@ export const WIDGET_LINKS: Partial<Record<WidgetId, string>> = {
   spending: "/analytics",
   recent: "/ledger",
   net_worth: "/accounts",
-  savings_goals: "/tools/plans?tab=goals",
+  savings_goals: "/tools/goals",
   accounts: "/accounts",
   inventory_alerts: "/inventory",
-  liabilities_due: "/liabilities",
+  liabilities_due: "/tools/installments",
 }
 
 export function getWidgetHref(id: WidgetId, ym: string): string {

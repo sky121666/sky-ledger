@@ -8,14 +8,31 @@ import { AppContext, client, defaults } from "@/core"
 import type { Transaction } from "@/types/api"
 import { ToolPage } from "@/tools/ToolPage"
 
-vi.mock("@/tools/modules", () => ({
-  modules: Object.fromEntries([
-    "history", "bank", "cards", "splits", "sharing", "assets", "remote", "files", "plans", "rules", "yearly",
-  ].map((key) => [`../features/${key}/${key === "rules" ? "tool" : "index"}.ts`, vi.fn(async () => ({
-    Tool: () => <><h1>已打开 {key}</h1>{key === "cards" && <SwitchCard />}</>,
-    SubscriptionNotice: () => <span>订阅提醒</span>,
-  }))])),
-}))
+vi.mock("@/tools/modules", () => {
+  const page = (key: string) => () => <h1>已打开 {key}</h1>
+  const modules = {
+    "analytics/tool": { CashFlowTool: page("cashflow"), CalendarTool: page("calendar"), NetWorthTool: page("networth"), TagStatsTool: page("tags") },
+    "liabilities/tool": { InstallmentsTool: page("installments"), LendingsTool: page("lendings") },
+    "ledger/tool": { TemplatesTool: page("templates"), RecurringTool: page("recurring") },
+    "rules/tool": { Tool: page("rules") },
+    "plans/index": {
+      GoalsTool: page("goals"), SubscriptionsTool: page("subscriptions"), RolloverTool: page("rollover"),
+      SubscriptionNotice: () => <span>订阅提醒</span>,
+    },
+    "insights/index": { AskTool: page("ask"), ReportTool: page("report"), ForecastTool: page("forecast") },
+    "history/index": { Tool: page("history"), TrashTool: page("trash") },
+    "assets/index": { FxTool: page("fx"), PortfolioTool: page("portfolio") },
+    "bank/index": { Tool: page("bank") },
+    "cards/index": { Tool: () => <><h1>已打开 cards</h1><SwitchCard /></> },
+    "splits/index": { Tool: page("splits") },
+    "sharing/index": { Tool: page("sharing") },
+    "remote/index": { Tool: page("remote") },
+    "files/index": { Tool: page("files") },
+    "yearly/index": { Tool: page("yearly") },
+  }
+  return { modules: Object.fromEntries(Object.entries(modules).map(([path, exports]) =>
+    [`../features/${path}.ts`, vi.fn(async () => exports)])) }
+})
 
 function SwitchCard() {
   const [, setParams] = useSearchParams()

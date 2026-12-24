@@ -7,7 +7,7 @@ import { client } from "@/core"
 import { Navigation } from "@/Navigation"
 
 const primaryLinks = ["首页", "明细", "账户", "统计", "预算"]
-const extensionLinks = ["负债借贷", "物品药箱", "功能中心"]
+const extensionLinks = ["分期计划", "往来借条", "物品药箱", "功能中心"]
 
 it.each([390, 1024])("宽度 %i 的主导航按屏幕大小展示常用入口", async (width) => {
   viewport(width)
@@ -26,7 +26,7 @@ it.each([390, 1024])("宽度 %i 的主导航按屏幕大小展示常用入口", 
   expect(quick).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole("button", { name: "更多" }))
   const drawer = within(await screen.findByRole("dialog", { name: "更多" }))
-  for (const name of [/^预算/, /^物品药箱/, /^借贷待还/, /^功能中心/, "设置外观"]) {
+  for (const name of [/^预算/, /^物品药箱/, /^分期计划/, /^往来借条/, /^功能中心/, "设置外观"]) {
     expect(drawer.getByRole("link", { name })).toBeTruthy()
   }
 })

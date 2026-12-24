@@ -94,7 +94,7 @@ test("P3 跨年拆分退款按到账月冲减，月报与本地查账按分类�
   await put(page, "budgets/categories", { month, category_id: goods, limit_cents: 300 })
   await page.goto("/#/analytics")
   await page.getByRole("button", { name: "更多功能" }).click()
-  await page.getByRole("menuitem", { name: "智能查账与月报" }).click()
+  await page.getByRole("menuitem", { name: "月度报告" }).click()
   const report = page.locator("section").filter({ has: page.getByRole("heading", { name: "自动月报" }) })
   await expect(report).toContainText("1 笔交易 · 1 笔退款")
   await expect(report).toContainText("本月总预算还剩 ¥1.77")
@@ -108,6 +108,9 @@ test("P3 跨年拆分退款按到账月冲减，月报与本地查账按分类�
     ]),
   })
 
+  await page.getByRole("link", { name: "返回统计" }).click()
+  await page.getByRole("button", { name: "更多功能" }).click()
+  await page.getByRole("menuitem", { name: "智能查账" }).click()
   const ask = page.locator("section").filter({ has: page.getByRole("heading", { name: "问账本" }) })
   await expect(ask.getByRole("switch", { name: "本次使用 AI 解析" })).not.toBeChecked()
   await ask.getByLabel("查账问题").fill("本月购物花了多少钱？")

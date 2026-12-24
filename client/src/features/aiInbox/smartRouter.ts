@@ -106,11 +106,11 @@ export function predictSmartChips(intent: SmartIntent | null, hidden: boolean) {
 export function buildIntentUrl(intent: SmartIntent): string | null {
   switch (intent.kind) {
     case "lending":
-      return "/liabilities?" + new URLSearchParams({
+      return "/tools/lendings?" + new URLSearchParams({
         intent: "lending", direction: intent.direction, counterparty: intent.counterparty, amount_cents: String(intent.amountCents),
       })
     case "installment":
-      return "/liabilities?" + new URLSearchParams({
+      return "/tools/installments?" + new URLSearchParams({
         intent: "plan", name: intent.name, total_cents: String(intent.totalCents),
         periods: String(intent.periods), installment_cents: String(intent.installmentCents),
       })

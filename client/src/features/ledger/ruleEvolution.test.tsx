@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { MemoryRouter, useLocation, useNavigationType } from "react-router-dom"
+import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router-dom"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { ConfirmProvider } from "@/components/ui"
 import { AppContext, client, defaults } from "@/core"
 import { Inventory } from "@/features/inventory"
-import { Liabilities } from "@/features/liabilities"
+import { InstallmentsTool, LendingsTool, Liabilities } from "@/features/liabilities"
 import * as session from "@/platform/bookSession"
 import { setActiveSyncUser } from "@/platform/bridge"
 import type { Transaction } from "@/types/api"
@@ -88,7 +88,14 @@ async function openIntent(path: string) {
     <QueryClientProvider client={client}>
       <AppContext.Provider value={{ prefs: defaults, user: 1, update: vi.fn(), quick }}>
         <LocationProbe />
-        <ConfirmProvider>{path.startsWith("/inventory") ? <Inventory /> : <Liabilities />}</ConfirmProvider>
+        <ConfirmProvider>
+          <Routes>
+            <Route path="/inventory" element={<Inventory />} />
+            <Route path="/liabilities" element={<Liabilities />} />
+            <Route path="/tools/installments" element={<InstallmentsTool />} />
+            <Route path="/tools/lendings" element={<LendingsTool />} />
+          </Routes>
+        </ConfirmProvider>
       </AppContext.Provider>
     </QueryClientProvider>
   </MemoryRouter>)
@@ -134,8 +141,8 @@ it.each([
   expect(note.closest("[inert]")).toBe(panel)
 })
 
-it("借入预填只新建借贷记录", async () => {
-  const dialog = await openIntent("/liabilities?intent=lending&direction=borrowed&counterparty=小张&amount_cents=1025")
+it.each(["/liabilities", "/tools/lendings"])("%s 借入预填只新建借贷记录", async (path) => {
+  const dialog = await openIntent(path + "?intent=lending&direction=borrowed&counterparty=小张&amount_cents=1025")
   expect(dialog.getByDisplayValue("小张")).toBeTruthy()
   expect(dialog.getByDisplayValue("10.25")).toBeTruthy()
   expect(await submit("liabilities/lendings")).toMatchObject({ counterparty: "小张", direction: "borrowed", principal_cents: 1025, note: "测试备注" })

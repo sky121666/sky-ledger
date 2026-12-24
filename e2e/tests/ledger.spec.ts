@@ -701,17 +701,22 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
   })
 
   test("8c. 净资产历史趋势、标签消费分析与日历收支视图", async () => {
-    await page.goto(`${baseUrl}/#/analytics`)
-    await page.getByRole("button", { name: "净值与标签" }).click()
+    async function openAnalysis(name: string) {
+      await page.goto(`${baseUrl}/#/analytics`)
+      await page.getByRole("navigation", { name: "专项分析" }).getByRole("link", { name }).click()
+      await expect(page.getByRole("heading", { name, level: 1, exact: true })).toBeVisible()
+    }
+    await openAnalysis("净值走势")
     await expect(page.getByRole("heading", { name: "净资产走势" })).toBeVisible()
-    await expect(page.getByRole("heading", { name: "标签分析" })).toBeVisible()
-
-    // 切换净资产三态指标
-    await page.getByRole("button", { name: "总资产", exact: true }).click()
-    await page.getByRole("button", { name: "总负债", exact: true }).click()
-    await page.getByRole("button", { name: "净资产", exact: true }).click()
+    for (const name of ["总资产", "总负债", "净资产"]) {
+      const metric = page.getByRole("button", { name, exact: true })
+      await metric.click()
+      await expect(metric).toHaveAttribute("aria-pressed", "true")
+    }
     await expect(page.getByText("净资产较期初")).toBeVisible()
 
+    await openAnalysis("标签统计")
+    await expect(page.getByRole("heading", { name: "标签分析" })).toBeVisible()
     // 标签分析校验退款继承与不计统计口径（300 - 100 = 200，垫付 200 排除）并测试下钻
     const tagLink = page.getByRole("link", { name: /#批量整理/ })
     await expect(tagLink).toBeVisible()
@@ -721,9 +726,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("退款原单", { exact: true })).toBeVisible()
 
     // 返回统计页验证收支日历点击选中、当日明细入口及 390x844 无横向溢出
-    await page.goto(`${baseUrl}/#/analytics`)
-    await page.getByRole("button", { name: "流向与日历" }).click()
-    await expect(page.getByRole("heading", { name: "收支日历" })).toBeVisible()
+    await openAnalysis("收支日历")
     const todayCell = page.locator('button[aria-current="date"]')
     await expect(todayCell).toBeVisible()
     await todayCell.click()

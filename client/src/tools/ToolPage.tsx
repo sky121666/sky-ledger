@@ -8,15 +8,39 @@ import { ToolContent } from "./ToolContent"
 import { cleanContext, readOrigin } from "./context"
 import { ToolHub } from "./ToolHub"
 
+function legacyRedirect(key: string, search: string): string | null {
+  const p = new URLSearchParams(search)
+  const tab = p.get("tab")
+  if (key === "plans") {
+    if (tab === "subscriptions") return "/tools/subscriptions"
+    if (tab === "rollover" || (!tab && p.has("month"))) {
+      const month = p.get("month")
+      return month ? `/tools/rollover?${new URLSearchParams({ month })}` : "/tools/rollover"
+    }
+    return "/tools/goals"
+  }
+  if (key === "history" && tab === "trash") return "/tools/trash"
+  if (key === "insights") return "/tools/report"
+  if (key === "assets") {
+    const target = p.get("view") === "portfolio" ? "/tools/portfolio" : "/tools/fx"
+    const accounts = new URLSearchParams()
+    for (const id of p.getAll("account")) accounts.append("account", id)
+    return accounts.size ? `${target}?${accounts}` : target
+  }
+  return null
+}
+
 export function ToolPage() {
   const key = useParams()["*"]
-  const { pathname } = useLocation()
+  const { pathname, search, state } = useLocation()
   const entry = tools.find((tool) => tool.key === key)
   useLayoutEffect(() => {
     if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: "instant" })
   }, [pathname])
   if (!tools.length) return <Navigate to="/" replace />
   if (!key) return <ToolHub />
+  const redirect = legacyRedirect(key, search)
+  if (redirect) return <Navigate to={redirect} replace state={state} />
   if (!entry) return <Navigate to={hub.path} replace />
   return <ToolFrame key={entry.key} entry={entry} />
 }

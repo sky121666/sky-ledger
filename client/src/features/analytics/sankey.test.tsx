@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
-import { MemoryRouter, useLocation } from "react-router-dom"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { Analytics } from "./Page"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
@@ -194,6 +194,18 @@ it("统计从 URL 恢复年度，切换周期保留月份", () => {
   expect(year.getAttribute("aria-pressed")).toBe("true")
   fireEvent.click(screen.getByRole("button", { name: "月度" }))
   screen.getByText("/analytics?month=2026-03")
+  expect(screen.queryByText(/流向与日历|净值与标签/)).toBeNull()
+  for (const [name, key] of [["资金流向", "cashflow"], ["收支日历", "calendar"], ["净值走势", "networth"], ["标签统计", "tags"]]) {
+    expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`/tools/${key}?month=2026-03`)
+  }
   fireEvent.click(year)
   screen.getByText("/analytics?month=2026-03&period=year")
+})
+
+it.each([["flow", "cashflow"], ["wealth", "networth"]])("旧统计视图 %s 跳转到单页并保留月份", (view, key) => {
+  render(wrap(<Routes>
+    <Route path="/analytics" element={<Analytics />} />
+    <Route path="/tools/*" element={null} />
+  </Routes>, false, `/analytics?view=${view}&month=2026-03`))
+  screen.getByText(`/tools/${key}?month=2026-03`)
 })

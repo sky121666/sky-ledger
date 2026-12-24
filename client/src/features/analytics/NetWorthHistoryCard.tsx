@@ -7,7 +7,9 @@ import { useAnalyticsNetWorthHistory, type AnalyticsPeriod } from "./api"
 
 const metrics = { net_assets_cents: "净资产", assets_cents: "总资产", liabilities_cents: "总负债" }
 
-export function NetWorthHistoryCard({ period, monthValue }: { period: AnalyticsPeriod; monthValue: string }) {
+export function NetWorthHistoryCard({ period, monthValue, span = 12 }: {
+  period: AnalyticsPeriod; monthValue: string; span?: 5 | 7 | 12
+}) {
   const { data, isLoading, isError } = useAnalyticsNetWorthHistory(period, monthValue)
   const [metric, setMetric] = useState<keyof typeof metrics>("net_assets_cents")
   const [hovered, setHovered] = useState<TrendPoint | null>(null)
@@ -34,7 +36,7 @@ export function NetWorthHistoryCard({ period, monthValue }: { period: AnalyticsP
   const periodChange = data && lastNet !== undefined ? lastNet - data.start_net_cents : data?.change_cents
 
   return (
-    <BentoCard span={7} title="净资产走势" className="min-w-0">
+    <BentoCard span={span} title="净资产走势" className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl value={metric} onChange={setMetric} items={metrics} />
         {active && <span className="text-xs text-[var(--muted)]">{active.label}</span>}

@@ -184,7 +184,7 @@ it("手机主导航保留五格顺序，中央记一笔直接打开编辑器", (
   expect(nav.querySelectorAll("a, button")).toHaveLength(5)
   fireEvent.click(screen.getByRole("button", { name: "更多" }))
   const drawer = within(screen.getByRole("dialog", { name: "更多" }))
-  for (const label of ["预算", "物品药箱", "借贷待还", "功能中心", "设置外观"]) {
+  for (const label of ["预算", "物品药箱", "分期计划", "往来借条", "功能中心", "设置外观"]) {
     expect(drawer.getByRole("link", { name: new RegExp(label) })).toBeTruthy()
   }
   for (const [mode, name] of Object.entries({ light: "浅色", dark: "深色", system: "系统" })) {

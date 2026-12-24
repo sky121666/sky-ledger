@@ -1,1 +1,2 @@
-export * from "./Page"
+export { Liabilities } from "./Page"
+export { InstallmentsTool, LendingsTool } from "./tool"

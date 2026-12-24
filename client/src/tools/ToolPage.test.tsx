@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { mount, transaction } from "@/test/toolPage"
 import { expect, it, vi } from "vitest"
-import { cleanup, fireEvent, screen } from "@testing-library/react"
+import { fireEvent, screen } from "@testing-library/react"
 import type { Account, Transaction } from "@/types/api"
 import { PlanNotice } from "./ToolContent"
 import { AccountShortcuts, ToolOverflowMenu, ToolShortcuts } from "./Shortcuts"
@@ -15,7 +15,7 @@ const account: Account = {
 
 it("只显示可用模块，支持多词、大小写和单结果回车直达，浏览列表不会预加载业务", async () => {
   mount()
-  expect(screen.getAllByRole("link")).toHaveLength(11)
+  expect(screen.getAllByRole("link")).toHaveLength(26)
   expect(screen.queryByText("小票商品识别")).toBeNull()
   const input = screen.getByRole("searchbox", { name: "搜索功能" })
   fireEvent.change(input, { target: { value: "商品识别" } })
@@ -79,12 +79,16 @@ it("归档、待同步、临时 ID 和不适用的交易类型不会生成无效
   expect(keys({ type: "income", refund_of_id: 7 })).toEqual(["files", "history"])
   expect(accountTools({ ...account, is_archived: true })).toEqual([])
   expect(accountTools({ ...account, type: "loan" }).map((tool) => tool.key)).toEqual(["bank"])
-  expect(accountTools({ ...account, type: "bank" }).map((tool) => tool.path)).toEqual(["/tools/bank?account=5", "/tools/assets?account=5"])
+  expect(accountTools({ ...account, type: "bank" }).map((tool) => tool.path)).toEqual(["/tools/bank?account=5", "/tools/fx?account=5", "/tools/portfolio?account=5"])
+  expect(accountTools({ ...account, type: "investment" }).map((tool) => tool.path)).toEqual([
+    "/tools/portfolio?account=5", "/tools/fx?account=5", "/tools/bank?account=5",
+  ])
+  expect(accountTools(account).map((tool) => tool.key)).toEqual(["cards", "bank"])
 })
 
 it("信用卡账户和预算月份有独立上下文，返回时保留所选账户", async () => {
-  mount("/accounts?account_id=1", <><AccountShortcuts account={account} /><ToolShortcuts items={["plans"]} month="2026-12" /></>)
-  expect(screen.getByRole("link", { name: "预算与储蓄计划" }).getAttribute("href")).toBe("/tools/plans?month=2026-12")
+  mount("/accounts?account_id=1", <><AccountShortcuts account={account} /><ToolShortcuts items={["rollover"]} month="2026-12" /></>)
+  expect(screen.getByRole("link", { name: "预算结转" }).getAttribute("href")).toBe("/tools/rollover?month=2026-12")
   fireEvent.click(screen.getByRole("link", { name: "信用卡账单" }))
   await screen.findByText("已打开 cards")
   expect(screen.getByTestId("path").textContent).toBe("/tools/cards?account=5")
@@ -108,28 +112,47 @@ it("更多功能菜单按统计年份打开年报，返回时保留视图与月�
   expect(screen.getByTestId("path").textContent).toBe(source)
 })
 
-it("按所选统计年份打开年报，预算提醒按需加载，搜索直达计划子页", async () => {
+it("按所选统计年份打开年报，预算提醒按需加载", async () => {
   mount("/analytics?month=2025-11", <><ToolShortcuts items={["yearly"]} month="2025-11" /><PlanNotice /></>)
   expect(screen.getByRole("link", { name: "年度报告" }).getAttribute("href")).toBe("/tools/yearly?year=2025")
   await screen.findByText("订阅提醒")
-  cleanup()
-  mount()
-  const input = screen.getByRole("searchbox")
-  for (const [q, tab] of [["订阅", "subscriptions"], ["储蓄目标", "goals"]]) {
-    fireEvent.change(input, { target: { value: q } })
-    expect(screen.getByRole("link", { name: "预算与储蓄计划" }).getAttribute("href")).toBe("/tools/plans?tab=" + tab)
-  }
-  fireEvent.change(input, { target: { value: "回收站" } })
-  expect(screen.getByRole("link", { name: "交易历史与回收站" }).getAttribute("href")).toBe("/tools/history?tab=trash")
 })
 
-it("常用功能和三个场景各自按序展示，工具无重复", () => {
-  const groups = ["常用功能", "账务核对与整理", "预算、分摊与分析", "资产、账本与安全"]
+it.each([
+  ["订阅", "subscriptions"], ["储蓄目标", "goals"], ["回收站", "trash"], ["资金流向", "cashflow"],
+])("搜索%s后回车直达独立单页", async (query, key) => {
+  mount()
+  const input = screen.getByRole("searchbox")
+  fireEvent.change(input, { target: { value: query } })
+  expect(screen.getByRole("link").getAttribute("href")).toBe("/tools/" + key)
+  fireEvent.keyDown(input, { key: "Enter" })
+  await screen.findByText("已打开 " + key)
+  expect(screen.getByTestId("path").textContent).toBe("/tools/" + key)
+})
+
+it.each([
+  ["plans", "goals"],
+  ["plans?tab=subscriptions", "subscriptions"],
+  ["plans?month=2026-12", "rollover?month=2026-12"],
+  ["history?tab=trash", "trash"],
+  ["insights", "report"],
+  ["assets?account=5", "fx?account=5"],
+  ["assets?view=portfolio&account=5", "portfolio?account=5"],
+])("旧地址 /tools/%s 重定向并打开 %s", async (from, to) => {
+  mount("/tools/" + from)
+  await screen.findByText("已打开 " + to.split("?")[0])
+  expect(screen.getByTestId("path").textContent).toBe("/tools/" + to)
+})
+
+it("五组功能按目录顺序展示，工具无重复", () => {
+  const groups = ["常用功能", "统计与报表", "预算与借贷", "记账与整理", "资产、账本与安全"]
+  expect([...new Set(catalog.map(({ group }) => group))]).toEqual(groups)
   expect(groups.map((name) => catalog.filter(({ group }) => group === name).map(({ key }) => key))).toEqual([
-    ["cards", "bank", "insights"],
-    ["shopping", "files", "rules", "history"],
-    ["plans", "splits", "sharing", "yearly"],
-    ["assets", "books", "devices", "remote"],
+    ["ask", "cards", "bank"],
+    ["cashflow", "calendar", "networth", "tags", "report", "forecast", "yearly"],
+    ["goals", "subscriptions", "rollover", "installments", "lendings"],
+    ["templates", "recurring", "shopping", "files", "rules", "splits", "sharing", "history", "trash"],
+    ["fx", "portfolio", "books", "devices", "remote"],
   ])
   mount()
   expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(tools.map(({ path }) => path))

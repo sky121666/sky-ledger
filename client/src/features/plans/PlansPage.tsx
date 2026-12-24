@@ -1,39 +1,37 @@
-import { useLocation, useSearchParams } from "react-router-dom"
+import { useSearchParams } from "react-router-dom"
 import { PageTopBar } from "@/components/bento"
-import { SegmentedControl } from "@/components/ui"
 import { Goals } from "./Goals"
 import { Rollover } from "./Rollover"
 import { SubscriptionNotice } from "./SubscriptionNotice"
 import { Subscriptions } from "./Subscriptions"
 
-const tabs = { rollover: "预算结转", goals: "储蓄目标", subscriptions: "订阅管理" }
-
-export function PlansPage() {
-  const [params, setParams] = useSearchParams()
-  const { state } = useLocation()
-  const tab = params.get("tab") ?? (params.has("month") ? "rollover" : "goals")
-  const active = tab === "goals" || tab === "subscriptions" ? tab : "rollover"
+export function GoalsTool() {
   return (
     <>
-      <PageTopBar title="预算与储蓄计划">
-        <SegmentedControl<keyof typeof tabs> items={tabs} value={active} onChange={(next) => {
-          const query = new URLSearchParams(params)
-          query.set("tab", next)
-          setParams(query, { replace: true, state })
-        }} />
-      </PageTopBar>
-      {active !== "subscriptions" && <SubscriptionNotice />}
-      {active === "rollover" && <Rollover month={params.get("month")} />}
-      {active === "goals" && <Goals />}
-      {active === "subscriptions" && <Subscriptions />}
+      <PageTopBar title="储蓄目标" />
+      <SubscriptionNotice />
+      <Goals />
     </>
   )
 }
 
-export function EmbeddedPlans() {
+export function SubscriptionsTool() {
+  return (
+    <>
+      <PageTopBar title="订阅管理" />
+      <Subscriptions />
+    </>
+  )
+}
+
+export function RolloverTool() {
   const [params] = useSearchParams()
-  const tab = params.get("tab")
-  if (tab === "rollover") return <Rollover key={params.get("month")} month={params.get("month")} />
-  if (tab === "subscriptions") return <Subscriptions />
-  return <Goals />
+  const month = params.get("month")
+  return (
+    <>
+      <PageTopBar title="预算结转" />
+      <SubscriptionNotice />
+      <Rollover key={month} month={month} />
+    </>
+  )
 }

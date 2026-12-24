@@ -1,5 +1,5 @@
 import { Link, useInRouterContext, useLocation } from "react-router-dom"
-import { Ellipsis, LayoutGrid } from "lucide-react"
+import { ArrowUpRight, Ellipsis, LayoutGrid } from "lucide-react"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, buttonVariants } from "@/components/ui"
 import type { Account } from "@/types/api"
 import { hub, selectTools, tools, type ToolEntry, type ToolKey } from "./catalog"
@@ -18,11 +18,32 @@ export function HubShortcut() {
 function toolLinks(items: readonly ToolKey[], month?: string) {
   return selectTools(items).map((tool) => {
     if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-      if (tool.key === "plans") return { ...tool, path: `${tool.path}?month=${month}` }
+      if (["rollover", "report", "cashflow", "calendar", "networth", "tags"].includes(tool.key)) return { ...tool, path: `${tool.path}?month=${month}` }
       if (tool.key === "yearly") return { ...tool, path: `${tool.path}?year=${month.slice(0, 4)}` }
     }
     return tool
   })
+}
+
+export function RelatedTools({ title, items, month, annual }: {
+  title: string
+  items: readonly ToolKey[]
+  month: string
+  annual?: boolean
+}) {
+  const origin = toolOrigin(useLocation())
+  const links = toolLinks(items, month)
+  return (
+    <nav aria-label={title} className="mt-5 flex flex-wrap items-center gap-x-5 border-t border-[var(--edge)] pt-3 text-[13px] text-[var(--muted)]">
+      <span className="font-medium max-md:w-full">{title}</span>
+      {links.map(({ key, label, path }) => (
+        <Link key={key} to={annual ? `${path}&period=year` : path} state={origin}
+          className="inline-flex min-h-9 items-center gap-1 hover:text-[var(--ink)] max-md:min-h-11">
+          {label}<ArrowUpRight aria-hidden size={14} strokeWidth={1.75} />
+        </Link>
+      ))}
+    </nav>
+  )
 }
 
 export function ToolShortcuts({ items, month }: { items: readonly ToolKey[]; month?: string }) {
@@ -85,7 +106,7 @@ function ToolMenuItems({ links }: { links: ToolEntry[] }) {
 }
 
 export function LedgerMenuItems() {
-  const links = selectTools(["bank", "history", "shopping", "rules"])
+  const links = selectTools(["templates", "recurring", "bank", "history", "trash", "shopping", "rules"])
   if (!links.length) return null
   return (
     <>

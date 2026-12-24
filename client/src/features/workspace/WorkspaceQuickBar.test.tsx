@@ -55,8 +55,8 @@ it("路由内创建借条、分期和入库，AA 保留快记入口", () => {
   )
   const input = screen.getByRole<HTMLInputElement>("textbox", { name: "快速记账输入" })
   for (const [value, name, prefix] of [
-    ["借给小明 500", "建借条", "/liabilities?intent=lending"],
-    ["手机 3600 分12期", "建分期", "/liabilities?intent=plan"],
+    ["借给小明 500", "建借条", "/tools/lendings?intent=lending"],
+    ["手机 3600 分12期", "建分期", "/tools/installments?intent=plan"],
     ["入库 牛奶 3瓶", "去入库", "/inventory?intent=create"],
   ]) {
     fireEvent.change(input, { target: { value } })
@@ -77,7 +77,7 @@ it("路由外降级到 hash 并保留编码后的借入信息", () => {
     const input = screen.getByRole<HTMLInputElement>("textbox", { name: "快速记账输入" })
     fireEvent.change(input, { target: { value: "小王借我 12.34" } })
     fireEvent.submit(input.form!)
-    expect(window.location.hash).toContain("#/liabilities?intent=lending&direction=borrowed")
+    expect(window.location.hash).toContain("#/tools/lendings?intent=lending&direction=borrowed")
     expect(new URLSearchParams(window.location.hash.split("?")[1]).get("counterparty")).toBe("小王")
     expect(input.value).toBe("")
   } finally { window.location.hash = previous }

@@ -1,8 +1,8 @@
 import { useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Navigate, useLocation, useSearchParams } from "react-router-dom"
 import { History, RotateCcw, Trash2 } from "lucide-react"
 import { BentoCard, PageTopBar, Pager } from "@/components/bento"
-import { Button, EmptyState, SegmentedControl } from "@/components/ui"
+import { Button, EmptyState } from "@/components/ui"
 import { canApply, pageSize, useHistoryRead, type HistoryData, type HistoryEvent, type Selection } from "./api"
 import { Entry, Fields, localTime } from "./HistoryFields"
 import { HistoryPicker } from "./HistoryPicker"
@@ -93,20 +93,20 @@ function Versions({ id, back }: { id: number; back: () => void }) {
 
 export function HistoryPage() {
   const [params, setParams] = useSearchParams()
-  const trash = params.get("tab") === "trash"
+  const { state } = useLocation()
+  if (params.get("tab") === "trash") return <Navigate to="/tools/trash" replace state={state} />
   const raw = params.get("tx")
   const tx = raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : 0
   return <>
-    <PageTopBar title="交易历史">
-      <SegmentedControl items={{ history: "历史版本", trash: "回收站" }} value={trash ? "trash" : "history"}
-        onChange={tab => {
-          const next = new URLSearchParams()
-          if (tx) next.set("tx", String(tx))
-          if (tab === "trash") next.set("tab", tab)
-          setParams(next)
-        }} />
-    </PageTopBar>
-    {trash || tx ? <Versions key={trash ? "trash" : tx} id={trash ? 0 : tx} back={() => setParams({})} />
+    <PageTopBar title="修改历史" />
+    {tx ? <Versions key={tx} id={tx} back={() => setParams({})} />
       : <HistoryPicker choose={id => setParams({ tx: String(id) })} />}
+  </>
+}
+
+export function TrashPage() {
+  return <>
+    <PageTopBar title="回收站" />
+    <Versions id={0} back={() => {}} />
   </>
 }

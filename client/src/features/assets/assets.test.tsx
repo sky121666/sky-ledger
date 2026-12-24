@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { AppContext, client, defaults, today } from "@/core"
 import { ConfirmProvider } from "@/components/ui"
-import { Tool } from "./index"
+import { FxTool, PortfolioTool } from "./index"
 import { converted, scaled, units } from "./amounts"
 import type { AssetBook } from "./api"
 
@@ -18,7 +18,10 @@ const initial: AssetBook = {
 const field = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }))
 
-function mount(opts: { account?: string; reject?: boolean; hidden?: boolean; noRate?: boolean } = {}) {
+function mount(opts: { portfolio?: boolean; account?: string; reject?: boolean; hidden?: boolean; noRate?: boolean } = {}) {
+  const Tool = opts.portfolio ? PortfolioTool : FxTool
+  const path = opts.portfolio ? "/tools/portfolio" : "/tools/fx"
+  const account = opts.account ?? (opts.portfolio ? undefined : "2")
   const calls: { url: string; method: string; body: Record<string, unknown> }[] = []
   const book = structuredClone(initial)
   const rates = opts.noRate ? [] : [usd]
@@ -48,7 +51,7 @@ function mount(opts: { account?: string; reject?: boolean; hidden?: boolean; noR
   render(
     <QueryClientProvider client={client}>
       <AppContext.Provider value={{ prefs: { ...defaults, hide_amounts: !!opts.hidden }, update: vi.fn(), quick: vi.fn(), user: 1 }}>
-        <MemoryRouter initialEntries={["/tools/assets?account=" + (opts.account ?? "2")]}>
+        <MemoryRouter initialEntries={[account === undefined ? path : path + "?account=" + account]}>
           <ConfirmProvider><Tool /></ConfirmProvider>
         </MemoryRouter>
       </AppContext.Provider>
@@ -94,10 +97,9 @@ it("没有可用汇率时可直接添加八位小数汇率并用于记账", asyn
 })
 
 it("组合账务按微份提交，版本冲突保留输入并阻止超卖", async () => {
-  const { calls } = mount({ reject: true })
-  await screen.findByLabelText("原币金额")
-  click("投资组合")
-  expect(screen.getByText(/估值日 2020-03-02/)).toBeTruthy()
+  const { calls, fetcher } = mount({ portfolio: true, reject: true })
+  expect(await screen.findByText(/估值日 2020-03-02/)).toBeTruthy()
+  expect(fetcher.mock.calls.some(([url]) => url.endsWith("/assets/rates"))).toBe(false)
   fireEvent.click(screen.getAllByRole("button", { name: "卖出" })[0])
   field("每份价格（元）", "12.03")
   field("份额", "2.500001")
@@ -115,9 +117,8 @@ it("组合账务按微份提交，版本冲突保留输入并阻止超卖", asyn
 })
 
 it("隐藏持仓份额与金额，更新价格不提交结算账户", async () => {
-  const { calls } = mount({ hidden: true })
-  await screen.findByLabelText("原币金额")
-  click("投资组合")
+  const { calls } = mount({ portfolio: true, hidden: true })
+  await screen.findByLabelText("标的代码或名称")
   expect(document.body.textContent).not.toContain("2.5 份")
   expect(document.body.textContent).not.toContain("¥")
   fireEvent.click(screen.getAllByRole("button", { name: "更新价格" })[0])
@@ -127,8 +128,8 @@ it("隐藏持仓份额与金额，更新价格不提交结算账户", async () =
   expect(calls[0].body).toMatchObject({ kind: "price", price_cents: 1500, cash_account_id: null, fee_cents: 0, quantity_micros: 0 })
 })
 
-it("错误账户不静默切换或发起资产请求", async () => {
-  const { calls, fetcher } = mount({ account: "77" })
+it.each([false, true])("错误账户不静默切换或发起资产请求，持仓页 %s", async (portfolio) => {
+  const { calls, fetcher } = mount({ portfolio, account: "77" })
   await screen.findByText("该账户不存在或已归档")
   expect(fetcher.mock.calls.some(([url]) => url.includes("account_id="))).toBe(false)
   expect(calls).toHaveLength(0)
@@ -143,12 +144,11 @@ it("高精度整数与超界输入的换算预览", () => {
 })
 
 it.each(["外币", "投资"])("%s保存后连接中断，刷新已入账的版本不得把原草稿当新交易重提", async (flow) => {
-  const { book, fetcher } = mount()
-  await screen.findByLabelText("原币金额")
   const fx = flow === "外币"
+  const { book, fetcher } = mount({ portfolio: !fx })
+  await screen.findByLabelText(fx ? "原币金额" : "标的代码或名称")
   if (fx) field("原币金额", "1.02")
   else {
-    click("投资组合")
     field("标的代码或名称", "ETF")
     field("每份价格（元）", "21.05")
     field("份额", "2")
@@ -168,6 +168,7 @@ it.each(["外币", "投资"])("%s保存后连接中断，刷新已入账的版�
   expect((screen.getByLabelText(input) as HTMLInputElement).value).toBe(fx ? "1.02" : "2")
   fireEvent.submit(screen.getByLabelText(input).closest("form")!)
   expect(fetcher.mock.calls.filter(([, init]) => init.method === "POST")).toHaveLength(1)
+  if (!fx) expect(fetcher.mock.calls.some(([url]) => url.endsWith("/assets/rates"))).toBe(false)
   click("清空草稿")
   expect((screen.getByLabelText(input) as HTMLInputElement).value).toBe("")
 })
@@ -192,13 +193,12 @@ it("录入后刷新汇率列表仍用原币种，同一汇率改版必须重新�
 })
 
 it.each(["购汇", "投资"])("%s结算账户顺序变化不替换草稿的账户，账户移除后必须重选", async (flow) => {
-  const { calls } = mount()
-  await screen.findByLabelText("原币金额")
+  const { calls } = mount({ portfolio: flow === "投资" })
+  await screen.findByLabelText(flow === "投资" ? "标的代码或名称" : "原币金额")
   if (flow === "购汇") {
     click("购汇")
     field("原币金额", "1.02")
   } else {
-    click("投资组合")
     field("标的代码或名称", "ETF")
     field("每份价格（元）", "21.05")
     field("份额", "2")

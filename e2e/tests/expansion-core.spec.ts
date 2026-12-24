@@ -336,8 +336,7 @@ test.describe("窄屏", () => {
     await expect(accountRow(page, bank.name)).toContainText("¥100.00")
     await expect(accountRow(page, "零钱包")).toContainText("¥5.00")
 
-    await openTool(page, "交易历史与回收站")
-    await page.getByRole("button", { name: "回收站", exact: true }).tap()
+    await openTool(page, "回收站")
     const deleted = page.getByRole("article").filter({ hasText: transfer.remark })
     await expect(deleted).toContainText("¥21.40")
     await deleted.getByRole("button", { name: "预览恢复" }).tap()
@@ -369,7 +368,7 @@ test("交易历史 · 预览后另一端改价，旧回滚被拒，重新核对�
   const entry = row(page, original.remark)
   await expect(entry).toContainText("−¥22.00")
   await entry.getByRole("button", { name: `交易操作 编号 ${id}` }).click()
-  await page.getByRole("menuitem", { name: "交易历史与回收站" }).click()
+  await page.getByRole("menuitem", { name: "修改历史" }).click()
   const firstEdit = page.getByRole("article").filter({ hasText: "修改交易" }).filter({ hasText: "¥12.60" })
   await expect(firstEdit).toContainText("¥22.00")
   await firstEdit.getByRole("button", { name: "预览回滚" }).click()

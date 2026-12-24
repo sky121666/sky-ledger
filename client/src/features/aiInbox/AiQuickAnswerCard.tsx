@@ -53,7 +53,7 @@ export function AiQuickAnswerCard({ question, result, error, onRetry, onDeep, on
                 </Button>
               )}
               {result.source === "local" && <Button size="sm" variant="ghost" onClick={onDeep}>AI 深度重算</Button>}
-              {routed ? <Link className={reportClass} to="/tools/insights">完整月报</Link> : <a className={reportClass} href="#/tools/insights">完整月报</a>}
+              {routed ? <Link className={reportClass} to="/tools/report">完整月报</Link> : <a className={reportClass} href="#/tools/report">完整月报</a>}
             </div>
             {expanded && items.map(row => (
               <div key={row.id} className="flex items-center justify-between gap-2 border-t border-[var(--edge)] py-2">

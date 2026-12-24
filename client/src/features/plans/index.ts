@@ -1,2 +1,2 @@
-export { PlansPage as Tool, EmbeddedPlans } from "./PlansPage"
+export { GoalsTool, SubscriptionsTool, RolloverTool } from "./PlansPage"
 export { SubscriptionNotice } from "./SubscriptionNotice"

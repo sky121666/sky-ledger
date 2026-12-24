@@ -3,7 +3,6 @@ import { useLocation, useNavigate } from "react-router-dom"
 import { Command } from "cmdk"
 import * as Dialog from "@radix-ui/react-dialog"
 import {
-  CreditCard,
   Eye,
   EyeOff,
   Home,
@@ -37,7 +36,6 @@ const NAV_ITEMS = [
 
 const SEARCH_ITEMS = [
   ["/settings?tab=home", "首页布局", LayoutGrid],
-  ["/liabilities", "负债借贷", CreditCard],
   ["/inventory", "物品药箱", Package],
 ] as const
 

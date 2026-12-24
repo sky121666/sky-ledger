@@ -65,7 +65,7 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
         {(expiringCount > 0 || dueCount > 0) && (
           <div className="ml-auto flex items-center gap-1.5">
             {expiringCount > 0 && <Link className={pill} to="/inventory">临期 {expiringCount}</Link>}
-            {dueCount > 0 && <Link className={pill} to="/liabilities">待还 {dueCount}</Link>}
+            {dueCount > 0 && <Link className={pill} to="/tools/installments">待还 {dueCount}</Link>}
           </div>
         )}
       </div>

@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { MemoryRouter } from "react-router-dom"
+import { MemoryRouter, useLocation, useNavigationType } from "react-router-dom"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { ConfirmProvider } from "@/components/ui"
 import { client } from "@/core"
 import { setActiveSyncUser, setOfflineState } from "@/platform/bridge"
 import { resetMemoryOfflineStore } from "@/platform/offlineStore"
-import { Tool } from "./index"
+import { Tool, TrashTool } from "./index"
 
 const before = {
   id: 8, type: "expense", account_name: "零钱", account_id: 1, category_id: null, tags: [], occurred_on: "2026-12-01",
@@ -28,10 +28,10 @@ const calls: { path: string; method: string; body: unknown }[] = []
 let data: unknown
 let fail = false
 
-function mount(search = "") {
+function mount(path = "/tools/history", Page = Tool) {
   render(<QueryClientProvider client={client}>
-    <MemoryRouter initialEntries={["/tools/history" + search]}>
-      <ConfirmProvider><Tool /></ConfirmProvider>
+    <MemoryRouter initialEntries={[path]}>
+      <ConfirmProvider><Page /></ConfirmProvider>
     </MemoryRouter>
   </QueryClientProvider>)
 }
@@ -91,7 +91,8 @@ it("选取交易并对比修改前后，二次确认前不提交", async () => {
 
 it("直达交易后发生版本冲突，刷新结果，禁止自动重试", async () => {
   fail = true
-  mount("?tx=8")
+  mount("/tools/history?tx=8")
+  await screen.findByText("修改交易")
   await press("预览回滚")
   await press("继续回滚")
   data = { ...history, items: [{ ...edit, can_rollback: false }] }
@@ -103,7 +104,7 @@ it("直达交易后发生版本冲突，刷新结果，禁止自动重试", asyn
 
 it.each([["恢复", "restore"], ["永久清除", "purge"]])("回收站操作 %s 只提交预览过的删除版本", async (verb, action) => {
   data = trash
-  mount("?tab=trash")
+  mount("/tools/trash", TrashTool)
   await screen.findByText(/保留至/)
   await press(verb === "恢复" ? "预览恢复" : verb)
   await press("继续" + verb)
@@ -117,12 +118,23 @@ it.each([["恢复", "restore"], ["永久清除", "purge"]])("回收站操作 %s 
 })
 
 it("撤销批次不提供恢复入口，丢失预览令牌时不能清除", async () => {
-  mount("?tx=8")
-  await screen.findByText("修改交易")
   data = { ...trash, items: [{ ...deletion, action: "undo", can_restore: false, preview_token: "" }] }
-  await press("回收站")
+  mount("/tools/trash", TrashTool)
   await screen.findByText(/不能单独恢复/)
   expect(screen.queryByText("预览恢复")).toBeNull()
   expect((screen.getByRole("button", { name: "永久清除" }) as HTMLButtonElement).disabled).toBe(true)
   expect(posts()).toHaveLength(0)
+})
+
+it("旧回收站链接替换当前地址并保留来源", async () => {
+  function LegacyLink() {
+    const { pathname, state } = useLocation()
+    const navigation = useNavigationType()
+    return pathname === "/tools/history" ? <Tool /> : <output>{pathname} {navigation} {state?.origin}</output>
+  }
+  render(<MemoryRouter initialEntries={[{ pathname: "/tools/history", search: "?tab=trash&tx=8", state: { origin: "ledger" } }]}>
+    <LegacyLink />
+  </MemoryRouter>)
+  await screen.findByText("/tools/trash REPLACE ledger")
+  expect(calls).toHaveLength(0)
 })

@@ -1,6 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Download, FileSpreadsheet, ListChecks, MoreHorizontal, Repeat, StickyNote } from "lucide-react"
+import { Download, FileSpreadsheet, ListChecks, MoreHorizontal } from "lucide-react"
 import { BentoCard, PageTopBar, Pager } from "@/components/bento"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, MonthPicker, useDebouncedValue } from "@/components/ui"
 import { formatMoney, monthISO, notify, txTypeLabels, useApp } from "@/core"
@@ -8,7 +8,7 @@ import { exportError, notifyExport } from "@/lib/exportReceipt"
 import { useIsMobile } from "@/lib/useScrollFold"
 import { LedgerMenuItems } from "@/tools/Shortcuts"
 import type { Transaction } from "@/types/api"
-import { exportLedgerCsv, filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters, type LedgerModalMode } from "./api"
+import { exportLedgerCsv, filtersFromParams, useLedgerRefs, useTransactionsQuery, type LedgerFilters } from "./api"
 import { useLedgerBatch } from "./useLedgerBatch"
 import { useLedgerAction } from "./useLedgerAction"
 import { BatchEditModal } from "./BatchEditModal"
@@ -18,15 +18,9 @@ import { LedgerFilterBar } from "./LedgerFilterBar"
 import { LedgerDayList } from "./LedgerDayList"
 import { LedgerSummaryStrip } from "./LedgerSummaryStrip"
 import { Quick } from "./QuickEntryModal"
-import { TemplatesModal } from "./TemplatesModal"
 
 export { Quick }
 const defaultFilters = (): LedgerFilters => filtersFromParams(new URLSearchParams(), monthISO())
-const TOOL_ITEMS = [
-  ["templates", "记账模板", StickyNote],
-  ["recurring", "周期记账", Repeat],
-  ["csv", "导入 / 导出 CSV", FileSpreadsheet],
-] as const
 
 export function Ledger() {
   const { quick, prefs } = useApp()
@@ -53,7 +47,7 @@ export function Ledger() {
   }
   const [refundSource, setRefundSource] = useState<Transaction | undefined>()
   const [batchEditOpen, setBatchEditOpen] = useState(false)
-  const [modalMode, setModalMode] = useState<LedgerModalMode>("")
+  const [csvOpen, setCsvOpen] = useState(false)
 
   const debouncedQ = useDebouncedValue(filters.q, 200)
   const queryFilters = useMemo(() => ({ ...filters, q: debouncedQ }), [filters, debouncedQ])
@@ -103,7 +97,7 @@ export function Ledger() {
     batch.clearSelection()
     if (searchParams.size) setSearchParams({}, { replace: true })
   }
-  useLedgerAction(searchParams, setSearchParams, quick, () => setModalMode("csv"))
+  useLedgerAction(searchParams, setSearchParams, quick, () => setCsvOpen(true))
 
   return (
     <>
@@ -124,12 +118,10 @@ export function Ledger() {
               <ListChecks size={15} strokeWidth={1.75} className="opacity-75" />
               <span>{selectionMode ? "退出批量选择" : "批量选择"}</span>
             </DropdownMenuItem>
-            {TOOL_ITEMS.map(([key, label, Icon]) => (
-              <DropdownMenuItem key={key} onSelect={() => setModalMode(key)}>
-                <Icon size={15} className="opacity-75" />
-                <span>{label}</span>
-              </DropdownMenuItem>
-            ))}
+            <DropdownMenuItem onSelect={() => setCsvOpen(true)}>
+              <FileSpreadsheet size={15} className="opacity-75" />
+              <span>导入 / 导出 CSV</span>
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => {
               void exportLedgerCsv(queryFilters).then((status) => notifyExport(status, "流水 CSV"))
                 .catch((error) => notify("导出流水失败，" + exportError(error)))
@@ -167,8 +159,7 @@ export function Ledger() {
       )}
       {batch.dialog}
       {batchEditOpen && <BatchEditModal items={batch.selectedItems} accounts={accounts} expenseCats={expenseCats} incomeCats={incomeCats} tags={tags} onClose={() => setBatchEditOpen(false)} onDone={batch.finish} />}
-      {modalMode === "csv" && <CsvModal filters={queryFilters} month={filters.month} accounts={accounts} start={filters.start} end={filters.end} close={() => setModalMode("")} />}
-      {(modalMode === "templates" || modalMode === "recurring") && <TemplatesModal mode={modalMode} close={() => setModalMode("")} />}
+      {csvOpen && <CsvModal filters={queryFilters} month={filters.month} accounts={accounts} start={filters.start} end={filters.end} close={() => setCsvOpen(false)} />}
     </>
   )
 }

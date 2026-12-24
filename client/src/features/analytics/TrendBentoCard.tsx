@@ -44,7 +44,7 @@ export function TrendBentoCard({
       {mode === "bar" ? `${avgPrefix}支` : avgPrefix} <MoneyText value={meanCents} className="font-semibold text-[var(--ink-secondary)]" />
     </span>
   )
-  const activeColor = metric === "income" ? "var(--income)" : "var(--chart-expense)"
+  const activeColor = metric === "income" ? "var(--income)" : "var(--accent)"
 
   return (
     <BentoCard

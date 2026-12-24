@@ -6,7 +6,9 @@ import { useAnalyticsTags, type AnalyticsFlowType, type AnalyticsPeriod } from "
 
 const flows: Record<AnalyticsFlowType, string> = { expense: "支出", income: "收入" }
 
-export function TagAnalyticsCard({ period, monthValue }: { period: AnalyticsPeriod; monthValue: string }) {
+export function TagAnalyticsCard({ period, monthValue, span = 12 }: {
+  period: AnalyticsPeriod; monthValue: string; span?: 5 | 7 | 12
+}) {
   const [type, setType] = useState<AnalyticsFlowType>("expense")
   const { data, isLoading, isError } = useAnalyticsTags(period, monthValue, type)
   const rows = data?.items ?? []
@@ -42,7 +44,7 @@ export function TagAnalyticsCard({ period, monthValue }: { period: AnalyticsPeri
   }
 
   return (
-    <BentoCard span={5} title="标签分析" className="min-w-0"
+    <BentoCard span={span} title="标签分析" className="min-w-0"
       action={<SegmentedControl value={type} onChange={setType} items={flows} />}>
       {!rows.length && (
         <p className="py-12 text-center text-sm text-[var(--muted)]">

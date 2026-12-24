@@ -7,9 +7,10 @@ import { SettingsSectionFold } from "./SettingsSectionFold"
 import { InventoryStyleCard } from "./InventoryStyleCard"
 
 const LINKS = [
-  { to: "/liabilities", title: "负债借贷", sub: "管理分期、借出与借入往来" },
+  { to: "/tools/installments", title: "分期计划", sub: "管理分期期数与每期还款进度" },
+  { to: "/tools/lendings", title: "往来借条", sub: "记录借出、借入与收还款进度" },
   { to: "/inventory", title: "物品药箱", sub: "家庭物品、保质期与常备药提醒" },
-  { to: "/tools", title: "功能中心", sub: "检索全部 15 项进阶与专项工具" },
+  { to: "/tools", title: "功能中心", sub: "检索全部独立分析、记账与专项工具" },
 ]
 
 export function EmbeddedSettingTool({ toolKey }: { toolKey: ToolKey }) {

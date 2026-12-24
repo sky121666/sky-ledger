@@ -5,8 +5,10 @@ import * as rules from "@/features/rules"
 import { catalog, tools } from "./catalog"
 import { modules } from "./modules"
 
-it("按需加载入口与工具目录一一对应，不混入主页面或共享功能", () => {
-  const expected = catalog.map(({ key }) => `../features/${key}/${key === "books" || key === "rules" ? "tool" : "index"}.ts`)
+it("按需加载入口与去重后的功能模块一一对应，不混入主页面或共享功能", () => {
+  const toolEntries = new Set(["analytics", "books", "ledger", "liabilities", "rules"])
+  const features = new Set(catalog.map(item => "feature" in item ? item.feature : item.key))
+  const expected = [...features].map(feature => `../features/${feature}/${toolEntries.has(feature) ? "tool" : "index"}.ts`)
   expect(Object.keys(modules).sort()).toEqual(expected.sort())
   expect(tools.map(({ key }) => key)).toEqual(catalog.map(({ key }) => key))
 })

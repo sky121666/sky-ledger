@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom"
 import { afterEach, expect, it, vi } from "vitest"
 import { AppContext, client, defaults, monthISO } from "@/core"
 import type { Monthly, CashFlow } from "./api"
-import { Tool } from "./index"
+import { AskTool, ReportTool, ForecastTool } from "./index"
 
 const period = {
   start_on: "2024-02-01", end_on: "2024-02-29", income_cents: 50000, expense_cents: 23000,
@@ -34,7 +34,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function setup(hidden = false) {
+function setup(Tool: typeof AskTool, hidden = false, search = "") {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     if (url.startsWith("/api/v1/analytics/insights?month=")) return Response.json(monthly)
@@ -49,7 +49,7 @@ function setup(hidden = false) {
     throw Error("未预期的地址 " + url)
   })
   vi.stubGlobal("fetch", fetch)
-  render(<MemoryRouter><QueryClientProvider client={client}>
+  render(<MemoryRouter initialEntries={["/" + search]}><QueryClientProvider client={client}>
     <AppContext.Provider value={{ prefs: { ...defaults, hide_amounts: hidden }, user: 1, update: vi.fn(), quick: vi.fn() }}>
       <Tool />
     </AppContext.Provider>
@@ -60,24 +60,47 @@ function setup(hidden = false) {
   }
 }
 
-it("自动加载月报、异常证据与现金流，同步展示依据和预算差额", async () => {
-  const { requests, posts } = setup()
+it("只加载当月月报，展示异常证据和预算差额", async () => {
+  const { requests, posts } = setup(ReportTool)
   expect(await screen.findByText("疑似重复扣款")).toBeTruthy()
   expect(screen.getByText("对照流水 #7").getAttribute("href")).toBe("/tools/history?tx=7")
   expect(screen.getByText(/超分类预算/).textContent).toContain("¥20.00")
   expect(screen.getByText(/环比 · 对比/)).toBeTruthy()
   expect(screen.getByText(/同比 · 对比/)).toBeTruthy()
-  expect(screen.getByText(/已合并 1 项重复订阅/)).toBeTruthy()
+  expect(requests().map(([path]) => path)).toEqual(["/api/v1/analytics/insights?month=" + monthISO()])
+  expect(posts()).toEqual([])
+})
+
+it("月报使用链接月份，切换后只请求新月份", async () => {
+  const { requests } = setup(ReportTool, false, "?month=2024-02")
+  await screen.findByText("疑似重复扣款")
+  fireEvent.click(screen.getByText("2024 / 02"))
+  fireEvent.click(await screen.findByText("3 月"))
+  await waitFor(() => expect(requests().map(([path]) => path)).toEqual([
+    "/api/v1/analytics/insights?month=2024-02", "/api/v1/analytics/insights?month=2024-03",
+  ]))
+})
+
+it("非法月份回退当月，隐藏月报和异常证据金额", async () => {
+  const { requests } = setup(ReportTool, true, "?month=2024-13")
+  await screen.findByText("疑似重复扣款")
+  expect(requests()[0][0]).toBe("/api/v1/analytics/insights?month=" + monthISO())
+  expect(document.body.textContent).not.toContain("¥")
+  expect(document.body.textContent).toContain("••••")
+})
+
+it("只加载现金流预测，展示去重依据和估计范围", async () => {
+  const { requests, posts } = setup(ForecastTool)
+  expect(await screen.findByText(/已合并 1 项重复订阅/)).toBeTruthy()
   expect(screen.getByText(/分期 · 电脑/)).toBeTruthy()
   expect(screen.getByText(/估计范围/).textContent).toContain("¥350.00 至 ¥375.00")
-  expect(requests().map(([path]) => path)).toEqual(expect.arrayContaining([
-    "/api/v1/analytics/insights?month=" + monthISO(), "/api/v1/analytics/cash-flow",
-  ]))
+  expect(requests().map(([path]) => path)).toEqual(["/api/v1/analytics/cash-flow"])
   expect(posts()).toEqual([])
 })
 
 it("问题仅进入解析端点，默认本地，每次外发均需重新开启", async () => {
-  const { posts } = setup()
+  const { posts, requests } = setup(AskTool)
+  expect(requests()).toEqual([])
   const question = "上个月外卖花了多少钱？"
   fireEvent.click(screen.getByRole("button", { name: question }))
   const submit = screen.getByRole("button", { name: "查账" })
@@ -99,9 +122,15 @@ it("问题仅进入解析端点，默认本地，每次外发均需重新开启"
   expect(posts()[4][1]).toEqual({ question, use_ai: false })
 })
 
-it("拒绝操作类问题时停止，隐藏金额覆盖证据、月报、预测与查询", async () => {
-  const { posts } = setup(true)
-  await screen.findByText("疑似重复扣款")
+it("隐藏预测金额", async () => {
+  setup(ForecastTool, true)
+  await screen.findByText(/估计范围/)
+  expect(document.body.textContent).not.toContain("¥")
+  expect(document.body.textContent).toContain("••••")
+})
+
+it("拒绝操作类问题时停止，隐藏查询金额", async () => {
+  const { posts } = setup(AskTool, true)
   fireEvent.change(screen.getByLabelText("查账问题"), { target: { value: "删除" } })
   fireEvent.click(screen.getByRole("button", { name: "查账" }))
   expect(await screen.findByRole("alert")).toBeTruthy()
