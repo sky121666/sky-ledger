@@ -4,28 +4,32 @@ import { CalendarRange, ChevronRight, Compass, HandCoins, LayoutGrid, Moon, Pack
 import { InspectorDrawer } from "@/components/blocks"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, SegmentedControl } from "@/components/ui"
 import { useApp } from "@/core"
+import { hapticTap } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
 
-const budget = { path: "/budgets", label: "预算", Icon: Target, hint: "月度与分类限额" }
-const inventory = { path: "/inventory", label: "物品药箱", Icon: Package, hint: "库存与临期提醒" }
-const installments = { path: "/tools/installments", label: "分期计划", Icon: CalendarRange, hint: "期数与还款进度" }
-const lendings = { path: "/tools/lendings", label: "往来借条", Icon: HandCoins, hint: "借出借入与收还款" }
-const tools = { path: "/tools", label: "功能中心", Icon: Compass, hint: "专项分析、储蓄、订阅与全部工具" }
+const budget = { path: "/budgets", label: "预算", Icon: Target }
+const inventory = { path: "/inventory", label: "物品药箱", Icon: Package }
+const installments = { path: "/tools/installments", label: "分期计划", Icon: CalendarRange }
+const lendings = { path: "/tools/lendings", label: "往来借条", Icon: HandCoins }
+const tools = { path: "/tools", label: "功能中心", Icon: Compass }
 const settings = { path: "/settings", label: "设置外观", Icon: Settings }
-const cards = [budget, inventory, installments, lendings]
-const desktopLinks = [inventory, installments, lendings, budget, tools, settings]
+const gridItems = [budget, inventory, installments, lendings]
+const desktopSpecials = [inventory, installments, lendings, budget]
+const desktopOthers = [tools, settings]
+const modeLabels = { light: "浅色", dark: "深色", system: "跟随系统" } as const
 
 export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean }) {
   const { pathname } = useLocation()
   const { prefs, update } = useApp()
   const [open, setOpen] = useState(false)
   const close = () => setOpen(false)
+  const tapLink = () => { hapticTap("light"); close() }
   const matches = ({ path }: { path: string }) => pathname === path || pathname.startsWith(path + "/")
-  const active = (isMobile ? desktopLinks : [inventory, tools]).some(matches)
+  const active = (isMobile ? [...gridItems, ...desktopOthers] : [inventory, tools]).some(matches)
   const ModeIcon = dark ? Moon : Sun
   const trigger = (
     <Button variant="icon" size="icon-sm" aria-label="更多"
-      {...(isMobile && { "aria-haspopup": "dialog", "aria-expanded": open, onClick: () => setOpen(true) })}
+      {...(isMobile && { "aria-haspopup": "dialog", "aria-expanded": open, onClick: () => { hapticTap("light"); setOpen(true) } })}
       className={cn("h-8 w-8 rounded-[var(--radius-chip)] max-md:h-10 max-md:w-10",
         active && "bg-[var(--accent-soft)] text-[var(--accent-ink)]")}>
       <LayoutGrid size={isMobile ? 18 : 16} strokeWidth={1.75} />
@@ -36,7 +40,15 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {desktopLinks.map(({ path, label, Icon }) => (
+        {desktopSpecials.map(({ path, label, Icon }) => (
+          <DropdownMenuItem key={path} asChild>
+            <Link to={path} className={cn("no-underline", matches({ path }) && "bg-[var(--slot)] text-[var(--accent-ink)]")}>
+              <Icon size={15} strokeWidth={1.75} />{label}
+            </Link>
+          </DropdownMenuItem>
+        ))}
+        <div role="separator" className="my-1 h-px bg-[var(--edge)]" />
+        {desktopOthers.map(({ path, label, Icon }) => (
           <DropdownMenuItem key={path} asChild>
             <Link to={path} className={cn("no-underline", matches({ path }) && "bg-[var(--slot)] text-[var(--accent-ink)]")}>
               <Icon size={15} strokeWidth={1.75} />{label}
@@ -47,46 +59,56 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
     </DropdownMenu>
   )
 
+  const rowCls = "flex min-h-[50px] items-center gap-3 px-3.5 py-2.5 text-[14px] font-medium text-[var(--ink)] no-underline transition-colors active:bg-[var(--slot-hover)]"
+
   return (
     <>
       {trigger}
       <InspectorDrawer title="更多" open={open} onClose={close}>
-        <h3 className="mb-2 text-xs font-medium text-[var(--muted)]">专项账务</h3>
-        <div className="grid grid-cols-2 gap-2.5">
-          {cards.map(({ path, label, Icon, hint }) => (
-            <Link key={path} to={path} onClick={close}
-              className="flex flex-col items-start rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 text-[var(--ink)] no-underline transition-colors active:bg-[var(--slot-hover)]">
-              <span className="mb-2 grid size-8 place-items-center rounded-[var(--radius-chip)] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-                <Icon size={17} strokeWidth={1.75} />
-              </span>
-              <span className="text-sm font-semibold">{label}</span>
-              <span className="mt-0.5 text-xs text-[var(--muted)]">{hint}</span>
-            </Link>
-          ))}
+        <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-card)] bg-[var(--slot)]/70 p-2">
+          {gridItems.map(({ path, label, Icon }) => {
+            const current = matches({ path })
+            return (
+              <Link key={path} to={path} onClick={tapLink}
+                className="flex flex-col items-center rounded-[var(--radius-slot)] px-1 py-2.5 text-center no-underline outline-none transition-[background-color,scale] duration-150 active:bg-[var(--card)]/75 motion-safe:active:scale-[0.95] focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+                <span className={cn("grid size-11 place-items-center rounded-[13px] transition-colors",
+                  current ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]" : "bg-[var(--card)] text-[var(--ink-secondary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]")}>
+                  <Icon size={20} strokeWidth={1.75} />
+                </span>
+                <span className={cn("mt-1.5 w-full truncate text-[12px] font-medium leading-tight",
+                  current ? "text-[var(--accent-ink)]" : "text-[var(--ink)]")}>
+                  {label}
+                </span>
+              </Link>
+            )
+          })}
         </div>
-        <Link to={tools.path} onClick={close}
-          className="mt-2.5 flex items-center gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 text-[var(--ink)] no-underline active:bg-[var(--slot-hover)]">
-          <span className="grid size-8 shrink-0 place-items-center rounded-[var(--radius-chip)] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-            <tools.Icon size={17} strokeWidth={1.75} />
-          </span>
-          <span>
-            <span className="block text-sm font-semibold">{tools.label}</span>
-            <span className="mt-0.5 block text-xs text-[var(--muted)]">{tools.hint}</span>
-          </span>
-          <ChevronRight className="ml-auto shrink-0 text-[var(--muted)]" size={16} strokeWidth={1.75} />
-        </Link>
-        <h3 className="mt-5 mb-2 text-xs font-medium text-[var(--muted)]">外观与设置</h3>
-        <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] text-sm font-medium">
-          <div className="flex flex-wrap items-center justify-between gap-2 p-3">
-            <span className="flex items-center gap-2"><ModeIcon size={16} strokeWidth={1.75} />明暗模式</span>
+
+        <div className="mt-3 divide-y divide-[var(--edge)]/70 overflow-hidden rounded-[var(--radius-card)] bg-[var(--slot)]/70">
+          <Link to={tools.path} onClick={tapLink} className={rowCls}>
+            <Compass size={18} strokeWidth={1.75} className="shrink-0 text-[var(--ink-secondary)]" />
+            <span>{tools.label}</span>
+            <span className="ml-auto flex shrink-0 items-center gap-1 text-[12.5px] font-normal text-[var(--muted)]">
+              全部工具
+              <ChevronRight size={15} strokeWidth={1.75} />
+            </span>
+          </Link>
+          <Link to={settings.path} onClick={tapLink} className={rowCls}>
+            <Settings size={18} strokeWidth={1.75} className="shrink-0 text-[var(--ink-secondary)]" />
+            <span>{settings.label}</span>
+            <span aria-hidden className="ml-auto flex shrink-0 items-center gap-1 text-[12.5px] font-normal text-[var(--muted)]">
+              {modeLabels[prefs.color_mode]}
+              <ChevronRight size={15} strokeWidth={1.75} />
+            </span>
+          </Link>
+          <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[14px] font-medium text-[var(--ink)]">
+            <span className="flex items-center gap-3">
+              <ModeIcon size={18} strokeWidth={1.75} className="shrink-0 text-[var(--ink-secondary)]" />
+              明暗模式
+            </span>
             <SegmentedControl value={prefs.color_mode} items={{ light: "浅色", dark: "深色", system: "系统" }}
               onChange={color_mode => update({ color_mode })} className="[&>button]:px-2.5" />
           </div>
-          <Link to={settings.path} onClick={close}
-            className="flex items-center gap-2 rounded-b-[var(--radius-slot)] border-t border-[var(--edge)] p-3 text-[var(--ink)] no-underline active:bg-[var(--slot-hover)]">
-            <Settings size={16} strokeWidth={1.75} />{settings.label}
-            <ChevronRight className="ml-auto text-[var(--muted)]" size={16} strokeWidth={1.75} />
-          </Link>
         </div>
       </InspectorDrawer>
     </>

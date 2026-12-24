@@ -2,19 +2,26 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { ChevronRight, Search } from "lucide-react"
 import { PageTopBar } from "@/components/bento"
+import { Button, Card, EmptyState, Input } from "@/components/ui"
+import { hapticTap } from "@/lib/haptics"
 import { useIsMobile } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
-import { Button, Card, EmptyState, Input } from "@/components/ui"
 import { hub, searchTarget, searchTools, type ToolEntry } from "./catalog"
+
+const SHORT_LABELS: Partial<Record<ToolEntry["key"], string>> = {
+  bank: "银行对账",
+  shopping: "小票识别",
+  rules: "分类规则",
+  sharing: "报销分摊",
+}
 
 export function ToolHub() {
   const navigate = useNavigate()
   const isMobile = useIsMobile()
   const [query, setQuery] = useState("")
+  const searching = query.trim().length > 0
   const matches = searchTools(query)
-  const featured = matches.filter(({ group }) => group === "常用功能")
-  const rest = matches.filter((item) => !featured.includes(item))
-  const groups = new Set(rest.map((item) => item.group))
+  const groups = Array.from(new Set(matches.map((item) => item.group)))
 
   const searchBox = (
     <div className={cn("relative", isMobile ? "mb-4 w-full" : "w-[320px]")}>
@@ -35,25 +42,30 @@ export function ToolHub() {
       {isMobile ? <PageTopBar title={hub.label} /> : <PageTopBar title={hub.label}>{searchBox}</PageTopBar>}
       {isMobile && searchBox}
       {matches.length ? (
-        <div className="grid gap-5">
+        <div className="grid gap-3.5 md:gap-4">
           <span role="status" className="sr-only">找到 {matches.length} 项功能</span>
-          {!!featured.length && (
-            <section aria-label="常用功能" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-              {featured.map((item) => (
-                <Card key={item.key} className="min-w-0 rounded-[var(--radius-card)] p-1">
-                  <ToolLink item={item} query={query} featured />
-                </Card>
-              ))}
-            </section>
+          {searching ? (
+            <Card className="divide-y divide-[var(--edge)]/70 overflow-hidden rounded-[var(--radius-card)] p-1.5">
+              {matches.map((item) => <SearchToolRow key={item.key} item={item} query={query} />)}
+            </Card>
+          ) : (
+            groups.map((group) => {
+              const items = matches.filter((item) => item.group === group)
+              const featured = group === "常用功能"
+              return (
+                <section key={group} aria-label={group}>
+                  <Card className="rounded-[var(--radius-card)] p-3.5 md:p-4">
+                    <h2 className="mb-2.5 px-1 text-[13px] font-semibold text-[var(--ink-secondary)]">{group}</h2>
+                    <div className="grid grid-cols-4 gap-x-1 gap-y-2.5 md:grid-cols-3 md:gap-1.5 lg:grid-cols-4">
+                      {items.map((item) => (
+                        <ToolTile key={item.key} item={item} query={query} featured={featured} />
+                      ))}
+                    </div>
+                  </Card>
+                </section>
+              )
+            })
           )}
-          {Array.from(groups, (group) => (
-            <section key={group} aria-label={group}>
-              <h2 className="mb-2 ml-1 text-[14px] font-semibold text-[var(--ink-secondary)]">{group}</h2>
-              <Card className="grid grid-cols-1 gap-1 rounded-[var(--radius-card)] p-1.5 md:grid-cols-2">
-                {rest.filter((item) => item.group === group).map((item) => <ToolLink key={item.key} item={item} query={query} />)}
-              </Card>
-            </section>
-          ))}
         </div>
       ) : (
         <EmptyState kind="no-results" title="没有匹配的功能" action={<Button onClick={() => setQuery("")}>清空搜索</Button>} />
@@ -62,23 +74,40 @@ export function ToolHub() {
   )
 }
 
-function ToolLink({ item, query, featured }: { item: ToolEntry; query: string; featured?: boolean }) {
+function ToolTile({ item, query, featured }: { item: ToolEntry; query: string; featured: boolean }) {
+  const { Icon, key, label, hint } = item
+  const shortLabel = SHORT_LABELS[key] ?? label
+  return (
+    <Link to={searchTarget(item, query)} aria-label={label} aria-describedby={`hint-${key}`}
+      onClick={() => hapticTap("light")}
+      className="flex min-w-0 flex-col items-center rounded-[var(--radius-slot)] px-1 py-2 text-center no-underline outline-none transition-[background-color,scale] duration-150 [@media(hover:hover)]:hover:bg-[var(--slot)] active:bg-[var(--slot)] motion-safe:active:scale-[0.95] focus-visible:ring-2 focus-visible:ring-[var(--accent)] md:flex-row md:items-center md:gap-3 md:px-3 md:py-2.5 md:text-left md:active:scale-[0.99]">
+      <span className={cn("grid size-11 shrink-0 place-items-center rounded-[13px] md:size-9 md:rounded-[var(--radius-slot)]",
+        featured ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]" : "bg-[var(--slot)] text-[var(--ink-secondary)]")}>
+        <Icon size={20} strokeWidth={1.75} aria-hidden className="md:size-[18px]" />
+      </span>
+      <span className="mt-1.5 w-full min-w-0 md:mt-0 md:flex-1">
+        <span className="block truncate text-[11.5px] font-medium leading-[1.35] text-[var(--ink)] md:hidden">{shortLabel}</span>
+        <span className="hidden truncate text-[13.5px] font-semibold text-[var(--ink)] md:block">{label}</span>
+        <span id={`hint-${key}`} className="mt-0.5 hidden truncate text-[12px] text-[var(--muted)] md:block">{hint}</span>
+      </span>
+    </Link>
+  )
+}
+
+function SearchToolRow({ item, query }: { item: ToolEntry; query: string }) {
   const { Icon, key, label, hint } = item
   return (
-    <div className="h-full min-w-0 p-0.5">
-      <Link to={searchTarget(item, query)} aria-label={label} aria-describedby={`hint-${key}`}
-        className={cn("flex h-full gap-3 rounded-[var(--radius-slot)] px-3 py-3.5 no-underline outline-none transition-colors [@media(hover:hover)]:hover:bg-[var(--slot)] active:bg-[var(--slot)] motion-safe:active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-[var(--accent)] max-md:py-2.5",
-          featured ? "items-center lg:flex-col lg:items-start" : "items-center")}>
-        <span className={cn("grid size-10 shrink-0 place-items-center rounded-[var(--radius-slot)]",
-          featured ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]" : "bg-[var(--slot)] text-[var(--ink-secondary)]")}>
-          <Icon size={19} aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[14px] font-semibold text-[var(--ink)]">{label}</span>
-          <span id={`hint-${key}`} className="mt-0.5 block text-[12.5px] text-[var(--muted)]">{hint}</span>
-        </span>
-        {!featured && <ChevronRight className="shrink-0 text-[var(--muted)]" size={15} aria-hidden />}
-      </Link>
-    </div>
+    <Link to={searchTarget(item, query)} aria-label={label} aria-describedby={`hint-${key}`}
+      onClick={() => hapticTap("light")}
+      className="flex items-center gap-3 rounded-[var(--radius-slot)] px-3 py-2.5 no-underline outline-none transition-colors [@media(hover:hover)]:hover:bg-[var(--slot)] active:bg-[var(--slot)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
+      <span className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-slot)] bg-[var(--slot)] text-[var(--ink-secondary)]">
+        <Icon size={18} strokeWidth={1.75} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14px] font-semibold text-[var(--ink)]">{label}</span>
+        <span id={`hint-${key}`} className="mt-0.5 block text-[12px] text-[var(--muted)]">{hint}</span>
+      </span>
+      <ChevronRight className="shrink-0 text-[var(--muted)]" size={15} aria-hidden />
+    </Link>
   )
 }
