@@ -50,9 +50,12 @@ export function PlanGrid({ open }: { open: OpenEditor }) {
           </Button>
         }
       >
-        <div>
-          <div className="text-[11.5px] font-medium text-[var(--muted)]">{settled ? "已还清" : "剩余待还"}</div>
-          <MoneyText big value={row.remaining_cents} className="mt-0.5" />
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="text-[11.5px] font-medium text-[var(--muted)]">{settled ? "已还总额" : "剩余待还"}</div>
+            <MoneyText big value={settled ? row.total_cents : row.remaining_cents} className="mt-0.5" />
+          </div>
+          {settled && <Badge tone="accent">已结清</Badge>}
         </div>
 
         <div className="flex flex-col gap-2">
@@ -61,29 +64,33 @@ export function PlanGrid({ open }: { open: OpenEditor }) {
             <span>
               已还 {row.paid_periods} / {row.total_periods} 期
             </span>
-            <span>
-              总额 <MoneyText value={row.total_cents} className="font-medium text-[var(--ink-secondary)]" />
-            </span>
+            {settled ? (
+              <span className="font-medium text-[var(--accent-ink)]">已全部还清</span>
+            ) : (
+              <span>
+                总额 <MoneyText value={row.total_cents} className="font-medium text-[var(--ink-secondary)]" />
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <StatTile label="本期应还" value={<MoneyText value={currentDueCents(row)} />} />
-          <StatTile
-            label="本期还款日"
-            value={settled ? "已结清" : row.next_due_date || `每月 ${row.due_day} 日`}
-          />
-        </div>
+        {!settled && (
+          <>
+            <div className="grid grid-cols-2 gap-2">
+              <StatTile label="本期应还" value={<MoneyText value={currentDueCents(row)} />} />
+              <StatTile
+                label="本期还款日"
+                value={row.next_due_date || `每月 ${row.due_day} 日`}
+              />
+            </div>
 
-        <div className="flex items-center justify-end">
-          {settled ? (
-            <Badge tone="accent">已结清</Badge>
-          ) : (
-            <Button variant="secondary" size="sm" onClick={() => open(row, true)}>
-              还款
-            </Button>
-          )}
-        </div>
+            <div className="flex items-center justify-end">
+              <Button variant="secondary" size="sm" onClick={() => open(row, true)}>
+                还款
+              </Button>
+            </div>
+          </>
+        )}
       </BentoCard>
     )
   })

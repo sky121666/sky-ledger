@@ -153,3 +153,10 @@ it("超出浮点乘法精度的金额按整数余数分摊，零额分类不计"
   const parts = allocate([row(1, gross - 3), row(2, 3), row(3, 0)], gross, gross - 1)
   expect(parts.map((v) => v.amount)).toEqual([gross - 4, 3])
 })
+
+it("商品行号保持单行不折行", async () => {
+  setup({ allowed: false })
+  const lineNo = await screen.findByText("01")
+  expect(lineNo.className).toContain("shrink-0")
+  expect(lineNo.className).toContain("whitespace-nowrap")
+})

@@ -25,13 +25,13 @@ export function LineEditor({ index, value: l, categories, inventory, change, rem
   return (
     <section aria-label={`第 ${n} 行商品`} className="grid min-w-0 gap-3 py-4 first:pt-0">
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium tabular-nums text-[var(--muted)]">{String(n).padStart(2, "0")}</span>
-        <Input aria-label={`商品名 ${n}`} value={l.name} maxLength={100} placeholder="商品名称"
+        <span className="shrink-0 whitespace-nowrap text-sm font-medium tabular-nums text-[var(--muted)]">{String(n).padStart(2, "0")}</span>
+        <Input className="min-w-0 flex-1" aria-label={`商品名 ${n}`} value={l.name} maxLength={100} placeholder="商品名称"
           onChange={(e) => change({ name: e.target.value })} />
         <span className="shrink-0 text-[13px]">入库</span>
         <Switch aria-label={`商品 ${n} 入库`} checked={l.stock}
           onCheckedChange={(stock) => change(stock ? { stock } : { stock, item: 0, expires: "" })} />
-        <Button size="icon-sm" variant="icon" aria-label={`删除商品 ${n}`} disabled={!remove} onClick={remove}>
+        <Button className="shrink-0" size="icon-sm" variant="icon" aria-label={`删除商品 ${n}`} disabled={!remove} onClick={remove}>
           <Trash2 size={15} />
         </Button>
       </div>

@@ -48,7 +48,11 @@ export function BankPage() {
   const [history, setHistory] = useState(false)
   const query = useApiQuery<{ items: Account[] }>("accounts")
   const accounts = (query.data?.items || []).filter((a) => !a.is_archived)
-  const initial = Number(params.get("account")) || (accounts.length === 1 ? accounts[0].id : 0)
+  const requested = Number(params.get("account"))
+  const initial = accounts.find((a) => a.id === requested)?.id
+    ?? accounts.find((a) => a.type === "bank" || a.type === "credit")?.id
+    ?? accounts[0]?.id
+    ?? 0
 
   return <div className="grid min-w-0 gap-4 text-[13.5px]">
     <PageTopBar title="银行对账中心">

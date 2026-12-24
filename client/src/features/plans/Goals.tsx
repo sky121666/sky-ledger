@@ -1,8 +1,8 @@
 import { daysUntil } from "./estimates"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { Pencil, PiggyBank, Plus } from "lucide-react"
 import { todayISO } from "@/core"
-import { BentoCard, BentoGrid, MoneyText } from "@/components/bento"
+import { BentoCard, BentoGrid, MoneyText, PageTopBar } from "@/components/bento"
 import { Button, DatePicker, EmptyState, Field, Input, useConfirm } from "@/components/ui"
 import { readAmount, usePlanQuery, usePlanWrite, type Goal } from "./api"
 import { Amount, LoadState, PlanForm } from "./PlanForm"
@@ -93,17 +93,21 @@ function GoalCard({ goal, edit }: { goal: Goal; edit: (editor: Editor) => void }
   )
 }
 
-export function Goals() {
+export function Goals({ notice }: { notice?: ReactNode } = {}) {
   const query = usePlanQuery<{ items: Goal[] }>("goals")
   const [editor, edit] = useState<Editor>()
-  if (query.error || !query.data) return <LoadState query={query} />
   return (
     <>
-      <div className="flex justify-end">
+      <PageTopBar title="储蓄目标">
         <Button variant="primary" onClick={() => edit({ kind: "goal" })}><Plus size={16} />新建目标</Button>
-      </div>
-      {!query.data.items.length && <EmptyState icon={PiggyBank} title="还没有储蓄目标" description="设置想存下的金额，每存入一笔就能看到离目标还有多远。" />}
-      <BentoGrid>{query.data.items.map((g) => <GoalCard key={g.id} goal={g} edit={edit} />)}</BentoGrid>
+      </PageTopBar>
+      {notice}
+      {query.error || !query.data ? <LoadState query={query} /> : (
+        <>
+          {!query.data.items.length && <EmptyState icon={PiggyBank} title="还没有储蓄目标" description="设置想存下的金额，每存入一笔就能看到离目标还有多远。" />}
+          <BentoGrid>{query.data.items.map((g) => <GoalCard key={g.id} goal={g} edit={edit} />)}</BentoGrid>
+        </>
+      )}
       {editor && <GoalEditor editor={editor} close={() => edit(undefined)} />}
     </>
   )

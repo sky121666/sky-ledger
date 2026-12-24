@@ -2,7 +2,7 @@ import { daysUntil, subscriptionSummary } from "./estimates"
 import { useState } from "react"
 import { Bell, CalendarDays, Plus } from "lucide-react"
 import { todayISO } from "@/core"
-import { BentoCard, BentoGrid, MoneyText } from "@/components/bento"
+import { BentoCard, BentoGrid, MoneyText, PageTopBar } from "@/components/bento"
 import { Badge, Button, DatePicker, EmptyState, Field, Input, Select, useConfirm } from "@/components/ui"
 import { periods, readAmount, usePlanQuery, usePlanWrite, useSubscriptions, type Candidate, type Subscription } from "./api"
 import { Amount, LoadState, PlanForm } from "./PlanForm"
@@ -104,31 +104,34 @@ function Suggestions({ edit }: { edit: (editor: Editor) => void }) {
 export function Subscriptions() {
   const query = useSubscriptions()
   const [editor, edit] = useState<Editor>()
-  if (query.error || !query.data) return <LoadState query={query} />
-  const { items, today } = query.data
-  const { sorted, annual, monthly, count } = subscriptionSummary(items)
   return (
     <>
-      <div className="flex justify-end">
+      <PageTopBar title="订阅管理">
         <Button variant="primary" onClick={() => edit({})}><Plus size={16} />添加订阅</Button>
-      </div>
-      <BentoGrid>
-        <BentoCard span={7} title="我的订阅">
-          {!items.length && <EmptyState icon={CalendarDays} title="还没有续费提醒" description="手动添加订阅，或核对历史账单中识别出的规律扣款。" />}
-          {count > 0 && <div className="mb-1 grid grid-cols-2 gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 break-all">
-            <div>
-              <p className="mb-1 text-xs text-[var(--muted)]">折合月均</p>
-              <MoneyText value={monthly} big className="text-xl" />
-            </div>
-            <div>
-              <p className="mb-1 text-xs text-[var(--muted)]">折合年付</p>
-              <MoneyText value={annual} big className="text-xl" />
-            </div>
-          </div>}
-          {sorted.map((sub) => <SubscriptionRow key={sub.id} sub={sub} today={today} edit={() => edit({ source: sub })} />)}
-        </BentoCard>
-        <BentoCard span={5} title="可能的订阅"><Suggestions edit={edit} /></BentoCard>
-      </BentoGrid>
+      </PageTopBar>
+      {query.error || !query.data ? <LoadState query={query} /> : (() => {
+        const { items, today } = query.data
+        const { sorted, annual, monthly, count } = subscriptionSummary(items)
+        return (
+          <BentoGrid>
+            <BentoCard span={7} title="我的订阅">
+              {!items.length && <EmptyState icon={CalendarDays} title="还没有续费提醒" description="手动添加订阅，或核对历史账单中识别出的规律扣款。" />}
+              {count > 0 && <div className="mb-1 grid grid-cols-2 gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 break-all">
+                <div>
+                  <p className="mb-1 text-xs text-[var(--muted)]">折合月均</p>
+                  <MoneyText value={monthly} big className="text-xl" />
+                </div>
+                <div>
+                  <p className="mb-1 text-xs text-[var(--muted)]">折合年付</p>
+                  <MoneyText value={annual} big className="text-xl" />
+                </div>
+              </div>}
+              {sorted.map((sub) => <SubscriptionRow key={sub.id} sub={sub} today={today} edit={() => edit({ source: sub })} />)}
+            </BentoCard>
+            <BentoCard span={5} title="可能的订阅"><Suggestions edit={edit} /></BentoCard>
+          </BentoGrid>
+        )
+      })()}
       {editor && <SubscriptionEditor {...editor} close={() => edit(undefined)} />}
     </>
   )

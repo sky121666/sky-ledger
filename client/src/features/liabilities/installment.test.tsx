@@ -4,8 +4,9 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, expect, it, vi } from "vitest"
 import { ConfirmProvider } from "@/components/ui"
 import { client, decimal } from "@/core"
-import type { InstallmentPlan } from "@/types/api"
+import type { InstallmentPlan, LendingItem } from "@/types/api"
 import { Liabilities } from "./Page"
+import { LendingsTool } from "./LiabilityViews"
 
 afterEach(() => {
   cleanup()
@@ -70,4 +71,37 @@ it("编辑仍显示约定每期金额，登记还款超过余额时保留输入�
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   const call = fetch.mock.calls.find(([url]) => url.endsWith("liabilities/plans/1/pay"))
   expect(JSON.parse(String(call?.[1].body))).toMatchObject({ amount_cents: 18001, from_account_id: 1 })
+})
+
+it("已还清分期卡显示已还总额与单个已结清徽章，不再显示本期应还或还款按钮", () => {
+  showPlan({ status: "paid", remaining_cents: 0, total_cents: 360000, paid_periods: 6, total_periods: 6 })
+  expect(screen.getByText("已还总额").parentElement?.textContent).toContain("¥3,600.00")
+  expect(screen.getByText("已全部还清")).toBeTruthy()
+  expect(screen.getAllByText("已结清")).toHaveLength(1)
+  expect(screen.queryByText("本期应还")).toBeNull()
+  expect(screen.queryByText("剩余待还")).toBeNull()
+  expect(screen.queryByRole("button", { name: "还款" })).toBeNull()
+})
+
+it("已结清借条显示已全额收回与本金，隐藏待收回与到期日", () => {
+  const item: LendingItem = {
+    id: 2, counterparty: "林雨", direction: "lent", principal_cents: 120000,
+    remaining_cents: 0, due_date: "2026-08-01", status: "settled", note: "", records: [],
+  }
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: [] })))
+  client.setQueryData(["liabilities/lendings"], { items: [item] })
+  client.setQueryData(["liabilities/overview"], { active_plans_count: 0, total_remaining_debt_cents: 0 })
+  render(
+    <QueryClientProvider client={client}>
+      <ConfirmProvider>
+        <LendingsTool />
+      </ConfirmProvider>
+    </QueryClientProvider>,
+  )
+  expect(screen.getByText("已全额收回").parentElement?.textContent).toContain("¥1,200.00")
+  expect(screen.getByText("已结清")).toBeTruthy()
+  expect(screen.queryByText("待收回")).toBeNull()
+  expect(screen.queryByText("2026-08-01 到期")).toBeNull()
 })

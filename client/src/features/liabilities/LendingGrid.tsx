@@ -59,8 +59,10 @@ export function LendingGrid({ open }: { open: OpenEditor }) {
         }
       >
         <div>
-          <div className="text-[11.5px] font-medium text-[var(--muted)]">{lent ? "待收回" : "待归还"}</div>
-          <MoneyText big value={row.remaining_cents} className="mt-0.5" />
+          <div className="text-[11.5px] font-medium text-[var(--muted)]">
+            {settled ? (lent ? "已全额收回" : "已全额归还") : (lent ? "待收回" : "待归还")}
+          </div>
+          <MoneyText big value={settled ? row.principal_cents : row.remaining_cents} className="mt-0.5" />
         </div>
 
         <div className="flex flex-col gap-2">
@@ -75,7 +77,7 @@ export function LendingGrid({ open }: { open: OpenEditor }) {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {row.due_date ? <Badge>{row.due_date} 到期</Badge> : <span />}
+          {!settled && row.due_date ? <Badge>{row.due_date} 到期</Badge> : <span />}
           {settled ? (
             <Badge tone="accent">已结清</Badge>
           ) : (

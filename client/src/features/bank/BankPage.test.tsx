@@ -138,3 +138,32 @@ it("更改表头后保持展开，重新识别成功后收起", async () => {
   expect(calls.filter(({ path }) => path === "bank/inspect").at(-1)?.data?.header_row).toBe(2)
   expect(button(/格式或列识别有误/).getAttribute("aria-expanded")).toBe("false")
 })
+
+async function renderBank(route: string, items: { id: number, name: string, type: string, is_archived?: boolean }[]) {
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.endsWith("/accounts")) return Response.json({ items })
+    throw Error("未预期的路由 " + url)
+  })
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[route]}>
+    <ConfirmProvider><Tool /></ConfirmProvider>
+  </MemoryRouter></QueryClientProvider>)
+  return screen.findByRole("combobox", { name: "对账账户" })
+}
+
+it("未指定账户时默认预选第一个银行账户", async () => {
+  const combo = await renderBank("/tools/bank", [
+    { id: 1, name: "微信零钱", type: "wallet" },
+    { id: 2, name: "招行储蓄卡", type: "bank" },
+    { id: 3, name: "招行信用卡", type: "credit" },
+  ])
+  expect(combo.textContent).toContain("招行储蓄卡")
+})
+
+it("指定无效账户时回退预选信用卡并切换至期末欠款", async () => {
+  const combo = await renderBank("/tools/bank?account=999", [
+    { id: 1, name: "微信零钱", type: "wallet" },
+    { id: 3, name: "招行信用卡", type: "credit" },
+  ])
+  expect(combo.textContent).toContain("招行信用卡")
+  expect(screen.getByLabelText(/期末欠款/)).toBeTruthy()
+})

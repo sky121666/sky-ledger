@@ -6,22 +6,11 @@ import { SubscriptionNotice } from "./SubscriptionNotice"
 import { Subscriptions } from "./Subscriptions"
 
 export function GoalsTool() {
-  return (
-    <>
-      <PageTopBar title="储蓄目标" />
-      <SubscriptionNotice />
-      <Goals />
-    </>
-  )
+  return <Goals notice={<SubscriptionNotice />} />
 }
 
 export function SubscriptionsTool() {
-  return (
-    <>
-      <PageTopBar title="订阅管理" />
-      <Subscriptions />
-    </>
-  )
+  return <Subscriptions />
 }
 
 export function RolloverTool() {
