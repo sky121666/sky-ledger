@@ -11,15 +11,40 @@ import (
 
 // SQLite writers already run with BEGIN IMMEDIATE. Serialize Postgres writers
 // across both the base tables and any extensions before checking or replacing.
+// Use a short bounded lock_timeout instead of NOWAIT so PostgreSQL cancels
+// background autovacuum/autoanalyze rather than raising a spurious 409.
 func lockBusiness(q db.Query) error {
 	if !db.IsPostgres(q) {
 		return nil
 	}
 	names := slices.Concat(tables, db.BusinessTablesV8(), []string{"duplicate_ignore_rules", "sync_operations", "inventory_images", "notification_channels", "notification_jobs"})
-	if _, err := q.Exec("lock table " + strings.Join(names, ",") + " in share row exclusive mode nowait"); err != nil {
+	var curTimeout string
+	_ = q.QueryRow("show lock_timeout").Scan(&curTimeout)
+	adjusted := curTimeout == "" || curTimeout == "0" || curTimeout == "0ms"
+	if _, err := q.Exec("savepoint lock_business_tables"); err != nil {
+		return err
+	}
+	if adjusted {
+		if _, err := q.Exec("set local lock_timeout = '1500ms'"); err != nil {
+			_, _ = q.Exec("rollback to savepoint lock_business_tables")
+			_, _ = q.Exec("release savepoint lock_business_tables")
+			return err
+		}
+	}
+	if _, err := q.Exec("lock table " + strings.Join(names, ",") + " in share row exclusive mode"); err != nil {
+		_, _ = q.Exec("rollback to savepoint lock_business_tables")
+		_, _ = q.Exec("release savepoint lock_business_tables")
 		return errs.Conflict("账本正在更新，请稍后重试")
 	}
-	return nil
+	if adjusted {
+		if _, err := q.Exec("set local lock_timeout = '0'"); err != nil {
+			_, _ = q.Exec("rollback to savepoint lock_business_tables")
+			_, _ = q.Exec("release savepoint lock_business_tables")
+			return err
+		}
+	}
+	_, err := q.Exec("release savepoint lock_business_tables")
+	return err
 }
 
 func validateArchive(b backup) error {
