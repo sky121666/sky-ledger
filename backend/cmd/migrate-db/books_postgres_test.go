@@ -87,7 +87,7 @@ func TestMigrateBooksToPostgresWhenConfigured(t *testing.T) {
 			exists(select 1 from preferences where id=1) and
 			not exists(select 1 from users) and not exists(select 1 from auth_sessions) and
 			not exists(select 1 from books) and not exists(select 1 from book_members) and
-			(select count(*) from schema_migrations)=10 and (select count(*) from ledger_import_meta)=1 and (select count(*) from sync_meta)=1`, 200+i*100).Scan(&ok)
+			(select count(*) from schema_migrations)=11 and (select count(*) from ledger_import_meta)=1 and (select count(*) from sync_meta)=1`, 200+i*100).Scan(&ok)
 		child.Close()
 		if err != nil || !ok {
 			t.Fatalf("book %s was mixed with another schema: %v / %v", id, ok, err)

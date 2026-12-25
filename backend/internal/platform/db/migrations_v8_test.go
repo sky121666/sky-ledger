@@ -199,10 +199,10 @@ func TestPostgresV8CatalogAndCleanupWhenConfigured(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ok bool
-	err = tx.QueryRow(`select (select version from ledger_schema_meta)=10 and
+	err = tx.QueryRow(`select (select version from ledger_schema_meta)=11 and
 		(select name from schema_migrations where version=8)='ledger_extensions' and (select name from schema_migrations where version=9)='import_revision' and
-		(select name from schema_migrations where version=10)='sync_changelog_and_uids' and
-		(select count(*) from schema_migrations)=10`).Scan(&ok)
+		(select name from schema_migrations where version=10)='sync_changelog_and_uids' and (select name from schema_migrations where version=11)='sync_extended_domains' and
+		(select count(*) from schema_migrations)=11`).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("migration history mismatch: %v / %v", ok, err)
 	}

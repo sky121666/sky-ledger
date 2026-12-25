@@ -97,6 +97,13 @@ func stockShopping(c *httpx.C, b ShoppingReceipt) error {
 				if err != nil {
 					return err
 				}
+				uid, err := db.EnsureSyncUID(c.Q, "inventory_items", id)
+				if err != nil {
+					return err
+				}
+				if err := appendInventorySync(c, id, uid, "upsert", &Item{ID: id, SyncUID: uid, Name: v.Name, Unit: v.Unit}); err != nil {
+					return err
+				}
 				created[k] = id
 			}
 		} else {
