@@ -40,7 +40,7 @@ export function AccountBalanceChart({ account }: { account: Account }) {
         field="balance_cents"
         autoDomain
         height={196}
-        color={liability ? "var(--warn)" : "var(--accent)"}
+        color={liability ? "var(--danger)" : "var(--accent)"}
         seriesLabel={liability ? "欠款" : "余额"}
       />
     </section>

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import * as bridge from "@/platform/bridge"
 import type { CsvImportResult, CsvPreviewRow } from "@/types/csv"
+import { CsvAiCategoryPanel } from "./CsvAiCategoryPanel"
 import { useCsvAiCategoryAssist } from "./useCsvAiCategoryAssist"
 
 const line = (i: number, patch: Partial<CsvPreviewRow> = {}): CsvPreviewRow => ({
@@ -95,4 +96,18 @@ it("未获服务商授权时只尝试首批，标准 CSV 不调用分类", async
   await act(() => result.current.run())
   expect(calls).toHaveBeenCalledOnce()
   expect(result.current.remaining).toBe(0)
+})
+
+it("面板支持一键全部采纳与取消全选", async () => {
+  const preview = input([line(1), line(2)])
+  vi.spyOn(bridge, "api").mockImplementation(async (_path, _method, data) => classify(data as Payload))
+  const onChange = vi.fn()
+  const { rerender } = render(<CsvAiCategoryPanel preview={preview} applied={{}} enabled onChange={onChange} />)
+  fireEvent.click(screen.getByRole("button", { name: /确认范围并分析 2 笔/ }))
+  const adoptAll = await screen.findByRole("button", { name: "全部采纳" })
+  fireEvent.click(adoptAll)
+  expect(onChange).toHaveBeenCalledWith({ "WX-MOCK-1": 1, "WX-MOCK-2": 1 })
+  rerender(<CsvAiCategoryPanel preview={preview} applied={{ "WX-MOCK-1": 1, "WX-MOCK-2": 1 }} enabled onChange={onChange} />)
+  fireEvent.click(screen.getByRole("button", { name: "取消全选" }))
+  expect(onChange).toHaveBeenLastCalledWith({})
 })

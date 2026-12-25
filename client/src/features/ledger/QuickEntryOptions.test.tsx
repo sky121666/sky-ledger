@@ -76,7 +76,9 @@ it("配置默认服务商返回原手填草稿，小票只在内存中保留并�
   fireEvent.click(screen.getByText("识别"))
   fireEvent.click(await screen.findByText("前往配置"))
   fireEvent.click(await screen.findByText("立即添加"))
-  const provider = within(await screen.findByRole("dialog", { name: "新增服务商" }))
+  expect(screen.queryByRole("dialog", { name: "新增服务商" })).toBeNull()
+  const provider = within(await screen.findByRole("dialog", { name: "AI 快记 · 服务商" }))
+  expect(provider.getByRole("heading", { name: "新增服务商" })).toBeTruthy()
   fireEvent.click(provider.getByText("OpenAI"))
   fireEvent.click(provider.getByRole("switch", { name: "默认服务商" }))
   fireEvent.click(provider.getByRole("switch", { name: "允许发送账单内容" }))
@@ -102,7 +104,7 @@ it("设置链接可直接定位 AI 快记服务商", async () => {
       <QueryClientProvider client={client}><ConfirmProvider><Settings /></ConfirmProvider></QueryClientProvider>
     </MemoryRouter>,
   )
-  expect(screen.getByRole("tab", { selected: true }).textContent).toBe("AI 设置")
+  expect(await screen.findByRole("dialog", { name: "模型服务" })).toBeTruthy()
   expect(await screen.findByText("外部模型")).toBeTruthy()
 })
 

@@ -5,7 +5,7 @@ import { monthISO } from "@/core"
 import { PlanNotice } from "@/tools/ToolSlotView"
 import { RelatedTools, ToolOverflowMenu } from "@/tools/Shortcuts"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
-import { Button, MonthPicker, useDelayedFlag } from "@/components/ui"
+import { Button, EmptyState, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { useBudgets, useExpenseCategories } from "./api"
 import { BudgetModal, type BudgetEditTarget } from "./BudgetModal"
 import { CategoryBudgetGrid } from "./CategoryBudgetGrid"
@@ -39,7 +39,7 @@ function BudgetPanel({ monthValue, onMonthChange }: { monthValue: string; onMont
     setTarget(null)
     onMonthChange(next)
   }
-  const { data, isLoading, isPlaceholderData } = useBudgets(monthValue)
+  const { data, error, isLoading, isError, isPlaceholderData, refetch } = useBudgets(monthValue)
   const expenseCategories = useExpenseCategories()
   const categoryItems = data?.categories ?? []
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
@@ -64,6 +64,13 @@ function BudgetPanel({ monthValue, onMonthChange }: { monthValue: string; onMont
         <BentoSkeleton />
       ) : isLoading && !data ? (
         <div className="min-h-[560px]" />
+      ) : !data && isError ? (
+        <EmptyState
+          kind="failed"
+          title="预算数据暂不可用"
+          description={error instanceof Error ? error.message : "请联网后重试"}
+          action={<Button onClick={() => void refetch()}>重试</Button>}
+        />
       ) : (
         <div inert={disabled} className="contents">
           <BentoGrid>

@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { RefreshCw } from "lucide-react"
-import { Badge, Button } from "@/components/ui"
+import { Badge, Button, HelpTip } from "@/components/ui"
 import { JoinFamily } from "@/features/books"
 import { client, defaultPreferences } from "@/core"
 import { AuthCardForm } from "./AuthCard"
@@ -33,10 +33,12 @@ export function Identity({
   initialized,
   dbDriver,
   encryptionEnabled,
+  statusError,
 }: {
   initialized?: boolean
   dbDriver?: "sqlite" | "postgres"
   encryptionEnabled?: boolean
+  statusError?: string
 }) {
   const brandTitle = defaultPreferences.brand_title
   const [retrying, setRetrying] = useState(false)
@@ -78,17 +80,18 @@ export function Identity({
           <h1 className="m-0 text-[22px] font-bold tracking-[-0.03em] text-[var(--ink)]">
             {initialized === false ? "创建账本" : initialized === undefined ? "服务未就绪" : "欢迎回来"}
           </h1>
+          {initialized === false && (
+            <HelpTip label="数据存储与加密说明">
+              {initDesc}
+            </HelpTip>
+          )}
           {initialized === false && <Badge tone="accent">步骤 1/3</Badge>}
           {initialized === false && dbLabel && <Badge tone="neutral">{dbLabel}</Badge>}
           {initialized === false && encryptionEnabled === false && <Badge tone="warn">未加密</Badge>}
         </div>
-        <p className="m-0 mt-1.5 text-[13px] text-[var(--muted)]">
-          {initialized === false
-            ? initDesc
-            : initialized === undefined
-              ? "暂时无法连接到账本服务"
-              : `登录 ${brandTitle} 继续管理账务与提醒`}
-        </p>
+        {initialized === undefined && (
+          <p role="alert" className="m-0 mt-1.5 text-[13px] text-[var(--muted)]">{statusError || "暂时无法连接到账本服务"}</p>
+        )}
       </div>
 
       {initialized !== undefined ? (

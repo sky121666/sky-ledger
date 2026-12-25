@@ -95,7 +95,9 @@ export function SegmentedControl<T extends string>({
           onClick={() => onChange(id)}
           className="sky-nav-item relative motion-safe:active:scale-[0.97] transition-[color,scale] duration-150 ease-[var(--ease-out-strong)]"
         >
-          <span className="relative z-[1]">{label}</span>
+          <span className="sky-label-lock relative z-[1]" data-text={label}>
+            <span>{label}</span>
+          </span>
           {typeof counts?.[id] === "number" && (
             <span className="relative z-[1] rounded-[var(--radius-chip)] bg-black/5 px-1.5 py-px text-[11px] font-semibold tabular-nums dark:bg-white/10">
               {counts[id]}

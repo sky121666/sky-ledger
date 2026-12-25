@@ -64,7 +64,8 @@ it("大号金额将正负号与币种合并，滚动时保留完整金额", () =
   rerender(<MoneyText big signed value={123457} />)
   expect(container.textContent).toBe("+¥1,234.57")
   expect(container.querySelector("strong > span")?.textContent).toBe("+¥")
-  expect(container.querySelector(".digit-roll-up")?.textContent).toBe("7")
+  expect(container.querySelector(".digit-wheel.is-up")?.textContent).toBe("7")
+  expect(container.querySelector<HTMLElement>(".digit-wheel.is-up")?.dataset.prev).toBe("6")
 })
 
 it("品牌默认 sky账本、三态切换与全局金额遮罩", () => {

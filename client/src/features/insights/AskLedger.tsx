@@ -4,12 +4,14 @@ import { Search } from "lucide-react"
 import { Link } from "react-router-dom"
 import { BentoCard, MoneyText } from "@/components/bento"
 import { Badge, Button, Input, Switch } from "@/components/ui"
+import { useApp } from "@/core"
 import { askLedger } from "./api"
 
 const metrics = { income: "收入", expense: "净支出", balance: "收支结余" }
 const matches = { all: "全部分类", category: "分类份额", keyword: "备注、标签或账户名" }
 
 export function AskLedger() {
+  const aiEnabled = useApp().prefs.ai_enabled !== false
   const [question, setQuestion] = useState("")
   const [useAI, setUseAI] = useState(false)
   const ask = useMutation({ mutationFn: askLedger, retry: false, gcTime: 0, networkMode: "always" })
@@ -18,11 +20,11 @@ export function AskLedger() {
     ask.reset()
   }
   return (
-    <BentoCard title="问账本" action={<Badge>{useAI ? "本次使用 AI" : "本地解析"}</Badge>}>
+    <BentoCard title="问账本" action={<Badge>{aiEnabled && useAI ? "本次使用 AI" : "本地解析"}</Badge>}>
       <form className="flex items-center gap-2" onSubmit={(event) => {
         event.preventDefault()
         if (!question.trim() || ask.isPending) return
-        ask.mutate({ question: question.trim(), use_ai: useAI })
+        ask.mutate({ question: question.trim(), use_ai: aiEnabled && useAI })
         setUseAI(false)
       }}>
         <Input aria-label="查账问题" value={question} placeholder="上个月外卖花了多少钱？" maxLength={200}
@@ -37,11 +39,13 @@ export function AskLedger() {
             onClick={() => edit(item)}>{item}</Button>
         ))}
       </div>
-      <div className="mt-2 flex items-center gap-2 text-[12.5px] leading-5 text-[var(--muted)]">
-        <Switch aria-label="本次使用 AI 解析" checked={useAI} disabled={ask.isPending} onCheckedChange={setUseAI} />
-        {useAI ? "将问题原文发送给已授权的默认 AI 服务商。请勿输入敏感信息，账本数据留在本地计算。" :
-          "本次使用 AI 解析。默认关闭，仅查账，不会修改流水。"}
-      </div>
+      {aiEnabled && (
+        <div className="mt-2 flex items-center gap-2 text-[12.5px] leading-5 text-[var(--muted)]">
+          <Switch aria-label="本次使用 AI 解析" checked={useAI} disabled={ask.isPending} onCheckedChange={setUseAI} />
+          {useAI ? "将问题原文发送给已授权的默认 AI 服务商。请勿输入敏感信息，账本数据留在本地计算。" :
+            "本次使用 AI 解析。默认关闭，仅查账，不会修改流水。"}
+        </div>
+      )}
       <div aria-live="polite">
         {ask.isError && <p role="alert" className="mt-3 text-sm text-[var(--danger)]">{ask.error.message}</p>}
         {ask.data && <QueryResult result={ask.data} />}

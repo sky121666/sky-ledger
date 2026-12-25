@@ -22,8 +22,9 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
   const [text, setText] = useState("")
   const picker = useRef<HTMLInputElement>(null)
   const member = isBookMember()
+  const aiEnabled = prefs.ai_enabled !== false
   useEffect(() => {
-    if (member) return
+    if (member || !aiEnabled) return
     function paste(event: ClipboardEvent) {
       const clipboard = event.clipboardData
       if (!clipboard || event.defaultPrevented || isBookMember()) return
@@ -44,9 +45,9 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
     }
     window.addEventListener("paste", paste)
     return () => window.removeEventListener("paste", paste)
-  }, [member, user])
+  }, [member, aiEnabled, user])
   const parsed = parseSmartIntent(text, todayISO())
-  const intent = member && parsed?.kind === "ask" ? null : parsed
+  const intent = (member || !aiEnabled) && parsed?.kind === "ask" ? null : parsed
   const serial = useRef(0)
   const [answer, setAnswer] = useState<{
     id: number; question: string; deep: boolean; result?: QuickAskResult; error?: string
@@ -68,19 +69,19 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
     <QuickInputBar
       className="mb-3"
       ariaLabel="快速记账输入"
-      placeholder="如「午餐 38」，回车记账"
+      placeholder="午餐 38"
       submitLabel={label}
       value={text}
       onChange={setText}
       predictions={predictSmartChips(intent, prefs.hide_amounts)}
       onSubmit={trimmed => {
         const url = intent && buildIntentUrl(intent)
-        if (intent?.kind === "ask" && !isBookMember()) void ask(intent.question)
+        if (intent?.kind === "ask" && !isBookMember() && aiEnabled) void ask(intent.question)
         else if (url) navigate(url)
         else quick(trimmed)
         setText("")
       }}
-      trailing={!member && <>
+      trailing={!member && aiEnabled && <>
         <input ref={picker} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden"
           onChange={event => {
             const files = event.target.files
@@ -95,7 +96,7 @@ function Bar({ navigate }: { navigate: (url: string) => void }) {
       </>}
     />
     <WorkspaceTemplatesBar />
-    {!member && answer && (
+    {!member && aiEnabled && answer && (
       <AiQuickAnswerCard key={answer.id} question={answer.question} result={answer.result} error={answer.error}
         onRetry={() => void ask(answer.question, answer.deep)} onDeep={() => void ask(answer.question, true)}
         onClose={() => { serial.current++; setAnswer(undefined) }} />

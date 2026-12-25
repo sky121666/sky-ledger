@@ -6,10 +6,25 @@ import { ledgerPeriod, useAnalyticsTags, type AnalyticsFlowType, type AnalyticsP
 
 const flows: Record<AnalyticsFlowType, string> = { expense: "支出", income: "收入" }
 
-export function TagAnalyticsCard({ period, monthValue, start, end, span = 12 }: {
-  period: AnalyticsPeriod; monthValue: string; start?: string; end?: string; span?: 5 | 7 | 12
+export function TagAnalyticsCard({
+  period,
+  monthValue,
+  start,
+  end,
+  span = 12,
+  embedded = false,
+  flowType,
+}: {
+  period: AnalyticsPeriod
+  monthValue: string
+  start?: string
+  end?: string
+  span?: 5 | 7 | 12
+  embedded?: boolean
+  flowType?: AnalyticsFlowType
 }) {
-  const [type, setType] = useState<AnalyticsFlowType>("expense")
+  const [internalType, setInternalType] = useState<AnalyticsFlowType>("expense")
+  const type = flowType ?? internalType
   const { data, isLoading, isError } = useAnalyticsTags(period, monthValue, type, start, end)
   const rows = data?.items ?? []
   const peak = Math.max(0, ...rows.map(r => Math.max(0, Number(r.percent) || 0)))
@@ -38,9 +53,8 @@ export function TagAnalyticsCard({ period, monthValue, start, end, span = 12 }: 
     return `/ledger?${params}`
   }
 
-  return (
-    <BentoCard span={span} title="标签分析" className="min-w-0"
-      action={<SegmentedControl value={type} onChange={setType} items={flows} />}>
+  const body = (
+    <>
       {!rows.length && (
         <p className="py-12 text-center text-sm text-[var(--muted)]">
           {isLoading ? "加载中…" : isError ? "标签数据加载失败" : "暂无标签数据"}
@@ -65,6 +79,14 @@ export function TagAnalyticsCard({ period, monthValue, start, end, span = 12 }: 
           </Link>
         ))}
       </div>
+    </>
+  )
+
+  if (embedded) return body
+  return (
+    <BentoCard span={span} title="标签分析" className="min-w-0"
+      action={<SegmentedControl value={type} onChange={setInternalType} items={flows} />}>
+      {body}
     </BentoCard>
   )
 }

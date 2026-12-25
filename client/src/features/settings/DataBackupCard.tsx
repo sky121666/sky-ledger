@@ -57,12 +57,12 @@ export function DataBackupCard() {
       {error && <div role="alert" className="rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[13px] text-[var(--danger)]">{error}</div>}
       <BentoCard title="备份与恢复">
         <div className="flex flex-col">
-          <CleanRow title="全量备份" sub="导出 JSON 文件，包含账务、设置、物品图片和交易附件">
+          <CleanRow title="全量备份" sub="含账务、设置、图片与附件">
             <Button size="sm" variant="primary" loading={busy === "export"} disabled={!!busy} onClick={exportBackup}>
               导出备份
             </Button>
           </CleanRow>
-          <CleanRow title="从备份恢复" sub="兼容旧版备份文件，恢复时原子替换当前账本">
+          <CleanRow title="从备份恢复" sub="原子替换当前账本">
             <input
               type="file"
               className="sr-only"
@@ -86,12 +86,12 @@ export function DataBackupCard() {
       {demo && <DemoLedger onClose={() => setDemo(false)} />}
       <BentoCard title="演示与重置">
         <div className="flex flex-col">
-          <CleanRow title="示例账本" sub="独立只读，不影响当前账本">
+          <CleanRow title="示例账本">
             <Button size="sm" variant="secondary" aria-haspopup="dialog" disabled={!!busy} onClick={() => setDemo(true)}>
               浏览示例
             </Button>
           </CleanRow>
-          <CleanRow title="清空账务" sub="不可撤销，保留账号、偏好与分类">
+          <CleanRow title="清空账务" sub="不可撤销，保留账号与分类">
             <Button size="sm" variant="danger" loading={busy === "reset"} disabled={!!busy} onClick={() => void replace()}>
               清空账务
             </Button>

@@ -46,7 +46,7 @@ export function BarList({
           </div>
         </CardHeader>
       )}
-      {!items.length ? <EmptyState size="card" title={emptyText} /> : <div className="grid gap-1">
+      {!items.length ? <EmptyState size="card" title={emptyText} /> : <div className={cn("grid gap-1", embedded && "-mx-2")}>
         {items.map((item, index) => {
           const width = peak ? values[index] / peak * 100 : 0
           const share = item.sharePct ?? (sum ? values[index] / sum * 100 : 0)
@@ -65,7 +65,7 @@ export function BarList({
                   </span>
                   <strong className="shrink-0 font-semibold text-[var(--ink)]">{amount}</strong>
                 </div>
-                <div className="mt-1.5 h-[5px] w-full overflow-hidden rounded-full bg-[var(--slot)]">
+                <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-[var(--slot)]">
                   <span aria-hidden className="block h-full rounded-full opacity-90 motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-strong)]"
                     style={{ width: `${width}%`, backgroundColor: item.color ?? "var(--accent)" }} />
                 </div>

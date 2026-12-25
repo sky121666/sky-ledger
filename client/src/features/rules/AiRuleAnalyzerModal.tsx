@@ -1,16 +1,29 @@
 import { useCallback, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowRight, RefreshCw, Settings2, Sparkles } from "lucide-react"
-import { EntityIcon } from "@/components/bento"
+import { RefreshCw, Settings2, Sparkles } from "lucide-react"
 import { Badge, Button, EmptyState, ResponsiveModal, Switch } from "@/components/ui"
-import { client, invalidateDomainQueries, notify, txTypeLabels, useApp } from "@/core"
-import { analyzeRules, applyAIRules, fieldLabels, modeLabels, type AnalyzeRulesResult, type RuleProposal } from "./api"
+import { client, invalidateDomainQueries, notify, useApp } from "@/core"
+import type { Category } from "@/types/api"
+import { analyzeRules, applyAIRules, type AnalyzeRulesResult, type RuleProposal } from "./api"
+import { AiRuleProposalRow, NEW_CATEGORY_OPTION } from "./AiRuleProposalRow"
 
 function proposalKey(p: RuleProposal) {
   return `${p.type}|${p.field}|${p.mode}|${p.pattern.toLowerCase()}`
 }
 
-export function AiRuleAnalyzerModal({ close, onApplied }: { close: () => void; onApplied: () => void }) {
+function defaultCategoryValue(p: RuleProposal) {
+  return p.new_category ? NEW_CATEGORY_OPTION : String(p.category_id)
+}
+
+export function AiRuleAnalyzerModal({
+  categories = [],
+  close,
+  onApplied,
+}: {
+  categories?: Category[]
+  close: () => void
+  onApplied: () => void
+}) {
   const { prefs } = useApp()
   const [allowCreateCat, setAllowCreateCat] = useState(Boolean(prefs.ai_auto_create_category))
   const [createRules, setCreateRules] = useState(Boolean(prefs.ai_auto_create_rules))
@@ -20,14 +33,19 @@ export function AiRuleAnalyzerModal({ close, onApplied }: { close: () => void; o
   const [error, setError] = useState("")
   const [result, setResult] = useState<AnalyzeRulesResult | null>(null)
   const [selected, setSelected] = useState<string[]>([])
+  const [patternEdits, setPatternEdits] = useState<Record<string, string>>({})
+  const [categoryEdits, setCategoryEdits] = useState<Record<string, string>>({})
 
+  const aiEnabled = prefs.ai_enabled !== false
   const runAnalysis = useCallback(async (allowCreate: boolean) => {
     setLoading(true)
     setError("")
     try {
-      const data = await analyzeRules({ use_ai: Boolean(prefs.ai_auto_classify), allow_create_category: allowCreate })
+      const data = await analyzeRules({ use_ai: aiEnabled, allow_create_category: allowCreate })
       setResult(data)
       setSelected(data.proposals.map(proposalKey))
+      setPatternEdits({})
+      setCategoryEdits({})
       if (data.uncategorized_count === 0 && data.proposals.length > 0) setCreateRules(true)
     } catch (e) {
       setError(e instanceof Error ? e.message : "分析失败，请重试")
@@ -36,30 +54,46 @@ export function AiRuleAnalyzerModal({ close, onApplied }: { close: () => void; o
     } finally {
       setLoading(false)
     }
-  }, [prefs.ai_auto_classify])
+  }, [aiEnabled])
 
   useEffect(() => {
     void runAnalysis(Boolean(prefs.ai_auto_create_category))
   }, [runAnalysis, prefs.ai_auto_create_category])
 
   const proposals = result?.proposals ?? []
-  const chosen = proposals.filter((p) => selected.includes(proposalKey(p)))
-  const newCatCount = new Set(chosen.filter((p) => p.new_category).map((p) => `${p.type}:${p.new_category!.name}`)).size
-  const uncatImpact = chosen.reduce((sum, p) => sum + p.matched_uncategorized_count, 0)
+  const resolved = proposals.map((p) => {
+    const key = proposalKey(p)
+    const rawPattern = patternEdits[key] ?? p.pattern
+    const effectivePattern = rawPattern.trim()
+    const categoryValue = categoryEdits[key] ?? defaultCategoryValue(p)
+    const parsedCatId = categoryValue !== NEW_CATEGORY_OPTION && /^[1-9]\d*$/.test(categoryValue) ? Number(categoryValue) : 0
+    const usesNewCategory = parsedCatId <= 0 && !!p.new_category
+    const effectiveCategoryId = parsedCatId > 0 ? parsedCatId : p.category_id
+    return { p, key, rawPattern, effectivePattern, categoryValue, usesNewCategory, effectiveCategoryId }
+  })
+  const chosen = resolved.filter((item) => selected.includes(item.key))
+  const hasInvalidPattern = chosen.some((item) => item.effectivePattern.length < 2 || item.effectivePattern.length > 120)
+  const newCatCount = new Set(chosen.filter((item) => item.usesNewCategory).map((item) => `${item.p.type}:${item.p.new_category!.name}`)).size
+  const uncatImpact = chosen.reduce((sum, item) => sum + item.p.matched_uncategorized_count, 0)
 
   async function apply() {
-    if (applying || !chosen.length) return
+    if (applying || !chosen.length || hasInvalidPattern) return
     setApplying(true)
     setError("")
     try {
       const res = await applyAIRules({
-        create_categories: allowCreateCat && chosen.some((p) => !!p.new_category),
+        create_categories: allowCreateCat && chosen.some((item) => item.usesNewCategory),
         create_rules: createRules,
         apply_to_uncategorized: applyUncat,
-        items: chosen.map((p) => ({
-          pattern: p.pattern, field: p.field, mode: p.mode, type: p.type,
-          category_id: p.category_id > 0 ? p.category_id : undefined,
-          new_category: p.category_id <= 0 && p.new_category ? { name: p.new_category.name, icon: p.new_category.icon } : undefined,
+        items: chosen.map((item) => ({
+          pattern: item.effectivePattern,
+          field: item.p.field,
+          mode: item.p.mode,
+          type: item.p.type,
+          category_id: item.usesNewCategory ? undefined : item.effectiveCategoryId > 0 ? item.effectiveCategoryId : undefined,
+          new_category: item.usesNewCategory && item.p.new_category
+            ? { name: item.p.new_category.name, icon: item.p.new_category.icon }
+            : undefined,
           priority: 100,
         })),
       })
@@ -70,8 +104,7 @@ export function AiRuleAnalyzerModal({ close, onApplied }: { close: () => void; o
       ].filter(Boolean)
       notify(parts.length ? `已完成：${parts.join(" · ")}` : "所选规则已存在，无需重复添加")
       await Promise.all([
-        client.invalidateQueries({ queryKey: ["rules"] }),
-        client.invalidateQueries({ queryKey: ["categories"] }),
+        client.invalidateQueries({ predicate: (q) => { const k = String(q.queryKey[0]); return k === "rules" || k.startsWith("rules/preview") || k.startsWith("categories") } }),
         invalidateDomainQueries("transactions"),
       ])
       onApplied()
@@ -87,7 +120,7 @@ export function AiRuleAnalyzerModal({ close, onApplied }: { close: () => void; o
     <ResponsiveModal
       title="AI 分析归类"
       onClose={close}
-      className="max-w-[580px]"
+      className="max-w-[600px]"
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--edge)] pt-3">
           <div className="flex flex-wrap items-center gap-3 text-[12px] text-[var(--ink-secondary)]">
@@ -100,7 +133,9 @@ export function AiRuleAnalyzerModal({ close, onApplied }: { close: () => void; o
               归类历史未分类
             </label>
           </div>
-          <Button variant="primary" loading={applying} disabled={loading || applying || !chosen.length || (!createRules && !applyUncat)} onClick={() => void apply()}>
+          <Button variant="primary" loading={applying}
+            disabled={loading || applying || !chosen.length || hasInvalidPattern || (!createRules && !applyUncat)}
+            onClick={() => void apply()}>
             <Sparkles size={14} />一键应用（{chosen.length}）
           </Button>
         </div>
@@ -155,41 +190,26 @@ export function AiRuleAnalyzerModal({ close, onApplied }: { close: () => void; o
         ) : (
           <div className="grid gap-1.5">
             <div className="flex items-center justify-between px-1 text-[12px] text-[var(--muted)]">
-              <span>建议 {proposals.length} 条规则（勾选后生效）</span>
+              <span>建议 {proposals.length} 条规则（勾选或微调后生效）</span>
               <button type="button" className="cursor-pointer border-0 bg-transparent text-[var(--accent-ink)]"
-                onClick={() => setSelected(chosen.length === proposals.length ? [] : proposals.map(proposalKey))}>
+                onClick={() => setSelected(chosen.length === proposals.length ? [] : resolved.map((item) => item.key))}>
                 {chosen.length === proposals.length ? "取消全选" : "全选"}
               </button>
             </div>
-            {proposals.map((p) => {
-              const key = proposalKey(p)
-              const checked = selected.includes(key)
-              return (
-                <label key={key} className="flex cursor-pointer items-start gap-2.5 rounded-[var(--radius-slot)] border border-[var(--edge)]/80 bg-[var(--card)] px-3 py-2.5 text-[13px] transition-colors hover:bg-[var(--slot)]/50">
-                  <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--accent)]" aria-label={`选择建议 ${p.pattern}`}
-                    checked={checked} onChange={(e) => setSelected(e.target.checked ? [...selected, key] : selected.filter((k) => k !== key))} />
-                  <div className="grid min-w-0 flex-1 gap-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <strong className="font-semibold text-[var(--ink)]">{p.pattern}</strong>
-                      <ArrowRight size={13} className="shrink-0 text-[var(--muted)]" />
-                      {p.new_category ? (
-                        <Badge tone="accent" className="inline-flex items-center gap-1">
-                          <EntityIcon name={p.new_category.icon} size="sm" className="size-4 rounded-[4px]" />
-                          + 新建「{p.new_category.name}」
-                        </Badge>
-                      ) : (
-                        <Badge tone="neutral">{p.category_name}</Badge>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)]">
-                      <span>{txTypeLabels[p.type]} · {fieldLabels[p.field]}{modeLabels[p.mode]}</span>
-                      <span>{p.matched_uncategorized_count > 0 ? `可归类 ${p.matched_uncategorized_count} 笔` : `历史命中 ${p.matched_total_count} 笔`}</span>
-                      {p.reason && <span>· {p.reason}</span>}
-                    </div>
-                  </div>
-                </label>
-              )
-            })}
+            {resolved.map(({ p, key, rawPattern, categoryValue }) => (
+              <AiRuleProposalRow
+                key={key}
+                proposal={p}
+                checked={selected.includes(key)}
+                pattern={rawPattern}
+                categoryValue={categoryValue}
+                categories={categories}
+                disabled={applying}
+                onToggle={(next) => setSelected(next ? [...selected, key] : selected.filter((k) => k !== key))}
+                onPatternChange={(value) => setPatternEdits((prev) => ({ ...prev, [key]: value }))}
+                onCategoryChange={(value) => setCategoryEdits((prev) => ({ ...prev, [key]: value }))}
+              />
+            ))}
           </div>
         )}
       </div>

@@ -31,7 +31,9 @@ export function SyncStatusPill({ compact = false }: { compact?: boolean }) {
   const Icon = hasConflict || status.storageError ? AlertTriangle : status.syncing ? RefreshCw : status.offline ? WifiOff : CloudUpload
   const toneClass = hasConflict || status.storageError
     ? "bg-[var(--danger-soft)] text-[var(--danger)]"
-    : "bg-[var(--warn-soft)] text-[var(--warn)]"
+    : status.pendingCount > 0 || status.syncing
+      ? "bg-[var(--warn-soft)] text-[var(--warn)]"
+      : "bg-[var(--slot)] text-[var(--ink-secondary)] ring-1 ring-inset ring-[var(--edge-strong)]"
   const storageHint = status.storageError && (status.offline ? status.storageError : "本机队列暂时无法访问，联网记账仍可直接提交。")
 
   const syncNow = () => {
@@ -183,15 +185,13 @@ export function SyncConflictList({ items }: { items: OutboxItem[] }) {
   )
 }
 
-export function WorkspaceSyncNotice({ updatedAt }: { updatedAt: string }) {
-  const { offline, items, storageError } = useSyncStatus()
-  if (!offline && !items.length && !storageError) return null
-  const stamp = new Date(updatedAt)
-  const time = Number.isFinite(stamp.getTime()) ? stamp.toLocaleString("zh-CN", { hour12: false }) : "上次联网时"
-  const incomplete = storageError || items.some((i) => i.action !== "create" && !i.meta?.prev_tx)
+export function WorkspaceSyncNotice(_props: { updatedAt: string }) {
+  const { items, storageError } = useSyncStatus()
+  const incomplete = Boolean(storageError || items.some((i) => i.action !== "create" && !i.meta?.prev_tx))
+  if (!incomplete) return null
   return (
     <p role="status" className="mt-0 mb-3 text-[12.5px] text-[var(--muted)]">
-      分类排行和提醒沿用{time}的数据。{incomplete && "部分本机变动无法计入汇总，请联网后核对。"}
+      部分本机变动待联网后重算汇总。
     </p>
   )
 }

@@ -45,30 +45,32 @@ afterEach(() => {
 const netWorth = { total_assets_cents: 8000, total_liabilities_cents: 2000, net_assets_cents: 6000 }
 const accounts = [bank, credit]
 
-it("账户页默认展示详情，净资产入口、构成分段和负债明细切换右栏", async () => {
+it("一级列表不穿插余额流水，点行弹出二级详情，每行右侧更多菜单提供二级操作", async () => {
   vi.spyOn(bridge, "api").mockImplementation(async path => path.startsWith("accounts?")
     ? { items: accounts, net_worth: netWorth } : { items: [] })
   render(wrap(<Accounts />))
-  await screen.findByRole("heading", { name: "工资卡" })
-  const overview = (pressed: boolean) => screen.getByRole("button", { name: /净资产/, pressed })
-  fireEvent.click(overview(false))
-  overview(true)
-  const composition = within(screen.getByRole("region", { name: "资产构成" }))
-  fireEvent.click(composition.getByRole("button", { name: "工资卡" }))
-  screen.getByRole("heading", { name: "工资卡" })
-  fireEvent.click(overview(false))
-  const debts = within(screen.getByRole("region", { name: "负债明细" }))
-  fireEvent.click(debts.getByRole("button", { name: /旅行卡/ }))
-  screen.getByRole("heading", { name: "旅行卡" })
-  screen.getByRole("button", { name: /旅行卡/, pressed: true })
+  await screen.findByRole("button", { name: /工资卡/ })
+  expect(screen.queryByText("余额流水")).toBeNull()
+  expect(screen.queryByRole("dialog")).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: /净资产/ }))
+  const overview = within(await screen.findByRole("dialog", { name: "资产构成与总览" }))
+  fireEvent.click(within(overview.getByRole("region", { name: "资产构成" })).getByRole("button", { name: "工资卡" }))
+  await screen.findByRole("dialog", { name: "工资卡" })
+  fireEvent.click(screen.getByRole("button", { name: "关闭" }))
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(screen.getByRole("button", { name: /旅行卡/ }).textContent).toContain("−¥20.00")
+  const menus = screen.getAllByRole("button", { name: "更多账户操作" })
+  fireEvent.keyDown(menus[1], { key: "Enter" })
+  expect(await screen.findByRole("menuitem", { name: "还款" })).toBeTruthy()
+  expect(screen.getByRole("menuitem", { name: "信用卡账单" }).getAttribute("href")).toBe("/tools/cards?account=2")
 })
 
-it("账户深链优先选中 URL 指定的信用卡", async () => {
+it("账户深链直接打开指定信用卡的二级详情弹窗", async () => {
   vi.spyOn(bridge, "api").mockImplementation(async path => path.startsWith("accounts?")
     ? { items: accounts, net_worth: netWorth } : { items: [] })
   render(wrap(<Accounts />, false, "/accounts?account_id=2"))
-  await screen.findByRole("heading", { name: "旅行卡" })
-  screen.getByRole("button", { name: /旅行卡/, pressed: true })
+  const dialog = await screen.findByRole("dialog", { name: "旅行卡" })
+  expect(dialog.textContent).toContain("−¥20.00")
 })
 
 it("总览隐私模式遮蔽金额、负债率、分段和权重", () => {
@@ -85,7 +87,6 @@ it("侧栏按资产与负债筛选，隐藏金额时清空额度条和负债率"
     accounts={accounts} onSelectAccount={vi.fn()} includeArchived={false} onIncludeArchivedChange={toggle} />
   const view = render(wrap(sidebar))
   const archived = screen.getByRole("switch", { name: "包含归档账户" })
-  expect(screen.getByRole("complementary").lastElementChild?.contains(archived)).toBe(true)
   fireEvent.click(archived)
   expect(toggle).toHaveBeenCalledWith(true)
   screen.getByText("负债率 25.0%")
@@ -126,7 +127,7 @@ it("储蓄卡优先记账，信用卡欠款优先还款，走势与流水共用�
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   const fetchLogs = vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
   const props = {
-    onQuick: vi.fn(), onRepay: vi.fn(), onTransfer: vi.fn(), canTransfer: true,
+    onRepay: vi.fn(), onTransfer: vi.fn(), canTransfer: true,
     onEdit: vi.fn(), onAdjust: vi.fn(), onCreate: vi.fn(), onDeleted: vi.fn(),
   }
   const view = render(wrap(<AccountDetailPanel account={bank} {...props} />))
@@ -134,34 +135,31 @@ it("储蓄卡优先记账，信用卡欠款优先还款，走势与流水共用�
   expect(fetchLogs).toHaveBeenCalledTimes(1)
   const primary = () => view.container.querySelector<HTMLButtonElement>(".btn-primary-key")
   expect(primary()).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: "记一笔" }))
-  expect(props.onQuick).toHaveBeenCalledWith(bank)
   fireEvent.click(screen.getByText("转账"))
   expect(props.onTransfer).toHaveBeenCalledWith(bank)
+  expect(screen.getByRole("link", { name: "明细" }).getAttribute("href")).toBe("/ledger?account_id=1")
   expect(screen.queryByText("校准")).toBeNull()
   expect(screen.queryByText("导入账单")).toBeNull()
   const openMenu = () => fireEvent.keyDown(screen.getByRole("button", { name: "更多账户操作" }), { key: "Enter" })
   openMenu()
   expect(screen.getByRole("menuitem", { name: "导入账单" }).getAttribute("href")).toBe("/tools/bank?account=1")
-  expect(screen.getByRole("menuitem", { name: "外币与汇率" }).getAttribute("href")).toBe("/tools/fx?account=1")
-  expect(screen.getByRole("menuitem", { name: "投资持仓" }).getAttribute("href")).toBe("/tools/portfolio?account=1")
+  expect(screen.queryByRole("menuitem", { name: "外币与汇率" })).toBeNull()
+  expect(screen.queryByRole("menuitem", { name: "投资持仓" })).toBeNull()
   fireEvent.click(screen.getByRole("menuitem", { name: "校准" }))
   expect(props.onAdjust).toHaveBeenCalledOnce()
   view.rerender(wrap(<AccountDetailPanel account={credit} {...props} />))
-  await screen.findByRole("button", { name: "去还款" })
-  expect(primary()?.textContent).toBe("去还款")
+  await screen.findByRole("button", { name: "还款" })
+  expect(primary()?.textContent).toBe("还款")
   fireEvent.click(primary()!)
   expect(props.onRepay).toHaveBeenCalledWith(credit)
   expect(screen.queryByText("转账")).toBeNull()
-  const bill = () => screen.getByRole("link", { name: "信用卡账单" }).getAttribute("href")
-  expect(bill()).toBe("/tools/cards?account=2")
-  view.rerender(wrap(<AccountDetailPanel account={{ ...credit, credit_limit_cents: 0 }} {...props} />))
-  expect(bill()).toBe("/tools/cards?account=2")
+  expect(screen.queryByRole("link", { name: "信用卡账单" })).toBeNull()
   openMenu()
   expect(screen.getByRole("menuitem", { name: "信用卡账单" }).getAttribute("href")).toBe("/tools/cards?account=2")
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" })
   view.rerender(wrap(<AccountDetailPanel account={{ ...credit, is_archived: true }} {...props} />))
-  expect(screen.queryByRole("link", { name: "信用卡账单" })).toBeNull()
+  openMenu()
+  expect(screen.queryByRole("menuitem", { name: "信用卡账单" })).toBeNull()
 })
 
 it("新建账户仅信用类型显示额度，切回银行后按零提交", async () => {

@@ -31,3 +31,37 @@ export function useIsRailViewport() {
   }, [])
   return wide
 }
+
+export function useScrollDirectionFold(enabled: boolean, resetKey?: string) {
+  const [folded, setFolded] = useState(false)
+  useEffect(() => {
+    setFolded(false)
+  }, [enabled, resetKey])
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined") return
+    let lastY = window.scrollY
+    let ticking = false
+    const onScroll = () => {
+      if (ticking) return
+      ticking = true
+      requestAnimationFrame(() => {
+        const y = Math.max(0, window.scrollY)
+        const delta = y - lastY
+        if (y < 32) {
+          setFolded(false)
+          lastY = y
+        } else if (delta > 12 && y > 68) {
+          setFolded(true)
+          lastY = y
+        } else if (delta < -8) {
+          setFolded(false)
+          lastY = y
+        }
+        ticking = false
+      })
+    }
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [enabled, resetKey])
+  return enabled && folded
+}

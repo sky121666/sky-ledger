@@ -182,30 +182,17 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
       )}
 
       {error && (
-        <div role="alert" className="flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">
+        <div role="alert" className="bento-card-anim flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">
           <CircleAlert aria-hidden size={14} className="shrink-0" />
           <span>{error}</span>
         </div>
       )}
 
-      <Button
-        type="submit"
-        variant="ghost"
-        size="lg"
-        loading={busy}
-        aria-label={submitLabel}
-        className="btn-auth-primary mt-2 h-11 w-full rounded-[13px] text-[14px] font-semibold"
-      >
+      <Button type="submit" variant="ghost" size="lg" loading={busy} aria-label={submitLabel} className="btn-auth-primary mt-2 h-11 w-full rounded-[13px] text-[14px] font-semibold">
         {unlocked ? (
-          <>
-            <Check aria-hidden size={16} className="check-pop" />
-            <span>{submitLabel}</span>
-          </>
+          <><Check aria-hidden size={16} className="check-pop" /><span>{submitLabel}</span></>
         ) : (
-          <>
-            <span>{submitLabel}</span>
-            <ArrowRight aria-hidden size={15} />
-          </>
+          <><span>{submitLabel}</span><ArrowRight aria-hidden size={15} /><kbd aria-hidden className="ml-0.5 hidden h-[17px] min-w-[17px] place-items-center rounded-[5px] border border-current/25 px-1 text-[10px] leading-none opacity-65 lg:inline-grid">↵</kbd></>
         )}
       </Button>
     </form>

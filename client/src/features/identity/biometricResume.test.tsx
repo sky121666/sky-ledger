@@ -54,7 +54,7 @@ it("冷启动取消、验证不可用、重试成功，确认身份后才补传�
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   vi.spyOn(boot, "prefetchPrimaryRoutes").mockReturnValue(() => {})
   document.body.innerHTML = '<div id="root"></div>'
-  history.replaceState(null, "", "#/settings?tab=account")
+  history.replaceState(null, "", "#/settings")
   const user = { id: 1, username: "test", display_name: "测试", created_at: "" }
   const status = { authenticated: true, initialized: true, user }
   verifyPrincipal(user.id)

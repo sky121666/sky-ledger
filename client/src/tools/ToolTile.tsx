@@ -1,15 +1,34 @@
+import type { CSSProperties } from "react"
 import { Link } from "react-router-dom"
-import { Check, ChevronRight, Minus, Pin, Plus } from "lucide-react"
+import { Check, ChevronRight, Minus, Plus } from "lucide-react"
+import type { CategoryTone } from "@/components/bento"
 import { hapticTap } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
 import { searchTarget, type ToolEntry } from "./catalog"
 
+const GROUP_TONES: Record<string, CategoryTone> = {
+  "查账报表": "blue",
+  "快捷记账": "indigo",
+  "借贷往来": "rose",
+  "资产储蓄": "emerald",
+  "账目整理": "amber",
+  "账本安全": "purple",
+}
+
+function groupIconStyle(group: string): CSSProperties {
+  const tone = GROUP_TONES[group] ?? "neutral"
+  return { "--icon-tint": `var(--tone-${tone})`, "--icon-bg": `var(--tone-${tone}-bg)` } as CSSProperties
+}
+
 const SHORT_LABELS: Partial<Record<ToolEntry["key"], string>> = {
   shopping: "小票识别",
+  webhooks: "快捷指令",
+  catalog: "分类标签",
   rules: "分类规则",
   sharing: "报销分摊",
   fx: "外币汇率",
   books: "账本成员",
+  notifications: "消息通知",
 }
 
 type EditAction = "remove" | "pinned" | "add"
@@ -26,14 +45,14 @@ interface ToolTileProps {
 }
 
 export function ToolTile({
-  item, query, featured = false, pinned = false, editAction, onEditAction, atLimit = false, hintPrefix = "hint",
+  item, query, pinned = false, editAction, onEditAction, atLimit = false, hintPrefix = "hint",
 }: ToolTileProps) {
   const { Icon, key, label, hint } = item
   const shortLabel = SHORT_LABELS[key] ?? label
   const hintId = `${hintPrefix}-${key}`
   const isEditing = editAction !== undefined
   const tileClass = cn(
-    "flex min-w-0 flex-col items-center rounded-[var(--radius-slot)] px-1 py-2 text-center no-underline outline-none transition-[background-color,scale,opacity] duration-150 [@media(hover:hover)]:hover:bg-[var(--slot)] active:bg-[var(--slot)] motion-safe:active:scale-[0.95] focus-visible:ring-2 focus-visible:ring-[var(--accent)] md:flex-row md:items-center md:gap-3 md:px-3 md:py-2.5 md:text-left md:active:scale-[0.99]",
+    "flex min-w-0 flex-col items-center rounded-[var(--radius-slot)] px-1 py-1.5 text-center no-underline outline-none transition-[background-color,scale,opacity] duration-150 [@media(hover:hover)]:hover:bg-[var(--slot)] active:bg-[var(--slot)] motion-safe:active:scale-[0.95] focus-visible:ring-2 focus-visible:ring-[var(--accent)] md:flex-row md:items-center md:gap-3 md:px-3 md:py-2 md:text-left md:active:scale-[0.99]",
     editAction === "add" && atLimit && "opacity-50",
   )
 
@@ -49,20 +68,18 @@ export function ToolTile({
     <span aria-hidden className="absolute -top-1 -right-1 grid size-[18px] place-items-center rounded-full bg-[var(--card)] text-[var(--accent-ink)] ring-1 ring-[var(--accent)]/45">
       <Plus size={10} strokeWidth={2.5} />
     </span>
-  ) : !featured && pinned ? (
-    <span aria-hidden className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-[var(--accent)] text-[var(--on)] ring-2 ring-[var(--card)]">
-      <Pin size={9} strokeWidth={2.3} />
-    </span>
   ) : null
 
   const inner = (
     <>
-      <span className={cn("relative grid size-11 shrink-0 place-items-center rounded-[13px] md:size-9 md:rounded-[var(--radius-slot)]",
-        featured ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]" : "bg-[var(--slot)] text-[var(--ink-secondary)]")}>
-        <Icon size={20} strokeWidth={1.75} aria-hidden className="md:size-[18px]" />
+      <span
+        style={groupIconStyle(item.group)}
+        className="entity-icon relative grid size-10 shrink-0 place-items-center rounded-[12px] md:size-9 md:rounded-[var(--radius-slot)]"
+      >
+        <Icon size={19} strokeWidth={1.75} aria-hidden className="md:size-[18px]" />
         {iconBadge}
       </span>
-      <span className="mt-1.5 w-full min-w-0 md:mt-0 md:flex-1">
+      <span className="mt-1 w-full min-w-0 md:mt-0 md:flex-1">
         <span className="block truncate text-[11.5px] font-medium leading-[1.35] text-[var(--ink)] md:hidden">{shortLabel}</span>
         <span className="hidden truncate text-[13.5px] font-semibold text-[var(--ink)] md:block">{label}</span>
         <span id={hintId} className="mt-0.5 hidden truncate text-[12px] text-[var(--muted)] md:block">{hint}</span>
@@ -106,7 +123,10 @@ export function SearchToolRow({ item, query }: { item: ToolEntry; query: string 
     <Link to={searchTarget(item, query)} aria-label={label} aria-describedby={`hint-${key}`}
       onClick={() => hapticTap("light")}
       className="flex items-center gap-3 rounded-[var(--radius-slot)] px-3 py-2.5 no-underline outline-none transition-colors [@media(hover:hover)]:hover:bg-[var(--slot)] active:bg-[var(--slot)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
-      <span className="grid size-9 shrink-0 place-items-center rounded-[var(--radius-slot)] bg-[var(--slot)] text-[var(--ink-secondary)]">
+      <span
+        style={groupIconStyle(item.group)}
+        className="entity-icon grid size-9 shrink-0 place-items-center rounded-[var(--radius-slot)]"
+      >
         <Icon size={18} strokeWidth={1.75} aria-hidden />
       </span>
       <span className="min-w-0 flex-1">

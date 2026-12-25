@@ -104,6 +104,6 @@ it("主账本断网启动无首页快照时可重试，预取缺失项不重复�
   expect(screen.queryAllByText("¥0.00")).toHaveLength(0)
   await client.prefetchQuery({ queryKey: ["accounts"], queryFn: () => api("accounts") })
   expect(success).not.toHaveBeenCalled()
-  expect(error).toHaveBeenCalledTimes(1)
+  expect(error).not.toHaveBeenCalled()
   expect(fetch).not.toHaveBeenCalled()
 })

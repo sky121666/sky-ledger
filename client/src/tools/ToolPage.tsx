@@ -2,8 +2,9 @@ import { useLayoutEffect, useState } from "react"
 import { Link, Navigate, useLocation, useParams } from "react-router-dom"
 import { ArrowLeft, LayoutGrid } from "lucide-react"
 import { buttonVariants, EmptyState } from "@/components/ui"
+import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
-import { hub, tools, type ToolEntry } from "./catalog"
+import { hub, isAiTool, tools, type ToolEntry } from "./catalog"
 import { ToolContent } from "./ToolContent"
 import { cleanContext, readOrigin } from "./context"
 import { ToolHub } from "./ToolHub"
@@ -11,12 +12,19 @@ import { ToolHub } from "./ToolHub"
 function legacyRedirect(key: string, search: string): string | null {
   const p = new URLSearchParams(search)
   const tab = p.get("tab")
-  if (["cashflow", "calendar", "networth", "tags"].includes(key)) {
-    const params = new URLSearchParams({ view: key })
+  if (key === "calendar") {
+    const month = p.get("month")
+    return month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? `/ledger?month=${month}` : "/ledger"
+  }
+  if (key === "networth") return "/accounts?overview=1"
+  if (["cashflow", "tags"].includes(key)) {
+    const params = new URLSearchParams()
+    if (key === "tags") params.set("view", "tags")
     const month = p.get("month")
     if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) params.set("month", month)
     if (p.get("period") === "year") params.set("period", "year")
-    return `/analytics?${params}`
+    const qs = params.toString()
+    return qs ? `/analytics?${qs}` : "/analytics"
   }
   if (key === "yearly") {
     const year = p.get("year")
@@ -47,6 +55,7 @@ function legacyRedirect(key: string, search: string): string | null {
 }
 
 export function ToolPage() {
+  const aiEnabled = useApp().prefs.ai_enabled !== false
   const key = useParams()["*"]
   const { pathname, search, state } = useLocation()
   const entry = tools.find((tool) => tool.key === key)
@@ -58,6 +67,15 @@ export function ToolPage() {
   const redirect = legacyRedirect(key, search)
   if (redirect) return <Navigate to={redirect} replace state={state} />
   if (!entry) return <Navigate to={hub.path} replace />
+  if (!aiEnabled && key === "ask" && isAiTool(key)) {
+    return (
+      <EmptyState
+        title="AI 功能已关闭"
+        description="开启 AI 功能后即可使用智能查账。"
+        action={<Link to="/settings?section=ai-provider" className={buttonVariants({ variant: "primary" })}>前往 AI 设置</Link>}
+      />
+    )
+  }
   return <ToolFrame key={entry.key} entry={entry} />
 }
 

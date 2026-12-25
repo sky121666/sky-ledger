@@ -7,6 +7,7 @@ import { Navigation } from "./Navigation"
 import { RailSidebar } from "./RailSidebar"
 import { MemoryRouter } from "react-router-dom"
 import * as books from "@/features/books"
+import * as bookSession from "@/platform/bookSession"
 import { BookSwitcher } from "./BookSwitcher"
 import { AppContext, defaultPreferences } from "./core"
 import { BrandMark } from "./components/bento"
@@ -20,49 +21,18 @@ afterEach(() => {
 })
 
 it("BrandMark 支持预设图标、自定义位图与侧栏收起首字徽标", () => {
-  const { container, rerender } = render(
-    <AppContext.Provider
-      value={{
-        user: 1,
-        update: vi.fn(),
-        quick: vi.fn(),
-        prefs: { ...defaultPreferences, brand_icon: "wallet", brand_title: "家庭账本" },
-      }}
-    >
-      <BrandMark />
-    </AppContext.Provider>,
+  const wrap = (prefs: Partial<typeof defaultPreferences>, collapsed = false) => (
+    <AppContext.Provider value={{ user: 1, update: vi.fn(), quick: vi.fn(), prefs: { ...defaultPreferences, ...prefs } }}>
+      <BrandMark collapsed={collapsed} />
+    </AppContext.Provider>
   )
+  const { container, rerender } = render(wrap({ brand_icon: "wallet", brand_title: "家庭账本" }))
   expect(container.textContent).toBe("家庭账本")
   expect(container.querySelector("svg")).toBeTruthy()
-
   const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
-  rerender(
-    <AppContext.Provider
-      value={{
-        user: 1,
-        update: vi.fn(),
-        quick: vi.fn(),
-        prefs: { ...defaultPreferences, brand_icon: png, brand_title: "家庭账本" },
-      }}
-    >
-      <BrandMark collapsed />
-    </AppContext.Provider>,
-  )
-  const img = container.querySelector("img")
-  expect(img?.getAttribute("src")).toBe(png)
-
-  rerender(
-    <AppContext.Provider
-      value={{
-        user: 1,
-        update: vi.fn(),
-        quick: vi.fn(),
-        prefs: { ...defaultPreferences, brand_mode: "text", brand_title: "小钱袋" },
-      }}
-    >
-      <BrandMark collapsed />
-    </AppContext.Provider>,
-  )
+  rerender(wrap({ brand_icon: png, brand_title: "家庭账本" }, true))
+  expect(container.querySelector("img")?.getAttribute("src")).toBe(png)
+  rerender(wrap({ brand_mode: "text", brand_title: "小钱袋" }, true))
   expect(container.textContent).toBe("小")
   expect(container.querySelector("svg")).toBeNull()
 })
@@ -102,12 +72,12 @@ it("打开切换菜单才加载账本，切换受阻时保留菜单与错误", a
 const bank = { id: 1, name: "工资卡", type: "bank", balance_cents: 123456 }
 const credit = { id: 2, name: "信用卡", type: "credit", balance_cents: 7890 }
 
-function renderRail(items: (typeof bank & { is_archived?: boolean })[]) {
+function renderRail(items: (typeof bank & { is_archived?: boolean })[], initialEntry = "/accounts?account_id=2") {
   const client = new QueryClient()
   client.setQueryData(["accounts?include_archived=false"], { items })
   const view = (overrides = {}) => (
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/accounts?account_id=2"]}>
+      <MemoryRouter initialEntries={[initialEntry]}>
         <AppContext.Provider value={{ user: 1, update: vi.fn(), quick: vi.fn(), prefs: { ...defaultPreferences, ...overrides } }}>
           <TipProvider><RailSidebar dark={false} /></TipProvider>
         </AppContext.Provider>
@@ -118,10 +88,13 @@ function renderRail(items: (typeof bank & { is_archived?: boolean })[]) {
   return (prefs: Partial<typeof defaultPreferences>) => rerender(view(prefs))
 }
 
-it("账户树独立于六项主导航，支持分组折叠、账户定位、金额遮蔽与收起侧栏", () => {
+it("账户树独立于九项侧栏导航，支持分组折叠、扩展工具直达、成员权限与收起侧栏", () => {
   const setPrefs = renderRail([bank, credit])
   const nav = within(screen.getByRole("navigation", { name: "主导航" }))
-  expect(nav.getAllByRole("link")).toHaveLength(6)
+  expect(nav.getAllByRole("link")).toHaveLength(9)
+  expect(nav.getByRole("link", { name: "物品" }).getAttribute("href")).toBe("/inventory")
+  expect(nav.getByRole("link", { name: "分期与借条" }).getAttribute("href")).toBe("/tools/liabilities")
+  expect(nav.getByRole("link", { name: "功能中心" }).getAttribute("href")).toBe("/tools")
   const tree = within(screen.getByRole("region", { name: "我的账户" }))
   const assets = tree.getByRole("button", { name: "资产账户" })
   const debts = tree.getByRole("button", { name: "信用与负债" })
@@ -146,7 +119,23 @@ it("账户树独立于六项主导航，支持分组折叠、账户定位、金�
   expect(tree.queryByText("¥78.90")).toBeNull()
   setPrefs({ rail_collapsed: true })
   expect(screen.queryByRole("region", { name: "我的账户" })).toBeNull()
-  expect(nav.getAllByRole("link")).toHaveLength(6)
+  expect(nav.getAllByRole("link")).toHaveLength(9)
+  for (const [name, href] of [["功能中心", "/tools"], ["物品", "/inventory"], ["分期与借条", "/tools/liabilities"]]) {
+    expect(nav.getByRole("link", { name }).getAttribute("href")).toBe(href)
+  }
+})
+
+it("侧栏在 /tools/liabilities 下仅高亮分期与借条，成员隐藏所有者扩展工具", () => {
+  renderRail([bank], "/tools/liabilities")
+  const nav = within(screen.getByRole("navigation", { name: "主导航" }))
+  expect(nav.getByRole("link", { name: "分期与借条" }).getAttribute("aria-current")).toBe("page")
+  expect(nav.getByRole("link", { name: "功能中心" }).getAttribute("aria-current")).toBeNull()
+  cleanup()
+  vi.spyOn(bookSession, "isBookMember").mockReturnValue(true)
+  renderRail([bank], "/")
+  const memberNav = within(screen.getByRole("navigation", { name: "主导航" }))
+  expect(memberNav.getAllByRole("link")).toHaveLength(6)
+  for (const name of ["功能中心", "物品", "分期与借条"]) expect(memberNav.queryByRole("link", { name })).toBeNull()
 })
 
 it("账户树过滤归档账户，前六项同类时给另一组保留一个位置", () => {
@@ -184,7 +173,7 @@ it("手机主导航保留五格顺序，中央记一笔直接打开编辑器", (
   expect(nav.querySelectorAll("a, button")).toHaveLength(5)
   fireEvent.click(screen.getByRole("button", { name: "更多" }))
   const drawer = within(screen.getByRole("dialog", { name: "更多" }))
-  for (const label of ["预算", "物品药箱", "分期计划", "往来借条", "功能中心", "设置外观"]) {
+  for (const label of ["预算", "物品药箱", "分期与借条", "财务报告", "功能中心", "设置外观"]) {
     expect(drawer.getByRole("link", { name: new RegExp(label) })).toBeTruthy()
   }
   for (const [mode, name] of Object.entries({ light: "浅色", dark: "深色", system: "系统" })) {

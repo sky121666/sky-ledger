@@ -7,13 +7,18 @@ import { Badge } from "@/components/ui"
 import { EntityIcon } from "./EntityIcon"
 import { categoryTint, monoOpacity } from "./chartPalette"
 
-function RollingPart({ text, offset, fullLen, prevStr, value, rollCls }: { text: string; offset: number; fullLen: number; prevStr: string; value: number; rollCls: string }) {
+function RollingPart({ text, offset, fullLen, prevStr, value, up, rolling }: { text: string; offset: number; fullLen: number; prevStr: string; value: number; up: boolean; rolling: boolean }) {
+  let stagger = 0
   return (
     <>
       {Array.from(text, (ch, i) => {
         const fromRight = fullLen - 1 - (offset + i)
-        const changed = Boolean(rollCls) && prevStr[prevStr.length - 1 - fromRight] !== ch
-        return changed ? <span key={`${fromRight}-${ch}-${value}`} className={rollCls}>{ch}</span> : <span key={`${fromRight}-s`}>{ch}</span>
+        const prevCh = prevStr[prevStr.length - 1 - fromRight] ?? ""
+        const changed = rolling && /\d/.test(prevCh) && /\d/.test(ch) && prevCh !== ch
+        const style = changed ? ({ "--roll-delay": `${Math.min(stagger++ * 22, 132)}ms` } as CSSProperties) : undefined
+        return changed
+          ? <span key={`${fromRight}-${ch}-${value}`} data-prev={prevCh} style={style} className={cn("digit-wheel", up ? "is-up" : "is-down")}>{ch}</span>
+          : <span key={`${fromRight}-s`}>{ch}</span>
       })}
     </>
   )
@@ -29,7 +34,7 @@ export function MoneyText({ value, big = false, signed = false, className }: { v
   const prevValRef = useRef<number | null | undefined>(undefined)
   const prevStrRef = useRef("")
   const shouldRoll = big && valid && prevValRef.current !== undefined && prevValRef.current !== null && prevValRef.current !== value
-  const rollCls = shouldRoll ? (value > prevValRef.current! ? "digit-roll-up" : "digit-roll-down") : ""
+  const isUp = valid && prevValRef.current !== undefined && prevValRef.current !== null ? value > prevValRef.current : true
   const prevStr = prevStrRef.current
 
   useEffect(() => {
@@ -43,10 +48,10 @@ export function MoneyText({ value, big = false, signed = false, className }: { v
         <>
           <span className="mr-[0.06em] text-[0.64em] font-semibold opacity-65 align-baseline">{sign}¥</span>
           <span className="text-[1em] font-bold">
-            <RollingPart text={intPart} offset={0} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
+            <RollingPart text={intPart} offset={0} fullLen={fullStr.length} prevStr={prevStr} value={value} up={isUp} rolling={shouldRoll} />
           </span>
           <span className="text-[0.66em] opacity-50 font-semibold">
-            .<RollingPart text={decPart} offset={intPart.length + 1} fullLen={fullStr.length} prevStr={prevStr} value={value} rollCls={rollCls} />
+            .<RollingPart text={decPart} offset={intPart.length + 1} fullLen={fullStr.length} prevStr={prevStr} value={value} up={isUp} rolling={shouldRoll} />
           </span>
         </>
       ) : (
@@ -141,7 +146,7 @@ export function RankList({
                 <MoneyText value={r.amount_cents} className="shrink-0 whitespace-nowrap text-[13.5px] font-semibold text-[var(--ink)]" />
               </div>
               <div className="mt-1.5 flex items-center gap-2">
-                <div className="h-[5px] min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--slot)]">
+                <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-[var(--slot)]">
                   <span aria-hidden className="rank-bar-fill block h-full rounded-full motion-safe:transition-[width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-strong)]"
                     style={{ width: `${barWidth}%`, "--bar-tint": categoryTint(r), "--mono-opacity": monoOpacity(i) } as CSSProperties} />
                 </div>

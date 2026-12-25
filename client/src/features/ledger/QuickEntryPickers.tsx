@@ -1,4 +1,4 @@
-import { EntityIcon } from "@/components/bento"
+import { EntityIcon, resolveSemanticColor } from "@/components/bento"
 import { Button } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import type { Account, Category, TxType } from "@/types/api"
@@ -36,13 +36,14 @@ export function CategoryIconGrid({
                 feedback,
                 active
                   ? "bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent)]/35 [@media(hover:hover)]:hover:bg-[var(--accent)]/15"
-                  : "bg-[var(--slot)]/60 text-[var(--ink-secondary)] [@media(hover:hover)]:hover:bg-[var(--slot)] [@media(hover:hover)]:hover:text-[var(--ink)]",
+                  : "bg-transparent text-[var(--ink-secondary)] [@media(hover:hover)]:hover:bg-[var(--slot)]/70 [@media(hover:hover)]:hover:text-[var(--ink)]",
               )}
             >
               <EntityIcon
                 name={cat.icon}
+                hint={!cat.icon || cat.icon === "tag" ? cat.name : undefined}
                 size="sm"
-                className={cn(active ? "bg-[var(--card)] text-[var(--accent-ink)]" : "bg-[var(--card)]/75")}
+                className={cn(active && "ring-1 ring-[var(--accent)]/30")}
               />
               <span className="block w-full min-w-0 shrink-0 truncate leading-5">{cat.name}</span>
             </Button>
@@ -92,9 +93,11 @@ export function AccountChips({
                 feedback, "shrink-0 rounded-[var(--radius-chip)] px-3",
                 active
                   ? "border-[var(--accent)]/35 bg-[var(--accent-soft)] text-[var(--accent-ink)] [@media(hover:hover)]:hover:bg-[var(--accent)]/15"
-                  : "bg-[var(--slot)] text-[var(--ink)] [@media(hover:hover)]:hover:bg-[var(--slot-hover)]",
+                  : "border-[var(--edge)] bg-[var(--card)] text-[var(--ink)] shadow-[var(--shadow-card)] [@media(hover:hover)]:hover:border-[var(--edge-strong)] [@media(hover:hover)]:hover:bg-[var(--slot)]/60",
               )}
             >
+              <span aria-hidden className="size-1.5 shrink-0 rounded-full"
+                style={{ background: resolveSemanticColor(acc.name, "indigo") }} />
               {acc.name}
             </Button>
           )

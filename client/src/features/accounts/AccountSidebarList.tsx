@@ -1,71 +1,70 @@
 import { useState } from "react"
+import { ChevronRight } from "lucide-react"
 import { DebtRatio } from "./AccountOverviewCanvas"
 import { accountKindLabels, cn, useApp } from "@/core"
 import { EntityIcon, MoneyText } from "@/components/bento"
-import { SegmentedControl, Switch } from "@/components/ui"
+import { SegmentedControl } from "@/components/ui"
 import type { Account, NetWorthSummary } from "@/types/api"
 import { isLiabilityType } from "./api"
+import { AccountRowMenu, type AccountRowActions } from "./AccountRowMenu"
 
 const filters = { all: "全部", assets: "资产", liabilities: "负债" }
-const accountFeedback = "[@media(hover:hover)]:hover:bg-[var(--slot)] motion-safe:active:scale-[0.99] transition-[background-color,scale] duration-150"
 type Filter = keyof typeof filters
 
-function AccountRow({ account, selected, onSelect }: {
+function AccountRow({ account, onSelect, actions }: {
   account: Account
-  selected: boolean
   onSelect: (id: number) => void
+  actions?: AccountRowActions
 }) {
   const hidden = useApp().prefs.hide_amounts
   const limit = account.credit_limit_cents
+  const liability = isLiabilityType(account.type)
+  const debt = liability && account.balance_cents > 0
   const used = limit > 0 ? Math.max(0, account.balance_cents / limit * 100) : 0
   return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={() => onSelect(account.id)}
-      className={cn(
-        "relative isolate flex w-full min-w-0 cursor-pointer flex-col gap-2 rounded-[var(--radius-slot)] p-2.5 text-left",
-        "focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
-        accountFeedback,
-        account.is_archived && "opacity-65",
-      )}
-    >
-      <span aria-hidden className={cn(
-        "pointer-events-none absolute inset-0 -z-10 rounded-[inherit] bg-[var(--card)] ring-1 ring-[var(--edge-strong)] shadow-[var(--shadow-card)] motion-safe:transition-opacity duration-150",
-        selected ? "opacity-100" : "opacity-0",
-      )}>
-        <span className="absolute inset-y-3 left-0 w-[2.5px] rounded-full bg-[var(--accent)]" />
-      </span>
-      <span className="flex w-full items-center gap-2.5">
-        <EntityIcon name={account.icon} size="md" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-[var(--ink)]">{account.name}</span>
-          <span className="mt-1 block text-xs text-[var(--muted)]">
-            {accountKindLabels[account.type] ?? account.type}{account.is_archived && " · 已归档"}
+    <div className={cn("flex items-center gap-1 py-0.5 first:pt-0 last:pb-0", account.is_archived && "opacity-65")}>
+      <button
+        type="button"
+        onClick={() => onSelect(account.id)}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-1.5 py-2.5 text-left transition-[background-color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-[var(--accent)] [@media(hover:hover)]:hover:bg-[var(--slot)]/70 active:bg-[var(--slot)] motion-safe:active:scale-[0.99]"
+      >
+        <EntityIcon name={account.icon} hint={account.name} size="md" />
+        <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <span className="flex items-center justify-between gap-2">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-[var(--ink)]">{account.name}</span>
+              <span className="mt-0.5 block text-xs text-[var(--muted)]">
+                {accountKindLabels[account.type] ?? account.type}{account.is_archived && " · 已归档"}
+              </span>
+            </span>
+            <MoneyText
+              value={debt ? -account.balance_cents : account.balance_cents}
+              className={cn("shrink-0 text-right text-sm tabular-nums wrap-anywhere", debt ? "font-semibold text-[var(--danger)]" : "font-semibold text-[var(--ink)]")}
+            />
           </span>
+          {account.type === "credit" && limit > 0 && (
+            <span className="grid w-full gap-1">
+              <span aria-hidden className="h-[3px] overflow-hidden rounded-full bg-[var(--slot-hover)]">
+                <span className="block h-full rounded-full bg-[var(--tone-rose)]" style={{ width: `${hidden ? 0 : Math.min(100, used)}%` }} />
+              </span>
+              <span className="flex flex-wrap justify-between gap-1 text-[11.5px] tabular-nums text-[var(--muted)]">
+                <span>已用 {hidden ? "••" : `${Math.round(used)}%`}</span>
+                <span>可用 <MoneyText value={Math.max(0, limit - account.balance_cents)} /></span>
+              </span>
+            </span>
+          )}
         </span>
-        <MoneyText value={account.balance_cents} className="max-w-[55%] text-right text-sm wrap-anywhere" />
-      </span>
-      {account.type === "credit" && limit > 0 && (
-        <span className="grid w-full gap-1.5">
-          <span aria-hidden className="h-[3px] overflow-hidden rounded-full bg-[var(--slot-hover)]">
-            <span className="block h-full rounded-full bg-[var(--accent)]" style={{ width: `${hidden ? 0 : Math.min(100, used)}%` }} />
-          </span>
-          <span className="flex flex-wrap justify-between gap-1 text-xs tabular-nums text-[var(--muted)]">
-            <span>已用 {hidden ? "••" : `${Math.round(used)}%`}</span>
-            <span>可用 <MoneyText value={Math.max(0, limit - account.balance_cents)} /></span>
-          </span>
-        </span>
-      )}
-    </button>
+      </button>
+      {actions && <AccountRowMenu account={account} actions={actions} />}
+    </div>
   )
 }
 
 export function AccountSidebarList({
-  mode, onOverview, netWorth, accounts, activeAccountId, onSelectAccount, onFilterSelect = onSelectAccount,
-  includeArchived, onIncludeArchivedChange, dimmed,
+  onOverview, netWorth, accounts, onSelectAccount,
+  includeArchived, onIncludeArchivedChange, dimmed, actions,
 }: {
-  mode: "overview" | "detail"
+  mode?: "overview" | "detail"
   onOverview: () => void
   netWorth?: NetWorthSummary
   accounts: Account[]
@@ -75,6 +74,7 @@ export function AccountSidebarList({
   includeArchived: boolean
   onIncludeArchivedChange: (value: boolean) => void
   dimmed?: boolean
+  actions?: AccountRowActions
 }) {
   const [filter, setFilter] = useState<Filter>("all")
   const groups = [
@@ -82,52 +82,74 @@ export function AccountSidebarList({
     { key: "liabilities", title: "信用与负债", rows: accounts.filter(a => isLiabilityType(a.type)) },
   ].filter(group => group.rows.length)
   const mixed = groups.length === 2
-  const activeGroup = mode === "overview" ? undefined : groups.find(g => g.rows.some(a => a.id === activeAccountId))?.key
-  const [previousGroup, setPreviousGroup] = useState(activeGroup)
-  if (previousGroup !== activeGroup) {
-    setPreviousGroup(activeGroup)
-    if (filter !== activeGroup) setFilter("all")
-  }
   const visible = mixed ? filter : "all"
-  function changeFilter(next: Filter) {
-    setFilter(next)
-    const group = groups.find(g => g.key === next)
-    if (group && group.key !== activeGroup) onFilterSelect(group.rows[0].id)
-  }
+  const totalAssets = netWorth?.total_assets_cents ?? 0
+  const totalLiab = netWorth?.total_liabilities_cents ?? 0
 
   return (
-    <aside className="flex min-w-0 flex-col gap-3 border-b border-[var(--edge)] bg-[var(--bg)]/40 p-4 lg:border-r lg:border-b-0">
-      <button type="button" aria-pressed={mode === "overview"} onClick={onOverview}
-        className={cn(
-          accountFeedback,
-          "grid cursor-pointer gap-1 rounded-[var(--radius-slot)] p-2.5 text-left",
-          "aria-pressed:bg-[var(--card)] aria-pressed:ring-1 aria-pressed:ring-[var(--edge-strong)]",
-        )}>
-        <span className="flex items-center justify-between text-sm font-medium">
-          净资产 <DebtRatio netWorth={netWorth} />
+    <aside className="flex min-w-0 flex-col gap-3">
+      <button type="button" onClick={onOverview}
+        className="grid w-full cursor-pointer gap-2 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-4 text-left shadow-[var(--shadow-card)] transition-[background-color,scale] duration-150 hover:bg-[var(--slot)]/40 motion-safe:active:scale-[0.995] sm:p-5">
+        <span className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
+          <span>净资产</span>
+          <span className="inline-flex items-center gap-1">
+            <DebtRatio netWorth={netWorth} />
+            <ChevronRight aria-hidden size={14} strokeWidth={1.75} className="opacity-65" />
+          </span>
         </span>
-        <MoneyText value={netWorth?.net_assets_cents ?? 0} className="text-xl wrap-anywhere" />
+        <MoneyText value={netWorth?.net_assets_cents ?? 0} big className="wrap-anywhere text-[var(--ink)]" />
+        {(totalAssets > 0 || totalLiab > 0) && (
+          <span className="mt-1 grid grid-cols-2 gap-3 border-t border-[var(--edge)]/70 pt-2.5 text-xs text-[var(--muted)]">
+            <span>总资产 <MoneyText value={totalAssets} className="ml-1 font-semibold text-[var(--ink)]" /></span>
+            <span className="text-right">
+              总负债 <MoneyText value={totalLiab > 0 ? -totalLiab : 0} className={cn("ml-1 font-semibold", totalLiab > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")} />
+            </span>
+          </span>
+        )}
       </button>
-      {mixed && <SegmentedControl items={filters} value={visible} onChange={changeFilter} className="[&>button]:px-2" />}
-      <div role="group" aria-label="账户列表" className={cn("grid gap-5 transition-opacity", dimmed && "opacity-70")}>
-        {groups.filter(group => visible === "all" || group.key === visible).map(group => (
-          <section key={group.key} className="min-w-0">
-            <h3 className="mb-2 flex flex-wrap items-baseline justify-between px-2.5 gap-2 text-xs font-medium text-[var(--muted)]">
-              {group.title}
-              <MoneyText value={group.rows.reduce((sum, a) => sum + a.balance_cents, 0)} />
-            </h3>
-            <div className="grid gap-1">
-              {group.rows.map(account => (
-                <AccountRow key={account.id} account={account} selected={mode === "detail" && activeAccountId === account.id} onSelect={onSelectAccount} />
-              ))}
-            </div>
-          </section>
-        ))}
+      <div className="flex min-w-0 flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-4 shadow-[var(--shadow-card)] sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {mixed ? (
+            <SegmentedControl items={filters} value={visible} onChange={setFilter} className="[&>button]:px-3" />
+          ) : (
+            <span className="px-1.5 text-xs font-medium text-[var(--muted)]">账户列表</span>
+          )}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={includeArchived}
+            aria-label="包含归档账户"
+            onClick={() => onIncludeArchivedChange(!includeArchived)}
+            className={cn(
+              "cursor-pointer rounded-[var(--radius-chip)] px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:outline-none",
+              includeArchived
+                ? "bg-[var(--slot)] text-[var(--ink)]"
+                : "text-[var(--muted)] hover:bg-[var(--slot)]/70 hover:text-[var(--ink-secondary)]",
+            )}
+          >
+            含归档
+          </button>
+        </div>
+        <div role="group" aria-label="账户列表" className={cn("grid gap-5 transition-opacity", dimmed && "opacity-70")}>
+          {groups.filter(group => visible === "all" || group.key === visible).map(group => {
+            const sum = group.rows.reduce((acc, a) => acc + a.balance_cents, 0)
+            const isDebt = group.key === "liabilities" && sum > 0
+            return (
+              <section key={group.key} className="min-w-0">
+                <h3 className={cn("mb-1 flex flex-wrap items-baseline justify-between gap-2 text-xs font-medium text-[var(--muted)]", actions ? "pl-1.5 pr-[46px] md:pr-[38px]" : "px-1.5")}>
+                  <span>{group.title}</span>
+                  <MoneyText value={isDebt ? -sum : sum} className={isDebt ? "font-semibold text-[var(--danger)]" : "font-medium"} />
+                </h3>
+                <div className="divide-y divide-[var(--edge)]/60">
+                  {group.rows.map(account => (
+                    <AccountRow key={account.id} account={account} onSelect={onSelectAccount} actions={actions} />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+        </div>
       </div>
-      <label className="mt-auto flex cursor-pointer items-center justify-between border-t border-[var(--edge)] px-2.5 pt-3 text-xs text-[var(--muted)]">
-        含归档
-        <Switch checked={includeArchived} onCheckedChange={onIncludeArchivedChange} aria-label="包含归档账户" />
-      </label>
     </aside>
   )
 }

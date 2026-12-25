@@ -12,13 +12,29 @@ export function CsvAiCategoryPanel({ preview, applied, enabled, onChange }: {
   const { suggestions, remaining, progress, message, run } = useCsvAiCategoryAssist(preview, applied, enabled)
   if (!remaining && !suggestions.length) return null
   const appliedCount = suggestions.filter((s) => s.applied).length
+  const allApplied = suggestions.length > 0 && appliedCount === suggestions.length
+  const toggleAll = () => {
+    const next = { ...applied }
+    for (const { row, item } of suggestions) {
+      if (allApplied) delete next[row.row_key]
+      else next[row.row_key] = item.category_id
+    }
+    onChange(next)
+  }
   return (
     <section className="grid gap-2 rounded-2xl border border-[var(--edge)] p-3 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">AI 辅助分类</span>
-        <span className="text-[var(--muted)]" role="status">
-          {progress || `已采纳 ${appliedCount} 笔 · 待确认 ${suggestions.length - appliedCount} 笔 · 剩余 ${remaining} 笔未获建议`}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[var(--muted)]" role="status">
+            {progress || `已采纳 ${appliedCount} 笔 · 待确认 ${suggestions.length - appliedCount} 笔 · 剩余 ${remaining} 笔未获建议`}
+          </span>
+          {suggestions.length > 0 && (
+            <Button variant="ghost" size="sm" disabled={!enabled || !!progress} onClick={toggleAll}>
+              {allApplied ? "取消全选" : "全部采纳"}
+            </Button>
+          )}
+        </div>
       </div>
       {remaining > 0 && <>
         <p className="m-0 leading-relaxed text-[var(--muted)]">

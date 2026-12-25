@@ -15,6 +15,7 @@ afterEach(() => {
   document.documentElement.dataset.dark = "false"
   delete document.documentElement.dataset.switching
   document.documentElement.style.colorScheme = ""
+  for (const key of ["--accent", "--accent-soft", "--accent-ink", "--on"]) document.documentElement.style.removeProperty(key)
   vi.useRealTimers()
 })
 
@@ -156,12 +157,22 @@ it("applyThemeDom 原子切换主题并在下一帧解除 switching", () => {
       rafCb?.(16)
     })
     expect(root.dataset.switching).toBeUndefined()
+
+    applyThemeDom({ theme: "stone", accent: "#2563eb", dark: false, title: "账本" })
+    expect([root.style.getPropertyValue("--accent"), root.style.getPropertyValue("--on"), root.style.getPropertyValue("--accent-ink")]).toEqual(["#2563eb", "#ffffff", "#2563eb"])
+    expect(root.style.getPropertyValue("--accent-soft")).toContain("rgba(37, 99, 235, 0.11)")
+    applyThemeDom({ theme: "stone", accent: "#121238", dark: true, title: "账本" })
+    expect(root.style.getPropertyValue("--accent")).not.toBe("#121238")
+    expect(root.style.getPropertyValue("--accent-ink")).not.toBe("#121238")
+    expect(root.style.getPropertyValue("--accent-soft")).toContain("0.16")
+    applyThemeDom({ theme: "stone", accent: "emerald", dark: false, title: "账本" })
+    expect(["--accent", "--on", "--accent-ink", "--accent-soft"].map((k) => root.style.getPropertyValue(k))).toEqual(["", "", "", ""])
   } finally {
     vi.unstubAllGlobals()
   }
 })
 
-it("RingGauge 渲染进度圆环与时间进度点，StepCapsules 渲染离散期数", () => {
+it("RingGauge 渲染进度圆环与内圈时间刻度线，StepCapsules 渲染离散期数", () => {
   const { container } = render(
     <>
       <RingGauge percent={68} pacePercent={61} label="68%" sub="已用" />
@@ -169,7 +180,8 @@ it("RingGauge 渲染进度圆环与时间进度点，StepCapsules 渲染离散�
     </>,
   )
   const circles = container.querySelectorAll("svg circle")
-  expect(circles.length).toBe(3)
+  expect(circles.length).toBe(2)
+  expect(container.querySelectorAll("svg line").length).toBe(1)
   expect(screen.getByText("68%")).not.toBeNull()
   expect(screen.getByText("已用")).not.toBeNull()
   expect(container.querySelectorAll('[data-step-capsule="true"]').length).toBe(12)
@@ -178,11 +190,11 @@ it("RingGauge 渲染进度圆环与时间进度点，StepCapsules 渲染离散�
 it("MoneyText 首屏无滚动，变动时滚动更新位；BudgetTrack 展示明确中文语义", () => {
   const { container, rerender } = render(<MoneyText value={1469155} big />)
   expect(container.textContent).toBe("¥14,691.55")
-  expect(container.querySelector(".digit-roll-up")).toBeNull()
+  expect(container.querySelector(".digit-wheel")).toBeNull()
 
   rerender(<MoneyText value={1469255} big />)
   expect(container.textContent).toBe("¥14,692.55")
-  expect(container.querySelector(".digit-roll-up")).not.toBeNull()
+  expect(container.querySelector(".digit-wheel.is-up")).not.toBeNull()
 
   rerender(
     <BudgetTrack

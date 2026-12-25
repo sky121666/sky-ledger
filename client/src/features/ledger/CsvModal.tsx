@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react"
 import { Download, FileSpreadsheet, History, Upload } from "lucide-react"
 import { Button, Field, ResponsiveModal, Switch } from "@/components/ui"
+import { useApp } from "@/core"
 import { exportError, notifyExport } from "@/lib/exportReceipt"
 import type { Account, CsvImportResult } from "@/types/api"
 import { exportLedgerCsv, type LedgerFilters } from "./api"
@@ -19,6 +20,7 @@ export function CsvModal({ accounts, filters, month, start, end, close }: {
   close: () => void
 }) {
   const active = accounts.filter((a) => !a.is_archived)
+  const aiEnabled = useApp().prefs.ai_enabled !== false
   const [history, setHistory] = useState<number | null>(null)
   const [historyBusy, setHistoryBusy] = useState(false)
   const [receipt, setReceipt] = useState<CsvImportResult>()
@@ -129,8 +131,8 @@ export function CsvModal({ accounts, filters, month, start, end, close }: {
           {display && <>
             <CsvPreviewPanel key={file?.id} preview={display} accounts={active} choices={choices} disabled={busy || csv.loading}
               onChange={change} />
-            <CsvAiCategoryPanel key={`ai-${file?.id}`} preview={display} applied={choices.category_overrides}
-              enabled={canSubmit && history === null} onChange={(category_overrides) => change({ category_overrides })} />
+            {aiEnabled && <CsvAiCategoryPanel key={`ai-${file?.id}`} preview={display} applied={choices.category_overrides}
+              enabled={canSubmit && history === null} onChange={(category_overrides) => change({ category_overrides })} />}
           </>}
           {(csv.warning || (csv.error && display)) && <div className="flex flex-wrap items-center justify-between gap-1">
             <span role="alert" className="text-[var(--warn)]">{csv.warning || "上次结果已失效"}</span>

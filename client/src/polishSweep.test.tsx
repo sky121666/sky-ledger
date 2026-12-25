@@ -102,11 +102,11 @@ it("信用卡可还款，超额时可用额度为零且归档后隐藏还款入�
   const props = { onRepay: vi.fn(), onEdit: vi.fn(), onAdjust: vi.fn(), onDeleted: vi.fn(), onCreate: vi.fn() }
   const view = render(wrap(<AccountDetailPanel account={account} {...props} />))
   expect(screen.getByText("可用额度").textContent).toContain("¥80.00")
-  fireEvent.click(screen.getByText("去还款"))
+  fireEvent.click(screen.getByText("还款"))
   expect(props.onRepay).toHaveBeenCalledWith(account)
   view.rerender(wrap(<AccountDetailPanel account={{ ...account, balance_cents: 11000, is_archived: true }} {...props} />))
   expect(screen.getByText("可用额度").textContent).toContain("¥0.00")
-  expect(screen.queryByText("去还款")).toBeNull()
+  expect(screen.queryByText("还款")).toBeNull()
 })
 
 it("CSV 按月导出，明确日期优先于月份", async () => {

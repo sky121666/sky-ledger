@@ -47,9 +47,10 @@ export function transactionTools(tx: Transaction) {
 
 export function accountTools(account: Account) {
   if (!validId(account.id) || account.is_archived) return []
-  const keys: ToolKey[] = ["bank"]
-  if (account.type === "credit") keys.unshift("cards")
-  else if (account.type === "investment") keys.unshift("portfolio", "fx")
-  else if (account.type !== "loan") keys.push("fx", "portfolio")
+  const keys: ToolKey[] =
+    account.type === "credit" ? ["cards"]
+    : account.type === "bank" ? ["bank"]
+    : account.type === "investment" ? ["portfolio"]
+    : []
   return selectTools(keys).map((tool) => ({ ...tool, path: `${tool.path}?account=${account.id}` }))
 }

@@ -1,6 +1,6 @@
 import { Pencil, Trash2 } from "lucide-react"
-import { MoneyText } from "@/components/bento"
-import { Button, Card } from "@/components/ui"
+import { Button } from "@/components/ui"
+import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
 
 const WEEKDAYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
@@ -55,10 +55,7 @@ export function groupTransactionsByDate(items: Transaction[]): TransactionDayGro
 }
 
 export function LedgerSummaryStrip({
-  disabled, isError,
-  incomeCents,
-  expenseCents,
-  totalCount,
+  disabled,
   selectedCount,
   onBatchEdit,
   onBatchDelete,
@@ -78,13 +75,15 @@ export function LedgerSummaryStrip({
   filterContext?: string
   onResetFilters?: () => void
 }) {
-  const failed = isError && incomeCents == null && expenseCents == null
-  const income = incomeCents ?? 0
-  const expense = expenseCents ?? 0
-  const net = income - expense
-
+  const active = Boolean(filterContext || selectedCount > 0)
   return (
-    <Card className="mb-3.5 overflow-hidden rounded-[var(--radius-card)] p-0 max-md:p-0">
+    <div
+      data-slot={active ? "card" : undefined}
+      className={cn(
+        "overflow-hidden rounded-[var(--radius-card)]",
+        active ? "mb-3.5 border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]" : "mb-0 border-0",
+      )}
+    >
       {filterContext && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] bg-[var(--slot)]/45 px-4 py-2 text-[12px]">
           <span className="min-w-0 flex-1 truncate font-medium text-[var(--ink-secondary)]" title={filterContext}>
@@ -97,20 +96,6 @@ export function LedgerSummaryStrip({
           )}
         </div>
       )}
-      <div className="grid grid-cols-3 max-sm:grid-cols-2 sm:divide-x divide-[var(--edge)] py-3.5">
-        <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
-          <span className="text-[11.5px] font-medium text-[var(--muted)]">收入</span>
-          {failed ? "—" : <MoneyText value={income} signed className="max-w-full overflow-x-auto whitespace-nowrap text-[15.5px] font-bold tracking-[-0.02em] text-[var(--income)] max-sm:text-[14px]" />}
-        </div>
-        <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center">
-          <span className="text-[11.5px] font-medium text-[var(--muted)]">支出</span>
-          {failed ? "—" : <MoneyText value={-expense} className="max-w-full overflow-x-auto whitespace-nowrap text-[15.5px] font-bold tracking-[-0.02em] text-[var(--ink)] max-sm:text-[14px]" />}
-        </div>
-        <div className="flex flex-col items-center justify-center gap-0.5 px-3 text-center max-sm:order-first max-sm:col-span-2 max-sm:mb-2">
-          <span className="truncate text-[11.5px] font-medium text-[var(--muted)]">结余 · 共 {failed ? "—" : totalCount ?? 0} 笔</span>
-          {failed ? "—" : <MoneyText value={net} signed className="max-w-full overflow-x-auto whitespace-nowrap text-[15.5px] font-bold tracking-[-0.02em] text-[var(--ink)] max-sm:text-[14px]" />}
-        </div>
-      </div>
       <div className="collapse-grid motion-reduce:transition-none" data-open={selectedCount > 0} inert={!selectedCount} aria-hidden={!selectedCount}>
         <div className="collapse-grid-inner">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--slot)]/55 px-4 py-2">
@@ -133,6 +118,6 @@ export function LedgerSummaryStrip({
           </div>
         </div>
       </div>
-    </Card>
+    </div>
   )
 }

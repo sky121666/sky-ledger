@@ -4,6 +4,7 @@ export type ToolSlot =
   | "Tool" | "SubscriptionNotice"
   | "GoalsTool" | "AskTool" | "ReportTool"
   | "FxTool" | "PortfolioTool" | "LiabilitiesTool" | "TemplatesTool" | "RecurringTool"
+  | "CatalogTool" | "WebhooksTool" | "NotificationsTool"
 
 export type ToolModule =
   | Partial<Record<ToolSlot, ComponentType>>

@@ -12,12 +12,14 @@ const PRESETS = [
   { name: "硅基流动", base_url: "https://api.siliconflow.cn/v1", model: "Qwen/Qwen2.5-7B-Instruct" },
   { name: "通义千问", base_url: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-plus" },
   { name: "Ollama", base_url: "http://127.0.0.1:11434/v1", model: "qwen2.5:7b" },
+  { name: "Magpie", base_url: "http://127.0.0.1:3425/v1", model: "" },
 ]
 
-export function AiProviderModal({ editor, close, onConfigured }: {
+export function AiProviderModal({ editor, close, onConfigured, inline = false }: {
   editor: Partial<AIProvider>
   close: () => void
   onConfigured?: () => void
+  inline?: boolean
 }) {
   const [name, setName] = useState(editor.name ?? "")
   const [primary, setPrimary] = useState(editor.is_default ?? false)
@@ -56,8 +58,9 @@ export function AiProviderModal({ editor, close, onConfigured }: {
     }).finally(() => setSaving(false))
   }
 
-  return (
-    <ResponsiveModal title={(editor.id ? "编辑" : "新增") + "服务商"} onClose={close}>
+  const title = (editor.id ? "编辑" : "新增") + "服务商"
+  const bodyContent = (
+    <>
       {!editor.id && (
         <div className="mb-3 flex flex-wrap gap-1.5">
           {PRESETS.map((preset) => (
@@ -81,13 +84,18 @@ export function AiProviderModal({ editor, close, onConfigured }: {
         <CleanRow title="默认服务商">
           <Switch aria-label="默认服务商" checked={primary} onCheckedChange={setPrimary} />
         </CleanRow>
-        <CleanRow title="允许发送账单内容" sub="关闭后只使用本地解析，不会调用该服务商">
+        <CleanRow title="允许发送账单内容">
           <Switch aria-label="允许发送账单内容" checked={allowDataUpload} onCheckedChange={setAllowDataUpload} />
         </CleanRow>
-        <CleanRow className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3" title="允许访问本机或内网地址" sub="仅用于 Magpie、Ollama 等本地服务，高风险地址需明确授权">
+        <CleanRow className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3" title="允许访问本机或内网地址" sub="仅用于 Magpie、Ollama 等本地服务">
           <Switch aria-label="允许访问本机或内网地址" checked={allowPrivateIP} onCheckedChange={setAllowPrivateIP} />
         </CleanRow>
         <div className="flex justify-end gap-2 pt-2">
+          {inline && (
+            <Button disabled={saving} variant="ghost" onClick={close}>
+              返回列表
+            </Button>
+          )}
           {editor.id && (
             <Button disabled={saving} variant="danger" onClick={() => remove(target, editor.name ?? "", close)}>
               删除
@@ -98,6 +106,22 @@ export function AiProviderModal({ editor, close, onConfigured }: {
           </Button>
         </div>
       </form>
+    </>
+  )
+  if (inline) {
+    return (
+      <div className="grid gap-2">
+        <div className="flex items-center justify-between border-b border-[var(--edge)] pb-2">
+          <h3 className="text-[14.5px] font-semibold text-[var(--ink)]">{title}</h3>
+          <Button variant="ghost" size="sm" onClick={close}>返回</Button>
+        </div>
+        {bodyContent}
+      </div>
+    )
+  }
+  return (
+    <ResponsiveModal title={title} onClose={close}>
+      {bodyContent}
     </ResponsiveModal>
   )
 }

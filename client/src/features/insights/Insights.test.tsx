@@ -62,6 +62,8 @@ it("只加载当月月报，展示异常证据和预算差额", async () => {
   const { requests, posts } = setup(ReportTool)
   expect(await screen.findByText("疑似重复扣款")).toBeTruthy()
   expect(screen.getByText("对照流水 #7").getAttribute("href")).toBe("/tools/history?tx=7")
+  expect(screen.getByText("+¥500.00").className).toContain("text-[var(--income)]")
+  expect(screen.getByText("−¥230.00").className).toContain("text-[var(--danger)]")
   expect(screen.getByText(/超分类预算/).textContent).toContain("¥20.00")
   expect(screen.getByText(/环比 · 对比/)).toBeTruthy()
   expect(screen.getByText(/同比 · 对比/)).toBeTruthy()

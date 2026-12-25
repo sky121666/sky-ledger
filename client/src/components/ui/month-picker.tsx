@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Calendar, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import { cn, formatMonthHeading, monthISO } from "@/lib/utils"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover"
 import { Button } from "./button"
@@ -40,12 +40,12 @@ export function MonthPicker({
           <button
             type="button"
             className={cn(
-              "btn-keycap inline-flex h-9 cursor-pointer items-center gap-2 rounded-[var(--radius-slot)] px-3.5 text-[13.5px] font-medium tabular-nums max-md:h-10 transition-[transform,translate,scale,background-color,box-shadow] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.98]",
+              "inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 text-[13.5px] font-medium tabular-nums text-[var(--ink)] max-md:h-10 transition-[background-color,color,scale] duration-150 ease-[var(--ease-out-strong)] hover:bg-[var(--slot-hover)] motion-safe:active:scale-[0.98]",
               className,
             )}
           >
-            <Calendar size={14} className="text-[var(--muted)]" />
             <span>{safe.replace("-", " / ")}</span>
+            <ChevronDown size={14} className="text-[var(--muted)]" />
           </button>
         )}
       </PopoverTrigger>

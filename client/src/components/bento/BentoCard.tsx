@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
-import { ArrowUpRight, ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button, Card, CardHeader, CardTitle, Tip } from "@/components/ui"
 
@@ -48,9 +48,9 @@ export function BentoCard({
                 <Link
                   to={href}
                   aria-label="展开"
-                  className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]"
+                  className="-mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]"
                 >
-                  <ArrowUpRight size={15} />
+                  <ChevronRight size={16} strokeWidth={1.75} />
                 </Link>
               </Tip>
             )}
@@ -112,7 +112,7 @@ export function CleanRow({
       {icon && <div className="relative z-[1] shrink-0">{icon}</div>}
       <div className="relative z-[1] min-w-0 flex-1">
         <div className="truncate text-[14px] font-medium text-[var(--ink)]">{title}</div>
-        {sub && <div className="mt-0.5 truncate text-[12px] text-[var(--muted)]">{sub}</div>}
+        {sub && <div className="mt-0.5 line-clamp-2 text-[12px] leading-relaxed text-[var(--muted)]">{sub}</div>}
       </div>
       {children && <div className="relative z-[1] flex shrink-0 items-center gap-2">{children}</div>}
     </Tag>

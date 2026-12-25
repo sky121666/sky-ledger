@@ -1,14 +1,14 @@
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import {
-  budgetStatusMeta,
+  ArcGauge,
   EntityIcon,
   MoneyText,
   SmoothAreaChart,
 } from "@/components/bento"
-import { categoryTint, monoOpacity } from "@/components/bento/chartPalette"
+import { monoOpacity } from "@/components/bento/chartPalette"
 import { BarList, formatBlockMoney, LedgerItemRow } from "@/components/blocks"
-import { Badge, EmptyState } from "@/components/ui"
+import { EmptyState } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { RecentTransactionDetail } from "@/features/transactions"
 import type { Transaction, TrendPoint, WidgetsBundle } from "@/types/api"
@@ -18,6 +18,8 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
   const rows = data.sparkline_7d ?? []
   const average = (field: "income_cents" | "expense_cents") =>
     rows.length ? Math.round(rows.reduce((sum, row) => sum + row[field], 0) / rows.length) : null
+  const avgExpense = average("expense_cents")
+  const expValue = hovered ? hovered.expense_cents : avgExpense
   const avgIncome = average("income_cents")
   const monthQs = encodeURIComponent(data.month)
 
@@ -26,13 +28,15 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
       <div className="flex items-end justify-between gap-3 border-b border-[var(--edge)] pb-3 text-xs text-[var(--muted)]">
         <Link to={`/ledger?month=${monthQs}&type=expense`} className="min-w-0 no-underline hover:underline">
           {hovered ? `${hovered.date || hovered.label} 当日支出` : "近 7 天日均支出"}
-          <MoneyText value={hovered ? hovered.expense_cents : average("expense_cents")}
-            className="mt-1 block text-2xl leading-7 wrap-anywhere text-[var(--ink)]" />
+          <MoneyText
+            value={expValue != null && expValue > 0 ? -expValue : expValue}
+            className={`mt-1 block text-2xl leading-7 wrap-anywhere ${expValue != null && expValue > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}`}
+          />
         </Link>
         {(avgIncome ?? 0) > 0 && (
           <Link to={`/ledger?month=${monthQs}&type=income`} className="min-w-0 text-right no-underline hover:underline">
             近 7 天日均收入
-            <MoneyText value={avgIncome} className="mt-1 block text-base wrap-anywhere text-[var(--income)]" />
+            <MoneyText value={avgIncome} signed className="mt-1 block text-base wrap-anywhere text-[var(--income)]" />
           </Link>
         )}
       </div>
@@ -56,30 +60,29 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
     )
   }
   const limit = budget.limit_cents ?? budget.monthly_limit_cents ?? 0
-  const meta = budgetStatusMeta[budget.status] ?? budgetStatusMeta.unset
   const over = budget.remaining_cents < 0
+  const isOver = budget.status === "over" || over
   const current = data.month === monthISO()
-  const fill = budget.status === "over" ? "bg-[var(--danger)]" : budget.status === "near" ? "bg-[var(--warn)]" : "bg-[var(--accent)]"
   return (
-    <div className="flex flex-1 flex-col justify-between gap-3 text-xs tabular-nums text-[var(--muted)]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
+    <div className="flex flex-1 flex-col justify-between gap-3.5 text-xs tabular-nums text-[var(--muted)]">
+      <div className="flex items-center gap-4 max-sm:gap-3.5">
+        <ArcGauge
+          size={128}
+          strokeWidth={9.5}
+          percent={budget.usage_percent}
+          pacePercent={budget.month_progress_percent}
+          paceTitle={`月进度 ${budget.month_progress_percent}%`}
+          tone={isOver ? "danger" : "accent"}
+          label={`${budget.usage_percent}%`}
+          sub="已用"
+        />
+        <div className="min-w-0 flex-1">
           <span>{switching && `${data.month} · `}{over ? "已超支" : "剩余可用"}</span>
           <MoneyText value={Math.abs(budget.remaining_cents)} big
             className={`mt-1 wrap-anywhere ${over ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
-        </div>
-        {!over && budget.status === "near" && <Badge tone={meta.tone}>{meta.label}</Badge>}
-      </div>
-      <div>
-        <div className="mb-2 flex justify-between">
-          <span>已用 {budget.usage_percent}%</span>
-          <span>月进度 {budget.month_progress_percent}%</span>
-        </div>
-        <div className="relative h-2.5 rounded-[var(--radius-chip)] bg-[var(--slot)]">
-          <div className={`h-full rounded-[var(--radius-chip)] motion-safe:transition-[width] duration-300 ease-[var(--ease-out-strong)] ${fill}`}
-            style={{ width: `${Math.min(100, Math.max(0, budget.usage_percent))}%` }} />
-          <span className="absolute -top-1 h-[18px] w-0.5 rounded-[var(--radius-chip)] bg-[var(--ink)]"
-            style={{ left: `clamp(0px, ${budget.month_progress_percent}%, calc(100% - 2px))` }} />
+          <div className="mt-1.5 text-[11.5px] tabular-nums text-[var(--muted)]">
+            月进度 {budget.month_progress_percent}%
+          </div>
         </div>
       </div>
       <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--edge)] pt-3 wrap-anywhere">
@@ -103,7 +106,7 @@ export function SpendingCard({ data, mode }: { data: WidgetsBundle; mode: "amoun
     sharePct: row.percent,
     color: prefs.accent === "mono"
       ? `color-mix(in srgb, var(--ink) ${monoOpacity(index) * 100}%, transparent)`
-      : categoryTint(row),
+      : `color-mix(in srgb, var(--accent) ${Math.round(monoOpacity(index) * 100)}%, transparent)`,
   }))
   return (
     <BarList
@@ -126,7 +129,7 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
   const [selected, setSelected] = useState<Partial<Transaction>>()
   const rows = data.recent_transactions ?? []
   return (
-    <div className="flex flex-col divide-y divide-[var(--edge)]">
+    <div className="-mx-2 flex flex-col divide-y divide-[var(--edge)]">
       {!rows.length && <EmptyState size="card" title="暂无交易" />}
       {rows.map((t, idx) => {
         const transfer = t.type === "transfer"
@@ -134,33 +137,37 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
         const title = remark || t.category_name || (transfer ? `${t.account_name || "转出账户"} → ${t.to_account_name || "转入账户"}` : "未命名")
         const date = t.occurred_on?.startsWith(data.month.slice(0, 4) + "-") ? t.occurred_on.slice(5) : t.occurred_on
         const subtitle = [date, transfer ? undefined : (t.category_name || t.account_name)].filter(Boolean).join(" · ")
-        const icon = <EntityIcon name={t.category_icon || (transfer ? "transfer" : "tag")} size="sm" />
-        // LedgerItemRow 强制显示收支符号，转账需保持中性且整行可点击。
+        const iconHint = !transfer && (!t.category_icon || t.category_icon === "tag") ? t.category_name || t.remark : undefined
+        const icon = <EntityIcon name={t.category_icon || (transfer ? "transfer" : "tag")} hint={iconHint} size="sm" />
+        // LedgerItemRow 强制显示收支符号，转账需保持中性且整行可点击；外层无圆角 div 保证分割线两端平直。
         if (t.type === "transfer" || t.amount_cents == null) return (
-          <button key={t.id ?? idx} type="button" onClick={() => setSelected(t)}
-            className="flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] px-2 py-2.5 text-left text-sm text-[var(--ink)] cursor-pointer transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.99] hover:bg-[var(--slot)] active:bg-[var(--slot)]">
-            {icon}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{title}</span>
-              <span className="mt-1 block truncate text-xs text-[var(--muted)]">{subtitle}</span>
-            </span>
-            <span className="max-w-[52%] truncate font-medium tabular-nums">
-              {formatBlockMoney(t.amount_cents, { hidden: prefs.hide_amounts })}
-            </span>
-          </button>
+          <div key={t.id ?? idx} className="py-0.5 first:pt-0 last:pb-0">
+            <button type="button" onClick={() => setSelected(t)}
+              className="flex w-full min-w-0 items-center gap-2 rounded-[var(--radius-slot)] px-2 py-2.5 text-left text-sm text-[var(--ink)] cursor-pointer transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.99] hover:bg-[var(--slot)] active:bg-[var(--slot)]">
+              {icon}
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{title}</span>
+                <span className="mt-1 block truncate text-xs text-[var(--muted)]">{subtitle}</span>
+              </span>
+              <span className="max-w-[52%] truncate font-medium tabular-nums">
+                {formatBlockMoney(t.amount_cents, { hidden: prefs.hide_amounts })}
+              </span>
+            </button>
+          </div>
         )
         return (
-          <LedgerItemRow
-            key={t.id ?? idx}
-            icon={icon}
-            title={title}
-            subtitle={subtitle}
-            amountCents={t.amount_cents}
-            type={t.refund_of_id ? "refund" : t.type}
-            badges={t.refund_of_id ? [{ label: "退款" }] : t.refunded_cents ? [{ label: "已退" }] : undefined}
-            hidden={prefs.hide_amounts}
-            onClick={() => setSelected(t)}
-          />
+          <div key={t.id ?? idx} className="py-0.5 first:pt-0 last:pb-0">
+            <LedgerItemRow
+              icon={icon}
+              title={title}
+              subtitle={subtitle}
+              amountCents={t.amount_cents}
+              type={t.refund_of_id ? "refund" : t.type}
+              badges={t.refund_of_id ? [{ label: "退款" }] : t.refunded_cents ? [{ label: "已退" }] : undefined}
+              hidden={prefs.hide_amounts}
+              onClick={() => setSelected(t)}
+            />
+          </div>
         )
       })}
       {selected && <RecentTransactionDetail month={data.month} preview={selected} close={() => setSelected(undefined)} />}

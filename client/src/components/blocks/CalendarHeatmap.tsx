@@ -26,7 +26,7 @@ export function CalendarHeatmap({
   const maxExpense = Math.max(0, ...dates.map((day) => days[day]?.expenseCents ?? 0))
   const prefix = `${String(year).padStart(4, "0")}-${pad(month)}`
   return (
-    <section className={cn("min-w-0 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-2 text-[var(--ink)] tabular-nums sm:p-3", className)}>
+    <section className={cn("min-w-0 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-3.5 text-[var(--ink)] tabular-nums shadow-[var(--shadow-card)] sm:p-4", className)}>
       {title != null && <div className="mb-3 text-sm font-medium">{title}</div>}
       <div className="grid grid-cols-7 gap-0.5 text-center text-xs sm:gap-1">
         {weekdays.map((label) => <span className="py-1 text-[var(--muted)]" key={label}>{label}</span>)}

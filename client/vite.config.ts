@@ -24,6 +24,8 @@ const LAZY_PKGS = [
 const PURE_MODULES = [
   "/features/books/MemberHome.tsx",
   "/features/ledger/Page.tsx",
+  "/features/settings/Page.tsx",
+  "/features/settings/index.ts",
   "/components/ui/date-picker.tsx",
   "/components/ui/select.tsx",
   "/components/ui/switch.tsx",

@@ -54,6 +54,9 @@ it("首页从摘要进入真实编辑器并带版本更新原记录，支付通�
   await act(async () => { await import("./main") })
   root = createRoot.mock.results[0].value
   fireEvent.click(await screen.findByText("咖啡"))
+  expect(await screen.findByRole("dialog", { name: "交易详情" })).toBeTruthy()
+  fireEvent.keyDown(window, { key: "n" })
+  expect(screen.queryByRole("dialog", { name: "记一笔" })).toBeNull()
   fireEvent.click(await screen.findByRole("button", { name: "编辑这笔" }))
   expect(await screen.findByRole("dialog", { name: "编辑交易" })).toBeTruthy()
   expect(screen.getByDisplayValue("18.50")).toBeTruthy()

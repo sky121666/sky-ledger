@@ -115,7 +115,7 @@ export function WidgetLayoutList() {
     >
       {ordered.map((id, i) => {
         const enabled = ids.includes(id)
-        const handle = enabled && (
+        const handle = enabled ? (
           <span
             aria-hidden="true"
             data-vaul-no-drag
@@ -124,6 +124,8 @@ export function WidgetLayoutList() {
           >
             <GripVertical size={17} />
           </span>
+        ) : (
+          <span aria-hidden="true" className="block h-9 w-7 shrink-0" />
         )
         return (
           <div key={id} className="relative border-b border-[var(--edge)] last:border-b-0">
@@ -146,6 +148,7 @@ export function WidgetLayoutList() {
                     <Button
                       variant="icon"
                       size="icon-sm"
+                      className="opacity-50 hover:opacity-100"
                       aria-label={`上移${WIDGET_TITLES[id]}`}
                       disabled={i === 0}
                       onClick={() => move(i, -1)}
@@ -155,6 +158,7 @@ export function WidgetLayoutList() {
                     <Button
                       variant="icon"
                       size="icon-sm"
+                      className="opacity-50 hover:opacity-100"
                       aria-label={`下移${WIDGET_TITLES[id]}`}
                       disabled={i === ids.length - 1}
                       onClick={() => move(i, 1)}

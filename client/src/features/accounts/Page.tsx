@@ -1,56 +1,81 @@
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { useApp } from "@/core"
 import { BentoSkeleton, PageTopBar } from "@/components/bento"
-import { Button, EmptyState, useDelayedFlag } from "@/components/ui"
-import { AccountSidebarList } from "./AccountSidebarList"
+import { Button, EmptyState, ResponsiveModal, useDelayedFlag } from "@/components/ui"
+import { Quick } from "@/features/ledger"
+import type { Account } from "@/types/api"
+import { isLiabilityType, useAccounts } from "./api"
 import { AccountDetailPanel } from "./AccountDetailPanel"
 import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
-import type { Account } from "@/types/api"
-import { Quick } from "@/features/ledger"
-import { isLiabilityType, useAccounts } from "./api"
 import { AccountOverviewCanvas } from "./AccountOverviewCanvas"
+import type { AccountRowActions } from "./AccountRowMenu"
+import { AccountSidebarList } from "./AccountSidebarList"
 
-type ModalMode = "create" | "edit" | "adjust" | null
+type ModalState =
+  | { mode: "create" }
+  | { mode: "edit" | "adjust"; account: Account }
+  | null
 
 export function Accounts() {
   const hidden = useApp().prefs.hide_amounts
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const paramAccountId = Number(searchParams.get("account_id")) || 0
+  const paramOverview = searchParams.get("overview") === "1"
   const [prevParamId, setPrevParamId] = useState(paramAccountId)
-  const [selectedId, setSelectedId] = useState(paramAccountId)
-  const [mode, setMode] = useState<"overview" | "detail">("detail")
-  const detailRef = useRef<HTMLDivElement>(null)
-  function scrollToDetailOnMobile() {
-    if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 1023px)").matches) {
-      window.requestAnimationFrame(() => detailRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }))
-    }
-  }
-  function selectAccount(id: number) {
-    setSelectedId(id)
-    setMode("detail")
-  }
+  const [prevParamOverview, setPrevParamOverview] = useState(paramOverview)
+  const [detailId, setDetailId] = useState(paramAccountId)
+  const [overviewOpen, setOverviewOpen] = useState(paramOverview)
   if (prevParamId !== paramAccountId) {
     setPrevParamId(paramAccountId)
-    if (paramAccountId > 0) selectAccount(paramAccountId)
+    if (paramAccountId > 0) setDetailId(paramAccountId)
+  }
+  if (prevParamOverview !== paramOverview) {
+    setPrevParamOverview(paramOverview)
+    if (paramOverview) setOverviewOpen(true)
   }
   const [includeArchived, setIncludeArchived] = useState(false)
-  const [entryDraft, setEntryDraft] = useState<{ type: "expense" | "transfer"; account_id: number } | null>(null)
+  const [entryDraft, setEntryDraft] = useState<{ type: "transfer"; account_id: number } | null>(null)
   const [repay, setRepay] = useState<Account | null>(null)
-  const [modal, setModal] = useState<ModalMode>(null)
+  const [modal, setModal] = useState<ModalState>(null)
   const { data, error, isLoading, isFetching, refetch } = useAccounts(includeArchived)
 
   const items = data?.items ?? []
-  const activeAccount = items.find((r) => r.id === selectedId) ?? items[0]
+  const detailAccount = detailId > 0 ? items.find((r) => r.id === detailId) : undefined
   const closeModal = () => setModal(null)
+  const closeOverview = () => {
+    setOverviewOpen(false)
+    if (searchParams.has("overview")) {
+      const next = new URLSearchParams(searchParams)
+      next.delete("overview")
+      setSearchParams(next, { replace: true })
+    }
+  }
+  const closeDetail = () => {
+    setDetailId(0)
+    if (searchParams.has("account_id")) {
+      const next = new URLSearchParams(searchParams)
+      next.delete("account_id")
+      setSearchParams(next, { replace: true })
+    }
+  }
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
   const dimList = useDelayedFlag(isFetching && !!data, 240, 300)
+
+  const rowActions: AccountRowActions = {
+    canTransfer: (acc) => items.some((a) => !a.is_archived && a.id !== acc.id),
+    onTransfer: (acc) => setEntryDraft({ type: "transfer", account_id: acc.id }),
+    onRepay: (acc) => setRepay(acc),
+    onEdit: (acc) => setModal({ mode: "edit", account: acc }),
+    onAdjust: (acc) => setModal({ mode: "adjust", account: acc }),
+    onDeleted: (acc) => { if (detailId === acc.id) closeDetail() },
+  }
 
   return (
     <>
       <PageTopBar title="账户">
-        <Button variant={!isLoading && items.length === 0 ? "primary" : "secondary"} onClick={() => setModal("create")}>
+        <Button variant={!isLoading && items.length === 0 ? "primary" : "secondary"} onClick={() => setModal({ mode: "create" })}>
           <Plus size={15} />
           新增账户
         </Button>
@@ -65,54 +90,56 @@ export function Accounts() {
           action={<Button onClick={() => void refetch()}>重试</Button>}
           secondaryAction={includeArchived && <Button onClick={() => setIncludeArchived(false)}>仅看未归档账户</Button>}
         />
-      ) : (
-        <div className="grid min-h-[calc(100dvh-132px)] grid-cols-1 overflow-hidden rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] lg:grid-cols-[312px_minmax(0,1fr)]">
-          <AccountSidebarList
-            mode={mode}
-            onOverview={() => {
-              setMode("overview")
-              scrollToDetailOnMobile()
-            }}
-            netWorth={data.net_worth}
-            accounts={items}
-            activeAccountId={activeAccount?.id}
-            onFilterSelect={selectAccount}
-            onSelectAccount={id => {
-              selectAccount(id)
-              scrollToDetailOnMobile()
-            }}
-            includeArchived={includeArchived}
-            onIncludeArchivedChange={setIncludeArchived}
-            dimmed={dimList}
-          />
-
-          <div ref={detailRef} className="min-w-0 scroll-mt-16">
-            {mode === "overview" ? (
-              <AccountOverviewCanvas accounts={items} netWorth={data.net_worth} onSelectAccount={selectAccount} />
-            ) : (
-              <AccountDetailPanel
-                account={activeAccount}
-                onQuick={acc => setEntryDraft({ type: "expense", account_id: acc.id })}
-                onTransfer={acc => setEntryDraft({ type: "transfer", account_id: acc.id })}
-                canTransfer={items.some(a => !a.is_archived && a.id !== activeAccount?.id)}
-                onRepay={setRepay}
-                onEdit={() => setModal("edit")}
-                onAdjust={() => setModal("adjust")}
-                onCreate={() => setModal("create")}
-                onDeleted={() => setSelectedId(0)}
-              />
-            )}
-          </div>
+      ) : items.length === 0 ? (
+        <div className="rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-8 shadow-[var(--shadow-card)]">
+          <EmptyState kind="first-use" title="暂无账户" action={
+            <Button variant="primary" size="sm" onClick={() => setModal({ mode: "create" })}>
+              <Plus size={15} />新增账户
+            </Button>
+          } />
         </div>
+      ) : (
+        <AccountSidebarList
+          onOverview={() => setOverviewOpen(true)}
+          netWorth={data.net_worth}
+          accounts={items}
+          onSelectAccount={(id) => setDetailId(id)}
+          includeArchived={includeArchived}
+          onIncludeArchivedChange={setIncludeArchived}
+          dimmed={dimList}
+          actions={rowActions}
+        />
       )}
 
+      {overviewOpen && data && (
+        <ResponsiveModal title="资产构成与总览" onClose={closeOverview}>
+          <AccountOverviewCanvas accounts={items} netWorth={data.net_worth} onSelectAccount={(id) => {
+            closeOverview()
+            setDetailId(id)
+          }} />
+        </ResponsiveModal>
+      )}
+      {detailAccount && (
+        <ResponsiveModal title={detailAccount.name} onClose={closeDetail}>
+          <AccountDetailPanel
+            embedded
+            account={detailAccount}
+            onTransfer={rowActions.onTransfer}
+            canTransfer={rowActions.canTransfer(detailAccount)}
+            onRepay={rowActions.onRepay}
+            onEdit={() => rowActions.onEdit(detailAccount)}
+            onAdjust={() => rowActions.onAdjust(detailAccount)}
+            onCreate={() => setModal({ mode: "create" })}
+            onDeleted={() => rowActions.onDeleted(detailAccount)}
+          />
+        </ResponsiveModal>
+      )}
       {entryDraft && <Quick initial={entryDraft} close={() => setEntryDraft(null)} />}
       {repay && (
         <Quick
           close={() => setRepay(null)}
           initial={{
             type: "transfer",
-            // Quick 对 null 自动选择首个账户，0 保持未选并触发提交校验。
             account_id: items.find((a) => !a.is_archived && !isLiabilityType(a.type))?.id ?? 0,
             to_account_id: repay.id,
             ...(hidden ? {} : { amount_cents: repay.balance_cents }),
@@ -120,12 +147,12 @@ export function Accounts() {
           }}
         />
       )}
-      {modal === "create" && <AccountFormModal key="create" onClose={closeModal} />}
-      {modal === "edit" && activeAccount && (
-        <AccountFormModal key={`edit-${activeAccount.id}`} account={activeAccount} onClose={closeModal} />
+      {modal?.mode === "create" && <AccountFormModal key="create" onClose={closeModal} />}
+      {modal?.mode === "edit" && (
+        <AccountFormModal key={`edit-${modal.account.id}`} account={modal.account} onClose={closeModal} />
       )}
-      {modal === "adjust" && activeAccount && (
-        <AccountAdjustModal key={`adjust-${activeAccount.id}`} account={activeAccount} onClose={closeModal} />
+      {modal?.mode === "adjust" && (
+        <AccountAdjustModal key={`adjust-${modal.account.id}`} account={modal.account} onClose={closeModal} />
       )}
     </>
   )

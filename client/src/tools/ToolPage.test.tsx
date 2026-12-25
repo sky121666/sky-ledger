@@ -79,12 +79,12 @@ it("归档、待同步、临时 ID 和不适用的交易类型不会生成无效
   expect(keys({ type: "income" })).toEqual(["splits", "history"])
   expect(keys({ type: "income", refund_of_id: 7 })).toEqual(["history"])
   expect(accountTools({ ...account, is_archived: true })).toEqual([])
-  expect(accountTools({ ...account, type: "loan" }).map((tool) => tool.key)).toEqual(["bank"])
-  expect(accountTools({ ...account, type: "bank" }).map((tool) => tool.path)).toEqual(["/tools/bank?account=5", "/tools/fx?account=5", "/tools/portfolio?account=5"])
-  expect(accountTools({ ...account, type: "investment" }).map((tool) => tool.path)).toEqual([
-    "/tools/portfolio?account=5", "/tools/fx?account=5", "/tools/bank?account=5",
-  ])
-  expect(accountTools(account).map((tool) => tool.key)).toEqual(["cards", "bank"])
+  expect(accountTools({ ...account, type: "loan" })).toEqual([])
+  expect(accountTools({ ...account, type: "wallet" })).toEqual([])
+  expect(accountTools({ ...account, type: "cash" })).toEqual([])
+  expect(accountTools({ ...account, type: "bank" }).map((tool) => tool.path)).toEqual(["/tools/bank?account=5"])
+  expect(accountTools({ ...account, type: "investment" }).map((tool) => tool.path)).toEqual(["/tools/portfolio?account=5"])
+  expect(accountTools(account).map((tool) => tool.key)).toEqual(["cards"])
 })
 
 it("信用卡账户和预算月份有独立上下文，返回时保留所选账户", async () => {
@@ -101,7 +101,7 @@ it("信用卡账户和预算月份有独立上下文，返回时保留所选账�
 })
 
 it("更多功能菜单按统计月份打开财务报告，返回时保留视图与月份", async () => {
-  const source = "/analytics?month=2025-11&view=wealth"
+  const source = "/analytics?month=2025-11&view=tags"
   mount(source, <ToolOverflowMenu items={["report"]} month="2025-11" />)
   fireEvent.keyDown(screen.getByRole("button", { name: "更多功能" }), { key: "Enter" })
   const report = await screen.findByRole("menuitem", { name: "财务报告" })
@@ -157,12 +157,12 @@ it("旧工具 /tools/files 重定向到明细页", () => {
 })
 
 it.each([
-  ["cashflow?month=2026-03", "/analytics?view=cashflow&month=2026-03"],
-  ["calendar?month=2026-03&period=year", "/analytics?view=calendar&month=2026-03&period=year"],
-  ["networth", "/analytics?view=networth"],
+  ["cashflow?month=2026-03", "/analytics?month=2026-03"],
+  ["calendar?month=2026-03&period=year", "/ledger?month=2026-03"],
+  ["networth", "/accounts?overview=1"],
   ["tags", "/analytics?view=tags"],
   ["tags?month=2026-13&period=week", "/analytics?view=tags"],
-])("旧工具 /tools/%s 返回统计页", (from, to) => {
+])("旧工具 /tools/%s 正确重定向", (from, to) => {
   mount("/tools/" + from)
   expect(screen.getByTestId("path").textContent).toBe(to)
 })
@@ -172,11 +172,11 @@ it("六组功能按目录顺序展示，工具无重复", () => {
   expect([...new Set(catalog.map(({ group }) => group))]).toEqual(groups)
   expect(groups.map((name) => catalog.filter(({ group }) => group === name).map(({ key }) => key))).toEqual([
     ["ask", "bank", "report"],
-    ["templates", "recurring", "shopping"],
+    ["templates", "recurring", "shopping", "webhooks"],
     ["cards", "liabilities", "sharing"],
     ["goals", "portfolio", "fx"],
-    ["rules", "splits", "history"],
-    ["books", "devices", "remote"],
+    ["catalog", "rules", "splits", "history"],
+    ["books", "devices", "remote", "notifications"],
   ])
   mount()
   const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement

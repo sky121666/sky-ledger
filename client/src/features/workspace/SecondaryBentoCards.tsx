@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom"
-import { ArrowUpRight } from "lucide-react"
+import { ChevronRight } from "lucide-react"
 import { CardTitle, Tip } from "@/components/ui"
 import { WIDGET_TITLES } from "@/features/widgetLayout"
 import { getWidgetHref } from "./api"
@@ -17,19 +17,23 @@ export function NetWorthCard({ data }: { data: WidgetsBundle }) {
     <div className="flex flex-1 flex-col justify-between gap-3">
       <MoneyText value={nw?.net_assets_cents} big />
       <div className="flex flex-col gap-2">
-        <div className="h-2 overflow-hidden rounded-[var(--radius-chip)] bg-[var(--slot)]">
+        <div className={`h-2 overflow-hidden rounded-[var(--radius-chip)] ${liabilities > 0 ? "bg-[var(--tone-rose-bg)]" : "bg-[var(--slot)]"}`}>
           <div
             className="h-full rounded-[var(--radius-chip)] bg-[var(--accent)] motion-safe:transition-[width]"
             style={{ width: `${assetShare}%` }}
           />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2 motion-safe:transition-colors hover:bg-[var(--slot-hover)]">
-            <div className="text-[11.5px] font-medium text-[var(--muted)]">资产</div>
+          <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--bg)]/60 px-3 py-2 motion-safe:transition-colors hover:bg-[var(--slot)]/60">
+            <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--muted)]">
+              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[var(--tone-emerald)]" />资产
+            </div>
             <MoneyText value={nw?.total_assets_cents} className="mt-0.5 block wrap-anywhere text-[13.5px] text-[var(--ink)]" />
           </div>
-          <div className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2 motion-safe:transition-colors hover:bg-[var(--slot-hover)]">
-            <div className="text-[11.5px] font-medium text-[var(--muted)]">负债</div>
+          <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--bg)]/60 px-3 py-2 motion-safe:transition-colors hover:bg-[var(--slot)]/60">
+            <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--muted)]">
+              <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[var(--tone-rose)]" />负债
+            </div>
             <MoneyText value={nw?.total_liabilities_cents} className="mt-0.5 block wrap-anywhere text-[13.5px] text-[var(--ink)]" />
           </div>
         </div>
@@ -51,25 +55,21 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
     )
   }
   return (
-    <div className="grid grid-cols-2 gap-2 max-sm:grid-cols-1">
+    <div className="flex flex-col divide-y divide-[var(--edge)] sm:grid sm:grid-cols-2 sm:gap-2 sm:divide-y-0">
       {list.map((acc) => (
         <Link
           key={acc.id}
           to={`/accounts?account_id=${acc.id}`}
-          className="flex min-w-0 items-center gap-2 rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2 no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
+          className="flex min-w-0 items-center gap-3 px-1 py-2.5 no-underline motion-safe:transition-colors hover:bg-[var(--slot)]/60 sm:rounded-[var(--radius-slot)] sm:border sm:border-[var(--edge)] sm:px-3 sm:py-2"
         >
-          <EntityIcon name={acc.icon} size="sm" />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <span className="truncate text-[12px] font-medium text-[var(--muted)]">{acc.name}</span>
-              {acc.is_liability && (
-                <span className="shrink-0 text-xs text-[var(--muted)]">
-                  · 欠款
-                </span>
-              )}
-            </div>
-            <MoneyText value={acc.balance_cents} className="mt-0.5 block truncate text-[13.5px] text-[var(--ink)]" />
+          <EntityIcon name={acc.icon} hint={acc.name} size="sm" />
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span className="truncate text-[13.5px] font-medium text-[var(--ink)]">{acc.name}</span>
           </div>
+          <MoneyText
+            value={acc.is_liability && (acc.balance_cents ?? 0) > 0 ? -acc.balance_cents : acc.balance_cents}
+            className={`shrink-0 text-[14px] font-semibold tabular-nums ${acc.is_liability && (acc.balance_cents ?? 0) > 0 ? "text-[var(--danger)]" : (acc.balance_cents ?? 0) < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}`}
+          />
         </Link>
       ))}
     </div>
@@ -98,8 +98,8 @@ export function ReminderCard({ id, span, data }: {
       </Link>
       <Tip label="查看详情">
         <Link to={href} aria-label="展开"
-          className="inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] hover:bg-[var(--slot)]">
-          <ArrowUpRight size={15} strokeWidth={1.75} />
+          className="-mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]">
+          <ChevronRight size={16} strokeWidth={1.75} />
         </Link>
       </Tip>
     </BentoCard>

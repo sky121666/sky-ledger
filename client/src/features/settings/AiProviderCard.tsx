@@ -1,9 +1,9 @@
 import { useState } from "react"
-import { Cpu, Pencil, Plus } from "lucide-react"
+import { Pencil, Plus } from "lucide-react"
 import { notify, useApiList } from "@/core"
 import type { AIProvider } from "@/types/api"
 import { BentoCard, CleanRow } from "@/components/bento"
-import { Badge, Button, EmptyState } from "@/components/ui"
+import { Badge, Button, EmptyState, HelpTip } from "@/components/ui"
 import { providers, testProvider } from "./api"
 import { AiProviderModal } from "./AiProviderModal"
 
@@ -38,68 +38,57 @@ function Probe({ id }: { id: number }) {
   )
 }
 
-export function AiProviderCard({ onConfigured }: { onConfigured?: () => void } = {}) {
+export function AiProviderCard({ onConfigured, inlineModal = false }: { onConfigured?: () => void; inlineModal?: boolean } = {}) {
   const rows = useApiList<AIProvider>(providers)
   const [editor, show] = useState<Partial<AIProvider>>()
+  if ((onConfigured || inlineModal) && editor) {
+    return <AiProviderModal inline editor={editor} close={() => show(undefined)} onConfigured={onConfigured} />
+  }
   return (
-    <>
-      {!onConfigured && <BentoCard title="内置引擎">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-slot)] bg-[var(--accent-soft)] text-[var(--accent-ink)]">
-              <Cpu size={18} />
-            </span>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="text-[14px] font-semibold text-[var(--ink)]">本地中文解析</span>
-                <Badge tone="accent">已就绪</Badge>
-              </div>
-              <div className="mt-0.5 text-[12px] text-[var(--muted)]">金额 · 日期 · 收支分类</div>
-            </div>
-          </div>
-          <Badge tone="neutral">外部失败自动回退</Badge>
-        </div>
-      </BentoCard>}
-      <BentoCard
-        title="外部模型"
-        action={
-          <Button variant="primary" size="sm" onClick={() => show({})}>
-            <Plus size={14} />
-            新增
-          </Button>
-        }
-      >
-        <p className="mb-3 rounded-[var(--radius-slot)] bg-[var(--warn-soft)] px-3 py-2 text-[11.5px] leading-relaxed text-[var(--warn)]">
-          开启后，AI 快记和账单分类会把输入文本或图片发送给该服务商。连接 Magpie、Ollama 等本机服务时，还需单独允许内网地址。
-        </p>
-        {rows.length === 0 ? (
-          <EmptyState
-            kind="first-use"
-            size="card"
-            title="未配置外部服务商"
-            action={<Button variant="ghost" size="sm" onClick={() => show({})}>立即添加</Button>}
-          />
-        ) : (
-          rows.map((row) => (
-            <CleanRow
-              key={row.id}
-              title={
-                <span className="inline-flex items-center gap-2">
-                  <span>{row.name}</span>
-                  {row.is_default && <Badge tone="accent">默认</Badge>}
-                </span>
-              }
-              sub={[row.model, row.api_key_preview, row.allow_data_upload ? "允许发送账单" : "仅本地解析"].filter(Boolean).join(" · ")}
-            >
-              <Probe key={[row.id, row.base_url, row.model, row.api_key_preview].join(":")} id={row.id} />
-              <Button variant="icon" size="icon-sm" aria-label={"编辑" + row.name} onClick={() => show(row)}>
-                <Pencil size={15} />
-              </Button>
-            </CleanRow>
-          ))
-        )}
-        {editor && <AiProviderModal editor={editor} close={() => show(undefined)} onConfigured={onConfigured} />}
-      </BentoCard>
-    </>
+    <BentoCard
+      title={
+        <span className="inline-flex items-center gap-1.5">
+          <span>外部模型</span>
+          <HelpTip label="外部模型与隐私说明">
+            开启后，AI 快记与账单分类会把输入文本或图片发送给该服务商。连接 Magpie、Ollama 等本机服务时需单独允许内网地址；连接 Magpie 时可开启「隐私脱敏」自动打码。
+          </HelpTip>
+        </span>
+      }
+      action={
+        <Button variant="primary" size="sm" onClick={() => show({})}>
+          <Plus size={14} />
+          新增
+        </Button>
+      }
+    >
+      <p className="mb-2.5 text-[12px] text-[var(--muted)]">未配置或失败时自动回退本地中文解析</p>
+      {rows.length === 0 ? (
+        <EmptyState
+          kind="first-use"
+          size="card"
+          title="未配置外部服务商"
+          action={<Button variant="ghost" size="sm" onClick={() => show({})}>立即添加</Button>}
+        />
+      ) : (
+        rows.map((row) => (
+          <CleanRow
+            key={row.id}
+            title={
+              <span className="inline-flex items-center gap-2">
+                <span>{row.name}</span>
+                {row.is_default && <Badge tone="accent">默认</Badge>}
+              </span>
+            }
+            sub={[row.model, row.api_key_preview, row.allow_data_upload ? "允许发送账单" : "仅本地解析"].filter(Boolean).join(" · ")}
+          >
+            <Probe key={[row.id, row.base_url, row.model, row.api_key_preview].join(":")} id={row.id} />
+            <Button variant="icon" size="icon-sm" aria-label={"编辑" + row.name} onClick={() => show(row)}>
+              <Pencil size={15} />
+            </Button>
+          </CleanRow>
+        ))
+      )}
+      {editor && <AiProviderModal editor={editor} close={() => show(undefined)} onConfigured={onConfigured} />}
+    </BentoCard>
   )
 }

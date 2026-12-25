@@ -1,6 +1,6 @@
 export type ThemeName = "stone" | "zinc"
 export type ColorMode = "light" | "dark" | "system"
-export type AccentName = "emerald" | "indigo" | "mono"
+export type AccentName = "emerald" | "indigo" | "mono" | `#${string}`
 export type BrandMode = "both" | "icon" | "text"
 export type NavMode = "top" | "rail"
 export type InventoryCardStyle = "ambient" | "thumb" | "cover"
@@ -22,6 +22,7 @@ export interface Preferences {
   inventory_card_style: InventoryCardStyle
   inventory_bg_opacity: number
   pinned_tools: string[]
+  ai_enabled: boolean
   ai_auto_classify: boolean
   ai_auto_create_category: boolean
   ai_auto_create_rules: boolean

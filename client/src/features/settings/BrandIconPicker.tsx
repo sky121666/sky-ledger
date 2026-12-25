@@ -39,7 +39,7 @@ async function rasterizeBrandImage(file: File): Promise<string> {
   }
 }
 
-export function BrandIconPicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+export function BrandIconPicker({ value, onChange, inline = false }: { value: string; onChange: (next: string) => void; inline?: boolean }) {
   const mobile = useIsMobile()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState("")
@@ -167,7 +167,12 @@ export function BrandIconPicker({ value, onChange }: { value: string; onChange: 
         className="hidden"
         onChange={(e) => void handleUpload(e)}
       />
-      {mobile ? (
+      {inline ? (
+        <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)]/35 p-3">
+          {body}
+          <div className="mt-2.5 border-t border-[var(--edge)] pt-2.5">{footer}</div>
+        </div>
+      ) : mobile ? (
         <>
           {trigger}
           <ResponsiveModal open={open} title="选择品牌图标" iosSafeArea onClose={() => setOpen(false)} footer={footer}>

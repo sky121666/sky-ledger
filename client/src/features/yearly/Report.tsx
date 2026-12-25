@@ -1,3 +1,4 @@
+import { BayerDitherBackdrop } from "@/components/bento"
 import { Card, CardTitle } from "@/components/ui"
 import { cn, formatMoney } from "@/core"
 import type { Breakdown, YearReport, YearTotals } from "./api"
@@ -21,8 +22,9 @@ function compare(current: number, previous: number) {
 function Summary({ current, previous, hidden }: { current: YearTotals; previous: YearTotals; hidden: boolean }) {
   const empty = !current.tx_count && !current.refund_count
   return (
-    <Card className="yearly-summary">
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+    <Card className="yearly-summary relative overflow-hidden">
+      <BayerDitherBackdrop variant="cover" className="yearly-screen absolute inset-0 h-full w-full" />
+      <div className="relative z-[1] mb-4 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-[16px] font-semibold">
           <span className="hidden print:inline">{current.year} 年度报告</span>
           <span className="yearly-screen">{current.year} 年收支</span>
@@ -31,20 +33,35 @@ function Summary({ current, previous, hidden }: { current: YearTotals; previous:
           {empty ? "本年暂无计入统计的收支" : `收支 ${current.tx_count} 笔 · 退款 ${current.refund_count} 笔`}
         </p>
       </div>
-      <dl className="grid grid-cols-2 gap-4 md:grid-cols-3">
-        {metrics.map(([key, title], index) => (
-          <div key={key} className={cn("min-w-0", !index && "max-md:col-span-2")}>
-            <dt className="text-[13px] font-medium text-[var(--ink-secondary)]">{title}</dt>
-            <dd className={cn("mt-1 text-[clamp(22px,2.4vw,32px)] font-semibold tracking-tight",
-              !index ? "text-[var(--accent-ink)] max-md:text-[30px]" : "max-md:text-[clamp(17px,5.25vw,22px)]")}>
-              {hidden ? "****" : formatMoney(current[key])}
-            </dd>
-            {!hidden && <dd className="mt-1 text-[12.5px] leading-relaxed text-[var(--muted)]">
-              <span className="block">{previous.year} 年 {formatMoney(previous[key])}</span>
-              {compare(current[key], previous[key])}
-            </dd>}
-          </div>
-        ))}
+      <dl className="relative z-[1] grid grid-cols-2 gap-4 md:grid-cols-3">
+        {metrics.map(([key, title], index) => {
+          const raw = current[key]
+          const isIncome = key === "income_cents"
+          const isExpense = key === "expense_cents"
+          const display = isIncome && raw > 0
+            ? `+${formatMoney(raw)}`
+            : isExpense && raw > 0
+              ? formatMoney(-raw)
+              : formatMoney(raw)
+          const color = isIncome
+            ? (raw > 0 ? "text-[var(--income)]" : "text-[var(--ink)]")
+            : isExpense
+              ? (raw > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
+              : (raw < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
+          return (
+            <div key={key} className={cn("min-w-0", !index && "max-md:col-span-2")}>
+              <dt className="text-[13px] font-medium text-[var(--ink-secondary)]">{title}</dt>
+              <dd className={cn("mt-1 text-[clamp(22px,2.4vw,32px)] font-semibold tracking-tight",
+                color, !index ? "max-md:text-[30px]" : "max-md:text-[clamp(17px,5.25vw,22px)]")}>
+                {hidden ? "****" : display}
+              </dd>
+              {!hidden && <dd className="mt-1 text-[12.5px] leading-relaxed text-[var(--muted)]">
+                <span className="block">{previous.year} 年 {formatMoney(previous[key])}</span>
+                {compare(raw, previous[key])}
+              </dd>}
+            </div>
+          )
+        })}
       </dl>
     </Card>
   )

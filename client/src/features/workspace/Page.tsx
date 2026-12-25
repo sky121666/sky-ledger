@@ -51,7 +51,7 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
   const showSkeleton = useDelayedFlag(isLoading && !data, 240, 360)
   const expiringCount = (data?.alerts?.expired_count ?? 0) + (data?.alerts?.expiring_soon_count ?? 0)
   const dueCount = data?.alerts?.upcoming_bills_count ?? 0
-  const pill = "rounded-full bg-[var(--slot)] px-2.5 py-1.5 text-xs font-medium tabular-nums text-[var(--ink-secondary)] no-underline hover:text-[var(--accent-ink)]"
+  const statusPill = "inline-flex items-center gap-1.5 rounded-full border border-[var(--edge)] bg-[var(--card)] px-2.5 py-1 text-xs font-medium tabular-nums text-[var(--ink-secondary)] no-underline transition-colors hover:bg-[var(--slot)]"
 
   return (
     <>
@@ -64,8 +64,18 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
         </div>
         {(expiringCount > 0 || dueCount > 0) && (
           <div className="ml-auto flex items-center gap-1.5">
-            {expiringCount > 0 && <Link className={pill} to="/inventory">临期 {expiringCount}</Link>}
-            {dueCount > 0 && <Link className={pill} to="/tools/installments">待还 {dueCount}</Link>}
+            {expiringCount > 0 && (
+              <Link className={statusPill} to="/inventory">
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[var(--muted)]" />
+                临期 {expiringCount}
+              </Link>
+            )}
+            {dueCount > 0 && (
+              <Link className={statusPill} to="/tools/liabilities">
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[var(--danger)]" />
+                待还 {dueCount}
+              </Link>
+            )}
           </div>
         )}
       </div>

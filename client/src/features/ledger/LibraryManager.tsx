@@ -92,7 +92,12 @@ export function LibraryManager({ mode, creating, setCreating, renderFrame }: {
         const sub = isTransfer
           ? toName && acctName ? `转账 · ${acctName} → ${toName}` : "转账"
           : [txTypeLabels[item.type], acctName].filter(Boolean).join(" · ")
-        const signedAmount = isTransfer ? item.amount_cents : isIncome ? item.amount_cents : -item.amount_cents
+        const signedAmount = isTransfer ? item.amount_cents : isIncome ? item.amount_cents : item.amount_cents > 0 ? -item.amount_cents : item.amount_cents
+        const amountColor = isTransfer
+          ? "text-[var(--ink)]"
+          : isIncome
+            ? (item.amount_cents > 0 ? "text-[var(--income)]" : "text-[var(--ink)]")
+            : (item.amount_cents > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
         return (
           <div key={item.id} className="grid gap-2 border-b border-[var(--edge)] py-3 last:border-b-0">
             <div className="flex items-start gap-3">
@@ -117,8 +122,8 @@ export function LibraryManager({ mode, creating, setCreating, renderFrame }: {
             <div className="flex flex-wrap items-center justify-end gap-2">
               <MoneyText
                 value={signedAmount}
-                signed={!isTransfer}
-                className={isIncome ? "mr-auto text-[13.5px] text-[var(--income)]" : "mr-auto text-[13.5px] text-[var(--ink)]"}
+                signed={isIncome && item.amount_cents > 0}
+                className={`mr-auto text-[13.5px] ${amountColor}`}
               />
               <Button variant="accent" size="sm" loading={applyingId === item.id} onClick={() => void handleApply(item.id)}>
                 <Play size={12} />

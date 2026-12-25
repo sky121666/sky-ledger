@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, it, vi } from "vitest"
 import { AppContext, client, defaults } from "./core"
 import { DuplicateSuspectBanner } from "./features/ledger/DuplicateSuspectBanner"
-import { DuplicateIgnoreRulesCard } from "./features/settings/DuplicateIgnoreRulesCard"
+import { DuplicateIgnoreRulesCard } from "./features/rules/DuplicateIgnoreRulesCard"
 import { NotificationLogsCard } from "./features/settings/NotificationLogsCard"
 
 afterEach(() => {

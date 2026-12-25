@@ -1,9 +1,9 @@
-import { lazy, Suspense, useState } from "react"
+import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
 import { ToolOverflowMenu } from "@/tools/Shortcuts"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
-import { SegmentedControl, useDelayedFlag } from "@/components/ui"
+import { useDelayedFlag } from "@/components/ui"
 import { AnalyticsSummaryRow } from "./AnalyticsSummaryRow"
 import {
   useAnalyticsCategoriesQuery,
@@ -16,20 +16,9 @@ import { CategoryDonutCard } from "./CategoryDonutCard"
 import { TrendBentoCard } from "./TrendBentoCard"
 import { AnalyticsCustomBar, AnalyticsRangeControls, rangeError, recentRange } from "./AnalyticsRangeControls"
 
-const VIEW_ITEMS = { overview: "概览", flow: "流向", calendar: "日历", networth: "净值", tags: "标签" } as const
-type AnalyticsView = keyof typeof VIEW_ITEMS
-const AnalyticsSubView = lazy(() => import("./AnalyticsPanels").then(m => ({ default: m.AnalyticsSubView })))
-
-function parseView(raw: string | null): AnalyticsView {
-  if (raw === "wealth") return "networth"
-  if (raw === "cashflow") return "flow"
-  if (raw === "flow" || raw === "calendar" || raw === "networth" || raw === "tags") return raw
-  return "overview"
-}
-
 export function Analytics() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const view = parseView(searchParams.get("view"))
+  const dimension = searchParams.get("view") === "tags" ? "tags" : "category"
   const raw = searchParams.get("period")
   const period = raw === "year" || raw === "custom" ? raw : "month"
   const recent = recentRange(30)
@@ -46,7 +35,7 @@ export function Analytics() {
     else qs.set(key, value)
     setSearchParams(qs, { replace: true })
   }
-  const setView = (next: AnalyticsView) => update("view", next === "overview" ? null : next)
+  const setDimension = (next: "category" | "tags") => update("view", next === "tags" ? "tags" : null)
   function setPeriod(next: AnalyticsPeriod, dates = range) {
     const qs = new URLSearchParams(searchParams)
     if (next === "month") qs.delete("period")
@@ -71,16 +60,8 @@ export function Analytics() {
         <AnalyticsCustomBar range={range} onRange={dates => setPeriod("custom", dates)} />
       )}
 
-      <div className="mb-4">
-        <SegmentedControl value={view} onChange={setView} items={VIEW_ITEMS}
-          className="sky-seg-mobile-full" />
-      </div>
-      {period === "custom" && rangeError(range) ? null : view === "overview" ? (
-        <AnalyticsOverview {...filters} />
-      ) : (
-        <Suspense fallback={<BentoSkeleton />}>
-          <AnalyticsSubView view={view} {...filters} onSwitchMonth={() => setPeriod("month")} />
-        </Suspense>
+      {period === "custom" && rangeError(range) ? null : (
+        <AnalyticsOverview {...filters} dimension={dimension} onDimensionChange={setDimension} />
       )}
     </>
   )
@@ -88,7 +69,9 @@ export function Analytics() {
 
 type PeriodProps = { period: AnalyticsPeriod; monthValue: string; start?: string; end?: string }
 
-function AnalyticsOverview({ period, monthValue, start, end }: PeriodProps) {
+function AnalyticsOverview({
+  period, monthValue, start, end, dimension, onDimensionChange,
+}: PeriodProps & { dimension: "category" | "tags"; onDimensionChange: (next: "category" | "tags") => void }) {
   const [flowType, setFlowType] = useState<AnalyticsFlowType>("expense")
   const { data, isLoading, isError, refetch } = useAnalyticsOverview(period, monthValue, start, end)
   const trend = useAnalyticsTrend(period, monthValue, start, end)
@@ -116,6 +99,8 @@ function AnalyticsOverview({ period, monthValue, start, end }: PeriodProps) {
         onFlowTypeChange={setFlowType}
         period={period}
         monthValue={monthValue} start={start} end={end}
+        dimension={dimension}
+        onDimensionChange={onDimensionChange}
       />
     </BentoGrid>
   )

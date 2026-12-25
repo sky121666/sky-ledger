@@ -83,6 +83,32 @@ export async function submitLedgerEntryOfflineAware(args: {
   return true
 }
 
+async function undoDeletedTransaction(id: number) {
+  try {
+    const res = await api(`transactions/${id}/history?page=1&page_size=5`) as {
+      items?: Array<{
+        id: number
+        action: string
+        can_restore: boolean
+        preview_token?: string
+        before?: { updated_at?: string } | null
+      }>
+    }
+    const ev = res.items?.find((row) => row.action === "delete" && row.can_restore && row.before?.updated_at && row.preview_token)
+    if (!ev || !ev.before?.updated_at || !ev.preview_token) return notify("无法撤销这笔交易，请在回收站查看")
+    await api(`transactions/${id}/restore`, "POST", {
+      version_id: ev.id,
+      preview_token: ev.preview_token,
+      base_updated_at: ev.before.updated_at,
+      confirm: "restore",
+    })
+    await invalidateDomainQueries("transactions")
+    notify("已恢复这笔交易")
+  } catch (e) {
+    notify(e instanceof Error ? `撤销失败，${e.message}` : "撤销失败，请在回收站恢复")
+  }
+}
+
 export async function deleteLedgerEntryOfflineAware(
   user: number,
   id: number,
@@ -93,7 +119,11 @@ export async function deleteLedgerEntryOfflineAware(
   try {
     const msg = await deleteTransactionOfflineAware(user, id, baseUpdatedAt, prevTx)
     done?.()
-    notify(msg)
+    if (!isOffline() && id > 0 && msg === "已删除") {
+      notify(msg, { duration: 5000, action: { label: "撤销", onClick: () => void undoDeletedTransaction(id) } })
+    } else {
+      notify(msg)
+    }
     if (!isOffline() && id > 0) {
       await invalidateDomainQueries("transactions")
     }

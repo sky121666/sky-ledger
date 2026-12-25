@@ -3,10 +3,12 @@ import { useSearchParams } from "react-router-dom"
 import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react"
 import { PageTopBar } from "@/components/bento"
 import { Button, Card, CardHeader, CardTitle, EmptyState, Switch, useConfirm } from "@/components/ui"
-import { client, notify, txTypeLabels, useApiQuery } from "@/core"
+import { client, notify, txTypeLabels, useApiQuery, useApp } from "@/core"
+import { isBookMember } from "@/platform/bookSession"
 import type { Category } from "@/types/api"
 import { deleteRule, fieldLabels, modeLabels, saveRule, type Rule } from "./api"
 import { AiRuleAnalyzerModal } from "./AiRuleAnalyzerModal"
+import { DuplicateIgnoreRulesCard } from "./DuplicateIgnoreRulesCard"
 import { RuleEditor } from "./RuleEditor"
 import { RulePreview } from "./RulePreview"
 
@@ -26,24 +28,44 @@ export function RulesPage() {
   const active = items.filter((r) => r.enabled).length
   const editing = editor === "new" ? undefined : editor
   const ready = !!rules.data && !!categories.data && !busy
+  const member = isBookMember()
+  const aiEnabled = useApp().prefs.ai_enabled !== false
 
   function open(rule?: Rule | "new") {
     setError("")
     setEditor(rule)
   }
 
-  async function change(action: () => Promise<unknown>, message: string) {
+  const invalidateRules = () => client.invalidateQueries({
+    predicate: (q) => { const k = String(q.queryKey[0]); return k === "rules" || k.startsWith("rules/preview") },
+  })
+
+  async function restoreRule(rule: Rule) {
+    try {
+      await saveRule({
+        field: rule.field, mode: rule.mode, pattern: rule.pattern, type: rule.type,
+        category_id: rule.category_id, priority: rule.priority, enabled: rule.enabled,
+      })
+      notify("已恢复规则")
+    } catch (e) {
+      notify(e instanceof Error ? `恢复失败，${e.message}` : "恢复失败")
+    } finally {
+      await invalidateRules()
+    }
+  }
+
+  async function change(action: () => Promise<unknown>, message: string, undo?: () => void) {
     if (busy) return
     setBusy(true)
     setError("")
     try {
       await action()
-      notify(message)
+      notify(message, undo ? { duration: 5000, action: { label: "撤销", onClick: undo } } : undefined)
       open()
     } catch (e) {
       setError(e instanceof Error ? e.message : "操作失败，请重新核对")
     } finally {
-      await client.invalidateQueries({ queryKey: ["rules"] })
+      await invalidateRules()
       setBusy(false)
     }
   }
@@ -51,14 +73,14 @@ export function RulesPage() {
   async function remove(rule: Rule) {
     if (await ask({ title: "删除这条规则？", description: `「${rule.pattern}」将不再用于新交易，已分类的记录保持不变。`,
       confirmLabel: "删除规则", destructive: true })) {
-      await change(() => deleteRule(rule), "已删除规则")
+      await change(() => deleteRule(rule), "已删除规则", () => void restoreRule(rule))
     }
   }
 
   return (
     <div className="grid min-w-0 gap-4">
       <PageTopBar title="商户分类规则">
-        <Button variant="soft" disabled={!ready} onClick={() => setAiOpen(true)}><Sparkles size={15} />AI 分析归类</Button>
+        {!member && aiEnabled && <Button variant="soft" disabled={!ready} onClick={() => setAiOpen(true)}><Sparkles size={15} />AI 分析归类</Button>}
         <Button variant="primary" disabled={!ready} onClick={() => open("new")}><Plus size={16} />新建规则</Button>
       </PageTopBar>
       {(rules.error || categories.error) && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--danger)]">
@@ -105,9 +127,10 @@ export function RulesPage() {
             <Button className="mt-4 self-start" variant="soft" disabled={!active || busy} onClick={() => setPreview(true)}>预览匹配结果</Button>
           </Card>}
       </div>
+      <DuplicateIgnoreRulesCard />
       {editor && <RuleEditor rule={editing} categories={categories.data?.items ?? []} busy={busy} error={error}
         onSave={(input) => change(() => saveRule(input, editing), "已保存规则")} close={() => open()} />}
-      {aiOpen && <AiRuleAnalyzerModal close={() => setAiOpen(false)} onApplied={() => setPreview(false)} />}
+      {aiEnabled && aiOpen && <AiRuleAnalyzerModal categories={categories.data?.items ?? []} close={() => setAiOpen(false)} onApplied={() => setPreview(false)} />}
     </div>
   )
 }

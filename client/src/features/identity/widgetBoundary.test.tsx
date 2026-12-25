@@ -2,6 +2,7 @@
 import { app, ios, user } from "@/test/mobileSession"
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { expect, it, vi } from "vitest"
+import { toast } from "sonner"
 import { client, defaults, monthISO } from "@/core"
 import { verifyPrincipal } from "@/platform/bookSession"
 
@@ -44,6 +45,7 @@ it("没有缓存时点击隐藏要立即清除，迟到的快照只能在主动�
     if (url.endsWith("auth/preferences") && init?.method === "PUT") return new Response(String(init.body))
     return mock(url, init)
   })
+  history.replaceState(null, "", "#/settings")
   render(app)
   const hide = await screen.findByRole("button", { name: "隐藏金额" })
   await waitFor(() => expect(client.getQueryData(["preferences"])).toEqual(defaults))
@@ -74,6 +76,7 @@ it.each([200, 503])("隐藏后，旧偏好 GET 迟到及偏好保存 HTTP %i 都
     }
     return mock(url, init)
   })
+  history.replaceState(null, "", "#/settings")
   render(app)
   await waitFor(() => expect(ios.syncWidgetBundle).toHaveBeenLastCalledWith(visible))
   ios.syncWidgetBundle.mockClear()
@@ -118,6 +121,7 @@ it("月份不符的快照不可显示，后续匹配当月的快照照常同步"
   const wrong = { month: "2001-02", today_expense_cents: 500 }
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
     url.includes("widgets/bundle") ? Response.json(wrong) : mock(url, init))
+  history.replaceState(null, "", "#/settings")
   render(app)
   await waitFor(() => expect(client.getQueryData(key)).toEqual(wrong))
   await screen.findByRole("button", { name: "隐藏金额" })
@@ -134,6 +138,7 @@ it("保存隐藏成功后，断网回读之前的可见偏好不能恢复金额"
     if (url.endsWith("auth/preferences") && init?.method === "PUT") return new Response(String(init.body))
     return mock(url, init)
   })
+  history.replaceState(null, "", "#/settings")
   render(app)
   await waitFor(() => expect(ios.syncWidgetBundle).toHaveBeenLastCalledWith(visible))
   ios.syncWidgetBundle.mockClear()
@@ -143,4 +148,43 @@ it("保存隐藏成功后，断网回读之前的可见偏好不能恢复金额"
   await act(async () => { await client.refetchQueries({ queryKey: ["preferences"] }) })
   expect(client.getQueryData(["preferences"])).toMatchObject({ hide_amounts: true })
   expectOnlyClears()
+})
+
+it("断网点击显示金额仅在应用内解除遮蔽，不向原生小组件写入金额且提示非错误，联网后自动重放同步", async () => {
+  for (const k of Object.keys(localStorage)) if (k.includes("sky_hide_override_v1") || k.includes("sky_pending_prefs_v1")) localStorage.removeItem(k)
+  const mock = globalThis.fetch
+  let offline = false
+  let remotePrefs = { ...defaults }
+  const puts: Array<Record<string, unknown>> = []
+  const message = vi.spyOn(toast, "message").mockReturnValue("m1")
+  const error = vi.spyOn(toast, "error").mockReturnValue("e1")
+  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+    if (offline) throw new TypeError("offline")
+    if (url.endsWith("auth/preferences") && init?.method === "PUT") {
+      const body = JSON.parse(String(init.body))
+      puts.push(body)
+      remotePrefs = body
+      return Response.json(remotePrefs)
+    }
+    if (url.endsWith("auth/preferences")) return Response.json(remotePrefs)
+    return mock(url, init)
+  })
+  history.replaceState(null, "", "#/settings")
+  render(app)
+  await waitFor(() => expect(ios.syncWidgetBundle).toHaveBeenLastCalledWith(visible))
+  ios.syncWidgetBundle.mockClear()
+  fireEvent.click(await screen.findByRole("button", { name: "隐藏金额" }))
+  await waitFor(() => expect(client.getQueryData(["preferences"])).toMatchObject({ hide_amounts: true }))
+  offline = true
+  fireEvent.click(screen.getByRole("button", { name: "显示金额" }))
+  await waitFor(() => expect(message).toHaveBeenCalledWith("已暂存本机，联网后同步", { id: "prefs-sync-offline" }))
+  expect(error).not.toHaveBeenCalled()
+  expect(screen.getByRole("button", { name: "隐藏金额" })).toBeTruthy()
+  expectOnlyClears()
+
+  offline = false
+  act(() => { window.dispatchEvent(new Event("online")) })
+  await waitFor(() => expect(puts.at(-1)).toMatchObject({ hide_amounts: false }))
+  await waitFor(() => expect(ios.syncWidgetBundle).toHaveBeenLastCalledWith(visible))
+  expect(Object.keys(localStorage).some((k) => k.includes("sky_pending_prefs_v1"))).toBe(false)
 })

@@ -22,7 +22,7 @@ import {
 import { formatMoney, useApiList, useApp } from "@/core"
 import type { Account, Category } from "@/types/api"
 import { EntityIcon } from "./EntityIcon"
-import { hub, searchTarget, tools } from "@/tools/catalog"
+import { hub, isAiTool, searchTarget, tools } from "@/tools/catalog"
 import { toolOrigin } from "@/tools/context"
 
 const NAV_ITEMS = [
@@ -70,6 +70,7 @@ export function CommandPalette({
     onQuickAdd(text)
   }
 
+  const aiEnabled = prefs.ai_enabled !== false
   const q = query.trim()
   const hasAmountHint = /\d/.test(q) && !/^s3$/i.test(q)
   const categories = q ? [...expenseCats, ...incomeCats] : []
@@ -106,7 +107,7 @@ export function CommandPalette({
                     className="bg-[var(--accent-soft)]/55 ring-1 ring-[var(--accent)]/18"
                   >
                     <PenLine size={16} className="text-[var(--accent)]" />
-                    <span>AI 识别记账：{q}</span>
+                    <span>{aiEnabled ? `AI 识别记账：${q}` : `快速记账：${q}`}</span>
                   </Command.Item>
                 </Command.Group>
               )}
@@ -188,7 +189,7 @@ export function CommandPalette({
                     <LayoutGrid size={16} className="text-[var(--muted)]" />
                     <span>{hub.label}</span>
                   </Command.Item>
-                  {tools.map((item) => (
+                  {tools.filter((item) => aiEnabled || !isAiTool(item.key)).map((item) => (
                     <Command.Item key={item.key} value={item.label} keywords={[item.key, item.group, item.hint, ...item.aliases.split(" ")]} onSelect={() => go(searchTarget(item, q))}>
                       <item.Icon size={16} className="text-[var(--muted)]" />
                       <span>{item.label}</span>

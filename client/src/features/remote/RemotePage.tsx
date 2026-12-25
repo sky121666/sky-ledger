@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { CloudUpload } from "lucide-react"
 import { BentoCard, BentoGrid, PageTopBar } from "@/components/bento"
-import { Button, useConfirm } from "@/components/ui"
+import { Badge, Button, HelpTip, useConfirm } from "@/components/ui"
 import { useLedgerReplacement } from "@/features/identity"
 import { currentBook, isBookMember, sessionVersion, assertSession } from "@/platform/bookSession"
 import { getActiveSyncUser, server } from "@/platform/bridge"
@@ -33,13 +33,20 @@ export function RemotePage() {
     setPreview(undefined)
   }
 
+  const loadConfig = useCallback(() => {
+    if (!owner) return () => {}
+    let cancelled = false
+    setError("")
+    remote.config().then((c) => { if (!cancelled) configure(c) })
+      .catch((e) => { if (!cancelled) setError(e instanceof TypeError ? "连接账本服务失败，请联网后重试。" : e.message) })
+    return () => { cancelled = true }
+  }, [owner])
+
   useEffect(() => {
     mounted.current = true
-    let cancelled = false
-    if (owner) remote.config().then((c) => { if (!cancelled) configure(c) })
-      .catch((e) => { if (!cancelled) setError(e instanceof TypeError ? "连接账本服务失败，请联网后重试。" : e.message) })
-    return () => { cancelled = true; mounted.current = false }
-  }, [owner])
+    const cancel = loadConfig()
+    return () => { cancel(); mounted.current = false }
+  }, [loadConfig])
 
   function run(action: string, fn: () => Promise<string | void>) {
     if (active.current) return
@@ -74,19 +81,31 @@ export function RemotePage() {
     })
   }
 
-  if (!owner) return <p role="alert">仅账本所有者可管理远端备份。</p>
+  if (!owner) return <p role="alert">仅账本所有者可管理远程备份。</p>
   const revision = config?.revision || ""
   const secure = config?.secure_transport && (server() ? server().startsWith("https://") : location.protocol === "https:")
-  const refresh = <Button variant="soft" onClick={() => location.reload()}>刷新账本</Button>
+  const refresh = <Button variant="soft" size="sm" onClick={() => location.reload()}>刷新账本</Button>
   return (
     <>
-      <PageTopBar title="远端备份" />
+      <PageTopBar title="远程备份">
+        <Badge tone="neutral">{book.name}</Badge>
+        <HelpTip label="加密备份与恢复说明" align="end">
+          仅在手动上传时加密备份服务器数据。请离线妥善保管服务器加密密钥与账本 ID，换机恢复需同时提供两者。
+        </HelpTip>
+      </PageTopBar>
       {warning ? <BentoCard><p role="alert" className="mb-3 text-sm">{warning}</p>{refresh}</BentoCard> : (
         <>
-          <p className="break-all text-sm text-[var(--muted)]">{book.name} · 仅在手动上传时备份服务器上的数据。请另行妥善保管服务器加密密钥，换机恢复需要原密钥和相同账本 ID。</p>
-          {error && <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--danger-soft)] p-3 text-sm text-[var(--danger)]">{error}{refresh}</div>}
-          {notice && <p role="status" className="mt-3 text-sm">{notice}</p>}
-          {!config && !error && <p role="status" className="mt-4 text-sm">正在读取连接设置…</p>}
+          {error && (
+            <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-slot)] bg-[var(--danger-soft)] p-3 text-sm text-[var(--danger)]">
+              <span>{error}</span>
+              <div className="flex items-center gap-2">
+                {!config && <Button variant="soft" size="sm" onClick={() => loadConfig()}>重试</Button>}
+                {refresh}
+              </div>
+            </div>
+          )}
+          {notice && <p role="status" className="mb-3 text-sm">{notice}</p>}
+          {!config && !error && <p role="status" className="mt-4 text-sm text-[var(--muted)]">正在读取连接设置…</p>}
           {config && <BentoGrid>
             <BentoCard title="存储位置" action={!edit && secure &&
               <Button variant="ghost" disabled={!!busy} onClick={() => { setEdit(true); setPreview(undefined); setNotice(""); setError("") }}>修改连接</Button>}>

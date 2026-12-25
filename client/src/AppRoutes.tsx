@@ -58,7 +58,7 @@ export function App({ Shell }: { Shell: ComponentType<ShellProps> }) {
   useEffect(() => onQuick(mode => {
     if (sessionCurrent() && !isBookMember()) setShortcut({ mode, consume: () => setShortcut(undefined) })
   }), [])
-  const { data, isLoading, isPlaceholderData } = useQuery<AuthStatus>({
+  const { data, error, isLoading, isPlaceholderData } = useQuery<AuthStatus>({
     queryKey: ["status"],
     placeholderData: () => (serverReady() ? readBootAuth() : undefined),
     queryFn: () => api("auth/status") as Promise<AuthStatus>,
@@ -100,7 +100,7 @@ export function App({ Shell }: { Shell: ComponentType<ShellProps> }) {
       return <SetupWizard step={setupStep} dbDriver={data.db_driver} encryptionEnabled={data.encryption_enabled} onStepChange={writeSetupStep} onFinish={(h) => { writeSetupStep(null); if (h) location.hash = h; void client.invalidateQueries() }} />
     }
     if (data?.authenticated && data.user) return <Shell key={data.user.id} user={data.user.id} verified={!isPlaceholderData} shortcut={shortcut} />
-    return <Identity initialized={data?.initialized} dbDriver={data?.db_driver} encryptionEnabled={data?.encryption_enabled} />
+    return <Identity initialized={data?.initialized} dbDriver={data?.db_driver} encryptionEnabled={data?.encryption_enabled} statusError={error instanceof Error ? error.message : undefined} />
   }
   return <SessionBoundary status={data}>{content()}</SessionBoundary>
 }

@@ -4,16 +4,17 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ReactNode } from "react"
+import type { WidgetsBundle } from "./types/api"
 import * as core from "./core"
 import { AppContext, defaults } from "./core"
 import * as bridge from "./platform/bridge"
-import { NetWorthHistoryCard } from "./features/analytics/NetWorthHistoryCard"
+import { AccountNetWorthTrend } from "./features/accounts/AccountNetWorthTrend"
+import { AnalyticsSummaryRow } from "./features/analytics/AnalyticsSummaryRow"
 import { TagAnalyticsCard } from "./features/analytics/TagAnalyticsCard"
-import { CalendarFlowCard } from "./features/analytics/CalendarFlowCard"
 import { TrendBentoCard } from "./features/analytics/TrendBentoCard"
 import { CategoryDonutCard } from "./features/analytics/CategoryDonutCard"
+import { MonthlyFlowCard } from "./features/workspace/PrimaryBentoCards"
 import { RoundedBarChart, SmoothAreaChart } from "./components/bento"
-import { calendarGrid } from "./features/analytics/calendarUtils"
 
 const month = { period: "month", monthValue: "2024-02" } as const
 const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -49,7 +50,7 @@ it("净资产走势切换末点指标，并保留净资产期初变动", async (
       { label: "2024-02-29", assets_cents: 2200, liabilities_cents: 700, net_assets_cents: 1500 },
     ],
   })
-  const view = render(wrap(<NetWorthHistoryCard {...month} />))
+  const view = render(wrap(<AccountNetWorthTrend monthValue={month.monthValue} />))
   await screen.findByText("¥15.00")
   expect(api).toHaveBeenCalledWith("analytics/net-worth-history?period=month&value=2024-02")
   for (const [metric, value] of [["总资产", "¥22.00"], ["总负债", "¥7.00"], ["净资产", "¥15.00"]]) {
@@ -57,7 +58,7 @@ it("净资产走势切换末点指标，并保留净资产期初变动", async (
     screen.getByText(value)
     screen.getByText("+¥5.00")
   }
-  view.rerender(wrap(<NetWorthHistoryCard {...month} />, true))
+  view.rerender(wrap(<AccountNetWorthTrend monthValue={month.monthValue} />, true))
   expect(screen.getAllByText("••••", { selector: "strong" })).toHaveLength(2)
   expect(screen.getAllByText("••••", { selector: "svg text" }).length).toBeGreaterThan(1)
 })
@@ -84,41 +85,9 @@ it("标签分析保留负净额、编码标签，并按月份或全年筛选账�
 
 it("空列表展示独立空态", async () => {
   vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
-  render(wrap(<><TagAnalyticsCard {...month} /><NetWorthHistoryCard {...month} /></>))
+  render(wrap(<><TagAnalyticsCard {...month} /><AccountNetWorthTrend monthValue={month.monthValue} /></>))
   await screen.findByText("暂无标签数据")
   await screen.findByText("暂无净资产数据")
-})
-
-it("闰月按周一对齐，切换年度后重新选择并跳转明细", () => {
-  const point = { label: "2024-02-29", income_cents: 9500, expense_cents: 1250, balance_cents: 8250, tx_count: 3 }
-  expect(calendarGrid("month", month.monthValue, []).offset).toBe(3)
-  const view = render(wrap(<CalendarFlowCard {...month} rows={[point]} />))
-  expect(screen.getAllByRole("button")).toHaveLength(29)
-  const day = screen.getAllByRole("button")[28]
-  expect(day.querySelector("svg[aria-hidden='true']")).not.toBeNull()
-  expect(day.textContent).toBe("29")
-  fireEvent.click(screen.getByText("29"))
-  expect(screen.getByRole("link", { name: "补记一笔" }).getAttribute("href")).toBe("/ledger?start=2024-02-29&end=2024-02-29&action=quick")
-  screen.getByText("2024-02-29 · 3 笔")
-  screen.getByText("¥82.50")
-  fireEvent.click(screen.getByText("查看当日明细"))
-  screen.getByText("/ledger?start=2024-02-29&end=2024-02-29")
-  const year = <CalendarFlowCard {...month} period="year" rows={[{ ...point, label: "2024-02" }]} />
-  view.rerender(wrap(year))
-  expect(screen.getByText("−12.5").closest("button")?.textContent).toBe("2月−12.5")
-  view.rerender(wrap(year, true))
-  expect(screen.getAllByRole("button")).toHaveLength(12)
-  expect(screen.queryByText("查看当日明细")).toBeNull()
-  const february = screen.getByText("2月")
-  expect(february.querySelectorAll("circle")).toHaveLength(1)
-  expect(february.querySelector("span")).toBeNull()
-  fireEvent.click(february)
-  screen.getByText("2024-02 · 3 笔")
-  expect(view.container.textContent).not.toMatch(/95|12\.5|82\.5/)
-  expect(screen.getByRole("button", { name: "2024-02 收入 •••• 支出 •••• 结余 •••• 3 笔" }).textContent).toBe("2月")
-  expect(screen.getAllByText("••••")).toHaveLength(3)
-  fireEvent.click(screen.getByText("查看本月明细"))
-  screen.getByText("/ledger?month=2024-02")
 })
 
 it("当月月初单点截断不展示未来交易余额且期初变动与展示末点一致", async () => {
@@ -130,35 +99,11 @@ it("当月月初单点截断不展示未来交易余额且期初变动与展示�
       { label: "2024-02-02", assets_cents: 9000, liabilities_cents: 0, net_assets_cents: 9000 },
     ],
   })
-  render(wrap(<NetWorthHistoryCard {...month} />))
+  render(wrap(<AccountNetWorthTrend monthValue={month.monthValue} />))
   await screen.findByText("¥12.00")
   screen.getByText("+¥2.00")
   screen.getByText("本月首日快照，暂无法绘制多日曲线")
   expect(screen.queryByText("¥90.00")).toBeNull()
-})
-
-it("首次加载不展示空网格，失败时不误报零收支", () => {
-  const view = render(wrap(<CalendarFlowCard {...month} rows={[]} loading />))
-  screen.getByText("加载中…")
-  expect(screen.queryByRole("button")).toBeNull()
-  view.rerender(wrap(<CalendarFlowCard {...month} rows={[]} failed />))
-  screen.getByText("收支日历加载失败")
-  expect(screen.queryByRole("button")).toBeNull()
-})
-
-it("切月时保留旧网格与选中详情，新数据到达后再切换", () => {
-  vi.spyOn(core, "todayISO").mockReturnValue("2024-02-29")
-  const rows = [{ label: "2024-02-29", income_cents: 500, expense_cents: 0 }]
-  const view = render(wrap(<CalendarFlowCard {...month} rows={rows} />))
-  const day = screen.getByRole("button", { current: "date" })
-  fireEvent.click(day)
-  view.rerender(wrap(<CalendarFlowCard period="month" monthValue="2024-03" rows={rows} refreshing />))
-  expect(day.closest('[aria-busy="true"]')?.classList.contains("opacity-60")).toBe(true)
-  expect(view.container.querySelectorAll("button")).toHaveLength(29)
-  screen.getByText("2024-02-29 · — 笔")
-  view.rerender(wrap(<CalendarFlowCard period="month" monthValue="2024-03" rows={[]} />))
-  expect(screen.getAllByRole("button")).toHaveLength(31)
-  expect(screen.queryByText("查看当日明细")).toBeNull()
 })
 
 it("分类环图合并正额尾项，跳过退款并按榜单原序双向联动", () => {
@@ -194,4 +139,48 @@ it("趋势图从空态恢复后绘制网格、正均值线和掩码刻度", () =
   expect(view.container.querySelectorAll(".recharts-cartesian-grid-horizontal")).toHaveLength(2)
   expect(view.container.querySelectorAll(".recharts-reference-line-line")).toHaveLength(2)
   expect(screen.getAllByText("••••").length).toBeGreaterThan(1)
+})
+
+it("统计总览、趋势均值与首页近 7 天卡片统一收入绿色 +¥ 与支出红色 −¥，零值中性", () => {
+  const { rerender } = render(wrap(
+    <>
+      <AnalyticsSummaryRow period="month" overview={{
+        period: "month", value: "2024-02", income_cents: 50000, expense_cents: 12000,
+        prev_income_cents: 0, prev_expense_cents: 0, balance_cents: 38000, savings_rate_bps: 7600, tx_count: 3,
+      }} />
+      <TrendBentoCard rows={[
+        { label: "2024-02-01", income_cents: 1000, expense_cents: 600 },
+        { label: "2024-02-02", income_cents: 3000, expense_cents: 1400 },
+      ]} />
+      <MonthlyFlowCard data={{
+        month: "2024-02", month_income_cents: 4000, month_expense_cents: 2000, month_balance_cents: 2000,
+        today_expense_cents: 0, savings_rate_bps: 5000, tx_count: 2, updated_at: "2024-02-02T00:00:00Z",
+        sparkline_7d: [
+          { date: "2024-02-01", income_cents: 1000, expense_cents: 600 },
+          { date: "2024-02-02", income_cents: 3000, expense_cents: 1400 },
+        ],
+      } as WidgetsBundle} />
+    </>,
+  ))
+  const strong = (text: string) => screen.getAllByRole("strong").filter((el) => el.textContent === text)
+  expect(strong("+¥500.00")[0].className).toContain("text-[var(--income)]")
+  expect(strong("−¥120.00")[0].className).toContain("text-[var(--danger)]")
+  expect(strong("¥380.00")[0].className).not.toContain("text-[var(--danger)]")
+  expect(strong("−¥10.00").every((el) => el.className.includes("text-[var(--danger)]"))).toBe(true)
+  expect(strong("+¥20.00")[0].className).toContain("text-[var(--income)]")
+  fireEvent.click(screen.getByRole("button", { name: "收入" }))
+  expect(strong("+¥20.00").length).toBeGreaterThanOrEqual(2)
+  expect(strong("+¥20.00").every((el) => el.className.includes("text-[var(--income)]"))).toBe(true)
+
+  rerender(wrap(
+    <AnalyticsSummaryRow period="month" overview={{
+      period: "month", value: "2024-02", income_cents: 0, expense_cents: 0,
+      prev_income_cents: 0, prev_expense_cents: 0, balance_cents: 0, savings_rate_bps: 0, tx_count: 0,
+    }} />,
+  ))
+  expect(strong("¥0.00")).toHaveLength(3)
+  for (const el of strong("¥0.00")) {
+    expect(el.className).not.toContain("text-[var(--income)]")
+    expect(el.className).not.toContain("text-[var(--danger)]")
+  }
 })

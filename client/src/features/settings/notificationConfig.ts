@@ -53,7 +53,7 @@ export const CHANNEL_META: Record<
     label: "邮箱通知",
     short: "邮箱",
     desc: "SMTP SSL / STARTTLS",
-    tint: "#d97706",
+    tint: "#7c3aed",
     Icon: Mail,
   },
   wechat_mp: {

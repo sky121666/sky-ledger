@@ -6,13 +6,10 @@ import { MemoryRouter, useLocation } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AppContext, defaults } from "@/core"
 import * as bridge from "@/platform/bridge"
-import { AnalyticsSubView } from "./AnalyticsPanels"
 import { Analytics } from "./Page"
 import { CategoryDonutCard } from "./CategoryDonutCard"
 import { TagAnalyticsCard } from "./TagAnalyticsCard"
 import { buildAnalyticsQuery } from "./api"
-import { buildSankeyLayout } from "./sankeyLayout"
-import { CashFlowSankeyCard } from "./CashFlowSankeyCard"
 
 const month = { period: "month", monthValue: "2024-02" } as const
 const food = { category_id: 2, name: "餐饮", icon: "wallet", amount_cents: 500, percent: 100 }
@@ -41,25 +38,25 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it.each(["expense", "income"])("缺少 %s 缓存时不显示虚假流向，重试重新加载两侧", async missing => {
-  let offline = true
-  const api = vi.spyOn(bridge, "api").mockImplementation(async path => {
-    if (offline && path.endsWith(missing)) throw Error("offline")
-    const row = path.endsWith("expense") ? food : { ...food, category_id: 1, name: "工资", amount_cents: 800 }
-    return { items: [row], total_cents: row.amount_cents }
+it("单页统计无冗余视图 Tab，构成卡片内支持分类与标签切换并同步 URL", async () => {
+  vi.spyOn(bridge, "api").mockImplementation(async path => {
+    if (path.startsWith("analytics/tags")) return { total_cents: 500, items: [{ tag: "通勤", amount_cents: 500, percent: 100, tx_count: 1 }] }
+    return { items: [] }
   })
-  mount(<AnalyticsSubView view="flow" {...month} />)
-  await screen.findByText("资金流向暂不可用")
-  expect(screen.queryByText(/动用存款/)).toBeNull()
-  offline = false
-  click("重试")
-  await screen.findByText("本期储蓄")
-  for (const type of ["expense", "income"]) {
-    expect(api.mock.calls.filter(([path]) => path.endsWith("type=" + type))).toHaveLength(2)
+  mount(<Analytics />, "/analytics?month=2024-02")
+  for (const removed of ["流向", "日历", "净值"]) {
+    expect(screen.queryByRole("button", { name: removed })).toBeNull()
   }
+  fireEvent.click(await screen.findByRole("button", { name: "标签" }))
+  expect(location()).toBe("/analytics?month=2024-02&view=tags")
+  await screen.findByText("#通勤")
+  expect(screen.getByRole("heading", { name: "标签分析" })).toBeTruthy()
+  click("分类")
+  expect(location()).toBe("/analytics?month=2024-02")
+  expect(screen.getByRole("heading", { name: "分类构成" })).toBeTruthy()
 })
 
-it("自定义日期和快捷区间写入 URL，日历可切回月度", async () => {
+it("自定义日期和快捷区间写入 URL", async () => {
   vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
   mount(<Analytics />, "/analytics?month=2024-02")
   click("自定义")
@@ -67,11 +64,6 @@ it("自定义日期和快捷区间写入 URL，日历可切回月度", async () 
   click("近 7 天")
   const params = new URL(location(), "https://example.test").searchParams
   expect(Date.parse(params.get("end")!) - Date.parse(params.get("start")!)).toBe(6 * 86400000)
-  click("日历")
-  await screen.findByText("收支日历仅支持按月或按年查看")
-  click("切回月度日历")
-  expect(location()).toBe("/analytics?month=2024-02&view=calendar")
-  expect(screen.getByText("月度").closest("button")?.getAttribute("aria-pressed")).toBe("true")
 })
 
 it("非法日期、倒序和超过 366 天均不请求，闰年完整区间可用", () => {
@@ -134,26 +126,11 @@ it("手机点其他扇区仅合并第七项起的正额，再点取消", () => {
   screen.getByText("其他 · 共 2 项")
   screen.getByText("15 笔")
   screen.getByText("占比 25.0%")
-  screen.getByText("¥2.00", { selector: "strong" })
+  screen.getByText("−¥2.00", { selector: "strong" })
   expect(screen.queryByText("查看明细 →")).toBeNull()
   fireEvent.click(other)
   screen.getByText("合计")
   expect(screen.queryByText(/其他 · 共/)).toBeNull()
-})
-
-it("跨月退款计入净支出，流带守恒且按净收入计算储蓄率", () => {
-  const rows = {
-    incomeRows: [{ ...food, category_id: 1, name: "工资", amount_cents: 1000 }],
-    expenseRows: [food, { ...food, category_id: 3, name: "购物", amount_cents: -400 }],
-  }
-  const layout = buildSankeyLayout(rows)
-  expect(layout).toMatchObject({ incomeTotal: 1000, expenseTotal: 100, savingsCents: 900, totalFlow: 1400 })
-  expect(layout.sources.at(-1)).toMatchObject({ kind: "refund", value: 400 })
-  for (const list of [layout.sources, layout.targets, layout.links]) {
-    expect(list.reduce((sum, item) => sum + item.value, 0)).toBe(layout.totalFlow)
-  }
-  mount(<CashFlowSankeyCard {...month} {...rows} />)
-  screen.getByText("储蓄率 90.0%")
 })
 
 it.each(["expense", "income"] as const)("未分类 %s 从榜单与趋势钻取均限定类型和分类", flowType => {
@@ -187,18 +164,4 @@ it.each(["categories", "overview"])("%s 失败时仅重试对应卡片", async e
   click("重试")
   expect(api).toHaveBeenCalledTimes(1)
   expect(api.mock.calls[0][0]).toContain("analytics/" + endpoint)
-})
-
-it("收入冲减与退款同时出现，赤字和流带均按实际净额结算", () => {
-  const layout = buildSankeyLayout({
-    incomeRows: [food, { ...food, amount_cents: -200 }],
-    expenseRows: [food, { ...food, amount_cents: -50 }],
-  })
-  expect(layout).toMatchObject({ incomeTotal: 300, expenseTotal: 450, savingsCents: -150, totalFlow: 700 })
-  expect(layout.targets.at(-1)).toMatchObject({ kind: "reversal", value: 200 })
-  expect(layout.sources.at(-1)).toMatchObject({ kind: "deficit", value: 150 })
-  for (const node of [...layout.sources, ...layout.targets]) {
-    const links = layout.links.filter(link => link.sourceId === node.id || link.targetId === node.id)
-    expect(links.reduce((sum, link) => sum + link.value, 0)).toBe(node.value)
-  }
 })

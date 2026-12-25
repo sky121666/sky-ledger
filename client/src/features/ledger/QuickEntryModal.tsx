@@ -60,15 +60,16 @@ function QuickForm({
   onCorrected?: (saved: SavedEntry) => void
   dismissReceipt: () => void
 }) {
-  const { user } = useApp()
+  const { user, prefs } = useApp()
+  const aiEnabled = prefs.ai_enabled !== false
   const { requestDelete, deleteDialog, deleting } = useTransactionDelete()
-  const draft = useQuickDraft(seed, mode === "transactions")
+  const draft = useQuickDraft(!aiEnabled && prefillText && !seed.remark ? { ...seed, remark: prefillText } : seed, mode === "transactions")
   const { changed, applyAI } = useAiFeedback(draft)
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
   const { initial, update, formError } = draft
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
   const [aiToggled, setAiToggled] = useState<{ key: string; open: boolean } | null>(null)
-  const aiOpen = aiToggled?.key === idempotencyKey ? aiToggled.open : Boolean(draft.first && (initialAiOpen || prefillText))
+  const aiOpen = aiEnabled && (aiToggled?.key === idempotencyKey ? aiToggled.open : Boolean(draft.first && (initialAiOpen || prefillText)))
   const setAiOpen = (open: boolean) => setAiToggled({ key: idempotencyKey, open })
   const formId = useId()
   const transaction = mode === "transactions"
@@ -118,12 +119,14 @@ function QuickForm({
                 <SegmentedControl<TxType> value={type} items={txTypeLabels} onChange={draft.changeType} />
                 {transaction && (
                   <div className="flex items-center gap-1.5">
-                    <Button type="button" variant={aiOpen ? "accent" : "soft"} size="sm" aria-expanded={aiOpen}
-                      onClick={() => setAiOpen(!aiOpen)} className="h-8 gap-1.5 rounded-[var(--radius-chip)] px-2.5 text-xs">
-                      <ScanText size={13.5} />
-                      <span className="sr-only">AI 一句话 / 小票识别</span>
-                      <span aria-hidden="true">识票</span>
-                    </Button>
+                    {aiEnabled && (
+                      <Button type="button" variant={aiOpen ? "accent" : "soft"} size="sm" aria-expanded={aiOpen}
+                        onClick={() => setAiOpen(!aiOpen)} className="h-8 gap-1.5 rounded-[var(--radius-chip)] px-2.5 text-xs">
+                        <ScanText size={13.5} />
+                        <span className="sr-only">AI 一句话 / 小票识别</span>
+                        <span aria-hidden="true">识票</span>
+                      </Button>
+                    )}
                     {canKeepOpen && <QuickEntryTemplate onApply={draft.applyTemplate} />}
                   </div>
                 )}
@@ -131,7 +134,7 @@ function QuickForm({
               </div>
             )}
             {!transaction && <Field label="名称"><Input value={draft.name} onChange={(e) => update({ name: e.target.value })} placeholder="如：房租 / 咖啡" /></Field>}
-            {transaction && !isRefund ? (
+            {aiEnabled && transaction && !isRefund ? (
               <AiRecognizeBar open={aiOpen} onOpenChange={setAiOpen} initialText={draft.first ? prefillText : ""} onApply={applyAI}>
                 {amount}
               </AiRecognizeBar>

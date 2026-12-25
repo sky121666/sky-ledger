@@ -1,7 +1,7 @@
 import {
-  BookOpen, CalendarRange, ChartPie, CloudUpload,
-  Coins, CreditCard, FileChartPie, History, Landmark, ListFilter, MessageCircleQuestion,
-  MonitorSmartphone, PiggyBank, Repeat, ScanLine, Split, StickyNote, Users,
+  Bell, BookOpen, CalendarRange, ChartPie, CloudUpload,
+  Coins, CreditCard, FileChartPie, History, KeyRound, Landmark, ListFilter, MessageCircleQuestion,
+  MonitorSmartphone, PiggyBank, Repeat, ScanLine, Split, StickyNote, Tags, Users,
 } from "lucide-react"
 import { modules, type ToolSlot } from "./modules"
 
@@ -13,6 +13,7 @@ export const catalog = [
   { key: "templates", feature: "ledger", slot: "TemplatesTool", group: "快捷记账", label: "记账模板", hint: "管理常用快捷模板，一键快速入账", aliases: "模板 常用消费 快捷记账", Icon: StickyNote },
   { key: "recurring", feature: "ledger", slot: "RecurringTool", group: "快捷记账", label: "周期与订阅", hint: "管理定期自动流水与会员续费扣款提醒", aliases: "周期记账 定期记账 自动记账 固定收支 周期规则 订阅管理 自动续费 会员 周期扣费 订阅提醒", Icon: Repeat },
   { key: "shopping", group: "快捷记账", label: "小票商品识别", hint: "拆分商品明细，关联家庭库存", aliases: "购物 拍照 扫描 物品 AI", Icon: ScanLine },
+  { key: "webhooks", feature: "settings", slot: "WebhooksTool", group: "快捷记账", label: "快捷指令 Webhook", hint: "iOS 快捷指令、背面轻点与外部记账令牌", aliases: "webhook token 令牌 快捷指令 背面轻点 自动化 API", Icon: KeyRound },
 
   { key: "cards", group: "借贷往来", label: "信用卡账单", hint: "查看账期、最低还款和到期日", aliases: "信用卡还款 已出账 未出账 欠款", Icon: CreditCard },
   { key: "liabilities", feature: "liabilities", slot: "LiabilitiesTool", group: "借贷往来", label: "分期与借条", hint: "管理消费分期还款与借出借入往来", aliases: "分期计划 分期付款 账单分期 白条 花呗 还款 往来借条 借钱 借款 借出 借入 应收 应付 借条 负债", Icon: CalendarRange },
@@ -22,13 +23,15 @@ export const catalog = [
   { key: "portfolio", feature: "assets", slot: "PortfolioTool", group: "资产储蓄", label: "投资持仓", hint: "追踪股票基金持仓成本与浮动盈亏", aliases: "投资 组合 理财 股票 基金 持仓 资产", Icon: ChartPie },
   { key: "fx", feature: "assets", slot: "FxTool", group: "资产储蓄", label: "外币与汇率", hint: "换算外币记账与维护多币种汇率", aliases: "外币 汇兑 汇率 多币种", Icon: Coins },
 
-  { key: "rules", group: "账目整理", label: "商户分类规则", hint: "按商户名称自动选择分类", aliases: "商家 自动分类 匹配", Icon: ListFilter },
+  { key: "catalog", feature: "settings", slot: "CatalogTool", group: "账目整理", label: "分类与标签", hint: "管理收支分类、图标与交易标签", aliases: "分类 标签 图标 支出分类 收入分类", Icon: Tags },
+  { key: "rules", group: "账目整理", label: "商户分类规则", hint: "按商户名称自动选择分类与查重忽略", aliases: "商家 自动分类 匹配 重复提醒", Icon: ListFilter },
   { key: "splits", group: "账目整理", label: "一笔多分类", hint: "把一笔交易拆分到多个分类", aliases: "拆账 分类拆分", Icon: Split },
   { key: "history", group: "账目整理", label: "历史与回收", hint: "追溯修改记录预览回滚，找回 30 天内已删交易", aliases: "修改历史 历史版本 回滚 审计 变更记录 撤销 回收站 删除 找回 恢复 误删", Icon: History },
 
   { key: "books", group: "账本安全", label: "账本与成员", hint: "切换账本，管理家庭共享权限", aliases: "多账本 邀请 协作", Icon: BookOpen },
   { key: "devices", group: "账本安全", label: "登录设备", hint: "查看会话和同步时间，远程退出", aliases: "多设备管理 安全 登出", Icon: MonitorSmartphone },
   { key: "remote", group: "账本安全", label: "远程备份", hint: "管理 WebDAV 和 S3 备份", aliases: "云端 恢复 数据", Icon: CloudUpload },
+  { key: "notifications", feature: "settings", slot: "NotificationsTool", group: "账本安全", label: "消息通知", hint: "管理 Bark、Webhook 与邮件提醒推送", aliases: "通知 提醒 推送 Bark 邮件 预算预警 到期", Icon: Bell },
 ] as const
 
 export type ToolKey = (typeof catalog)[number]["key"]
@@ -41,6 +44,11 @@ export const tools = catalog.flatMap((item) => {
 })
 export type ToolEntry = (typeof tools)[number]
 export const hub = { label: "功能中心", path: "/tools" }
+
+export const AI_TOOL_KEYS: ReadonlySet<ToolKey> = new Set(["ask"])
+export function isAiTool(key: string): boolean {
+  return AI_TOOL_KEYS.has(key as ToolKey)
+}
 
 export function selectTools(keys: readonly ToolKey[]) {
   return keys.flatMap((key) => tools.filter((item) => item.key === key))

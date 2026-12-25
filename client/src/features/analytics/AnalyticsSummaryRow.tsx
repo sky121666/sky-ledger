@@ -6,10 +6,11 @@ import type { AnalyticsOverviewResponse, AnalyticsPeriod } from "./api"
 
 const caption = "text-xs tabular-nums text-[var(--muted)]"
 
-function deltaTone(delta: string, income: boolean) {
+function deltaClass(delta: string, income: boolean) {
   const change = Number.parseFloat(delta)
-  if (income) return change > 0 ? "accent" : "danger"
-  return change < 0 ? "accent" : "warn"
+  if (change === 0) return "text-[var(--muted)]"
+  if (income) return change < 0 ? "text-[var(--danger)]" : "text-[var(--muted)]"
+  return change > 0 ? "text-[var(--danger)]" : "text-[var(--muted)]"
 }
 
 export function AnalyticsSummaryRow({ overview, period, isError, onRetry }: {
@@ -35,20 +36,31 @@ export function AnalyticsSummaryRow({ overview, period, isError, onRetry }: {
 
   const warning = (overview?.balance_cents ?? 0) < 0 && <Badge tone="warn">入不敷出</Badge>
   const detail = metrics.map(({ title, value, previous }) => {
+    const isExpense = title === "总支出"
+    const posIncome = !isExpense && (value ?? 0) > 0
+    const negExpense = isExpense && (value ?? 0) > 0
+    const displayValue = negExpense ? -(value!) : value
+    const colorClass = negExpense
+      ? "text-[var(--danger)]"
+      : posIncome
+        ? "text-[var(--income)]"
+        : "text-[var(--ink)]"
     const delta = formatDeltaPercent(value ?? 0, previous)
-    const comparison = delta && (Number.parseFloat(delta) === 0
-      ? <span className={caption}>{compareLabel} {hidden ? "••••" : delta}</span>
-      : <Badge tone={deltaTone(delta, title === "总收入")}>{compareLabel} {hidden ? "••••" : delta}</Badge>)
+    const comparison = delta && (
+      <span className={`text-xs tabular-nums ${deltaClass(delta, title === "总收入")}`}>
+        {compareLabel} {hidden ? "••••" : delta}
+      </span>
+    )
     return isMobile ? (
       <div key={title} className="flex min-w-0 flex-col items-start gap-1">
         <span className={caption}>{title}</span>
-        <MoneyText value={value} className="text-[16px] font-semibold" />
+        <MoneyText value={displayValue} signed={posIncome} className={`text-[16px] font-semibold ${colorClass}`} />
         {comparison}
       </div>
     ) : (
-      <BentoCard key={title} className="md:col-span-6 lg:col-span-4" title={title} action={title === "总支出" && warning}>
+      <BentoCard key={title} className="md:col-span-6 lg:col-span-4" title={title} action={isExpense && warning}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <MoneyText value={value} big />
+          <MoneyText value={displayValue} signed={posIncome} big className={colorClass} />
           {comparison}
         </div>
       </BentoCard>
@@ -60,10 +72,13 @@ export function AnalyticsSummaryRow({ overview, period, isError, onRetry }: {
       <BentoCard className="md:col-span-12 lg:col-span-4" title="本期结余"
         action={<span className={caption}>{overview?.tx_count ?? 0} 笔</span>}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <MoneyText value={overview?.balance_cents} big />
-          <Badge tone={savings >= 0 ? "accent" : "danger"}>
-            储蓄率 {hidden ? "••••" : `${savings.toFixed(1)}%`}
-          </Badge>
+          <MoneyText value={overview?.balance_cents} big className={(overview?.balance_cents ?? 0) < 0 ? "text-[var(--danger)]" : undefined} />
+          <span className={caption}>
+            储蓄率{" "}
+            <span className={savings < 0 ? "font-semibold text-[var(--danger)]" : "font-semibold text-[var(--ink)]"}>
+              {hidden ? "••••" : `${savings.toFixed(1)}%`}
+            </span>
+          </span>
           {isMobile && warning}
         </div>
         {isMobile && <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--edge)] pt-3">{detail}</div>}

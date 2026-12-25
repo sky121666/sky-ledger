@@ -1,10 +1,10 @@
 import { Pencil } from "lucide-react"
 import type { BudgetSummary } from "@/types/api"
-import { BentoCard, budgetStatusMeta, MoneyText, RingGauge, StatTile } from "@/components/bento"
+import { ArcGauge, BentoCard, budgetStatusMeta, MoneyText, StatTile } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
 
-const toneOf = (status: BudgetSummary["status"]): "accent" | "warn" | "danger" =>
-  status === "over" ? "danger" : status === "near" ? "warn" : "accent"
+const toneOf = (status: BudgetSummary["status"]): "accent" | "danger" =>
+  status === "over" ? "danger" : "accent"
 
 export function MonthlyBudgetCard({
   monthly,
@@ -39,11 +39,12 @@ export function MonthlyBudgetCard({
       ) : (
         <div className="grid grid-cols-12 items-center gap-5 max-md:grid-cols-1 max-md:gap-4">
           <div className="col-span-5 flex items-center gap-5 max-md:col-span-1 max-sm:gap-4">
-            <RingGauge
-              size={108}
-              strokeWidth={9}
+            <ArcGauge
+              size={140}
+              strokeWidth={10}
               percent={monthly.usage_percent}
               pacePercent={monthly.month_progress_percent}
+              paceTitle={`月进度 ${monthly.month_progress_percent}%`}
               tone={tone}
               label={`${monthly.usage_percent}%`}
               sub="已用"

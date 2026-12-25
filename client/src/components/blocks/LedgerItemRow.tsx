@@ -45,7 +45,7 @@ export function LedgerItemRow({
           </span>
         )}
       </span>
-      <span className={cn("max-w-[52%] truncate text-right font-medium tabular-nums", type !== "expense" && "text-[var(--income)]")}>
+      <span className={cn("max-w-[52%] truncate text-right font-medium tabular-nums", type === "expense" ? "text-[var(--danger)]" : "text-[var(--income)]")}>
         {amount}
       </span>
     </>

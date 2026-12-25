@@ -45,6 +45,18 @@ export function sparkPaths(values: number[], width: number) {
     v => 2 + 33 * (high - v) / (high - low), 36)
 }
 
+export function heroSparkLayout(values: number[], width: number, height: number) {
+  const { low, high } = domain(values, true)
+  const right = Math.max(12, width - 10)
+  const base = Math.max(12, height - 3)
+  const top = 9
+  const bottom = Math.max(top + 2, height - 6)
+  const x = (i: number) => 2 + (right - 2) * i / Math.max(1, values.length - 1)
+  const y = (v: number) => top + (bottom - top) * (high - v) / (high - low)
+  const last = Math.max(0, values.length - 1)
+  return { ...paths(values, x, y, base), endX: x(last), endY: y(values[last] ?? 0), base, right }
+}
+
 function xTicks(labels: string[], x: (i: number) => number, width: number, gap: number) {
   const result: { label: string; x: number }[] = []
   let edge = width

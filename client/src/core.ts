@@ -1,20 +1,24 @@
 import { createContext, useContext } from "react"
-import { onlineManager, QueryCache, QueryClient, useQuery, type QueryKey } from "@tanstack/react-query"
+import { onlineManager, QueryClient, useQuery, type QueryKey } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { api } from "./platform/bridge"
-import { OfflineCacheMiss, shouldCacheGet } from "./platform/offlineRoutes"
+import { shouldCacheGet } from "./platform/offlineRoutes"
 import type { ListResponse, Preferences, Transaction } from "@/types/api"
 import { defaultPreferences } from "@/lib/utils"
 
 export * from "@/lib/utils"
 export { defaultPreferences as defaults, txTypeLabels as types, optionsFrom as options, todayISO as today, monthISO as month } from "@/lib/utils"
 
-export function notify(message: string) {
-  if (/失败|错误|无效|拒绝|无法|超出|不可|冲突|已被.*修改|不存在/.test(message)) {
-    toast.error(message)
-  } else {
-    toast.success(message)
-  }
+export type NotifyOptions = { id?: string; duration?: number; action?: { label: string; onClick: () => void } }
+
+const NETWORK_ERROR_RE = /^(Load failed|Failed to fetch|NetworkError.*|The Internet connection appears to be offline.*)$/i
+const ERROR_MESSAGE_RE = /失败|错误|无效|拒绝|无法|超出|不可|冲突|已被.*修改|不存在|离线|异常|中断|超时|failed|error|offline|network|timeout/i
+
+export function notify(message: string, options?: NotifyOptions) {
+  const normalized = NETWORK_ERROR_RE.test(message.trim()) ? "网络连接失败，请稍后重试" : message
+  const emit = ERROR_MESSAGE_RE.test(normalized) ? toast.error : toast.success
+  if (options) emit(normalized, options)
+  else emit(normalized)
 }
 
 // 冷启动时可能已处于飞行模式，没有 offline 事件。只允许支持本地快照的查询在断网时执行。
@@ -30,13 +34,6 @@ class LedgerQueryClient extends QueryClient {
 }
 
 export const client = new LedgerQueryClient({
-  queryCache: new QueryCache({
-    onError: (error, query) => {
-      if (error instanceof OfflineCacheMiss) {
-        if (query.isActive()) toast.error(error.message, { id: "offline-cache-miss" })
-      } else notify(error.message)
-    },
-  }),
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, staleTime: 30_000 } },
 })
 

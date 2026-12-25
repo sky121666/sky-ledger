@@ -9,6 +9,7 @@ import type { AnalyticsFlowType } from "./api"
 type ChartMode = "curve" | "bar"
 const MODE_ITEMS: Record<ChartMode, string> = { curve: "曲线", bar: "柱图" }
 const FLOW_ITEMS: Record<AnalyticsFlowType, string> = { expense: "支出", income: "收入" }
+const compactSeg = "p-0.5 [&>button]:min-h-7 [&>button]:px-2.5 [&>button]:text-xs"
 
 export function TrendBentoCard({
   rows,
@@ -33,15 +34,20 @@ export function TrendBentoCard({
   const chartHeight = isMobile ? 224 : 320
   const avgPrefix = overview?.period === "year" ? "月均" : "日均"
   const field = metric === "income" ? "income_cents" : "expense_cents"
-  const activeValue = hovered ? hovered[field] : overview?.[field]
   const meanField = mode === "bar" ? "expense_cents" : field
   const meanCents = displayRows.length >= 2
     ? Math.round(displayRows.reduce((sum, row) => sum + Number(row[meanField] ?? 0), 0) / displayRows.length)
     : 0
+  const meanIsIncome = mode === "curve" && metric === "income"
   const average = !hovered && meanCents > 0 && (
     <span className="inline-flex items-center gap-1.5 text-[11.5px] tabular-nums text-[var(--muted)]">
       <span aria-hidden className="w-3 border-t border-dashed border-current opacity-80" />
-      {mode === "bar" ? `${avgPrefix}支` : avgPrefix} <MoneyText value={meanCents} className="font-semibold text-[var(--ink-secondary)]" />
+      {mode === "bar" ? `${avgPrefix}支` : avgPrefix}{" "}
+      <MoneyText
+        value={meanIsIncome ? meanCents : -meanCents}
+        signed={meanIsIncome}
+        className={`font-semibold ${meanIsIncome ? "text-[var(--income)]" : "text-[var(--danger)]"}`}
+      />
     </span>
   )
   const activeColor = metric === "income" ? "var(--income)" : "var(--accent)"
@@ -58,6 +64,7 @@ export function TrendBentoCard({
             setHovered(null)
           }}
           items={MODE_ITEMS}
+          className={compactSeg}
         />
       }
     >
@@ -71,16 +78,25 @@ export function TrendBentoCard({
                 setHovered(null)
               }}
               items={FLOW_ITEMS}
+              className={compactSeg}
             />
             <div className="flex flex-wrap items-baseline gap-2">
-              <span className="text-[12px] font-medium tabular-nums text-[var(--muted)]">
-                {hovered ? hovered.label || hovered.date : "本期合计"}
-              </span>
-              <MoneyText
-                value={activeValue}
-                className={metric === "income" ? "text-[16px] text-[var(--income)]" : "text-[16px] text-[var(--ink)]"}
-              />
-              {average}
+              {hovered ? (
+                <>
+                  <span className="text-[12px] font-medium tabular-nums text-[var(--muted)]">
+                    {hovered.label || hovered.date}
+                  </span>
+                  <MoneyText
+                    value={metric === "expense" && hovered[field] > 0 ? -hovered[field] : hovered[field]}
+                    signed={metric === "income" && hovered[field] > 0}
+                    className={`text-[16px] ${
+                      hovered[field] > 0
+                        ? (metric === "income" ? "text-[var(--income)]" : "text-[var(--danger)]")
+                        : "text-[var(--ink)]"
+                    }`}
+                  />
+                </>
+              ) : average}
             </div>
           </div>
           <SmoothAreaChart
@@ -100,12 +116,23 @@ export function TrendBentoCard({
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-[var(--income)]" aria-hidden="true" />
                 <span>收入</span>
-                {hovered && <MoneyText value={hovered.income_cents} className="text-[var(--income)]" />}
+                {hovered && (
+                  <MoneyText
+                    value={hovered.income_cents}
+                    signed={hovered.income_cents > 0}
+                    className={hovered.income_cents > 0 ? "text-[var(--income)]" : "text-[var(--ink)]"}
+                  />
+                )}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-[var(--chart-expense)]" aria-hidden="true" />
                 <span>支出</span>
-                {hovered && <MoneyText value={hovered.expense_cents} className="text-[var(--ink)]" />}
+                {hovered && (
+                  <MoneyText
+                    value={hovered.expense_cents > 0 ? -hovered.expense_cents : hovered.expense_cents}
+                    className={hovered.expense_cents > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}
+                  />
+                )}
               </span>
             </div>
           </div>

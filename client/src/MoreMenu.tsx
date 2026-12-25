@@ -1,20 +1,21 @@
-import { useState } from "react"
+import { useState, type CSSProperties } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { CalendarRange, ChevronRight, Compass, HandCoins, LayoutGrid, Moon, Package, Settings, Sun, Target } from "lucide-react"
+import { CalendarRange, ChevronRight, Compass, FileChartPie, LayoutGrid, Moon, Package, Settings, Sun, Target } from "lucide-react"
+import type { CategoryTone } from "@/components/bento"
 import { InspectorDrawer } from "@/components/blocks"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, SegmentedControl } from "@/components/ui"
 import { useApp } from "@/core"
 import { hapticTap } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
 
-const budget = { path: "/budgets", label: "预算", Icon: Target }
-const inventory = { path: "/inventory", label: "物品药箱", Icon: Package }
-const installments = { path: "/tools/installments", label: "分期计划", Icon: CalendarRange }
-const lendings = { path: "/tools/lendings", label: "往来借条", Icon: HandCoins }
+const budget = { path: "/budgets", label: "预算", Icon: Target, tone: "emerald" as CategoryTone }
+const inventory = { path: "/inventory", label: "物品药箱", Icon: Package, tone: "amber" as CategoryTone }
+const liabilities = { path: "/tools/liabilities", label: "分期与借条", Icon: CalendarRange, tone: "rose" as CategoryTone }
+const report = { path: "/tools/report", label: "财务报告", Icon: FileChartPie, tone: "blue" as CategoryTone }
 const tools = { path: "/tools", label: "功能中心", Icon: Compass }
 const settings = { path: "/settings", label: "设置外观", Icon: Settings }
-const gridItems = [budget, inventory, installments, lendings]
-const desktopSpecials = [inventory, installments, lendings, budget]
+const gridItems = [budget, inventory, liabilities, report]
+const desktopSpecials = [inventory, liabilities, report, budget]
 const desktopOthers = [tools, settings]
 const modeLabels = { light: "浅色", dark: "深色", system: "跟随系统" } as const
 
@@ -65,14 +66,14 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
     <>
       {trigger}
       <InspectorDrawer title="更多" open={open} onClose={close}>
-        <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-card)] bg-[var(--slot)]/70 p-2">
-          {gridItems.map(({ path, label, Icon }) => {
+        <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-2 shadow-[var(--shadow-card)]">
+          {gridItems.map(({ path, label, Icon, tone }) => {
             const current = matches({ path })
             return (
               <Link key={path} to={path} onClick={tapLink}
-                className="flex flex-col items-center rounded-[var(--radius-slot)] px-1 py-2.5 text-center no-underline outline-none transition-[background-color,scale] duration-150 active:bg-[var(--card)]/75 motion-safe:active:scale-[0.95] focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
-                <span className={cn("grid size-11 place-items-center rounded-[13px] transition-colors",
-                  current ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]" : "bg-[var(--card)] text-[var(--ink-secondary)] shadow-[0_1px_2px_rgba(0,0,0,0.04)]")}>
+                className={cn("flex flex-col items-center rounded-[var(--radius-slot)] px-1 py-2.5 text-center no-underline outline-none transition-[background-color,scale] duration-150 active:bg-[var(--slot)] motion-safe:active:scale-[0.95] focus-visible:ring-2 focus-visible:ring-[var(--accent)]", current && "bg-[var(--slot)]/70")}>
+                <span style={{ "--icon-tint": `var(--tone-${tone})`, "--icon-bg": `var(--tone-${tone}-bg)` } as CSSProperties}
+                  className="entity-icon grid size-11 place-items-center rounded-[13px] transition-colors">
                   <Icon size={20} strokeWidth={1.75} />
                 </span>
                 <span className={cn("mt-1.5 w-full truncate text-[12px] font-medium leading-tight",
@@ -84,7 +85,7 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
           })}
         </div>
 
-        <div className="mt-3 divide-y divide-[var(--edge)]/70 overflow-hidden rounded-[var(--radius-card)] bg-[var(--slot)]/70">
+        <div className="mt-3 divide-y divide-[var(--edge)]/70 overflow-hidden rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]">
           <Link to={tools.path} onClick={tapLink} className={rowCls}>
             <Compass size={18} strokeWidth={1.75} className="shrink-0 text-[var(--ink-secondary)]" />
             <span>{tools.label}</span>

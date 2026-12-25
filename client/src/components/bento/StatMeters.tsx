@@ -72,7 +72,7 @@ export function SegmentedBar({
                 style={tint(seg, idx)}
                 aria-hidden="true"
               />
-              {seg.label && <span className="min-w-0 wrap-anywhere">{seg.label}</span>}
+              {seg.label && <span className="sky-label-lock min-w-0 wrap-anywhere" data-text={seg.label}><span>{seg.label}</span></span>}
               <span className="shrink-0 font-medium tabular-nums text-[var(--ink-secondary)]">{Math.round((seg.value / total) * 100)}%</span>
             </Legend>
           ))}

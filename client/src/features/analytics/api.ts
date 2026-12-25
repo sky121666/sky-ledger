@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { api } from "@/platform/bridge"
-import type { AnalyticsOverview, CategoryRank, CategoryTrendResponse, ListResponse, NetWorthHistoryResponse, TagBreakdown, TrendPoint } from "@/types/api"
+import type { AnalyticsOverview, CategoryRank, CategoryTrendResponse, ListResponse, TagBreakdown, TrendPoint } from "@/types/api"
 
 export type AnalyticsPeriod = "month" | "year" | "custom"
 export type AnalyticsOverviewResponse = Omit<AnalyticsOverview, "period"> & { period: AnalyticsPeriod }
@@ -79,14 +79,6 @@ export function useAnalyticsCategories(
 ) {
   const query = useAnalyticsCategoriesQuery(period, monthValue, type, start, end)
   return query.data ?? { total_cents: 0, items: [] }
-}
-
-export function useAnalyticsNetWorthHistory(period: AnalyticsPeriod, monthValue: string, start?: string, end?: string) {
-  const path = `analytics/net-worth-history${buildAnalyticsQuery(period, monthValue, start, end)}`
-  return useQuery({
-    queryKey: [path],
-    queryFn: () => api(path) as Promise<NetWorthHistoryResponse>,
-  })
 }
 
 export function useAnalyticsTags(period: AnalyticsPeriod, monthValue: string, type: AnalyticsFlowType, start?: string, end?: string) {

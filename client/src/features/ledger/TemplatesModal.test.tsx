@@ -49,3 +49,23 @@ it("有计划日而未存开关时按默认启用，规则名与完整日期没�
   expect(screen.getByText(legacy.name).closest(".truncate")).toBeNull()
   expect(screen.getByText(/下次自动 2027-01-22/).closest(".truncate")).toBeNull()
 })
+
+it("模板与周期列表统一支出红色 −¥、收入绿色 +¥、转账与零值中性色", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  for (const key of ["accounts", "tags", "categories?type=income", "categories?type=expense"]) {
+    client.setQueryData([key], { items: [] })
+  }
+  client.setQueryData(["templates"], {
+    items: [
+      { id: 1, name: "午餐", type: "expense", amount_cents: 2500, account_id: 1 },
+      { id: 2, name: "发薪", type: "income", amount_cents: 800000, account_id: 1 },
+      { id: 3, name: "转存", type: "transfer", amount_cents: 50000, account_id: 1, to_account_id: 2 },
+      { id: 4, name: "零元", type: "expense", amount_cents: 0, account_id: 1 },
+    ],
+  })
+  render(<QueryClientProvider client={client}><TemplatesModal mode="templates" close={vi.fn()} /></QueryClientProvider>)
+  expect(screen.getByText("−¥25.00").className).toContain("text-[var(--danger)]")
+  expect(screen.getByText("+¥8,000.00").className).toContain("text-[var(--income)]")
+  expect(screen.getByText("¥500.00").className).toContain("text-[var(--ink)]")
+  expect(screen.getByText("¥0.00").className).toContain("text-[var(--ink)]")
+})

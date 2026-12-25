@@ -41,7 +41,7 @@ export function Inventory() {
     } })
     setParams(cleaned, { replace: true })
   }, [params, setParams])
-  const { data, isLoading, isFetching } = useInventory(tab, debouncedQ)
+  const { data, error, isLoading, isError, isFetching, refetch } = useInventory(tab, debouncedQ)
   const showSkeleton = useDelayedFlag(isLoading && !data)
   const dimGrid = useDelayedFlag(isFetching && !!data, 240, 300)
   const counts = data?.counts
@@ -141,7 +141,16 @@ export function Inventory() {
             <Skeleton className="col-span-6 h-[188px] rounded-[var(--radius-card)] max-md:col-span-12" />
           </>
         ) : !data ? (
-          isLoading ? <div className="col-span-12 h-[188px]" aria-hidden /> : null
+          isLoading ? <div className="col-span-12 h-[188px]" aria-hidden /> : isError ? (
+            <BentoCard span={12}>
+              <EmptyState
+                kind="failed"
+                title="物品数据暂不可用"
+                description={error instanceof Error ? error.message : "请联网后重试"}
+                action={<Button onClick={() => void refetch()}>重试</Button>}
+              />
+            </BentoCard>
+          ) : null
         ) : data.items.length ? (
           data.items.map((item) => <InventoryItemCard key={item.id} item={item} open={open} />)
         ) : (

@@ -15,10 +15,14 @@ export function Report({ report }: { report: Monthly }) {
     <>
       <p className="text-xs text-[var(--muted)]">{current.start_on} 至 {current.end_on} · {current.tx_count} 笔交易 · {current.refund_count} 笔退款</p>
       <div className="my-4 flex flex-wrap gap-x-7 gap-y-3">
-        {([["收支结余", current.balance_cents], ["收入", current.income_cents], ["净支出", current.expense_cents]] as const).map(([label, amount]) => (
+        {([
+          ["收支结余", current.balance_cents, false, current.balance_cents < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"],
+          ["收入", current.income_cents, current.income_cents > 0, current.income_cents > 0 ? "text-[var(--income)]" : "text-[var(--ink)]"],
+          ["净支出", current.expense_cents > 0 ? -current.expense_cents : current.expense_cents, false, current.expense_cents > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"],
+        ] as const).map(([label, amount, signed, color]) => (
           <div key={label} className="min-w-0">
             <p className="mb-1 text-[12.5px] text-[var(--muted)]">{label}</p>
-            <MoneyText value={amount} className="text-xl break-all" />
+            <MoneyText value={amount} signed={signed} className={`text-xl break-all ${color}`} />
           </div>
         ))}
       </div>

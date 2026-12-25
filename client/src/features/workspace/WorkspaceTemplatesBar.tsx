@@ -61,9 +61,9 @@ function TemplateButtons() {
     <div role="group" aria-label="常用模板" className="scroll-none mb-3 flex max-w-full gap-2 overflow-x-auto">
       {templates.slice(0, 6).map(template => (
         <button key={template.id} type="button" disabled={busy} onClick={() => void apply(template)}
-          className="flex min-h-9 shrink-0 items-center gap-2 rounded-full bg-[var(--slot)] px-3 text-xs text-[var(--ink-secondary)] hover:bg-[var(--slot-hover)] disabled:opacity-60">
-          <span className="max-w-36 truncate">{template.name}</span>
-          <MoneyText value={template.amount_cents} />
+          className="flex min-h-9 shrink-0 items-center gap-2 rounded-full border border-[var(--edge)] bg-[var(--card)] px-3 text-xs text-[var(--ink)] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]/60 disabled:opacity-60">
+          <span className="max-w-36 truncate font-medium">{template.name}</span>
+          <MoneyText value={template.amount_cents} className="font-medium text-[var(--muted)]" />
         </button>
       ))}
     </div>

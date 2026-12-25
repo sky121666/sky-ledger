@@ -1,4 +1,5 @@
 export * from "./BrandMark"
+export * from "./BayerDitherBackdrop"
 export * from "./BentoCard"
 export * from "./MoneyText"
 export * from "./SmoothChart"

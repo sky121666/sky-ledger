@@ -11,16 +11,16 @@ vi.mock("@/tools/modules", () => {
   const keys = [
     "liabilities/tool", "ledger/tool", "rules/tool", "plans/index", "insights/index",
     "history/index", "assets/index", "bank/index", "cards/index", "splits/index",
-    "sharing/index", "remote/index", "books/tool", "devices/index", "shopping/index",
+    "sharing/index", "remote/index", "books/tool", "devices/index", "shopping/index", "settings/tool",
   ]
   return {
     modules: Object.fromEntries(keys.map((path) => [`../features/${path}.ts`, vi.fn(async () => ({}))])),
   }
 })
 
-function renderHub(pinned_tools: string[] = ["ask", "cards", "bank", "report"]) {
+function renderHub(pinned_tools: string[] = ["ask", "cards", "bank", "report"], overrides: Partial<typeof defaults> = {}) {
   const update = vi.fn()
-  const prefs = { ...defaults, pinned_tools }
+  const prefs = { ...defaults, ...overrides, pinned_tools }
   render(
     <AppContext.Provider value={{ user: 1, prefs, update, quick: vi.fn() }}>
       <MemoryRouter initialEntries={["/tools"]}>
@@ -56,6 +56,19 @@ it("常用功能与普通分类同时展示，普通分类中被固定的工具�
     expect(within(catalogEl).getByRole("link", { name }).getAttribute("data-pinned")).toBe("true")
   }
   expect(within(catalogEl).getByRole("link", { name: "记账模板" }).getAttribute("data-pinned")).toBeNull()
+  expect(within(screen.getByRole("region", { name: "账目整理" })).getByRole("link", { name: "分类与标签" })).toBeTruthy()
+  expect(within(screen.getByRole("region", { name: "快捷记账" })).getByRole("link", { name: "快捷指令 Webhook" })).toBeTruthy()
+  expect(within(screen.getByRole("region", { name: "账本安全" })).getByRole("link", { name: "消息通知" })).toBeTruthy()
+  const pinnedGrid = within(pinnedRegion).getAllByRole("link")[0].parentElement as HTMLElement
+  expect(pinnedGrid.classList.contains("grid-cols-4")).toBe(true)
+  expect(pinnedGrid.classList.contains("grid-cols-3")).toBe(false)
+  const catalogSections = within(catalogEl).getAllByRole("region")
+  expect(catalogSections.length).toBeGreaterThan(0)
+  for (const section of catalogSections) {
+    const grid = within(section).getAllByRole("link")[0].parentElement as HTMLElement
+    expect(grid.classList.contains("grid-cols-4")).toBe(true)
+    expect(grid.classList.contains("grid-cols-3")).toBe(false)
+  }
 })
 
 it("编辑态可移除和添加常用功能，点击完成一次保存", () => {
@@ -111,4 +124,18 @@ it("空常用状态显示引导文案，家庭成员不显示编辑按钮", () =
   renderHub([])
   expect(screen.queryByRole("button", { name: "编辑" })).toBeNull()
   expect(screen.queryByRole("button", { name: "去添加" })).toBeNull()
+})
+
+it("关闭 AI 后编辑常用功能会保留隐藏的已固定 AI 工具，卡片保持紧凑间距", () => {
+  const { update } = renderHub(["ask", "cards", "bank", "report"], { ai_enabled: false })
+  const pinnedRegion = screen.getByRole("region", { name: "常用功能" })
+  const card = pinnedRegion.querySelector('[data-slot="card"]') as HTMLElement
+  expect(card.classList.contains("max-md:p-2.5")).toBe(true)
+  const grid = within(pinnedRegion).getAllByRole("link")[0].parentElement as HTMLElement
+  expect(grid.classList.contains("gap-y-1.5")).toBe(true)
+
+  fireEvent.click(screen.getByRole("button", { name: "编辑" }))
+  fireEvent.click(within(pinnedRegion).getByRole("button", { name: "从常用移除 信用卡账单" }))
+  fireEvent.click(screen.getByRole("button", { name: "完成" }))
+  expect(update).toHaveBeenCalledWith({ pinned_tools: ["ask", "bank", "report"] })
 })

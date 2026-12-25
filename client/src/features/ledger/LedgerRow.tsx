@@ -55,7 +55,11 @@ export function LedgerRow({
         onEdit(t)
       }}
     >
-      <EntityIcon name={t.category_icon || (isTransfer ? "transfer" : "tag")} size="sm" />
+      <EntityIcon
+        name={t.category_icon || (isTransfer ? "transfer" : "tag")}
+        hint={!isTransfer && (!t.category_icon || t.category_icon === "tag") ? t.category_name || t.remark : undefined}
+        size="sm"
+      />
       <div className="flex min-w-0 flex-1 flex-wrap items-center wrap-anywhere text-[12px] text-[var(--muted)] lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center lg:gap-x-4 lg:gap-y-0.5">
         <div className={cn("contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-center lg:gap-1.5", !extras.length && !fileCount && "lg:row-span-2")}>
           <span className={cn("lg:block lg:truncate lg:text-[14px] lg:font-medium lg:text-[var(--ink)]", t.remark ? mobileTitle : "max-lg:hidden")}>{t.remark || txTypeLabels[t.type]}</span>
@@ -98,7 +102,7 @@ export function LedgerRow({
       </div>
       <div className="flex shrink-0 flex-col items-end lg:min-w-28">
         <MoneyText value={amount} signed={!isTransfer}
-          className={isIncome ? "text-[14px] text-[var(--income)]" : "text-[14px] text-[var(--ink)]"} />
+          className={isIncome ? "text-[14px] text-[var(--income)]" : !isTransfer ? "text-[14px] text-[var(--danger)]" : "text-[14px] text-[var(--ink)]"} />
         {(t.refunded_cents ?? 0) > 0 && (
           <span className="text-[11px] tabular-nums text-[var(--muted)]">已退 <MoneyText value={t.refunded_cents} /></span>
         )}

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react"
 import { Camera, ImagePlus, ScanLine, X } from "lucide-react"
 import { Link } from "react-router-dom"
-import { Button, useConfirm } from "@/components/ui"
+import { Button, buttonVariants, useConfirm } from "@/components/ui"
 import { useApiQuery } from "@/core"
 import { compressReceiptImage, type CompressedReceipt } from "@/lib/receiptImage"
 import type { AIProvider } from "@/types/api"
@@ -21,6 +21,8 @@ export function ReceiptScan({ busy, setBusy, apply }: Props) {
   const [error, setError] = useState("")
   const providers = useApiQuery<{ items: AIProvider[] }>("ai/providers")
   const provider = providers.data?.items.find((p) => p.is_default)
+  const ready = Boolean(provider?.allow_data_upload)
+  const unconfigured = !file && !ready
 
   async function select(image?: File) {
     if (!image || busy) return
@@ -56,30 +58,41 @@ export function ReceiptScan({ busy, setBusy, apply }: Props) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3">
+    <div className="flex flex-wrap items-center gap-2.5 rounded-[var(--radius-slot)] bg-[var(--slot)] px-3 py-2.5">
       <input ref={camera} className="hidden" type="file" aria-label="拍摄小票" accept="image/*" capture="environment"
         onChange={(e) => { void select(e.target.files?.[0]); e.target.value = "" }} />
       <input ref={ref} className="hidden" type="file" aria-label="小票图片" accept="image/jpeg,image/png,image/webp,image/gif"
         onChange={(e) => { void select(e.target.files?.[0]); e.target.value = "" }} />
-      {file && <img alt="本地小票预览" src={file.previewUrl} className="size-14 rounded-[var(--radius-chip)] bg-[var(--card)] object-contain" />}
-      <div className="min-w-[140px] flex-1 text-[12.5px] leading-relaxed text-[var(--muted)]">
-        <p className="font-medium text-[var(--ink)]">{file ? "核对图片后再发送" : "识别小票商品"}</p>
-        {providers.isLoading ? "正在读取默认服务商…" : provider?.allow_data_upload
-          ? "仅在确认后发送图片，账本不会保存原图。"
-          : <Link className="underline" to="/settings?tab=ai">在设置中启用视觉模型和上传授权</Link>}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {!file && <Button variant="primary" onClick={() => camera.current?.click()} disabled={busy}><Camera size={16} />拍照</Button>}
-        <Button variant="soft" onClick={() => ref.current?.click()} disabled={busy}><ImagePlus size={16} />{file ? "换图" : "选择图片"}</Button>
-        {file && <>
-          <Button variant="primary" loading={busy} disabled={!provider?.allow_data_upload} onClick={recognize}>
-            <ScanLine size={15} />识别商品
-          </Button>
-          <Button variant="icon" size="icon-sm" aria-label="移除图片" disabled={busy}
-            onClick={() => { setFile(undefined); setError("") }}><X size={15} /></Button>
-        </>}
-      </div>
-      {error && <p role="alert" className="basis-full text-[13px] text-[var(--danger)]">{error}</p>}
+      {unconfigured ? (
+        <>
+          <span className="min-w-0 flex-1 text-[12.5px] text-[var(--muted)]">
+            {providers.isLoading ? "正在读取识图配置…" : "未启用视觉识图，当前可手填明细"}
+          </span>
+          {!providers.isLoading && (
+            <Link to="/settings?tab=ai" className={buttonVariants({ variant: "secondary", size: "sm", className: "shrink-0 border border-[var(--edge-strong)] bg-[var(--card)] no-underline" })}>去开启</Link>
+          )}
+        </>
+      ) : (
+        <>
+          {file && <img alt="本地小票预览" src={file.previewUrl} className="size-12 rounded-[var(--radius-chip)] bg-[var(--card)] object-contain" />}
+          <div className="min-w-[120px] flex-1 text-[12.5px] text-[var(--muted)]">
+            <span className="font-medium text-[var(--ink)]">{file ? "核对图片后再发送" : "识别小票商品"}</span>
+            {providers.isLoading && <span className="ml-2">读取中…</span>}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {!file && <Button variant="primary" size="sm" onClick={() => camera.current?.click()} disabled={busy}><Camera size={15} />拍照</Button>}
+            <Button variant="soft" size="sm" onClick={() => ref.current?.click()} disabled={busy}><ImagePlus size={15} />{file ? "换图" : "选择图片"}</Button>
+            {file && <>
+              <Button variant="primary" size="sm" loading={busy} disabled={!provider?.allow_data_upload} onClick={recognize}>
+                <ScanLine size={15} />识别商品
+              </Button>
+              <Button variant="icon" size="icon-sm" aria-label="移除图片" disabled={busy}
+                onClick={() => { setFile(undefined); setError("") }}><X size={15} /></Button>
+            </>}
+          </div>
+        </>
+      )}
+      {error && <p role="alert" className="basis-full text-[12.5px] text-[var(--danger)]">{error}</p>}
     </div>
   )
 }

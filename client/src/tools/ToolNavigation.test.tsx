@@ -7,7 +7,6 @@ import { client } from "@/core"
 import { Navigation } from "@/Navigation"
 
 const primaryLinks = ["首页", "明细", "账户", "统计", "预算"]
-const extensionLinks = ["分期计划", "往来借条", "物品药箱", "功能中心"]
 
 it.each([390, 1024])("宽度 %i 的主导航按屏幕大小展示常用入口", async (width) => {
   viewport(width)
@@ -26,7 +25,7 @@ it.each([390, 1024])("宽度 %i 的主导航按屏幕大小展示常用入口", 
   expect(quick).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole("button", { name: "更多" }))
   const drawer = within(await screen.findByRole("dialog", { name: "更多" }))
-  for (const name of [/^预算/, /^物品药箱/, /^分期计划/, /^往来借条/, /^功能中心/, "设置外观"]) {
+  for (const name of [/^预算/, /^物品药箱/, /^分期与借条/, /^财务报告/, /^功能中心/, "设置外观"]) {
     expect(drawer.getByRole("link", { name })).toBeTruthy()
   }
 })
@@ -46,12 +45,14 @@ it("手机下滑后底栏保持常驻五格，可直接点击记一笔与切换�
   expect(quick).toHaveBeenCalledTimes(1)
 })
 
-it("侧栏主导航只展示常用页面和设置外观", () => {
+it("侧栏主导航包含常用页面、资产与工具直达入口及设置外观", () => {
   mount("/", <Navigation dark={false} />, true)
   const nav = within(screen.getByRole("navigation", { name: "主导航" }))
-  expect(nav.getAllByRole("link")).toHaveLength(6)
-  for (const name of [...primaryLinks, "设置外观"]) expect(nav.getByRole("link", { name })).toBeTruthy()
-  for (const name of extensionLinks) expect(nav.queryByRole("link", { name })).toBeNull()
+  expect(nav.getAllByRole("link")).toHaveLength(9)
+  for (const name of [...primaryLinks, "物品", "分期与借条", "功能中心", "设置外观"]) {
+    expect(nav.getByRole("link", { name })).toBeTruthy()
+  }
+  expect(nav.queryByRole("link", { name: "财务报告" })).toBeNull()
 })
 
 it("命令搜索可以直接跳转 S3 备份，不抢占为金额快记", async () => {

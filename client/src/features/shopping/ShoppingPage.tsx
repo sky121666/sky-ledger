@@ -2,8 +2,8 @@ import { useState } from "react"
 import { Eye, EyeOff, Plus } from "lucide-react"
 import { Link } from "react-router-dom"
 import { BentoCard, BentoGrid, PageTopBar } from "@/components/bento"
-import { Button, useConfirm } from "@/components/ui"
-import { formatMoney, invalidateDomainQueries, useApiQuery, useApp } from "@/core"
+import { Button, HelpTip, useConfirm } from "@/components/ui"
+import { formatMoney, invalidateDomainQueries, notify, useApiQuery, useApp } from "@/core"
 import type { Account, Category, InventoryResponse } from "@/types/api"
 import { saveReceipt, type Purchase } from "./api"
 import { blankDraft, fromScan, line, review, type Draft } from "./draft"
@@ -15,6 +15,7 @@ import { ShoppingHistory } from "./ShoppingHistory"
 export function ShoppingPage() {
   const confirm = useConfirm()
   const { prefs } = useApp()
+  const aiEnabled = prefs.ai_enabled !== false
   const [visible, setVisible] = useState(false)
   const hidden = prefs.hide_amounts && !visible
   const [draft, setDraft] = useState(blankDraft)
@@ -34,6 +35,10 @@ export function ShoppingPage() {
   const busy = scanning || saving
   const loading = acc.isLoading || cats.isLoading
   const failed = acc.error || cats.error
+  const isDirtyDraft = Boolean(
+    draft.image || draft.merchant.trim() || draft.discount.trim() || draft.paid.trim() ||
+    draft.lines.length > 1 || draft.lines[0]?.name.trim() || draft.lines[0]?.amount.trim() || draft.lines[0]?.stock,
+  )
 
   function patch(change: Partial<Draft>) {
     setError("")
@@ -77,7 +82,7 @@ export function ShoppingPage() {
             {hidden ? <Eye size={16} /> : <EyeOff size={16} />}{hidden ? "查看金额" : "隐藏金额"}
           </Button>
         )}
-        {!hidden && <Button variant="ghost" disabled={busy} onClick={async () => {
+        {!hidden && isDirtyDraft && <Button variant="ghost" disabled={busy} onClick={async () => {
           if (await confirm({ title: "清空这张小票？", description: "会移除图片和未保存的商品。", confirmLabel: "清空", destructive: true })) {
             clear()
             setSaved(undefined)
@@ -94,22 +99,47 @@ export function ShoppingPage() {
           </p>}
           <div inert={busy} aria-busy={busy}>
             <BentoGrid>
-              <BentoCard span={8} title="商品明细" action={<span className="text-xs text-[var(--muted)]">{draft.lines.length} 项</span>}>
-                <ReceiptScan key={reset} busy={busy} setBusy={setScanning}
-                  apply={(scan) => patch(fromScan(scan, categories))} />
-                <p className="my-4 text-[12.5px] leading-relaxed text-[var(--muted)]">
-                  {draft.image && "请逐行核对识别结果。"}填写每行全部商品的金额，已扣单品优惠。整单优惠在付款时填写。
-                </p>
-                {stock.error && <p role="alert" className="mb-3 text-sm text-[var(--danger)]">
-                  库存加载失败，仍可仅记账。<Button size="sm" onClick={() => stock.refetch()}>重试</Button>
-                </p>}
-                <div>
-                  {draft.lines.map((l, i) => <LineEditor key={l.key} index={i} value={l}
+              <BentoCard span={8} title={
+                <span className="inline-flex items-center gap-1.5">
+                  <span>商品明细</span>
+                  <HelpTip label="明细金额填写说明">
+                    填写每行全部商品已扣单品优惠后的金额；整单满减或抹零在付款区填写。
+                  </HelpTip>
+                </span>
+              } action={<span className="text-xs tabular-nums text-[var(--muted)]">{draft.lines.length} 项</span>}>
+                {aiEnabled && (
+                  <ReceiptScan key={reset} busy={busy} setBusy={setScanning}
+                    apply={(scan) => patch(fromScan(scan, categories))} />
+                )}
+                {draft.image && (
+                  <p className="mt-3 text-[12px] text-[var(--muted)]">请逐行核对识别结果后再保存。</p>
+                )}
+                {stock.error && (
+                  <div role="alert" className="my-3 flex items-center justify-between gap-2 rounded-[var(--radius-slot)] bg-[var(--warn-soft)] px-3 py-2 text-[12.5px] text-[var(--warn)]">
+                    <span>库存暂未连通，仍可仅记账。</span>
+                    <Button size="sm" variant="soft" onClick={() => void stock.refetch()}>重试</Button>
+                  </div>
+                )}
+                <div className="mt-3 divide-y divide-[var(--edge)]/70">
+                  {draft.lines.map((l, i) => <LineEditor key={l.key} index={i} total={draft.lines.length} value={l}
                     categories={categories} inventory={stock.data?.items ?? []}
                     change={(v) => patch({ lines: draft.lines.map((row) => row === l ? { ...row, ...v } : row) })}
-                    remove={draft.lines.length > 1 ? () => patch({ lines: draft.lines.filter((row) => row !== l) }) : undefined} />)}
+                    remove={draft.lines.length > 1 ? () => {
+                      const nextLines = draft.lines.filter((row) => row !== l)
+                      patch({ lines: nextLines })
+                      const label = l.name.trim() ? `已移除「${l.name.trim()}」` : "已移除商品行"
+                      notify(label, {
+                        duration: 5000,
+                        action: {
+                          label: "撤销",
+                          onClick: () => setDraft((prev) => prev.lines.some((x) => x.key === l.key)
+                            ? prev
+                            : { ...prev, lines: [...prev.lines.slice(0, i), l, ...prev.lines.slice(i)] }),
+                        },
+                      })
+                    } : undefined} />)}
                 </div>
-                <Button variant="soft" disabled={draft.lines.length >= 100}
+                <Button className="mt-3" variant="soft" disabled={draft.lines.length >= 100}
                   onClick={() => patch({ lines: [...draft.lines, line(draft.lines.at(-1)?.category)] })}>
                   <Plus size={16} />添加商品
                 </Button>

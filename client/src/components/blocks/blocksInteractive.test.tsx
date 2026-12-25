@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from "react"
-import { cleanup, fireEvent, render, screen } from "@testing-library/react"
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { CalendarHeatmap } from "./CalendarHeatmap"
 import { InspectorDrawer } from "./InspectorDrawer"
@@ -98,6 +98,31 @@ it.each([false, true])("检查器显示全部区域并可关闭，移动端 %s",
   for (const text of ["今天", "午餐记录", "保存"]) expect(screen.getByText(text)).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "关闭" }))
   expect(close).toHaveBeenCalledOnce()
+})
+
+it("移动端检查器随可见视口调整底边距与高度避让键盘", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
+  const viewport = Object.assign(new EventTarget(), { height: 844, offsetTop: 0 })
+  vi.stubGlobal("innerHeight", 844)
+  vi.stubGlobal("visualViewport", viewport)
+  render(
+    <InspectorDrawer open title="品牌与图标" onClose={vi.fn()}>
+      <input aria-label="品牌名称" />
+    </InspectorDrawer>,
+  )
+  const dialog = screen.getByRole("dialog", { name: "品牌与图标" })
+  act(() => {
+    viewport.height = 480
+    viewport.offsetTop = 0
+    viewport.dispatchEvent(new Event("resize"))
+  })
+  await waitFor(() => expect(dialog.style.bottom).toBe("364px"))
+  expect(dialog.style.maxHeight).toContain("480px")
+  act(() => {
+    viewport.height = 844
+    viewport.dispatchEvent(new Event("resize"))
+  })
+  await waitFor(() => expect(dialog.style.bottom).toBe(""))
 })
 
 const days = { 23: { expenseCents: 28700, incomeCents: 95300 }, 24: { expenseCents: 100 } }

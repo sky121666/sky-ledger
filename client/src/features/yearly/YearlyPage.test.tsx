@@ -71,6 +71,8 @@ it("请求所选年，呈现上年比较、负数、退款和 12 个月，导出
   expect(fetch).toHaveBeenCalledWith("/api/v1/analytics/yearly?year=2024", expect.objectContaining({ method: "GET" }))
   expect(page.dataset.year).toBe("2024")
   expect(page.textContent).toContain("−¥4.98")
+  expect(screen.getByText("+¥10.01").className).toContain("text-[var(--income)]")
+  expect(screen.getByText("−¥14.99").className).toContain("text-[var(--danger)]")
   expect(page.textContent).toContain("2023 年 ¥5.00")
   expect(page.textContent).toContain("比上年少 ¥9.98")
   const rows = screen.getByTestId("yearly-months").querySelectorAll("tbody tr")

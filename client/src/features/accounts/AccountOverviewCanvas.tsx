@@ -3,6 +3,7 @@ import { ArrowUpRight } from "lucide-react"
 import { accountKindLabels, useApp } from "@/core"
 import { EntityIcon, MoneyText, SegmentedBar } from "@/components/bento"
 import type { Account, NetWorthSummary } from "@/types/api"
+import { AccountNetWorthTrend } from "./AccountNetWorthTrend"
 import { isLiabilityType } from "./api"
 
 const links = [
@@ -55,10 +56,19 @@ export function AccountOverviewCanvas({ accounts, netWorth, onSelectAccount }: {
           </div>
           <div>
             <dt>总负债</dt>
-            <dd className="mt-1 text-base text-[var(--ink)]"><MoneyText value={netWorth?.total_liabilities_cents ?? 0} /></dd>
+            <dd className="mt-1 text-base text-[var(--ink)]">
+              <MoneyText
+                value={(netWorth?.total_liabilities_cents ?? 0) > 0 ? -(netWorth!.total_liabilities_cents) : 0}
+                className={(netWorth?.total_liabilities_cents ?? 0) > 0 ? "text-[var(--danger)]" : undefined}
+              />
+            </dd>
           </div>
         </dl>
       </header>
+
+      <div className="border-t border-[var(--edge)] pt-5">
+        <AccountNetWorthTrend />
+      </div>
 
       <section aria-label="资产构成">
         <h3 className="mb-3 text-sm font-semibold">资产构成</h3>
@@ -79,7 +89,7 @@ export function AccountOverviewCanvas({ accounts, netWorth, onSelectAccount }: {
                 <button key={account.id} type="button" onClick={() => onSelectAccount(account.id)}
                   className="grid w-full cursor-pointer grid-cols-3 items-center py-3 text-left text-sm hover:bg-[var(--slot)]">
                   <span className="flex min-w-0 items-center gap-2">
-                    <EntityIcon name={account.icon} size="sm" />
+                    <EntityIcon name={account.icon} hint={account.name} size="sm" />
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{account.name}</span>
                       <span className="text-xs text-[var(--muted)]">{accountKindLabels[account.type] ?? account.type}</span>
@@ -87,11 +97,14 @@ export function AccountOverviewCanvas({ accounts, netWorth, onSelectAccount }: {
                   </span>
                   <span className="flex items-center justify-end gap-2 pl-2 text-xs tabular-nums text-[var(--muted)]">
                     <span aria-hidden className="hidden h-1 flex-1 rounded-full bg-[var(--slot)] sm:block">
-                      <span className={`block h-full rounded-full ${title === "负债" ? "bg-[var(--warn)]" : "bg-[var(--accent)]"}`} style={{ width: `${share}%` }} />
+                      <span className={`block h-full rounded-full ${title === "负债" ? "bg-[var(--tone-rose)]" : "bg-[var(--accent)]"}`} style={{ width: `${share}%` }} />
                     </span>
                     <span className="w-12 text-right">{hidden ? "••" : `${share.toFixed(1)}%`}</span>
                   </span>
-                  <MoneyText value={account.balance_cents} className="pl-2 text-right wrap-anywhere" />
+                  <MoneyText
+                    value={title === "负债" && account.balance_cents > 0 ? -account.balance_cents : account.balance_cents}
+                    className={`pl-2 text-right wrap-anywhere ${title === "负债" && account.balance_cents > 0 ? "text-[var(--danger)]" : ""}`}
+                  />
                 </button>
               )
             })}

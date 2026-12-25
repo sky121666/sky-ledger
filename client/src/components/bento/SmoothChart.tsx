@@ -71,7 +71,7 @@ function TrendChart({ rows = EMPTY_ROWS, height, onHoverPoint, series, autoDomai
   const { x, y, left, right, bottom, curve, values } = plot
   const color = series[0].color
   const active = rows[hover] !== undefined
-  const dot = active ? hover : 0
+  const focal = active ? hover : Math.max(0, rows.length - 1)
   function select(index: number) {
     if (last.current === index) return
     last.current = index
@@ -107,12 +107,12 @@ function TrendChart({ rows = EMPTY_ROWS, height, onHoverPoint, series, autoDomai
           <>
             <defs>
               <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={color} stopOpacity={0.22} />
+                <stop offset="0%" stopColor={color} stopOpacity={0.26} />
                 <stop offset="100%" stopColor={color} stopOpacity={0} />
               </linearGradient>
             </defs>
             <path d={curve.fill} fill={`url(#${gid})`} />
-            <path className="recharts-area-curve" d={curve.stroke} fill="none" stroke={color} strokeWidth={2.25} />
+            <path className="recharts-area-curve" d={curve.stroke} fill="none" stroke={color} strokeWidth={2.25} strokeLinecap="round" />
           </>
         ) : plot.bars.map((bar, i) => <rect key={i} {...bar} rx={5} />)}
         {plot.means.map((m, i) => (
@@ -120,8 +120,11 @@ function TrendChart({ rows = EMPTY_ROWS, height, onHoverPoint, series, autoDomai
             stroke={m.color} strokeOpacity={0.55} strokeDasharray="5 4" />
         ))}
         {active && <line x1={x(hover)} x2={x(hover)} y1={8} y2={bottom} stroke="var(--edge-strong)" strokeDasharray="3 4" />}
-        {curve && (active || rows.length === 1) && (
-          <circle cx={x(dot)} cy={y(values[0][dot])} r={active ? 5 : 3} fill="var(--card)" stroke={color} strokeWidth={2.5} />
+        {curve && rows.length >= 1 && (
+          <g>
+            <circle cx={x(focal)} cy={y(values[0][focal])} r={active ? 8 : 6.5} fill={color} fillOpacity={0.2} />
+            <circle cx={x(focal)} cy={y(values[0][focal])} r={active ? 4.2 : 3.2} fill="var(--card)" stroke={color} strokeWidth={2.25} />
+          </g>
         )}
       </svg>
       {active && <ChartTooltipBox label={plot.labels[hover]} position={x(hover) / width}
@@ -148,7 +151,7 @@ export const RoundedBarChart = memo(function RoundedBarChart({ height = 200, ...
 })
 
 export const RoundedDonutChart = memo(function RoundedDonutChart({
-  rows = EMPTY_CATS, size = 152, activeIndex = null, onHoverIndex, centerLabel, centerValue,
+  rows = EMPTY_CATS, size = 152, activeIndex = null, onHoverIndex, centerLabel, centerValue, centerText,
 }: {
   rows?: CategoryRank[]
   size?: number
@@ -156,6 +159,7 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
   onHoverIndex?: (idx: number | null) => void
   centerLabel?: string
   centerValue?: number
+  centerText?: string
 }) {
   const { hide_amounts: hidden, accent } = useApp().prefs
   const { data, total } = useMemo(() => donutData(rows), [rows])
@@ -185,7 +189,7 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
         bottom={sectors[hover].center[1] < 0} />}
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         <span className="max-w-[74%] truncate text-[11px] font-medium text-[var(--muted)]">{centerLabel ?? "合计"}</span>
-        <span className="mt-0.5 max-w-[82%] truncate text-[13px] font-bold tabular-nums text-[var(--ink)]">{hidden ? "••••" : formatMoney(centerValue ?? total)}</span>
+        <span className="mt-0.5 max-w-[82%] truncate text-[13px] font-bold tabular-nums text-[var(--ink)]">{centerText ?? (hidden ? "••••" : formatMoney(centerValue ?? total))}</span>
       </div>
     </div>
   )

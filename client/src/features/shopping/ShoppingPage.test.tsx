@@ -154,9 +154,26 @@ it("超出浮点乘法精度的金额按整数余数分摊，零额分类不计"
   expect(parts.map((v) => v.amount)).toEqual([gross - 4, 3])
 })
 
-it("商品行号保持单行不折行", async () => {
+it("空白单行草稿隐藏清空草稿与删除按钮，删除多行商品支持 5 秒撤销恢复", async () => {
+  const { notify } = await import("@/core").then((m) => ({ notify: vi.spyOn(m, "notify").mockImplementation(() => {}) }))
   setup({ allowed: false })
-  const lineNo = await screen.findByText("01")
-  expect(lineNo.className).toContain("shrink-0")
-  expect(lineNo.className).toContain("whitespace-nowrap")
+  await screen.findByLabelText("商品名 1")
+  expect(screen.queryByRole("button", { name: "清空草稿" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "删除商品 1" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "拍照" })).toBeNull()
+  change("商品名 1", "鲜奶")
+  expect(screen.getByRole("button", { name: "清空草稿" })).toBeTruthy()
+  click("添加商品")
+  change("商品名 2", "鸡蛋")
+  click("删除商品 2")
+  expect(screen.queryByDisplayValue("鸡蛋")).toBeNull()
+  expect(notify).toHaveBeenCalledWith("已移除「鸡蛋」", expect.objectContaining({
+    duration: 5000,
+    action: expect.objectContaining({ label: "撤销" }),
+  }))
+  const undo = notify.mock.calls[0]?.[1]?.action?.onClick
+  expect(undo).toBeTypeOf("function")
+  const { act } = await import("@testing-library/react")
+  act(() => { undo?.() })
+  expect(screen.getByDisplayValue("鸡蛋")).toBeTruthy()
 })

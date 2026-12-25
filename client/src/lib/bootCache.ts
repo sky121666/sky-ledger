@@ -1,3 +1,4 @@
+import { applyAccentVars, isValidAccent } from "./accentTheme"
 import { defaultPreferences } from "./utils"
 import type { QueryClient } from "@tanstack/react-query"
 import { api } from "@/platform/bridge"
@@ -34,7 +35,7 @@ function preferences(value: Preferences): Preferences | undefined {
     inventory_card_style,
     inventory_bg_opacity,
     pinned_tools = [...defaultPreferences.pinned_tools],
-    ai_auto_classify = false, ai_auto_create_category = false, ai_auto_create_rules = false,
+    ai_enabled = true, ai_auto_classify = false, ai_auto_create_category = false, ai_auto_create_rules = false,
   } = value
   const safeIcon = typeof brand_icon === "string" && brand_icon.trim() ? brand_icon : "bento"
   const safeCollapsed = Boolean(rail_collapsed)
@@ -42,7 +43,7 @@ function preferences(value: Preferences): Preferences | undefined {
   const invOpacity = inventory_bg_opacity ?? 20
   if (
     !["stone", "zinc"].includes(theme) ||
-    !["emerald", "indigo", "mono"].includes(accent) ||
+    !isValidAccent(accent) ||
     !["light", "dark", "system"].includes(color_mode) ||
     !["both", "icon", "text"].includes(brand_mode) ||
     typeof brand_title !== "string" || !brand_title.trim() ||
@@ -54,7 +55,7 @@ function preferences(value: Preferences): Preferences | undefined {
     !Array.isArray(pinned_tools) || pinned_tools.length > 8 ||
     !pinned_tools.every((k) => typeof k === "string" && k.length > 0 && k.length <= 24) ||
     new Set(pinned_tools).size !== pinned_tools.length ||
-    typeof ai_auto_classify !== "boolean" || typeof ai_auto_create_category !== "boolean" || typeof ai_auto_create_rules !== "boolean"
+    typeof ai_enabled !== "boolean" || typeof ai_auto_classify !== "boolean" || typeof ai_auto_create_category !== "boolean" || typeof ai_auto_create_rules !== "boolean"
   ) return
   return {
     theme,
@@ -70,7 +71,7 @@ function preferences(value: Preferences): Preferences | undefined {
     inventory_card_style: invStyle,
     inventory_bg_opacity: invOpacity,
     pinned_tools,
-    ai_auto_classify, ai_auto_create_category, ai_auto_create_rules,
+    ai_enabled, ai_auto_classify, ai_auto_create_category, ai_auto_create_rules,
   }
 }
 
@@ -163,6 +164,11 @@ export function writeBootAuth(status: AuthStatus): void {
 }
 
 export function clearBootSession(): void {
+  try {
+    localStorage.removeItem(scoped("sky_pending_prefs_v1"))
+  } catch {
+    // Storage can be unavailable in private browsing.
+  }
   writeBootAuth({ initialized: true, authenticated: false, user: null })
 }
 
@@ -205,6 +211,7 @@ export function applyThemeDom(opts: { mode?: Preferences["color_mode"]; theme?: 
   } else if (!root.style.colorScheme) {
     root.style.colorScheme = scheme
   }
+  applyAccentVars(root, nextAccent, opts.dark)
   void syncNativeAppearance({ mode: opts.mode, dark: opts.dark, theme: nextTheme })
   if (opts.title) document.title = opts.title
   if (opts.icon !== undefined) {

@@ -3,11 +3,14 @@ import { RailAccountTree } from "./RailAccountTree"
 import { BookSwitcher } from "./BookSwitcher"
 import { Link, useLocation } from "react-router-dom"
 import {
+  CalendarRange,
+  Compass,
   Eye,
   EyeOff,
   LayoutDashboard,
   LineChart,
   Moon,
+  Package,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -22,29 +25,48 @@ import { BrandMark, SyncStatusPill } from "@/components/bento"
 import { Button, ThinScrollArea, Tip } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
+import { isBookMember } from "@/platform/bookSession"
 
-const RAIL_GROUPS = [
-  {
-    title: "账务总览",
-    items: [
-      { path: "/", label: "首页", Icon: LayoutDashboard },
-      { path: "/ledger", label: "明细", Icon: ReceiptText },
-      { path: "/accounts", label: "账户", Icon: Wallet },
-      { path: "/analytics", label: "统计", Icon: LineChart },
-      { path: "/budgets", label: "预算", Icon: Target },
-    ],
-  },
-  {
-    title: "系统",
-    items: [
-      { path: "/settings", label: "设置外观", Icon: Settings },
-    ],
-  },
-] as const
+const OVERVIEW_GROUP = {
+  title: "账务总览",
+  items: [
+    { path: "/", label: "首页", Icon: LayoutDashboard },
+    { path: "/ledger", label: "明细", Icon: ReceiptText },
+    { path: "/accounts", label: "账户", Icon: Wallet },
+    { path: "/analytics", label: "统计", Icon: LineChart },
+    { path: "/budgets", label: "预算", Icon: Target },
+  ],
+} as const
+
+const TOOLS_GROUP = {
+  title: "资产与工具",
+  items: [
+    { path: "/inventory", label: "物品", Icon: Package },
+    { path: "/tools/liabilities", label: "分期与借条", Icon: CalendarRange },
+    { path: "/tools", label: "功能中心", Icon: Compass },
+  ],
+} as const
+
+const SYSTEM_GROUP = {
+  title: "系统",
+  items: [
+    { path: "/settings", label: "设置外观", Icon: Settings },
+  ],
+} as const
+
+function isRailLinkActive(path: string, pathname: string) {
+  if (path === "/") return pathname === "/"
+  if (path === "/tools") {
+    return pathname === "/tools" || (pathname.startsWith("/tools/") && !pathname.startsWith("/tools/liabilities"))
+  }
+  return pathname === path || pathname.startsWith(`${path}/`)
+}
 
 export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; overlay?: boolean; onOpenCommand?: () => void }) {
   const { prefs, update, quick } = useApp()
   const { pathname } = useLocation()
+  const member = isBookMember()
+  const groups = member ? [OVERVIEW_GROUP, SYSTEM_GROUP] : [OVERVIEW_GROUP, TOOLS_GROUP, SYSTEM_GROUP]
   const collapsed = Boolean(prefs.rail_collapsed)
   const toggleLabel = collapsed ? "展开侧栏" : "收起侧栏"
 
@@ -110,7 +132,7 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
       <ThinScrollArea className="mt-3 min-h-0 flex-1 pb-3">
         <nav aria-label="主导航" className="relative mb-3 flex shrink-0 flex-col gap-3 [&>span]:rounded-[var(--radius-chip)] [&>span]:border-[var(--accent)]/30 [&>span]:bg-[var(--accent-soft)]">
           <VerticalIndicator selection={pathname} collapsed={collapsed} />
-          {RAIL_GROUPS.map((group) => (
+          {groups.map((group) => (
             <div key={group.title} className="flex flex-col gap-0.5">
               {!collapsed && (
                 <div className="px-3 py-1 text-[11px] font-semibold tracking-[0.04em] text-[var(--muted)]">
@@ -118,7 +140,7 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
                 </div>
               )}
               {group.items.map(({ path, label, Icon }) => {
-                const isActive = path === "/" ? pathname === "/" : pathname === path || pathname.startsWith(`${path}/`)
+                const isActive = isRailLinkActive(path, pathname)
                 const link = (
                   <Link
                     key={path}

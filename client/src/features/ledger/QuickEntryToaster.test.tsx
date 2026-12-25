@@ -64,9 +64,9 @@ it("同一窗口从桌面切到窄屏，回执避开导航、键盘和新抽屉�
   await screen.findByText("已记录 ¥18.50")
   expect(toaster().dataset.yPosition).toBe("top")
   resize()
-  expect(toaster().dataset.yPosition).toBe("bottom")
+  expect(toaster().dataset.yPosition).toBe("top")
   for (const prefix of ["--offset", "--mobile-offset"]) {
-    expect(toaster().style.getPropertyValue(prefix + "-bottom")).toBe("calc(var(--safe-bottom) + 80px)")
+    expect(toaster().style.getPropertyValue(prefix + "-top")).toBe("calc(var(--safe-top) + 12px)")
   }
   expect(getComputedStyle(toaster()).pointerEvents).toBe("none")
   await waitFor(() => expect(getComputedStyle(button("改这笔")).pointerEvents).toBe("auto"))
@@ -80,7 +80,7 @@ it("同一窗口从桌面切到窄屏，回执避开导航、键盘和新抽屉�
     viewport.offsetTop = 28
     viewport.dispatchEvent(new Event("resize"))
   })
-  expect(toaster().style.getPropertyValue("--mobile-offset-bottom")).toBe("calc(var(--safe-bottom) + 430px)")
+  expect(toaster().style.getPropertyValue("--mobile-offset-top")).toBe("calc(var(--safe-top) + 12px)")
   fireEvent.click(button("改这笔"))
   expect(editTransaction).toHaveBeenCalledWith(expect.objectContaining({ id: 42, amount_cents: 1850 }))
 })
@@ -94,7 +94,7 @@ it.each([true, false])("撤销请求中切换断点防止重复提交，成功�
   fireEvent.click(await screen.findByRole("button", { name: "撤销" }))
   await waitFor(() => expect(remove).toHaveBeenCalledOnce())
   resize()
-  expect(button("撤销").closest<HTMLElement>("[data-sonner-toast]")!.dataset.yPosition).toBe("bottom")
+  expect(button("撤销").closest<HTMLElement>("[data-sonner-toast]")!.dataset.yPosition).toBe("top")
   expect((button("撤销") as HTMLButtonElement).disabled).toBe(true)
   expect((button("改这笔") as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(button("撤销"))

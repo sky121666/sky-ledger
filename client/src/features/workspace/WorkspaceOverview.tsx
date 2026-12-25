@@ -1,12 +1,13 @@
-import { useState } from "react"
+import { useId, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowLeftRight, ArrowUpRight } from "lucide-react"
-import { MoneyText } from "@/components/bento"
+import { ArrowLeftRight, ChevronRight } from "lucide-react"
+import { MoneyText, useBoxWidth } from "@/components/bento"
+import { heroSparkLayout } from "@/components/bento/chartMath"
 import { todayISO, useApp } from "@/core"
 import type { WidgetsBundle } from "@/types/api"
 
 const cell = "min-w-0 text-xs text-[var(--muted)]"
-const metric = "mt-1 block text-[16px] font-semibold tabular-nums wrap-anywhere"
+const metric = "mt-1 block text-[15px] sm:text-[16px] font-semibold tabular-nums wrap-anywhere"
 
 export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; current: boolean }) {
   const [heroMode, setHeroMode] = useState<"balance" | "expense">("balance")
@@ -17,9 +18,22 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
   const comparison = change !== null && (
     <span className="text-[11px] text-[var(--muted)] tabular-nums">较上月 {change > 0 ? "+" : ""}{change.toFixed(1)}%</span>
   )
+  const sparkRows = data.sparkline_7d ?? []
+  const showSpark = !hidden && sparkRows.length >= 2
+  const sparkValues = useMemo(() => {
+    if (heroMode === "expense") return sparkRows.map((p) => Number(p.expense_cents ?? 0))
+    const out = new Array<number>(sparkRows.length)
+    let running = data.month_balance_cents
+    for (let i = sparkRows.length - 1; i >= 0; i--) {
+      out[i] = running
+      running -= Number(sparkRows[i].income_cents ?? 0) - Number(sparkRows[i].expense_cents ?? 0)
+    }
+    return out
+  }, [heroMode, sparkRows, data.month_balance_cents])
+
   return (
     <section aria-label={current ? "今日概览" : "月度概览"}
-      className="mb-3 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] px-5 py-4 shadow-[var(--shadow-card)] max-md:px-4 max-md:py-3.5">
+      className="sky-hero-card mb-3 rounded-[var(--radius-card)] border px-5 py-4 shadow-[var(--shadow-card)] max-md:px-4 max-md:py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex flex-wrap items-center gap-x-2">
           <button type="button" aria-pressed={heroMode === "expense"}
@@ -30,26 +44,34 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
           </button>
           {heroMode === "expense" && comparison}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-0.5 text-xs text-[var(--muted)] tabular-nums">
-          <span>{data.tx_count ?? 0} 笔</span>
-          {typeof data.active_days === "number" && data.active_days > 0 && <span>已记 {data.active_days} 天</span>}
-          {current && (data.streak_days ?? 0) > 1 && <span>连续 {data.streak_days} 天</span>}
-        </div>
+        <span className="text-xs text-[var(--muted)] tabular-nums">{data.tx_count ?? 0} 笔</span>
       </div>
-      <MoneyText big value={heroMode === "balance" ? data.month_balance_cents : data.month_expense_cents}
-        className="mt-1.5 text-[clamp(32px,3.8vw,44px)] leading-[1.1] tracking-[-0.025em] wrap-anywhere text-[var(--ink)]" />
-      <div className={`mt-4 border-t border-[var(--edge)]/70 pt-3.5 grid gap-x-4 gap-y-3 ${current ? "grid-cols-2 md:grid-cols-4" : "grid-cols-3"}`}>
+      <MoneyText big
+        value={heroMode === "balance" ? data.month_balance_cents : data.month_expense_cents > 0 ? -data.month_expense_cents : data.month_expense_cents}
+        className={`mt-1.5 text-[clamp(32px,3.8vw,44px)] leading-[1.1] tracking-[-0.025em] wrap-anywhere ${
+          heroMode === "expense"
+            ? (data.month_expense_cents > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
+            : (data.month_balance_cents < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
+        }`} />
+      {showSpark && <HeroSparkline values={sparkValues} />}
+      <div className={`${showSpark ? "mt-2.5" : "mt-4"} border-t border-[var(--edge)]/70 pt-3.5 grid gap-x-3 gap-y-3 sm:gap-x-4 ${current ? "grid-cols-3" : "grid-cols-2"}`}>
         <div className={cell}>
-          收入<MoneyText value={data.month_income_cents} className={`${metric} text-[var(--income)]`} />
+          收入
+          <MoneyText
+            value={data.month_income_cents}
+            signed={data.month_income_cents > 0}
+            className={`${metric} ${data.month_income_cents > 0 ? "text-[var(--income)]" : "text-[var(--ink)]"}`}
+          />
         </div>
         <div className={cell}>
-          <div className="flex flex-wrap items-baseline gap-x-2">
-            {heroMode === "balance" ? <>支出{comparison}</> : "结余"}
-          </div>
-          <MoneyText value={heroMode === "balance" ? data.month_expense_cents : data.month_balance_cents} className={`${metric} text-[var(--ink)]`} />
-        </div>
-        <div className={cell}>
-          储蓄率<strong className={`${metric} text-[var(--ink)]`}>{hidden ? "••••" : `${((data.savings_rate_bps ?? 0) / 100).toFixed(1)}%`}</strong>
+          {heroMode === "balance" ? "支出" : "结余"}
+          <MoneyText
+            value={heroMode === "balance" ? (data.month_expense_cents > 0 ? -data.month_expense_cents : data.month_expense_cents) : data.month_balance_cents}
+            className={`${metric} ${
+              heroMode === "balance"
+                ? (data.month_expense_cents > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
+                : (data.month_balance_cents < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
+            }`} />
         </div>
         {current && <TodayLink data={data} />}
       </div>
@@ -57,13 +79,38 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
   )
 }
 
+function HeroSparkline({ values }: { values: number[] }) {
+  const gid = useId()
+  const [boxRef, width] = useBoxWidth()
+  const height = 52
+  const layout = useMemo(() => heroSparkLayout(values, width, height), [values, width])
+  return (
+    <div ref={boxRef} className="mt-2 w-full" style={{ height }} aria-hidden="true">
+      <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+        <defs>
+          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.08} />
+            <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <line x1={2} x2={layout.right} y1={layout.base} y2={layout.base} stroke="var(--edge)" strokeDasharray="3 4" />
+        <path d={layout.fill} fill={`url(#${gid})`} />
+        <path d={layout.stroke} fill="none" stroke="var(--accent)" strokeWidth={1.75} strokeLinecap="round" />
+        <circle cx={layout.endX} cy={layout.endY} r={2.75} fill="var(--accent)" stroke="var(--card)" strokeWidth={1.5} />
+      </svg>
+    </div>
+  )
+}
+
 function TodayLink({ data }: { data: WidgetsBundle }) {
   const today = todayISO()
   return (
-    <Link to={`/ledger?start=${today}&end=${today}`}
+    <Link to={`/ledger?start=${today}&end=${today}`} aria-label="今天花费"
       className={`${cell} no-underline -m-1.5 rounded-[var(--radius-slot)] p-1.5 transition-[background-color,scale] duration-150 ease-[var(--ease-out-strong)] hover:bg-[var(--slot)] active:bg-[var(--slot-hover)] motion-safe:active:scale-[0.99]`}>
-      <span className="flex items-center gap-1">今天花费 <ArrowUpRight size={13} strokeWidth={1.75} /></span>
-      <MoneyText value={data.today_expense_cents} className={`${metric} text-[var(--ink)]`} />
+      <span className="flex items-center gap-0.5">今日 <ChevronRight size={13} strokeWidth={1.75} className="opacity-65" /></span>
+      <MoneyText
+        value={data.today_expense_cents > 0 ? -data.today_expense_cents : data.today_expense_cents}
+        className={`${metric} ${data.today_expense_cents > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
     </Link>
   )
 }

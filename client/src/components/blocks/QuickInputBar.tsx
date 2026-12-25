@@ -50,7 +50,7 @@ export function QuickInputBar({
           if (!disabled && text) onSubmit(text)
         }}
       >
-        <PenLine aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-[var(--accent)]" />
+        <PenLine aria-hidden size={16} strokeWidth={1.75} className="shrink-0 text-[var(--muted)]" />
         {!!modes?.length && (
           <div className="flex max-w-[38%] shrink-0 overflow-x-auto rounded-[8px] bg-[var(--slot)] p-0.5">
             {modes.map(({ id, label }) => (
@@ -79,10 +79,16 @@ export function QuickInputBar({
         {trailing}
         <button
           type="submit"
+          aria-label={submitLabel}
           disabled={disabled || !text}
-          className="shrink-0 rounded-[8px] bg-[var(--accent-soft)] px-3 py-2 font-medium text-[var(--accent-ink)] cursor-pointer transition-[transform,translate,scale,background-color,opacity] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.97] disabled:opacity-50"
+          className={cn(
+            "shrink-0 rounded-[8px] py-2 font-medium cursor-pointer transition-[transform,translate,scale,background-color,opacity,color,padding] duration-150 ease-[var(--ease-out-strong)] motion-safe:active:scale-[0.97]",
+            !text
+              ? "bg-transparent px-2 text-[var(--muted)] disabled:opacity-35"
+              : "bg-[var(--accent-soft)] px-3 text-[var(--accent-ink)] disabled:opacity-50",
+          )}
         >
-          {submitLabel}
+          {submitLabel === "快速记账" ? "记账" : submitLabel}
         </button>
       </form>
       <div ref={grid} className="collapse-grid motion-reduce:transition-none" data-open={open} inert={!open} aria-hidden={!open}>

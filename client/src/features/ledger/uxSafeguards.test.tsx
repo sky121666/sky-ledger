@@ -123,7 +123,7 @@ it("弹窗和其他输入框粘贴图片不送 AI，快记栏仍可接收", () =
   expect(enqueueAiReceipts).toHaveBeenCalledOnce()
 })
 
-it("明细加载失败提供重试，汇总不显示零金额", () => {
+it("明细加载失败提供重试", () => {
   const retry = vi.fn()
   render(<>
     <LedgerDayList isError onRetry={retry} isLoading={false} isFetching={false} filters={filtersFromParams(new URLSearchParams(), "")}
@@ -131,7 +131,6 @@ it("明细加载失败提供重试，汇总不显示零金额", () => {
     <LedgerSummaryStrip isError selectedCount={0} onBatchEdit={vi.fn()} onBatchDelete={vi.fn()} onClearSelection={vi.fn()} />
   </>)
   expect(screen.getByText("交易明细加载失败")).toBeTruthy()
-  expect(screen.getAllByText("—")).toHaveLength(3)
   fireEvent.click(button("重试"))
   expect(retry).toHaveBeenCalledOnce()
 })

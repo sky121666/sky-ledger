@@ -161,32 +161,24 @@ it("导出当前筛选 CSV 保留全部筛选条件，日期优先于月份且�
   }
 })
 
-it("展开日历后可补记选中日，再点同一天恢复原月", () => {
-  const api = vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
-  const onQuickAddDate = vi.fn()
-  const onChange = vi.fn()
-  function CalendarFilters() {
-    const [filters, setFilters] = useState(() => filtersFromParams(new URLSearchParams(), "2026-10"))
-    return <LedgerFilterBar filters={filters} accounts={[]} categories={[]} tags={[]} onReset={vi.fn()}
-      onQuickAddDate={onQuickAddDate} selectionMode={false} onToggleSelection={vi.fn()} onChange={(patch) => {
-        onChange(patch)
-        setFilters({ ...filters, ...patch })
-      }} />
-  }
-  mount("/ledger", <CalendarFilters />)
-  expect(api).not.toHaveBeenCalled()
+it("展开顶栏日历后可补记选中日，再点同一天恢复原月", async () => {
+  const api = vi.spyOn(bridge, "api").mockImplementation(async (path) =>
+    path.startsWith("transactions?") ? { items: [], total: 0 } : { items: [] })
+  mount("/ledger?month=2026-10", <Ledger />)
+  expect(api.mock.calls.some(([p]) => p.startsWith("analytics/trend"))).toBe(false)
   fireEvent.click(screen.getByRole("button", { name: "日历", expanded: false }))
   expect(api).toHaveBeenCalledWith("analytics/trend?period=month&value=2026-10")
   const day = screen.getByText("15", { selector: "span" }).closest("button")!
   expect(day.closest("[inert]")).toBeNull()
   fireEvent.click(day)
-  expect(onChange).toHaveBeenLastCalledWith({ start: "2026-10-15", end: "2026-10-15", month: "" })
+  expect(api).toHaveBeenCalledWith(expect.stringContaining("start=2026-10-15&end=2026-10-15"))
   expect(day.getAttribute("aria-pressed")).toBe("true")
   fireEvent.click(screen.getByRole("button", { name: "补记这一天" }))
-  expect(onQuickAddDate).toHaveBeenCalledWith("2026-10-15")
+  expect(await screen.findByRole("dialog")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "关闭" }))
   fireEvent.click(day)
   expect(screen.queryByRole("button", { name: "补记这一天" })).toBeNull()
-  expect(onChange).toHaveBeenLastCalledWith({ start: "", end: "", month: "2026-10" })
+  expect(api).toHaveBeenCalledWith(expect.stringContaining("month=2026-10"))
 })
 
 it("汇总条显示当前搜索，清除后省略筛选横幅", () => {

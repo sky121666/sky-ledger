@@ -219,7 +219,8 @@ export async function api(path: string, method = "GET", data?: unknown, key?: st
     return snapshotOverlay ? snapshotOverlay(path, json) : json
   } catch (err) {
     if (!(err instanceof TypeError)) throw err
-    if (!outdated() && shouldCacheGet(path) && (!status || principalId())) {
+    if (!shouldCacheGet(path)) throw new TypeError("当前处于离线状态或无法连接服务器")
+    if (!outdated() && (!status || principalId())) {
       const cached = await getSnapshot(reqScope, path)
       if (cached !== undefined && !outdated() && (!preferences || revision === preferencesRevision)) {
         if (status) acceptStatus(cached as Parameters<typeof acceptStatus>[0])

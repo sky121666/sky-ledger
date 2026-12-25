@@ -65,7 +65,7 @@ export function useModalViewport(isMobile: boolean, open: boolean, iosFooter: bo
           if (iosFooter) {
             if (bodyRef.current) revealInput(bodyRef.current)
           } else {
-            active.scrollIntoView({ block: "center", inline: "nearest", behavior: "auto" })
+            active.scrollIntoView?.({ block: "center", inline: "nearest", behavior: "auto" })
           }
         }, 80)
       })

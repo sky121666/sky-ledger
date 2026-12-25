@@ -2,7 +2,7 @@ import { Archive, ArchiveRestore, Ellipsis, Pencil, Plus, Scale, Trash2 } from "
 import { accountKindLabels, useApp } from "@/core"
 import type { Account } from "@/types/api"
 import { EntityIcon, MoneyText } from "@/components/bento"
-import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, useConfirm } from "@/components/ui"
+import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, buttonVariants, useConfirm } from "@/components/ui"
 import { deleteAccount, isLiabilityType, toAccountUpdatePayload, updateAccount } from "./api"
 import { AccountBalanceChart } from "./AccountBalanceChart"
 import { AccountLogs } from "./AccountLogs"
@@ -11,7 +11,7 @@ import { accountTools, toolOrigin } from "@/tools/context"
 
 export function AccountDetailPanel({
   account,
-  onQuick,
+  embedded = false,
   onTransfer,
   canTransfer,
   onRepay,
@@ -21,7 +21,7 @@ export function AccountDetailPanel({
   onDeleted,
 }: {
   account?: Account
-  onQuick?: (account: Account) => void
+  embedded?: boolean
   onTransfer?: (account: Account) => void
   canTransfer?: boolean
   onRepay?: (account: Account) => void
@@ -74,30 +74,30 @@ export function AccountDetailPanel({
   }
 
   return (
-    <section className="min-w-0 p-5 lg:p-7">
+    <section className={embedded ? "min-w-0" : "min-w-0 p-5 lg:p-7"}>
       <div key={account.id} className="motion-safe:animate-[bento-enter_160ms_var(--ease-out-strong)]">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <EntityIcon name={account.icon} size="lg" />
+            <EntityIcon name={account.icon} hint={account.name} size={embedded ? "md" : "lg"} />
             <div className="min-w-0">
-              <h2 className="truncate text-[20px] font-semibold">{account.name}</h2>
+              {!embedded && <h2 className="truncate text-[20px] font-semibold">{account.name}</h2>}
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--muted)]">
                 <span>{kindLabel}</span>
-                {!archived && liability && account.balance_cents > 0 && <Badge tone="warn">欠款</Badge>}
+                {!archived && liability && account.balance_cents > 0 && <Badge tone="danger">欠款</Badge>}
                 {archived && <Badge tone="neutral">已归档</Badge>}
               </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {canRepay && (
-              <Button variant="primary" size="sm" onClick={() => onRepay(account)}>去还款</Button>
-            )}
-            {!archived && onQuick && (
-              <Button variant="secondary" size="sm" onClick={() => onQuick(account)}>记一笔</Button>
+              <Button variant="primary" size="sm" onClick={() => onRepay(account)}>还款</Button>
             )}
             {!archived && !canRepay && canTransfer && onTransfer && (
               <Button variant="secondary" size="sm" onClick={() => onTransfer(account)}>转账</Button>
             )}
+            <Link to={`/ledger?account_id=${account.id}`} className={`${buttonVariants({ variant: "secondary", size: "sm" })} no-underline`}>
+              明细
+            </Link>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="soft" size="sm" aria-label="更多账户操作"><Ellipsis size={16} /></Button>
@@ -117,7 +117,7 @@ export function AccountDetailPanel({
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={handleToggleArchive} className="rounded-[var(--radius-chip)]">
                   {archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
-                  {archived ? "取消归档" : "归档"}
+                  {archived ? "恢复" : "归档"}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={handleDelete} className="rounded-[var(--radius-chip)] text-[var(--danger)]">
                   <Trash2 size={14} />删除
@@ -127,12 +127,16 @@ export function AccountDetailPanel({
           </div>
         </header>
 
-        <MoneyText value={account.balance_cents} big className="mt-5 wrap-anywhere" />
+        <MoneyText
+          value={liability && account.balance_cents > 0 ? -account.balance_cents : account.balance_cents}
+          big
+          className={`mt-5 wrap-anywhere ${liability && account.balance_cents > 0 ? "text-[var(--danger)]" : ""}`}
+        />
         {account.type === "credit" && account.credit_limit_cents > 0 && (
           <div className="mt-3 grid gap-2 text-xs text-[var(--ink-secondary)]">
             <div className="h-1.5 overflow-hidden rounded-full bg-[var(--slot-hover)]" aria-hidden>
               <div
-                className="h-full rounded-full bg-[var(--accent)]"
+                className="h-full rounded-full bg-[var(--tone-rose)]"
                 style={{ width: `${hidden ? 0 : Math.min(100, Math.max(0, account.balance_cents / account.credit_limit_cents * 100))}%` }}
               />
             </div>
@@ -140,12 +144,6 @@ export function AccountDetailPanel({
               <span>可用额度 <MoneyText value={Math.max(0, account.credit_limit_cents - account.balance_cents)} /></span>
               <span>额度 <MoneyText value={account.credit_limit_cents} /></span>
             </div>
-          </div>
-        )}
-        {!archived && account.type === "credit" && (
-          <div className="mt-2 text-xs">
-            <Link to={`/tools/cards?account=${account.id}`} state={origin}
-              className="font-medium text-[var(--accent-ink)] no-underline hover:underline">信用卡账单</Link>
           </div>
         )}
         {account.note && <p className="mt-2 truncate text-[12.5px] text-[var(--muted)]">{account.note}</p>}
