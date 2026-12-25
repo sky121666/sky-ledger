@@ -1,11 +1,12 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react"
 import { PageTopBar } from "@/components/bento"
 import { Button, Card, CardHeader, CardTitle, EmptyState, Switch, useConfirm } from "@/components/ui"
 import { client, notify, txTypeLabels, useApiQuery } from "@/core"
 import type { Category } from "@/types/api"
 import { deleteRule, fieldLabels, modeLabels, saveRule, type Rule } from "./api"
+import { AiRuleAnalyzerModal } from "./AiRuleAnalyzerModal"
 import { RuleEditor } from "./RuleEditor"
 import { RulePreview } from "./RulePreview"
 
@@ -16,6 +17,7 @@ export function RulesPage() {
   const rules = useApiQuery<{ items: Rule[] }>("rules")
   const categories = useApiQuery<{ items: Category[] }>("categories")
   const [editor, setEditor] = useState<Rule | "new">()
+  const [aiOpen, setAiOpen] = useState(false)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
@@ -56,6 +58,7 @@ export function RulesPage() {
   return (
     <div className="grid min-w-0 gap-4">
       <PageTopBar title="商户分类规则">
+        <Button variant="soft" disabled={!ready} onClick={() => setAiOpen(true)}><Sparkles size={15} />AI 分析归类</Button>
         <Button variant="primary" disabled={!ready} onClick={() => open("new")}><Plus size={16} />新建规则</Button>
       </PageTopBar>
       {(rules.error || categories.error) && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--danger)]">
@@ -104,6 +107,7 @@ export function RulesPage() {
       </div>
       {editor && <RuleEditor rule={editing} categories={categories.data?.items ?? []} busy={busy} error={error}
         onSave={(input) => change(() => saveRule(input, editing), "已保存规则")} close={() => open()} />}
+      {aiOpen && <AiRuleAnalyzerModal close={() => setAiOpen(false)} onApplied={() => setPreview(false)} />}
     </div>
   )
 }

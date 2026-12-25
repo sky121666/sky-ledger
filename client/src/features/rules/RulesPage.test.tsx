@@ -168,3 +168,40 @@ it.each([{ field: "description" as const }, { priority: 42 }, { enabled: false }
   expect(advanced.getAttribute("aria-expanded")).toBe("false")
   expect(screen.getByLabelText("优先级")).toBeTruthy()
 })
+
+it("AI 分析归类展示新建分类建议并原子应用", async () => {
+  let appliedBody: Record<string, unknown> | undefined
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+    if (url === "/api/v1/categories") return Response.json({ items: categories })
+    if (url === "/api/v1/rules") return Response.json({ items: [] })
+    if (url === "/api/v1/ai/analyze-rules") return Response.json({
+      source: "local", analyzed_transactions: 12, uncategorized_count: 3,
+      proposals: [{
+        pattern: "顺丰速运", field: "merchant", mode: "contains", type: "expense",
+        category_id: 0, category_name: "快递物流",
+        new_category: { name: "快递物流", icon: "package", type: "expense" },
+        confidence: 0.85, reason: "匹配快递物流关键词",
+        matched_uncategorized_count: 2, matched_total_count: 2, sample_remarks: ["顺丰速运"],
+      }],
+    })
+    if (url === "/api/v1/rules/ai-apply") {
+      appliedBody = JSON.parse(String(init.body))
+      return Response.json({ created_categories: 1, created_rules: 1, classified_transactions: 2 })
+    }
+    return Response.json({ items: [] })
+  }))
+  render(<MemoryRouter initialEntries={["/tools/rules"]}><QueryClientProvider client={client}>
+    <AppContext.Provider value={{ prefs: { ...defaults, ai_auto_create_category: true, ai_auto_create_rules: true }, user: 1, update: vi.fn(), quick: vi.fn() }}>
+      <ConfirmProvider><Tool /></ConfirmProvider>
+    </AppContext.Provider>
+  </QueryClientProvider></MemoryRouter>)
+  const trigger = await screen.findByRole("button", { name: "AI 分析归类" })
+  await waitFor(() => expect(trigger.hasAttribute("disabled")).toBe(false))
+  fireEvent.click(trigger)
+  expect(await screen.findByText(/\+ 新建「快递物流」/)).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "一键应用（1）" }))
+  await waitFor(() => expect(appliedBody).toEqual({
+    create_categories: true, create_rules: true, apply_to_uncategorized: true,
+    items: [{ pattern: "顺丰速运", field: "merchant", mode: "contains", type: "expense", new_category: { name: "快递物流", icon: "package" }, priority: 100 }],
+  }))
+})

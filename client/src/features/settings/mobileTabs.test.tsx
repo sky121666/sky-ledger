@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { Settings } from "./Page"
 
 vi.mock("./AiProviderCard", () => ({ AiProviderCard: () => null }))
+vi.mock("./AiAutomationCard", () => ({ AiAutomationCard: () => null }))
 vi.mock("./WebhookTokenCard", () => ({ WebhookTokenCard: () => <div>令牌管理</div> }))
 vi.mock("./DataBackupCard", () => ({ DataBackupCard: () => <div>备份与恢复</div> }))
 vi.mock("./DuplicateIgnoreRulesCard", () => ({ DuplicateIgnoreRulesCard: () => null }))
@@ -95,7 +96,7 @@ it("切换到扩展模块后显示功能中心入口", () => {
   expect(screen.getByRole("link", { name: "功能中心" }).getAttribute("href")).toBe("#/tools")
 })
 
-it("快捷 Webhook 旧链接在首次打开和从 AI 快记动态跳转时都展开令牌管理", () => {
+it("快捷 Webhook 旧链接在首次打开和从 AI 设置动态跳转时都展开令牌管理", () => {
   render(
     <MemoryRouter initialEntries={["/settings?tab=webhooks"]}>
       <Link to="/settings?tab=webhooks">打开旧链接</Link>
@@ -103,12 +104,12 @@ it("快捷 Webhook 旧链接在首次打开和从 AI 快记动态跳转时都展
     </MemoryRouter>,
   )
   const checkOpen = () => {
-    expect(screen.getByRole("tab", { name: "AI 快记", selected: true })).toBeTruthy()
+    expect(screen.getByRole("tab", { name: "AI 设置", selected: true })).toBeTruthy()
     expect(screen.getByRole("button", { name: /快捷 Webhook/, expanded: true })).toBeTruthy()
     expect(screen.getByText("令牌管理").closest("[hidden]")).toBeNull()
   }
   checkOpen()
-  fireEvent.click(screen.getByRole("tab", { name: "AI 快记" }))
+  fireEvent.click(screen.getByRole("tab", { name: "AI 设置" }))
   fireEvent.click(screen.getByRole("button", { name: /快捷 Webhook/ }))
   expect(screen.getByRole("button", { name: /快捷 Webhook/, expanded: false })).toBeTruthy()
   fireEvent.click(screen.getByRole("link", { name: "打开旧链接" }))

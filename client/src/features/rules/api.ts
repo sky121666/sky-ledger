@@ -51,3 +51,57 @@ export function applyRules(selection: Match[]): Promise<{ updated: number }> {
   const items = selection.map(({ id, updated_at, preview_token }) => ({ id, base_updated_at: updated_at, preview_token }))
   return api("rules/apply", "POST", { confirm: true, items })
 }
+
+export type ProposedCategory = { name: string; icon: string; type: CategoryType }
+
+export type RuleProposal = {
+  pattern: string
+  field: "merchant" | "description"
+  mode: "exact" | "contains"
+  type: CategoryType
+  category_id: number
+  category_name: string
+  new_category: ProposedCategory | null
+  confidence: number
+  reason: string
+  matched_uncategorized_count: number
+  matched_total_count: number
+  sample_remarks: string[]
+}
+
+export type AnalyzeRulesResult = {
+  source: "ai" | "local"
+  message?: string
+  analyzed_transactions: number
+  uncategorized_count: number
+  proposals: RuleProposal[]
+}
+
+export type ApplyAIRulesRequest = {
+  create_categories: boolean
+  create_rules: boolean
+  apply_to_uncategorized: boolean
+  items: Array<{
+    pattern: string
+    field: "merchant" | "description"
+    mode: "exact" | "contains"
+    type: CategoryType
+    category_id?: number
+    new_category?: { name: string; icon: string }
+    priority?: number
+  }>
+}
+
+export type ApplyAIRulesResult = {
+  created_categories: number
+  created_rules: number
+  classified_transactions: number
+}
+
+export function analyzeRules(opts: { use_ai: boolean; allow_create_category: boolean }): Promise<AnalyzeRulesResult> {
+  return api("ai/analyze-rules", "POST", opts)
+}
+
+export function applyAIRules(body: ApplyAIRulesRequest): Promise<ApplyAIRulesResult> {
+  return api("rules/ai-apply", "POST", body)
+}

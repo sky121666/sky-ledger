@@ -68,7 +68,10 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
   "bento_widgets": ["budget", "recent", "spending", "monthly_flow", "net_worth", "accounts"],
   "inventory_card_style": "ambient",
   "inventory_bg_opacity": 20,
-  "pinned_tools": ["ask", "cards", "bank", "report"]
+  "pinned_tools": ["ask", "cards", "bank", "report"],
+  "ai_auto_classify": false,
+  "ai_auto_create_category": false,
+  "ai_auto_create_rules": false
 }
 ```
 默认 `color_mode` 为 `system`。原生外观同步时，`mode` 为用户选择的模式，`dark` 为当前实际明暗（布尔值），`theme` 为 `stone` 或 `zinc`。跟随系统时，系统明暗变化也会触发同步。
@@ -77,7 +80,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - iOS 使用 `LedgerWidget.setAppearance({ mode, dark, theme })`。
 - Android 使用 `LedgerAndroid.setAppearance({ mode?, dark, theme })`，兼容未传 `mode` 的旧调用。
 
-枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`brand_icon` 为预设图标 slug（默认 `bento`，小写字母/数字/`-`，最长 32）或安全位图 Data URL（`image/png`、`image/webp`、`image/jpeg`，解码后 `<= 24 KB`，拒绝 SVG）；`nav_mode` ∈ `top|rail`；`rail_collapsed` 为布尔值（默认 `false`）；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）；`pinned_tools` 为功能中心钉选工具键数组（默认 `["ask", "cards", "bank", "report"]`，最多 8 项，允许空数组 `[]`，不可重复，元素须为当前 18 个有效工具键之一：`ask bank report templates recurring shopping cards liabilities sharing goals portfolio fx rules splits history books devices remote`；旧数据缺省回退默认值）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`, `savings_goals`。
+枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`brand_icon` 为预设图标 slug（默认 `bento`，小写字母/数字/`-`，最长 32）或安全位图 Data URL（`image/png`、`image/webp`、`image/jpeg`，解码后 `<= 24 KB`，拒绝 SVG）；`nav_mode` ∈ `top|rail`；`rail_collapsed` 为布尔值（默认 `false`）；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）；`pinned_tools` 为功能中心钉选工具键数组（默认 `["ask", "cards", "bank", "report"]`，最多 8 项，允许空数组 `[]`，不可重复，元素须为当前 18 个有效工具键之一：`ask bank report templates recurring shopping cards liabilities sharing goals portfolio fx rules splits history books devices remote`；旧数据缺省回退默认值）；`ai_auto_classify`、`ai_auto_create_category`、`ai_auto_create_rules` 为 AI 自动化偏好布尔值（默认均 `false`，旧数据缺省回退 `false`）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`, `savings_goals`。
 
 ### 账本选择与家庭成员
 
@@ -329,6 +332,7 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - 启用的规则按优先级降序、ID 升序取首个匹配。新建普通收支（含同步 `create`）未选分类时可匹配，有分类时只有 `use_category_rules=true` 才允许重选。备注按 `商户 · 描述` 分隔，无分隔符时两个字段均使用整段。微信和支付宝预检使用原商户及描述，先判断重复，再匹配规则，逐行指定分类优先。编辑、关联退款、转账、历史恢复和回滚不自动套用。
 - `GET /api/v1/rules/preview` -> `200 { items: [{ id, updated_at, occurred_on, type, amount_cents, account_name, remark, rule_id, pattern, category_id, category_name, preview_token }], next_before_id: int64 }`。仅列命中的未分类、未拆分普通收支，按交易 ID 倒序，每页至多 100 笔。可用 `?tx=` 指定交易。`next_before_id` 非零时以 `?before_id=` 翻页。
 - `POST /api/v1/rules/apply` -> `{ confirm: true, items: [{ id, base_updated_at, preview_token }] }` -> `200 { updated: int }`。一次选择 1–100 笔不重复的交易，规则或交易变化整批返回 `409`。
+- `POST /api/v1/rules/ai-apply` -> `{ create_categories: bool, create_rules: bool, apply_to_uncategorized: bool, items: [{ pattern, field, mode, type, category_id?, new_category?: { name, icon }, priority? }] }`（1–30 项）-> `200 { created_categories: int, created_rules: int, classified_transactions: int }`。单事务内幂等创建缺失分类（重名复用已有同类型分类，图标须在安全白名单内）、写入去重规则并归类未分类未拆单普通收支（同步修改历史与账户流水分类名/图标）。仅限账本所有者。
 
 ### 交易附件
 - `GET /api/v1/transactions/:id/files` -> `200 FileList`，即 `{ transaction: Transaction, items: [{ id, mime_type, size_bytes, created_at }], used_bytes, used_count, max_total_bytes, max_total_count, max_file_bytes, max_per_transaction }`。按附件 ID 倒序，`used_*` 为整本用量。
@@ -444,6 +448,8 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `POST /api/v1/ai/classify-categories` -> `{ "type": "expense"|"income", "items": [{ "row_key": string, "text": string }] }` -> `{ "available": bool, "suggestions": [{ "row_key": string, "category_id": int64, "category_name": string, "confidence": float64 }], "message"?: string }`（只返回当前账本白名单内的分类建议，不参与账单重复判断，不直接写入交易；未配置默认服务商、未开启 `allow_data_upload` 或上游失败时，均返回 `available: false` 并在 `message` 给出安全诊断文案）
   - 每次 1–64 项，去除首尾空白后 `row_key` 必须非空且批内唯一，`text` 为 1–512 字符，非法返回 `400`。用户确认分析范围后，导入客户端仅处理微信或支付宝预检中 `ready` 且未分类的收支，按类型分组，每批最多 50 项。分类请求使用临时行键和过滤后的描述，不附加订单号、支付方式或账户信息。仅将用户逐项采纳的建议按原行键写入 `category_overrides`，随后重新预检。
   - 服务端用请求内临时编号替换原行键，过滤描述中可识别的订单号、数字、邮箱和支付信息。外部服务商接收收支类型、同类型分类白名单、临时编号及过滤后的描述。响应映射回原 `row_key`。自由文本仍可能含个人信息。
+
+- `POST /api/v1/ai/analyze-rules` -> `{ "use_ai"?: bool, "allow_create_category"?: bool }` -> `200 { "source": "ai"|"local", "message"?: string, "analyzed_transactions": int, "uncategorized_count": int, "proposals": RuleProposal[] }`。`RuleProposal` 为 `{ pattern, field: "merchant"|"description", mode: "contains"|"exact", type: "expense"|"income", category_id: int64, category_name: string, new_category: { name, icon, type }|null, confidence: float64, reason: string, matched_uncategorized_count: int, matched_total_count: int, sample_remarks: string[] }`。扫描未分类及未覆盖高频商户并经脱敏处理；缺省参数读取当前账本偏好 `ai_auto_classify` 与 `ai_auto_create_category`；仅在 `use_ai=true` 且默认服务商允许上传时调用外部模型，失败自动降级本地智能引擎。
 
 ### 查账意图与商品识别
 - `POST /api/v1/ai/insight-intent` -> `{ question: string, use_ai?: bool }` -> `200 { source: "local"|"ai", intent: Intent, message?: string }`。`Intent` 见第 8 节。请求体至多 4096 字节，问题去首尾空白后 1–200 字。支持单一时段的收支、结余和一个关键词，默认本月至今。支持今天、昨天、本周、上周、本月、上月、今年、去年、近 1–366 天和指定年月日。拒绝写入、未来日期和不支持的查询（`400`）。

@@ -60,6 +60,7 @@ func Register(a httpx.API) {
 		return out, nil
 	})
 	a.ReadOnly().Route("POST", "/ai/classify-categories", classifyCategories)
+	a.ReadOnly().Route("POST", "/ai/analyze-rules", analyzeRules)
 	a.WithLimit(8<<20).ReadOnly().Route("POST", "/ai/shopping", recognizeShopping)
 	registerInsightIntent(a)
 }

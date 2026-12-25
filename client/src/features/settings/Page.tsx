@@ -6,6 +6,7 @@ import { BentoCard, PageTopBar, ScrollFadeRow } from "@/components/bento"
 import { cn } from "@/lib/utils"
 import { WidgetLayoutList } from "@/features/widgetLayout"
 import { AccountSecurityCard } from "./AccountSecurityCard"
+import { AiAutomationCard } from "./AiAutomationCard"
 import { AiProviderCard } from "./AiProviderCard"
 import { AppearanceBentoCard } from "./AppearanceBentoCard"
 import { CatalogIconManager } from "./CatalogIconManager"
@@ -27,7 +28,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     { id: "catalog", label: "分类与标签", Icon: Tags },
   ] },
   { title: "智能与扩展", items: [
-    { id: "ai", label: "AI 快记", Icon: Bot },
+    { id: "ai", label: "AI 设置", Icon: Bot },
     { id: "extensions", label: "扩展模块", Icon: Puzzle },
   ] },
   { title: "数据与安全", items: [
@@ -147,7 +148,7 @@ export function Settings() {
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           {tab === "appearance" && <AppearanceBentoCard />}
           {tab === "catalog" && <CatalogIconManager />}
-          {tab === "ai" && <AiProviderCard />}
+          {tab === "ai" && <><AiProviderCard /><AiAutomationCard /></>}
           {tab === "extensions" && <ExtensionsPanel />}
           {tab === "data" && <><DataBackupCard /><DuplicateIgnoreRulesCard /></>}
           {tab === "account" && <AccountSecurityCard />}

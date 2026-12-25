@@ -34,6 +34,7 @@ function preferences(value: Preferences): Preferences | undefined {
     inventory_card_style,
     inventory_bg_opacity,
     pinned_tools = [...defaultPreferences.pinned_tools],
+    ai_auto_classify = false, ai_auto_create_category = false, ai_auto_create_rules = false,
   } = value
   const safeIcon = typeof brand_icon === "string" && brand_icon.trim() ? brand_icon : "bento"
   const safeCollapsed = Boolean(rail_collapsed)
@@ -52,7 +53,8 @@ function preferences(value: Preferences): Preferences | undefined {
     typeof invOpacity !== "number" || !Number.isInteger(invOpacity) || invOpacity < 8 || invOpacity > 34 ||
     !Array.isArray(pinned_tools) || pinned_tools.length > 8 ||
     !pinned_tools.every((k) => typeof k === "string" && k.length > 0 && k.length <= 24) ||
-    new Set(pinned_tools).size !== pinned_tools.length
+    new Set(pinned_tools).size !== pinned_tools.length ||
+    typeof ai_auto_classify !== "boolean" || typeof ai_auto_create_category !== "boolean" || typeof ai_auto_create_rules !== "boolean"
   ) return
   return {
     theme,
@@ -68,6 +70,7 @@ function preferences(value: Preferences): Preferences | undefined {
     inventory_card_style: invStyle,
     inventory_bg_opacity: invOpacity,
     pinned_tools,
+    ai_auto_classify, ai_auto_create_category, ai_auto_create_rules,
   }
 }
 

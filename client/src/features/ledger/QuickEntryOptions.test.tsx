@@ -102,7 +102,7 @@ it("设置链接可直接定位 AI 快记服务商", async () => {
       <QueryClientProvider client={client}><ConfirmProvider><Settings /></ConfirmProvider></QueryClientProvider>
     </MemoryRouter>,
   )
-  expect(screen.getByRole("tab", { selected: true }).textContent).toBe("AI 快记")
+  expect(screen.getByRole("tab", { selected: true }).textContent).toBe("AI 设置")
   expect(await screen.findByText("外部模型")).toBeTruthy()
 })
 

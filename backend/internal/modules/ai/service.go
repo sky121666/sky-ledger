@@ -60,7 +60,7 @@ func parseQuick(c *httpx.C, b quick, usedProvider *int64) (string, Draft, string
 		return "local", d, "", err
 	}
 	if len(rows) == 0 {
-		return fallback("未配置默认 AI 服务商，请先前往「设置 → AI 快记」配置支持视觉的模型")
+		return fallback("未配置默认 AI 服务商，请先前往「设置 → AI 设置」配置支持视觉的模型")
 	}
 	r := rows[0]
 	if !r.AllowDataUpload {

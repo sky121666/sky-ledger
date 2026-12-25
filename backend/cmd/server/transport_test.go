@@ -529,10 +529,20 @@ func TestPreferencesInventoryStyleAndWidgetsTransfer(t *testing.T) {
 	eq(t, p["inventory_card_style"], "ambient")
 	eq(t, p["inventory_bg_opacity"], 20)
 	eq(t, p["pinned_tools"], []any{"ask", "cards", "bank", "report"})
+	eq(t, p["ai_auto_classify"], false)
+	eq(t, p["ai_auto_create_category"], false)
+	eq(t, p["ai_auto_create_rules"], false)
 
+	p["ai_auto_classify"] = true
+	p["ai_auto_create_category"] = true
+	p["ai_auto_create_rules"] = true
 	p["inventory_card_style"] = "cover"
 	p["inventory_bg_opacity"] = 28
-	eq(t, f.request("PUT", "/auth/preferences", p, 200, "")["inventory_card_style"], "cover")
+	updated := f.request("PUT", "/auth/preferences", p, 200, "")
+	eq(t, updated["inventory_card_style"], "cover")
+	eq(t, updated["ai_auto_classify"], true)
+	eq(t, updated["ai_auto_create_category"], true)
+	eq(t, updated["ai_auto_create_rules"], true)
 
 	bad := f.get("/auth/preferences")
 	bad["inventory_card_style"] = "invalid"

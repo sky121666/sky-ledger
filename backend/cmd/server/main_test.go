@@ -92,7 +92,7 @@ func TestInit(t *testing.T) {
 	eq(t, f.get("/auth/profile")["username"], "Sky")
 	eq(t, len(rows(f.get("/categories"))), 11)
 	eq(t, rows(f.get("/categories"))[0].(object)["icon"], "utensils")
-	eq(t, f.get("/auth/preferences"), Decode(`{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20,"pinned_tools":["ask","cards","bank","report"]}`))
+	eq(t, f.get("/auth/preferences"), Decode(`{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20,"pinned_tools":["ask","cards","bank","report"],"ai_auto_classify":false,"ai_auto_create_category":false,"ai_auto_create_rules":false}`))
 	f.request("POST", "/auth/init", object{}, 409, "")
 	f.cookie = nil
 	f.request("GET", "/accounts", nil, 401, "")
