@@ -5,6 +5,7 @@ import { useWidgetSync } from "./useWidgetSync"
 import { sessionCurrent, sessionVersion } from "@/platform/bookSession"
 import { client, defaultPreferences, invalidateDomainQueries, monthISO, notify } from "@/core"
 import { api, isOffline } from "@/platform/bridge"
+import { pullSyncDelta, startDeltaSyncLoop } from "@/platform/deltaSync"
 import { startSyncLoop } from "@/platform/syncQueue"
 import type { AuthStatus, Preferences } from "@/types/api"
 import { applyThemeDom, prefetchPrimaryRoutes, readBootPrefs, readHideOverride, writeBootPrefs, writeHideOverride } from "@/lib/bootCache"
@@ -118,12 +119,16 @@ export function useShellPreferences(
         openQuick()
       }
     }
-    const stopSync = verified ? startSyncLoop(user, client, () => invalidateDomainQueries("transactions")) : undefined
+    const stopSync = verified
+      ? startSyncLoop(user, client, () => invalidateDomainQueries("transactions"), () => pullSyncDelta(client))
+      : undefined
+    const stopDelta = verified ? startDeltaSyncLoop(user, client) : undefined
     media.addEventListener("change", onTheme)
     window.addEventListener("online", onOnline)
     window.addEventListener("keydown", onKey)
     return () => {
       stopSync?.()
+      stopDelta?.()
       media.removeEventListener("change", onTheme)
       window.removeEventListener("online", onOnline)
       window.removeEventListener("keydown", onKey)

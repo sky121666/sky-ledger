@@ -53,59 +53,89 @@ export function invalidateTransactions(cache = client) {
   return cache.invalidateQueries({ predicate })
 }
 
-export function invalidateDomainQueries(hint?: string) {
+export function invalidateDomainQueries(hint?: string, cache = client) {
   const clean = (hint || "").replace(/^\/+/, "")
 
   if (clean.startsWith("auth/profile")) {
-    return client.invalidateQueries({ queryKey: ["status"] })
+    return cache.invalidateQueries({ queryKey: ["status"] })
   }
   if (clean.startsWith("auth/")) {
-    return client.invalidateQueries({ queryKey: ["preferences"] })
+    return cache.invalidateQueries({ queryKey: ["preferences"] })
   }
   if (clean.startsWith("backup/")) {
-    return client.invalidateQueries({
+    return cache.invalidateQueries({
       predicate: (q) => q.queryKey[0] !== "status",
     })
   }
   if (clean.startsWith("inventory")) {
-    return client.invalidateQueries({
+    return cache.invalidateQueries({
       predicate: (q) => keyStarts(q.queryKey[0], ["inventory", "widgets/"]),
     })
   }
   if (clean.startsWith("ai/")) {
-    return client.invalidateQueries({
+    return cache.invalidateQueries({
       predicate: (q) => keyStarts(q.queryKey[0], ["ai/"]),
     })
   }
   if (clean.startsWith("notifications")) {
-    return client.invalidateQueries({
+    return cache.invalidateQueries({
       predicate: (q) => keyStarts(q.queryKey[0], ["notifications/"]),
     })
   }
   if (clean.startsWith("webhooks")) {
-    return client.invalidateQueries({
+    return cache.invalidateQueries({
       predicate: (q) => keyStarts(q.queryKey[0], ["webhooks/"]),
     })
   }
   if (clean.startsWith("templates") || clean.startsWith("recurring")) {
-    return client.invalidateQueries({
+    return cache.invalidateQueries({
       predicate: (q) => keyStarts(q.queryKey[0], LIB_PREFIXES),
     })
   }
   if (clean.startsWith("transactions") && !clean.startsWith("transactions/import")) {
-    return invalidateTransactions()
+    return invalidateTransactions(cache)
   }
   if (clean.startsWith("budgets")) {
-    return client.invalidateQueries({
+    return cache.invalidateQueries({
       predicate: (q) => keyStarts(q.queryKey[0], ["budgets", "widgets/", "insights", "analytics/insights"]),
     })
   }
   if (clean.startsWith("liabilities")) {
-    return client.invalidateQueries({
+    return cache.invalidateQueries({
       predicate: (q) => keyStarts(q.queryKey[0], LIABILITY_PREFIXES),
     })
   }
-  return client.invalidateQueries({
+  if (clean.startsWith("accounts")) {
+    return cache.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["accounts", "net-worth", "widgets/", "analytics/net-worth-history", "assets"]),
+    })
+  }
+  if (clean.startsWith("categories")) {
+    return cache.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["categories", "widgets/", "analytics/", "budgets"]),
+    })
+  }
+  if (clean.startsWith("tags")) {
+    return cache.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["tags", "analytics/tags"]),
+    })
+  }
+  if (clean.startsWith("rules") && !clean.startsWith("rules/apply")) {
+    return cache.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["rules"]),
+    })
+  }
+  if (clean.startsWith("goals")) {
+    return cache.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["goals", "widgets/"]),
+    })
+  }
+  if (clean.startsWith("sharing")) {
+    return cache.invalidateQueries({
+      predicate: (q) => keyStarts(q.queryKey[0], ["sharing", "books"]),
+    })
+  }
+  return cache.invalidateQueries({
     predicate: (q) => !AUTH_KEYS.has(String(q.queryKey[0])),
   })
 }

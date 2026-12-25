@@ -21,6 +21,7 @@ export function requireMemberAccess(path: string, method: string, data?: unknown
   if (method === "GET" && [
     "auth/profile", "auth/preferences", "books", "accounts", "categories", "tags", "transactions", "templates", "recurring",
     "budgets", "widgets/bundle", "analytics/overview", "analytics/categories", "analytics/trend", "analytics/tags", "analytics/category-trend", "net-worth", "analytics/net-worth-history",
+    "sync/status", "sync/pull",
   ].includes(route)) return
   if (method === "POST") {
     if (route === "auth/logout") return
@@ -75,10 +76,12 @@ export async function send(
   assertSession(version)
   offline(false)
   if (!res.ok) {
-    const message = (await res.json().catch(() => null))?.error?.message
+    const errBody = await res.json().catch(() => null)
+    const message = errBody?.error?.message
+    const errorCode = typeof errBody?.error?.code === "string" ? errBody.error.code : undefined
     assertSession(version)
     if (res.status === 401 && !signIn) window.dispatchEvent(new Event("expired"))
-    throw Object.assign(Error(message || "请求失败 " + res.status), { httpStatus: res.status })
+    throw Object.assign(Error(message || "请求失败 " + res.status), { httpStatus: res.status, errorCode })
   }
   return res
 }

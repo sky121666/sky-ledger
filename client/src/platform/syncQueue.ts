@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query"
 import type { OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction } from "@/types/api"
-import { sessionVersion } from "./bookSession"
+import { isBookMember, sessionVersion } from "./bookSession"
 import { api, getActiveSyncUser, isOffline, server, setActiveSyncUser, setOfflineState, setSnapshotOverlay } from "./bridge"
 import { buildScope, OfflineStorageError } from "./offlineStore"
 import { isLocalLoopback, networkUnavailable, recoverMobileNetwork } from "./offlineRoutes"
@@ -146,7 +146,12 @@ export function ensureSnapshotOverlay(): void {
   setSnapshotOverlay((path, raw) => overlaySnapshot(path, raw, syncStore.itemsCache, syncStore.activeClient))
 }
 
-export function startSyncLoop(user: number, queryClient: QueryClient, onApplied: () => Promise<unknown>): () => void {
+export function startSyncLoop(
+  user: number,
+  queryClient: QueryClient,
+  onApplied: () => Promise<unknown>,
+  onAfterOnline?: () => Promise<unknown> | void,
+): () => void {
   ensureSnapshotOverlay()
   if (syncStore.activeUser > 0 && syncStore.activeUser !== user) clearSyncMemory()
   syncStore.activeUser = user
@@ -155,11 +160,20 @@ export function startSyncLoop(user: number, queryClient: QueryClient, onApplied:
   const gen = syncStore.sessionGen, version = sessionVersion()
   const scope = buildScope(server(), user)
   const current = () => gen === syncStore.sessionGen && version === sessionVersion() && syncStore.activeClient === queryClient && getActiveSyncUser() === user
-  const runSync = () => { if (current() && !networkUnavailable()) void flushOutbox(user, onApplied) }
+  const runSync = (after?: () => Promise<unknown> | void) => {
+    if (!current() || networkUnavailable()) return
+    if (isBookMember()) {
+      void after?.()
+      return
+    }
+    void flushOutbox(user, onApplied).then((res) => {
+      if (!res.failed && current()) void after?.()
+    })
+  }
   void writeLedger(() => migrateLegacyLocalStorage(server(), user, scope)).catch(() => undefined)
     .then(() => current() ? hydrateOutbox(user) : [])
     .then((items) => { if (items.length) runSync() })
-  const onOnline = () => { if (!isLocalLoopback()) setOfflineState(false); queueMicrotask(runSync) }
+  const onOnline = () => { if (!isLocalLoopback()) setOfflineState(false); queueMicrotask(() => runSync(onAfterOnline)) }
   const onOffline = () => { if (!isLocalLoopback()) setOfflineState(true) }
   const onVisible = () => {
     if (document.visibilityState !== "visible" || !current() || isReplacingLedger()) return
