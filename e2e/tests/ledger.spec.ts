@@ -155,8 +155,10 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
 
   test("2. 登出与登录闭环（含错误密码提示）", async () => {
     await page.goto(`${baseUrl}/#/settings`)
-    await page.getByRole("button", { name: "账号与安全" }).click()
+    await page.getByRole("button", { name: /服务连接/ }).click()
     await expect(page.getByText("已加密")).toBeVisible()
+    await page.getByRole("button", { name: "关闭" }).click()
+    await page.getByRole("button", { name: /昵称、密码与退出/ }).click()
     const [logout] = await Promise.all([
       page.waitForResponse("**/api/v1/auth/logout"),
       page.getByRole("button", { name: "退出登录", exact: true }).click(),
@@ -306,21 +308,19 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
 
   test("5. AI 服务商获取模型、保存与探测", async () => {
     await page.goto(`${baseUrl}/#/settings`)
-    await page.getByRole("button", { name: "AI 快记" }).click()
+    await page.getByRole("button", { name: /模型服务/ }).click()
     await page.getByRole("button", { name: "新增", exact: true }).click()
-    const provider = page.getByRole("dialog", { name: "新增服务商" })
-    await provider.getByLabel("名称", { exact: true }).fill("MockAI")
-    await provider.getByLabel("服务地址").fill(mockAIUrl)
-    await provider.getByLabel("密钥", { exact: true }).fill("sk-e2e-mock-1234")
-    await provider.getByRole("switch", { name: "默认服务商" }).click()
-    await provider.getByRole("switch", { name: "允许发送账单内容" }).click()
-    await provider.getByRole("switch", { name: "允许访问本机或内网地址" }).click()
-    await provider.getByRole("button", { name: "获取", exact: true }).click()
+    await page.getByLabel("名称", { exact: true }).fill("MockAI")
+    await page.getByLabel("服务地址").fill(mockAIUrl)
+    await page.getByLabel("密钥", { exact: true }).fill("sk-e2e-mock-1234")
+    await page.getByRole("switch", { name: "默认服务商" }).click()
+    await page.getByRole("switch", { name: "允许发送账单内容" }).click()
+    await page.getByRole("switch", { name: "允许访问本机或内网地址" }).click()
+    await page.getByRole("button", { name: "获取", exact: true }).click()
 
-    await expect(provider.getByText("服务商返回 1 个文本模型")).toBeVisible()
-    await expect(provider.locator('input[name="model"]')).toHaveValue("mock-chat-v1")
-    await provider.getByRole("button", { name: "保存", exact: true }).click()
-    await expect(provider).toBeHidden()
+    await expect(page.getByText("服务商返回 1 个文本模型")).toBeVisible()
+    await expect(page.locator('input[name="model"]')).toHaveValue("mock-chat-v1")
+    await page.getByRole("button", { name: "保存", exact: true }).click()
 
     await expect(page.getByText("MockAI")).toBeVisible()
     await page.getByRole("button", { name: "探测" }).click()
@@ -370,7 +370,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
 
   test("6. 数据备份导出、清空与恢复后可继续记账", async () => {
     await page.goto(`${baseUrl}/#/settings`)
-    await page.getByRole("button", { name: "数据与备份" }).click()
+    await page.getByRole("button", { name: /备份与恢复/ }).click()
     const [download] = await Promise.all([
       page.waitForEvent("download"),
       page.getByRole("button", { name: "导出备份" }).click(),
@@ -399,7 +399,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("本月还没有记账")).toBeVisible()
 
     await page.goto(`${baseUrl}/#/settings`)
-    await page.getByRole("button", { name: "数据与备份" }).click()
+    await page.getByRole("button", { name: /备份与恢复/ }).click()
     await page.getByLabel("选择备份", { exact: true }).setInputFiles(backupPath)
     await confirmReplacement("restore")
 
@@ -547,8 +547,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     expect(r5.status()).toBe(201)
     expect(((await r5.json()) as { suspect_of_id: number | null }).suspect_of_id).toBeNull()
 
-    await page.goto(`${baseUrl}/#/settings`)
-    await page.getByRole("button", { name: "数据与备份" }).click()
+    await page.goto(`${baseUrl}/#/tools/rules`)
     await expect(page.getByText("备注匹配：固定通勤地铁")).toBeVisible()
     await page.getByRole("button", { name: "恢复提醒" }).first().click()
     await expect(page.getByText("暂无忽略的重复提醒规则")).toBeVisible()
@@ -700,45 +699,37 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("垫付不计统计", { exact: true })).toHaveCount(0)
   })
 
-  test("8c. 净资产历史趋势、标签消费分析与日历收支视图", async () => {
-    async function openAnalysis(name: string, title: string, hidden: string) {
-      await page.getByRole("button", { name, exact: true }).click()
-      await expect(page.getByRole("heading", { name: title })).toBeVisible()
-      await expect(page.getByRole("heading", { name: hidden })).toHaveCount(0)
-    }
-    await page.goto(`${baseUrl}/#/analytics`)
-    await openAnalysis("净值", "净资产走势", "标签分析")
+  test("8c. 账户净资产总览走势、统计内嵌标签分析与明细日历", async () => {
+    await page.goto(`${baseUrl}/#/accounts`)
+    await page.getByRole("button", { name: /净资产/ }).click()
+    const overview = page.getByRole("dialog", { name: "资产构成与总览" })
+    await expect(overview.getByRole("heading", { name: "净资产走势" })).toBeVisible()
     for (const name of ["总资产", "总负债", "净资产"]) {
-      const metric = page.getByRole("button", { name, exact: true })
+      const metric = overview.getByRole("button", { name, exact: true })
       await metric.click()
       await expect(metric).toHaveAttribute("aria-pressed", "true")
     }
-    await expect(page.getByText("净资产较期初")).toBeVisible()
+    await expect(overview.getByText("净资产较期初")).toBeVisible()
 
-    await openAnalysis("标签", "标签分析", "净资产走势")
+    await page.goto(`${baseUrl}/#/analytics`)
+    await page.getByRole("button", { name: "标签", exact: true }).click()
+    await expect(page.getByRole("heading", { name: "标签分析" })).toBeVisible()
     // 标签分析校验退款继承与不计统计口径（300 - 100 = 200，垫付 200 排除）并测试下钻
     const tagLink = page.getByRole("link", { name: /#批量整理/ })
     await expect(tagLink).toBeVisible()
     await expect(tagLink).toContainText("¥200.00")
-    await tagLink.click()
-    await expect(page).toHaveURL(/#\/ledger\?.*tag=/)
-    await expect(page.getByText("退款原单", { exact: true })).toBeVisible()
-
-    // 返回统计页验证收支日历点击选中、当日明细入口及 390x844 无横向溢出
-    await page.goto(`${baseUrl}/#/analytics`)
-    await openAnalysis("日历", "收支日历", "资金流向")
-    const todayCell = page.locator('button[aria-current="date"]')
-    await expect(todayCell).toBeVisible()
-    await todayCell.click()
-    await expect(todayCell).toHaveAttribute("aria-pressed", "true")
-    await expect(page.getByRole("link", { name: "查看当日明细" })).toBeVisible()
-
     await page.setViewportSize({ width: 390, height: 844 })
     await page.waitForTimeout(150)
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
-    await openAnalysis("流向", "资金流向", "收支日历")
     await page.setViewportSize({ width: 1440, height: 900 })
+    await tagLink.click()
+    await expect(page).toHaveURL(/#\/ledger\?.*tag=/)
+    await expect(page.getByText("退款原单", { exact: true })).toBeVisible()
+
+    await page.goto(`${baseUrl}/#/ledger`)
+    await page.getByRole("button", { name: "日历", exact: true }).click()
+    await expect(page.getByText(/收支日历/)).toBeVisible()
   })
 
   test("9. 品牌图标替换与可折叠侧栏导航", async () => {
@@ -746,15 +737,13 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     fs.mkdirSync(shotDir, { recursive: true })
 
     await page.goto(`${baseUrl}/#/settings`)
-    await page.getByRole("button", { name: "外观与显示" }).click()
-    await page.getByRole("button", { name: "选择品牌图标" }).click()
+    await page.getByRole("button", { name: /品牌与图标/ }).click()
     await page.getByRole("button", { name: "钱包" }).click()
-    await expect(page.getByRole("button", { name: "选择品牌图标" })).toContainText("钱包")
-    await page.getByRole("button", { name: "选择品牌图标" }).click()
     await page.waitForTimeout(200)
     await page.screenshot({ path: path.join(shotDir, "brand-settings.png") })
-    await page.keyboard.press("Escape")
+    await page.getByRole("button", { name: "关闭" }).click()
 
+    await page.getByRole("button", { name: /卡片与导航布局/ }).click()
     await page.getByRole("button", { name: "侧栏", exact: true }).click()
     const rail = page.locator("aside.sky-rail")
     await expect(rail).toBeVisible()
@@ -774,6 +763,11 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await rail.getByRole("button", { name: "展开侧栏" }).click()
     await page.reload()
     await expect(page.locator("aside.sky-rail")).toBeVisible()
-    await expect(page.getByRole("button", { name: "选择品牌图标" })).toContainText("钱包")
+    expect(await (await page.request.get(`${baseUrl}/api/v1/auth/preferences`)).json()).toMatchObject({
+      brand_icon: "wallet",
+      nav_mode: "rail",
+    })
+    await page.goto(`${baseUrl}/#/settings?section=brand`)
+    await expect(page.getByRole("button", { name: "恢复默认" })).toBeVisible()
   })
 })

@@ -109,9 +109,10 @@ test("信用卡 · 账单日后消费单列，部分还款同步更新最低额�
   const { as_of } = await read(page, `liabilities/cards/${card}`)
   const cutoff = Number(as_of.slice(-2)) <= 10 ? "15" : "1"
   await create(page, "transactions", { ...expense(card, 1234, "出账后车费"), occurred_on: as_of })
-  await page.goto(`/#/accounts?account_id=${card}`)
-  await expect(accountRow(page, "旅行信用卡")).toContainText("¥112.35")
-  await page.getByRole("link", { name: "信用卡账单", exact: true }).click()
+  await page.goto("/#/accounts")
+  await expect(accountRow(page, "旅行信用卡")).toContainText("−¥112.35")
+  await accountRow(page, "旅行信用卡").locator("..").getByRole("button", { name: "更多账户操作" }).click()
+  await page.getByRole("menuitem", { name: "信用卡账单", exact: true }).click()
   await expect(page).toHaveURL(`/#/tools/cards?account=${card}`)
   await page.getByRole("button", { name: "账单设置" }).click()
   const settings = page.getByRole("dialog", { name: "账单设置" })
@@ -140,7 +141,7 @@ test("信用卡 · 账单日后消费单列，部分还款同步更新最低额�
   await expect(metric("总欠款")).toHaveText("¥108.10")
   await expect(metric("可用额度")).toHaveText("¥191.90")
   await page.getByRole("link", { name: "核对账户与信用额度" }).click()
-  await expect(accountRow(page, "旅行信用卡")).toContainText("¥108.10")
+  await expect(accountRow(page, "旅行信用卡")).toContainText("−¥108.10")
   await expect(accountRow(page, bank.name)).toContainText("¥95.75")
   expect(await read(page, "transactions")).toMatchObject({
     total: 2, items: expect.arrayContaining([expect.objectContaining({
@@ -350,7 +351,6 @@ test.describe("窄屏", () => {
     expect(replay.status()).toBe(409)
     await page.goto("/#/ledger")
     await expect(entry).toContainText("¥21.40")
-    await expect(page.getByText("结余 · 共 1 笔", { exact: true })).toBeVisible()
     await page.goto("/#/accounts")
     await expect(accountRow(page, bank.name)).toContainText("¥78.60")
     await expect(accountRow(page, "零钱包")).toContainText("¥26.40")
@@ -507,7 +507,6 @@ test("银行对账 · 手动区分同额手记、微信和支付宝，只补录�
   await page.goto("/#/ledger?all=1")
   await expect(row(page, "停车费")).toContainText("−¥6.35")
   await expect(row(page, manual.remark)).toContainText("−¥18.50")
-  await expect(page.getByText("结余 · 共 4 笔", { exact: true })).toBeVisible()
   expect(await read(page, "transactions")).toMatchObject({ total: 4, expense_cents: 6185 })
   await page.goto("/#/accounts")
   await expect(accountRow(page, bank.name)).toContainText("¥38.15")

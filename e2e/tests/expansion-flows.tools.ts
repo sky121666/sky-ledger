@@ -18,6 +18,7 @@ const entries: [string, string, (main: Locator) => Locator, [string, (main: Loca
     ["订阅管理", (m) => m.getByRole("button", { name: "添加订阅" })],
   ],
   ["shopping", "小票商品识别", (m) => m.getByRole("combobox", { name: "付款账户" }).filter({ hasText: "日用卡" })],
+  ["webhooks", "快捷指令 Webhook", (m) => m.getByRole("button", { name: "生成 Token" })],
   ["cards", "信用卡账单", (m) => m.getByRole("button", { name: "账单设置" })],
   [
     "liabilities", "分期与借条",
@@ -28,6 +29,7 @@ const entries: [string, string, (main: Locator) => Locator, [string, (main: Loca
   ["goals", "储蓄目标", (m) => m.getByRole("button", { name: "新建目标" })],
   ["portfolio", "投资持仓", (m) => m.getByRole("button", { name: "记录交易" })],
   ["fx", "外币与汇率", (m) => m.getByRole("button", { name: "添加汇率" })],
+  ["catalog", "分类与标签", (m) => m.getByRole("button", { name: "新增", exact: true })],
   ["rules", "商户分类规则", (m) => m.getByRole("button", { name: "新建规则" })],
   ["splits", "一笔多分类", (m) => m.getByText(sample)],
   [
@@ -38,10 +40,11 @@ const entries: [string, string, (main: Locator) => Locator, [string, (main: Loca
   ["books", "账本与成员", (m) => m.getByRole("textbox", { name: "账本名称" })],
   ["devices", "登录设备", (m) => m.getByRole("list", { name: "登录会话" }).getByText("当前设备")],
   ["remote", "远程备份", (m) => m.getByRole("alert").filter({ hasText: "当前连接未使用 HTTPS" })],
+  ["notifications", "消息通知", (m) => m.getByRole("combobox", { name: "添加通知渠道" })],
 ]
 
 const pageTitles: Record<string, string> = {
-  sharing: "报销、垫付与 AA 分摊", books: "账本与家庭", remote: "远端备份",
+  sharing: "报销、垫付与 AA 分摊", books: "账本与家庭",
 }
 
 async function checkWidth(page: Page) {
@@ -72,7 +75,7 @@ async function checkWidth(page: Page) {
 test.describe("360px 功能中心", () => {
   test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
 
-  test("从顶栏打开全部 18 个入口，搜索 PDF 直达年度报告页签", async ({ page, book }) => {
+  test("从顶栏打开全部 21 个入口，搜索 PDF 直达年度报告页签", async ({ page, book }) => {
     await page.goto("/#/ledger")
     await page.getByRole("button", { name: "更多" }).tap()
     await page.getByRole("dialog", { name: "更多" }).getByRole("link", { name: /功能中心/ }).tap()
@@ -84,7 +87,7 @@ test.describe("360px 功能中心", () => {
     expect(await pinnedLinks.evaluateAll((els) => els.map((el) => el.getAttribute("href")))).toEqual([
       "#/tools/ask", "#/tools/cards", "#/tools/bank", "#/tools/report",
     ])
-    await expect(links).toHaveCount(18)
+    await expect(links).toHaveCount(21)
     expect(await links.evaluateAll((els) => els.map((el) => el.getAttribute("href")).sort())).toEqual(
       entries.map(([key]) => `#/tools/${key}`).sort(),
     )
