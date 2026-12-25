@@ -75,11 +75,3 @@ func TestHistorySnapshotChecksAndVersionReuse(t *testing.T) {
 	f.call("POST", "/transactions/1/rollback", req, 409)
 	f.checkLedger(1, 49070)
 }
-
-func TestHistoryBookSpecificUndoTokens(t *testing.T) {
-	b := importBatch{ID: 5, Source: "sky", CreatedAt: "2026-12-01T10:00:00Z"}
-	main := b.undoToken("main", nil, nil)
-	if main != b.undoToken("", nil, nil) || main == b.undoToken("second", nil, nil) || b.undoToken("second", nil, nil) == b.undoToken("third", nil, nil) {
-		t.Fatal("undo preview did not distinguish books")
-	}
-}

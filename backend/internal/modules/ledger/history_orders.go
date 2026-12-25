@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 
+	"sky-ledger/internal/modules/ledger/importer"
+	"sky-ledger/internal/modules/ledger/model"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -14,10 +16,7 @@ import (
 // A merged or edited transaction can own several bill aliases. A manual entry
 // may have no external_ref and still represent an order via a reconciliation.
 // Pin these claims at deletion. A batch restore can release or reassign them.
-type historyClaim struct {
-	Key      string `json:"key"`
-	Response string `json:"response"`
-}
+type historyClaim = model.HistoryClaim
 
 func historyClaims(q db.Query, id int64) ([]historyClaim, error) {
 	match := "(json_extract(response,'$.id')=? or json_extract(response,'$.manual_id')=?)"
@@ -26,7 +25,7 @@ func historyClaims(q db.Query, id int64) ([]historyClaim, error) {
 		match = "(response::json->>'id'=? or response::json->>'manual_id'=?)"
 		arg = strconv.FormatInt(id, 10)
 	}
-	rows, err := db.Select[historyClaim](q, "select key,response from requests where key=? or ("+orderKeyFilter+" and "+match+")", reconciledKey(id), arg, arg)
+	rows, err := db.Select[historyClaim](q, "select key,response from requests where key=? or ("+importer.OrderKeyFilter+" and "+match+")", importer.ReconciledKey(id), arg, arg)
 	// Stable across database collations after a SQLite/PostgreSQL migration.
 	slices.SortFunc(rows, func(a, b historyClaim) int { return strings.Compare(a.Key, b.Key) })
 	return rows, err
@@ -56,20 +55,20 @@ func restoreHistoryClaims(q db.Query, target Transaction, expected string) error
 		return historyOrderConflict()
 	}
 	for _, row := range claims {
-		if row.Key == reconciledKey(target.ID) {
+		if row.Key == importer.ReconciledKey(target.ID) {
 			continue
 		}
 		source, order := "wechat", strings.TrimPrefix(row.Key, "bill:wx:")
-		if strings.HasPrefix(row.Key, mergeKeyPrefix) {
-			var m orderMarker
-			if json.Unmarshal([]byte(row.Response), &m) != nil || mergedOrderKey(m.Source, m.Ref) != row.Key {
+		if strings.HasPrefix(row.Key, importer.MergeKeyPrefix) {
+			var m importer.OrderMarker
+			if json.Unmarshal([]byte(row.Response), &m) != nil || importer.MergedOrderKey(m.Source, m.Ref) != row.Key {
 				return historyOrderConflict()
 			}
 			source, order = m.Source, m.Ref
 		} else if strings.HasPrefix(row.Key, "bill:ali:") {
 			source, order = "alipay", strings.TrimPrefix(row.Key, "bill:ali:")
 		}
-		state, err := lookupOrder(q, source, order)
+		state, err := importer.LookupOrder(q, source, order)
 		if err != nil {
 			return err
 		}
@@ -80,7 +79,7 @@ func restoreHistoryClaims(q db.Query, target Transaction, expected string) error
 		// batch must see the order as live, even though external_ref is blank.
 		if state.Dedup == "manual" && state.ManualID == target.ID {
 			state.ID, state.CreatedAt = target.ID, target.CreatedAt
-			raw, err := json.Marshal(state.orderMarker)
+			raw, err := json.Marshal(state.OrderMarker)
 			if err != nil {
 				return err
 			}
@@ -110,7 +109,7 @@ func checkHistoryKeys(q db.Query, target Transaction) error {
 		return nil
 	}
 	if httpx.In(target.ExternalSource, "wechat alipay") {
-		state, err := lookupOrder(q, target.ExternalSource, target.ExternalRef)
+		state, err := importer.LookupOrder(q, target.ExternalSource, target.ExternalRef)
 		if err != nil {
 			return err
 		}

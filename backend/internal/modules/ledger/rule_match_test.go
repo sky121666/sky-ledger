@@ -22,10 +22,3 @@ func TestRulesLegacySyncFingerprint(t *testing.T) {
 		t.Fatal("explicit automatic matching lost in sync hash")
 	}
 }
-
-func TestRulesImportMainBookCompatibility(t *testing.T) {
-	p := importPlan{req: importRequest{csvRequest: csvRequest{CSVContent: "type,amount_cents\nexpense,521"}}}
-	if p.previewToken("main") != p.previewToken("") || p.previewToken("main") == p.previewToken("other") {
-		t.Fatal("expected implicit and explicit main book previews to match only each other")
-	}
-}

@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"sky-ledger/internal/modules/ledger/importer"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -106,7 +107,7 @@ func resolveDuplicate(c *httpx.C) (any, error) {
 	}
 	updated, err := persist(c, orig.ID, merged, orig.SuspectOfID, orig.UpdatedAt)
 	if err == nil {
-		err = redirectMergedOrders(c.Q, dup, updated)
+		err = importer.RedirectMergedOrders(c.Q, dup, updated)
 	}
 	return gin.H{"ok": true, "transaction": updated}, err
 }

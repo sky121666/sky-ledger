@@ -8,6 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"sky-ledger/internal/modules/ledger/importer"
+	"sky-ledger/internal/modules/ledger/model"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -91,40 +93,12 @@ func FindByDedupKey(q db.Query, clientKey, externalSource, externalRef string) (
 			return Transaction{}, false, err
 		}
 	}
-	state, err := resolveExternalOrder(q, externalSource, externalRef, false)
+	state, err := importer.ResolveExternalOrder(q, externalSource, externalRef, false)
 	if err != nil || state.LiveID == 0 {
 		return Transaction{}, false, err
 	}
 	tx, err := get(q, state.LiveID)
 	return tx, err == nil, err
-}
-
-func dedupPayloadConflicts(existing Transaction, incoming Input) bool {
-	if incoming.Type != "" && existing.Type != incoming.Type {
-		return true
-	}
-	if incoming.AmountCents > 0 && existing.AmountCents != incoming.AmountCents {
-		return true
-	}
-	if incoming.AccountID > 0 && existing.AccountID != incoming.AccountID {
-		return true
-	}
-	if incoming.ToAccountID != nil && !ptrIntEqual(existing.ToAccountID, incoming.ToAccountID) {
-		return true
-	}
-	if strings.TrimSpace(incoming.OccurredOn) != "" && existing.OccurredOn != incoming.OccurredOn {
-		return true
-	}
-	return false
-}
-
-// CheckReplay verifies explicit transaction fields even for a response found
-// by an older Idempotency-Key entry rather than the live client_key.
-func (t Transaction) CheckReplay(b Input) error {
-	if dedupPayloadConflicts(t, b) {
-		return errs.Conflict("幂等键或外部单号已用于不同交易")
-	}
-	return nil
 }
 
 func findLegacyTxRequest(q db.Query, key string) (Transaction, bool, error) {
@@ -231,7 +205,7 @@ func remarksRelated(a, b string) bool {
 	if ra == "" || rb == "" {
 		return false
 	}
-	if ra == rb || hasSharedToken(ra, rb) {
+	if ra == rb || model.HasSharedToken(ra, rb) {
 		return true
 	}
 	return (utf8.RuneCountInString(ra) >= 2 && strings.Contains(rb, ra)) || (utf8.RuneCountInString(rb) >= 2 && strings.Contains(ra, rb))

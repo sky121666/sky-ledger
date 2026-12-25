@@ -30,9 +30,6 @@ func Register(a httpx.API) {
 	a.Route("POST", "/transactions/batch-delete", batchDelete)
 	a.Route("GET", "/transactions/:id/delete-preview", previewDelete)
 	a.Route("POST", "/transactions/:id/delete-with-refunds", deleteWithRefunds)
-	a.Route("GET", "/transactions/export/csv", exportCSV)
-	a.WithLimit(16<<20).SnapshotWhen(importPreview).Route("POST", "/transactions/import/csv", importCSV)
-	registerImportRoutes(a)
 	a.Route("GET", "/recurring/:id/resume-preview", previewRecurringResume)
 	a.Route("POST", "/recurring/:id/resume", resumeRecurring)
 	a.ReadOnly().Route("POST", "/recurring/run-due", func(c *httpx.C) (any, error) {

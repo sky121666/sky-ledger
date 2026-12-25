@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"sky-ledger/internal/modules/ledger/importer"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -21,7 +22,7 @@ func applyHistory(c *httpx.C, action string) (any, error) {
 	stale := errs.Conflict("交易或历史版本已变化、已清除或已过期，请刷新后重新确认")
 	// Share the import lock: neither alias lookups nor restorations of a
 	// deleted id have a live row to lock. Serializes with batch restore too.
-	if err = lockImport(c.Q, false); err != nil {
+	if err = importer.LockImport(c.Q, false); err != nil {
 		return nil, err
 	}
 	var live *Transaction
