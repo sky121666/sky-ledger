@@ -546,16 +546,16 @@ func TestPreferencesInventoryStyleAndWidgetsTransfer(t *testing.T) {
 	f.request("PUT", "/auth/preferences", bad, 400, "")
 	bad["pinned_tools"] = []string{"ask", "ask"}
 	f.request("PUT", "/auth/preferences", bad, 400, "")
-	bad["pinned_tools"] = []string{"ask", "bank", "report", "yearly", "templates", "recurring", "subscriptions", "shopping", "cards"}
+	bad["pinned_tools"] = []string{"ask", "bank", "report", "templates", "recurring", "shopping", "cards", "liabilities", "sharing"}
 	f.request("PUT", "/auth/preferences", bad, 400, "")
 
 	pin := f.get("/auth/preferences")
 	pin["pinned_tools"] = []string{}
 	eq(t, f.request("PUT", "/auth/preferences", pin, 200, "")["pinned_tools"], []any{})
 	eq(t, f.get("/auth/preferences")["pinned_tools"], []any{})
-	eight := []string{"ask", "bank", "report", "yearly", "templates", "recurring", "subscriptions", "shopping"}
+	eight := []string{"ask", "bank", "report", "templates", "recurring", "shopping", "cards", "liabilities"}
 	pin["pinned_tools"] = eight
-	eq(t, f.request("PUT", "/auth/preferences", pin, 200, "")["pinned_tools"], []any{"ask", "bank", "report", "yearly", "templates", "recurring", "subscriptions", "shopping"})
+	eq(t, f.request("PUT", "/auth/preferences", pin, 200, "")["pinned_tools"], []any{"ask", "bank", "report", "templates", "recurring", "shopping", "cards", "liabilities"})
 
 	good := f.get("/auth/preferences")
 	good["brand_icon"] = "wallet"

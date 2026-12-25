@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react"
-import { Link, useInRouterContext, useSearchParams } from "react-router-dom"
+import { Link, useInRouterContext, useLocation, useSearchParams } from "react-router-dom"
 import { Plus } from "lucide-react"
 import { BentoGrid, PageTopBar } from "@/components/bento"
-import { Button, buttonVariants } from "@/components/ui"
+import { Button, SegmentedControl, buttonVariants } from "@/components/ui"
 import type { Tab, Entry } from "./api"
 import { LiabilityHero } from "./LiabilityHero"
 import { PlanGrid } from "./PlanGrid"
@@ -72,6 +72,45 @@ function LiabilityView({ tab }: { tab: Tab }) {
           {plans ? "新增分期" : "新增借贷"}
         </Button>
       </PageTopBar>
+      <BentoGrid>
+        <LiabilityHero tab={tab} />
+        {plans ? <PlanGrid open={open} /> : <LendingGrid open={open} />}
+      </BentoGrid>
+      {editor && <LiabilityModals tab={tab} {...editor} close={() => setEditor(undefined)} />}
+    </>
+  )
+}
+
+const LIABILITY_TABS = { plans: "分期计划", lendings: "往来借条" } as const
+
+export function LiabilitiesTool() {
+  const [params, setParams] = useSearchParams()
+  const { state } = useLocation()
+  const [editor, setEditor] = useState<Editor>()
+  const tab: Tab = params.get("tab") === "lendings" || params.get("intent") === "lending" ? "lendings" : "plans"
+  const plans = tab === "plans"
+  const open = (row?: Entry, pay = false) => setEditor({ row, pay })
+  function setTab(nextTab: Tab) {
+    setEditor(undefined)
+    const next = new URLSearchParams(params)
+    if (nextTab === "lendings") next.set("tab", "lendings")
+    else next.delete("tab")
+    next.delete("intent")
+    setParams(next, { replace: true, state })
+  }
+  return (
+    <>
+      <LiabilityIntent kind={plans ? "plan" : "lending"} setEditor={setEditor} />
+      <PageTopBar title="分期与借条">
+        {plans && <Link className={linkStyle} to="/tools/cards">信用卡账单</Link>}
+        <Button variant="primary" onClick={() => open()}>
+          <Plus size={15} strokeWidth={1.75} />
+          {plans ? "新增分期" : "新增借贷"}
+        </Button>
+      </PageTopBar>
+      <div className="mb-4">
+        <SegmentedControl value={tab} onChange={setTab} items={LIABILITY_TABS} />
+      </div>
       <BentoGrid>
         <LiabilityHero tab={tab} />
         {plans ? <PlanGrid open={open} /> : <LendingGrid open={open} />}

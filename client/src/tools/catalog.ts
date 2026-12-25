@@ -1,24 +1,21 @@
 import {
-  BookOpen, CalendarRange, CalendarSync, ChartPie, CloudUpload,
-  Coins, CreditCard, FileChartColumn, FileChartPie, HandCoins, History, Landmark, ListFilter, MessageCircleQuestion,
-  MonitorSmartphone, PiggyBank, Repeat, ScanLine, Split, StickyNote, Trash2, Users,
+  BookOpen, CalendarRange, ChartPie, CloudUpload,
+  Coins, CreditCard, FileChartPie, History, Landmark, ListFilter, MessageCircleQuestion,
+  MonitorSmartphone, PiggyBank, Repeat, ScanLine, Split, StickyNote, Users,
 } from "lucide-react"
 import { modules, type ToolSlot } from "./modules"
 
 export const catalog = [
   { key: "ask", feature: "insights", slot: "AskTool", group: "查账报表", label: "智能查账", hint: "自然语言问账本，按分类与时间速查", aliases: "AI 自然语言查账 问账本 消费查询", Icon: MessageCircleQuestion },
   { key: "bank", group: "查账报表", label: "导入账单", hint: "导入账单流水，支持核对漏记和差额", aliases: "银行卡 银行导入 银行对账 账单导入 CSV XLSX Excel 智能对账", Icon: Landmark },
-  { key: "report", feature: "insights", slot: "ReportTool", group: "查账报表", label: "月度报告", hint: "自动汇总月度收支、异常与重复扣款", aliases: "自动月报 消费异常 重复扣款 月报 统计", Icon: FileChartPie },
-  { key: "yearly", group: "查账报表", label: "年度报告", hint: "回顾全年收支，导出 PDF", aliases: "年报 年度财务报告 打印", Icon: FileChartColumn },
+  { key: "report", feature: "insights", slot: "ReportTool", group: "查账报表", label: "财务报告", hint: "查看月度自动报告与年度收支总览，支持导出 PDF", aliases: "自动月报 月度报告 月报 年度报告 年报 年度财务报告 消费异常 重复扣款 统计 PDF 打印", Icon: FileChartPie },
 
   { key: "templates", feature: "ledger", slot: "TemplatesTool", group: "快捷记账", label: "记账模板", hint: "管理常用快捷模板，一键快速入账", aliases: "模板 常用消费 快捷记账", Icon: StickyNote },
-  { key: "recurring", feature: "ledger", slot: "RecurringTool", group: "快捷记账", label: "周期记账", hint: "设置按月、按周自动执行的固定流水", aliases: "定期记账 自动记账 固定收支 周期规则", Icon: Repeat },
-  { key: "subscriptions", feature: "plans", slot: "SubscriptionsTool", group: "快捷记账", label: "订阅管理", hint: "管理会员续费周期与扣款提醒", aliases: "自动续费 会员 周期扣费 订阅提醒", Icon: CalendarSync },
+  { key: "recurring", feature: "ledger", slot: "RecurringTool", group: "快捷记账", label: "周期与订阅", hint: "管理定期自动流水与会员续费扣款提醒", aliases: "周期记账 定期记账 自动记账 固定收支 周期规则 订阅管理 自动续费 会员 周期扣费 订阅提醒", Icon: Repeat },
   { key: "shopping", group: "快捷记账", label: "小票商品识别", hint: "拆分商品明细，关联家庭库存", aliases: "购物 拍照 扫描 物品 AI", Icon: ScanLine },
 
   { key: "cards", group: "借贷往来", label: "信用卡账单", hint: "查看账期、最低还款和到期日", aliases: "信用卡还款 已出账 未出账 欠款", Icon: CreditCard },
-  { key: "installments", feature: "liabilities", slot: "InstallmentsTool", group: "借贷往来", label: "分期计划", hint: "管理消费分期期数与每期还款进度", aliases: "分期付款 账单分期 白条 花呗 还款 负债", Icon: CalendarRange },
-  { key: "lendings", feature: "liabilities", slot: "LendingsTool", group: "借贷往来", label: "往来借条", hint: "记录借出、借入往来与收还款进度", aliases: "借钱 借款 借出 借入 应收 应付 借条 负债", Icon: HandCoins },
+  { key: "liabilities", feature: "liabilities", slot: "LiabilitiesTool", group: "借贷往来", label: "分期与借条", hint: "管理消费分期还款与借出借入往来", aliases: "分期计划 分期付款 账单分期 白条 花呗 还款 往来借条 借钱 借款 借出 借入 应收 应付 借条 负债", Icon: CalendarRange },
   { key: "sharing", group: "借贷往来", label: "报销与 AA 分摊", hint: "记录垫付、应收款和回款进度", aliases: "多人 分账 共同消费 AA制", Icon: Users },
 
   { key: "goals", feature: "plans", slot: "GoalsTool", group: "资产储蓄", label: "储蓄目标", hint: "设定存钱目标，记录存入与达成进度", aliases: "存钱 攒钱 目标进度 储蓄计划", Icon: PiggyBank },
@@ -27,8 +24,7 @@ export const catalog = [
 
   { key: "rules", group: "账目整理", label: "商户分类规则", hint: "按商户名称自动选择分类", aliases: "商家 自动分类 匹配", Icon: ListFilter },
   { key: "splits", group: "账目整理", label: "一笔多分类", hint: "把一笔交易拆分到多个分类", aliases: "拆账 分类拆分", Icon: Split },
-  { key: "history", group: "账目整理", label: "修改历史", hint: "查看交易修改记录并预览回滚", aliases: "历史版本 回滚 审计 变更记录 撤销", Icon: History },
-  { key: "trash", feature: "history", slot: "TrashTool", group: "账目整理", label: "回收站", hint: "找回 30 天内已删除的交易或永久清除", aliases: "删除 找回 恢复 误删", Icon: Trash2 },
+  { key: "history", group: "账目整理", label: "历史与回收", hint: "追溯修改记录预览回滚，找回 30 天内已删交易", aliases: "修改历史 历史版本 回滚 审计 变更记录 撤销 回收站 删除 找回 恢复 误删", Icon: History },
 
   { key: "books", group: "账本安全", label: "账本与成员", hint: "切换账本，管理家庭共享权限", aliases: "多账本 邀请 协作", Icon: BookOpen },
   { key: "devices", group: "账本安全", label: "登录设备", hint: "查看会话和同步时间，远程退出", aliases: "多设备管理 安全 登出", Icon: MonitorSmartphone },
@@ -58,6 +54,11 @@ export function searchTools(query: string) {
   })
 }
 
-export function searchTarget(entry: ToolEntry, _query: string) {
+export function searchTarget(entry: ToolEntry, query: string) {
+  const normalized = query.normalize("NFKC").trim()
+  if (entry.key === "report" && /年|pdf|打印/i.test(normalized)) return `${entry.path}?tab=yearly`
+  if (entry.key === "recurring" && /订阅|会员|续费/.test(normalized)) return `${entry.path}?tab=subscriptions`
+  if (entry.key === "liabilities" && /借|应收|应付/.test(normalized)) return `${entry.path}?tab=lendings`
+  if (entry.key === "history" && /回收|删除|误删|找回|恢复/.test(normalized)) return `${entry.path}?tab=trash`
   return entry.path
 }

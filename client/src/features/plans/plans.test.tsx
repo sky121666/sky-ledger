@@ -31,6 +31,7 @@ function open(pathname: string, reads: Record<string, unknown>, save: (path: str
             <Routes>
               <Route path="/tools/goals" element={<GoalsTool />} />
               <Route path="/tools/subscriptions" element={<SubscriptionsTool />} />
+              <Route path="/tools/recurring" element={<SubscriptionsTool />} />
             </Routes>
           </ConfirmProvider>
         </MemoryRouter>
@@ -133,7 +134,7 @@ it("续费提醒条能进入手工管理，支持没有候选时创建订阅", a
   }
   const writes = open("goals", reads, () => Response.json({ ok: true }))
   const notice = await screen.findByRole("link", { name: /续费提醒/ })
-  expect(notice.getAttribute("href")).toBe("/tools/subscriptions")
+  expect(notice.getAttribute("href")).toBe("/tools/recurring?tab=subscriptions")
   fireEvent.click(notice)
   fireEvent.click(await screen.findByRole("button", { name: "添加订阅" }))
   fill("订阅名称", "晚报")

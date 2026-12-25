@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useLocation, useSearchParams } from "react-router-dom"
 import { ChevronLeft, ChevronRight, Printer } from "lucide-react"
 import { todayISO, useApp } from "@/core"
@@ -16,7 +16,7 @@ function years(selected: string, today: string) {
   return [...options].sort().reverse().map((value) => ({ value, label: `${value} 年` }))
 }
 
-export function YearlyPage() {
+export function YearlyPage({ title = "年度报告", tabs }: { title?: string; tabs?: ReactNode } = {}) {
   const [params, setParams] = useSearchParams()
   const { state } = useLocation()
   const today = todayISO().slice(0, 4)
@@ -30,7 +30,9 @@ export function YearlyPage() {
 
   function selectYear(value: string) {
     setFailedPrint(false)
-    setParams({ year: value.padStart(4, "0") }, { replace: true, state })
+    const next = new URLSearchParams(params)
+    next.set("year", value.padStart(4, "0"))
+    setParams(next, { replace: true, state })
   }
 
   async function print() {
@@ -51,7 +53,7 @@ export function YearlyPage() {
   return (
     <>
       <style media="print">{printStyles}</style>
-      <PageTopBar title="年度报告">
+      <PageTopBar title={title}>
         <div className="flex items-center">
           <Button aria-label="上一年" variant="icon" size="icon" disabled={printing || year === "0001"}
             onClick={() => selectYear(String(Number(year) - 1))}><ChevronLeft size={17} aria-hidden /></Button>
@@ -64,6 +66,7 @@ export function YearlyPage() {
           <Printer size={16} aria-hidden />导出 PDF
         </Button>
       </PageTopBar>
+      {tabs}
       <p id="yearly-export-help" className="mb-4 text-[13px] leading-relaxed text-[var(--muted)]">
         {hidden ? "金额已隐藏。请先取消隐藏，再导出年度报告。"
           : mobile && !android ? "导出会打开系统打印。在打印预览中点分享，可将 PDF 存储到“文件”。"

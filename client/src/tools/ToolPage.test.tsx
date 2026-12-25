@@ -16,7 +16,7 @@ const account: Account = {
 it("只显示可用模块，支持多词、大小写和单结果回车直达，浏览列表不会预加载业务", async () => {
   mount()
   const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
-  expect(within(catalogEl).getAllByRole("link")).toHaveLength(19)
+  expect(within(catalogEl).getAllByRole("link")).toHaveLength(15)
   expect(screen.queryByText("小票商品识别")).toBeNull()
   const input = screen.getByRole("searchbox", { name: "搜索功能" })
   fireEvent.change(input, { target: { value: "商品识别" } })
@@ -89,7 +89,7 @@ it("归档、待同步、临时 ID 和不适用的交易类型不会生成无效
 
 it("信用卡账户和预算月份有独立上下文，返回时保留所选账户", async () => {
   mount("/accounts?account_id=1", <><AccountShortcuts account={account} /><ToolShortcuts items={["report"]} month="2026-12" /></>)
-  expect(screen.getByRole("link", { name: "月度报告" }).getAttribute("href")).toBe("/tools/report?month=2026-12")
+  expect(screen.getByRole("link", { name: "财务报告" }).getAttribute("href")).toBe("/tools/report?month=2026-12")
   fireEvent.click(screen.getByRole("link", { name: "信用卡账单" }))
   await screen.findByText("已打开 cards")
   expect(screen.getByTestId("path").textContent).toBe("/tools/cards?account=5")
@@ -100,41 +100,48 @@ it("信用卡账户和预算月份有独立上下文，返回时保留所选账�
   expect(screen.getByTestId("path").textContent).toBe("/accounts?account_id=5")
 })
 
-it("更多功能菜单按统计年份打开年报，返回时保留视图与月份", async () => {
+it("更多功能菜单按统计月份打开财务报告，返回时保留视图与月份", async () => {
   const source = "/analytics?month=2025-11&view=wealth"
-  mount(source, <ToolOverflowMenu items={["yearly"]} month="2025-11" />)
+  mount(source, <ToolOverflowMenu items={["report"]} month="2025-11" />)
   fireEvent.keyDown(screen.getByRole("button", { name: "更多功能" }), { key: "Enter" })
-  const report = await screen.findByRole("menuitem", { name: "年度报告" })
-  expect(report.getAttribute("href")).toBe("/tools/yearly?year=2025")
+  const report = await screen.findByRole("menuitem", { name: "财务报告" })
+  expect(report.getAttribute("href")).toBe("/tools/report?month=2025-11")
   fireEvent.click(report)
-  await screen.findByText("已打开 yearly")
-  expect(screen.getByTestId("path").textContent).toBe("/tools/yearly?year=2025")
+  await screen.findByText("已打开 report")
+  expect(screen.getByTestId("path").textContent).toBe("/tools/report?month=2025-11")
   fireEvent.click(screen.getByRole("link", { name: "返回统计" }))
   expect(screen.getByTestId("path").textContent).toBe(source)
 })
 
-it("按所选统计年份打开年报，预算提醒按需加载", async () => {
-  mount("/analytics?month=2025-11", <><ToolShortcuts items={["yearly"]} month="2025-11" /><PlanNotice /></>)
-  expect(screen.getByRole("link", { name: "年度报告" }).getAttribute("href")).toBe("/tools/yearly?year=2025")
+it("按所选统计月份打开财务报告，预算提醒按需加载", async () => {
+  mount("/analytics?month=2025-11", <><ToolShortcuts items={["report"]} month="2025-11" /><PlanNotice /></>)
+  expect(screen.getByRole("link", { name: "财务报告" }).getAttribute("href")).toBe("/tools/report?month=2025-11")
   await screen.findByText("订阅提醒")
 })
 
 it.each([
-  ["订阅", "subscriptions"], ["储蓄目标", "goals"], ["回收站", "trash"], ["月度报告", "report"],
-])("搜索%s后回车直达独立单页", async (query, key) => {
+  ["订阅", "/tools/recurring?tab=subscriptions", "recurring"],
+  ["储蓄目标", "/tools/goals", "goals"],
+  ["回收站", "/tools/history?tab=trash", "history"],
+  ["年度报告", "/tools/report?tab=yearly", "report"],
+])("搜索%s后回车直达 %s", async (query, target, key) => {
   mount()
   const input = screen.getByRole("searchbox")
   fireEvent.change(input, { target: { value: query } })
-  expect(screen.getByRole("link").getAttribute("href")).toBe("/tools/" + key)
+  expect(screen.getByRole("link").getAttribute("href")).toBe(target)
   fireEvent.keyDown(input, { key: "Enter" })
   await screen.findByText("已打开 " + key)
-  expect(screen.getByTestId("path").textContent).toBe("/tools/" + key)
+  expect(screen.getByTestId("path").textContent).toBe(target)
 })
 
 it.each([
   ["plans", "goals"],
-  ["plans?tab=subscriptions", "subscriptions"],
-  ["history?tab=trash", "trash"],
+  ["plans?tab=subscriptions", "recurring?tab=subscriptions"],
+  ["subscriptions", "recurring?tab=subscriptions"],
+  ["trash", "history?tab=trash"],
+  ["yearly?year=2025", "report?tab=yearly&year=2025"],
+  ["installments?intent=plan", "liabilities?intent=plan"],
+  ["lendings?intent=lending", "liabilities?intent=lending&tab=lendings"],
   ["insights", "report"],
   ["assets?account=5", "fx?account=5"],
   ["assets?view=portfolio&account=5", "portfolio?account=5"],
@@ -164,11 +171,11 @@ it("六组功能按目录顺序展示，工具无重复", () => {
   const groups = ["查账报表", "快捷记账", "借贷往来", "资产储蓄", "账目整理", "账本安全"]
   expect([...new Set(catalog.map(({ group }) => group))]).toEqual(groups)
   expect(groups.map((name) => catalog.filter(({ group }) => group === name).map(({ key }) => key))).toEqual([
-    ["ask", "bank", "report", "yearly"],
-    ["templates", "recurring", "subscriptions", "shopping"],
-    ["cards", "installments", "lendings", "sharing"],
+    ["ask", "bank", "report"],
+    ["templates", "recurring", "shopping"],
+    ["cards", "liabilities", "sharing"],
     ["goals", "portfolio", "fx"],
-    ["rules", "splits", "history", "trash"],
+    ["rules", "splits", "history"],
     ["books", "devices", "remote"],
   ])
   mount()

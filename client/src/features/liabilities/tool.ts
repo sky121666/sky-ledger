@@ -1,1 +1,1 @@
-export { InstallmentsTool, LendingsTool } from "./LiabilityViews"
+export { LiabilitiesTool, InstallmentsTool, LendingsTool } from "./LiabilityViews"

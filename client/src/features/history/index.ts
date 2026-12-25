@@ -1,1 +1,1 @@
-export { HistoryPage as Tool, TrashPage as TrashTool } from "./HistoryPage"
+export { HistoryPage as Tool } from "./HistoryPage"

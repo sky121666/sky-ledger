@@ -1,8 +1,8 @@
 import { useState } from "react"
-import { Navigate, useLocation, useSearchParams } from "react-router-dom"
+import { useLocation, useSearchParams } from "react-router-dom"
 import { History, RotateCcw, Trash2 } from "lucide-react"
 import { BentoCard, PageTopBar, Pager } from "@/components/bento"
-import { Button, EmptyState } from "@/components/ui"
+import { Button, EmptyState, SegmentedControl } from "@/components/ui"
 import { canApply, pageSize, useHistoryRead, type HistoryData, type HistoryEvent, type Selection } from "./api"
 import { Entry, Fields, localTime } from "./HistoryFields"
 import { HistoryPicker } from "./HistoryPicker"
@@ -91,22 +91,32 @@ function Versions({ id, back }: { id: number; back: () => void }) {
   </BentoCard>
 }
 
+const HISTORY_TABS = { history: "修改历史", trash: "回收站" } as const
+type HistoryTab = keyof typeof HISTORY_TABS
+
 export function HistoryPage() {
   const [params, setParams] = useSearchParams()
   const { state } = useLocation()
-  if (params.get("tab") === "trash") return <Navigate to="/tools/trash" replace state={state} />
+  const tab: HistoryTab = params.get("tab") === "trash" ? "trash" : "history"
   const raw = params.get("tx")
   const tx = raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : 0
+  function setTab(nextTab: HistoryTab) {
+    const next = new URLSearchParams(params)
+    if (nextTab === "trash") {
+      next.set("tab", "trash")
+      next.delete("tx")
+    } else {
+      next.delete("tab")
+    }
+    setParams(next, { replace: true, state })
+  }
   return <>
-    <PageTopBar title="修改历史" />
-    {tx ? <Versions key={tx} id={tx} back={() => setParams({})} />
-      : <HistoryPicker choose={id => setParams({ tx: String(id) })} />}
-  </>
-}
-
-export function TrashPage() {
-  return <>
-    <PageTopBar title="回收站" />
-    <Versions id={0} back={() => {}} />
+    <PageTopBar title="历史与回收" />
+    <div className="mb-4">
+      <SegmentedControl value={tab} onChange={setTab} items={HISTORY_TABS} />
+    </div>
+    {tab === "trash" ? <Versions id={0} back={() => {}} />
+      : tx ? <Versions key={tx} id={tx} back={() => setParams({}, { replace: true, state })} />
+      : <HistoryPicker choose={id => setParams({ tx: String(id) }, { state })} />}
   </>
 }

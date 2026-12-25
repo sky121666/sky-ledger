@@ -32,6 +32,11 @@ function setup(Tool: typeof AskTool, hidden = false, search = "") {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
   const fetch = vi.fn(async (url: string, init: RequestInit) => {
     if (url.startsWith("/api/v1/analytics/insights?month=")) return Response.json(monthly)
+    if (url.startsWith("/api/v1/analytics/yearly")) return Response.json({
+      current: { year: "2024", income_cents: 0, expense_cents: 0, balance_cents: 0, tx_count: 0, refund_count: 0 },
+      previous: { year: "2023", income_cents: 0, expense_cents: 0, balance_cents: 0, tx_count: 0, refund_count: 0 },
+      months: [], expense_categories: { total_cents: 0, items: [] }, income_categories: { total_cents: 0, items: [] },
+    })
     if (url === "/api/v1/ai/insight-intent") {
       const body = JSON.parse(String(init.body))
       if (body.question === "删除") return Response.json({ error: { message: "只支持查询收支" } }, { status: 400 })
@@ -117,4 +122,11 @@ it("拒绝操作类问题时停止，隐藏查询金额", async () => {
   await screen.findByText(/本地解析 ·/)
   expect(document.body.textContent).not.toContain("¥")
   expect(document.body.textContent).toContain("••••")
+})
+
+it("财务报告打开年度报告页签时不额外请求月报接口", async () => {
+  const { requests } = setup(ReportTool, false, "?tab=yearly&year=2024")
+  const yearlyBtn = await screen.findByRole("button", { name: "年度报告" })
+  expect(yearlyBtn.getAttribute("aria-pressed")).toBe("true")
+  expect(requests().some(([path]) => String(path).startsWith("/api/v1/analytics/insights?month="))).toBe(false)
 })

@@ -18,10 +18,23 @@ function legacyRedirect(key: string, search: string): string | null {
     if (p.get("period") === "year") params.set("period", "year")
     return `/analytics?${params}`
   }
-  if (key === "plans") {
-    return tab === "subscriptions" ? "/tools/subscriptions" : "/tools/goals"
+  if (key === "yearly") {
+    const year = p.get("year")
+    return year && /^\d{4}$/.test(year) && year !== "0000"
+      ? `/tools/report?tab=yearly&year=${year}`
+      : "/tools/report?tab=yearly"
   }
-  if (key === "history" && tab === "trash") return "/tools/trash"
+  if (key === "subscriptions") return "/tools/recurring?tab=subscriptions"
+  if (key === "plans") {
+    return tab === "subscriptions" ? "/tools/recurring?tab=subscriptions" : "/tools/goals"
+  }
+  if (key === "installments") return search ? `/tools/liabilities${search}` : "/tools/liabilities"
+  if (key === "lendings") {
+    const next = new URLSearchParams(p)
+    next.set("tab", "lendings")
+    return `/tools/liabilities?${next}`
+  }
+  if (key === "trash") return "/tools/history?tab=trash"
   if (key === "files") return "/ledger"
   if (key === "insights") return "/tools/report"
   if (key === "assets") {

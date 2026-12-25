@@ -11,7 +11,7 @@ vi.mock("@/tools/modules", () => {
   const keys = [
     "liabilities/tool", "ledger/tool", "rules/tool", "plans/index", "insights/index",
     "history/index", "assets/index", "bank/index", "cards/index", "splits/index",
-    "sharing/index", "remote/index", "yearly/index", "books/tool", "devices/index", "shopping/index",
+    "sharing/index", "remote/index", "books/tool", "devices/index", "shopping/index",
   ]
   return {
     modules: Object.fromEntries(keys.map((path) => [`../features/${path}.ts`, vi.fn(async () => ({}))])),
@@ -52,7 +52,7 @@ it("常用功能与普通分类同时展示，普通分类中被固定的工具�
   expect(within(pinnedRegion).getAllByRole("link").map((el) => el.getAttribute("href"))).toEqual([
     "/tools/ask", "/tools/cards", "/tools/bank", "/tools/report",
   ])
-  for (const name of ["智能查账", "信用卡账单", "导入账单", "月度报告"]) {
+  for (const name of ["智能查账", "信用卡账单", "导入账单", "财务报告"]) {
     expect(within(catalogEl).getByRole("link", { name }).getAttribute("data-pinned")).toBe("true")
   }
   expect(within(catalogEl).getByRole("link", { name: "记账模板" }).getAttribute("data-pinned")).toBeNull()
@@ -87,9 +87,9 @@ it("编辑态点击取消放弃修改，不触发保存", () => {
 
 it("最多固定 8 项常用功能并给出提示，也支持清空全部", () => {
   const toastSpy = vi.spyOn(toast, "success").mockImplementation(() => "")
-  const { update } = renderHub(["ask", "bank", "report", "yearly", "templates", "recurring", "subscriptions", "shopping"])
+  const { update } = renderHub(["ask", "bank", "report", "templates", "recurring", "shopping", "cards", "liabilities"])
   fireEvent.click(screen.getByRole("button", { name: "编辑" }))
-  fireEvent.click(screen.getByRole("button", { name: "添加到常用 信用卡账单" }))
+  fireEvent.click(screen.getByRole("button", { name: "添加到常用 报销与 AA 分摊" }))
   expect(toastSpy).toHaveBeenCalledWith("最多固定 8 项常用功能")
 
   const pinnedRegion = screen.getByRole("region", { name: "常用功能" })

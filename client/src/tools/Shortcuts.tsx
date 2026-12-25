@@ -17,9 +17,8 @@ export function HubShortcut() {
 
 function toolLinks(items: readonly ToolKey[], month?: string) {
   return selectTools(items).map((tool) => {
-    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-      if (tool.key === "report") return { ...tool, path: `${tool.path}?month=${month}` }
-      if (tool.key === "yearly") return { ...tool, path: `${tool.path}?year=${month.slice(0, 4)}` }
+    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && tool.key === "report") {
+      return { ...tool, path: `${tool.path}?month=${month}` }
     }
     return tool
   })

@@ -1,5 +1,5 @@
 import { daysUntil, subscriptionSummary } from "./estimates"
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { Bell, CalendarDays, Plus } from "lucide-react"
 import { todayISO } from "@/core"
 import { BentoCard, BentoGrid, MoneyText, PageTopBar } from "@/components/bento"
@@ -101,14 +101,15 @@ function Suggestions({ edit }: { edit: (editor: Editor) => void }) {
   )
 }
 
-export function Subscriptions() {
+export function Subscriptions({ title = "订阅管理", tabs }: { title?: string; tabs?: ReactNode } = {}) {
   const query = useSubscriptions()
   const [editor, edit] = useState<Editor>()
   return (
     <>
-      <PageTopBar title="订阅管理">
+      <PageTopBar title={title}>
         <Button variant="primary" onClick={() => edit({})}><Plus size={16} />添加订阅</Button>
       </PageTopBar>
+      {tabs}
       {query.error || !query.data ? <LoadState query={query} /> : (() => {
         const { items, today } = query.data
         const { sorted, annual, monthly, count } = subscriptionSummary(items)

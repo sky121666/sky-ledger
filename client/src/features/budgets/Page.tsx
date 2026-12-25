@@ -11,7 +11,7 @@ import { BudgetModal, type BudgetEditTarget } from "./BudgetModal"
 import { CategoryBudgetGrid } from "./CategoryBudgetGrid"
 import { MonthlyBudgetCard } from "./MonthlyBudgetCard"
 
-const planningTools = ["goals", "subscriptions"] as const
+const planningTools = ["goals", "recurring"] as const
 
 function readMonth(sp: URLSearchParams): string {
   const v = sp.get("month") || ""
@@ -22,7 +22,8 @@ export function Budgets() {
   const [searchParams, setSearchParams] = useSearchParams()
   const monthValue = readMonth(searchParams)
   const tab = searchParams.get("tab")
-  if (tab === "goals" || tab === "subscriptions") return <Navigate replace to={`/tools/${tab}`} />
+  if (tab === "goals") return <Navigate replace to="/tools/goals" />
+  if (tab === "subscriptions") return <Navigate replace to="/tools/recurring?tab=subscriptions" />
 
   return <BudgetPanel monthValue={monthValue} onMonthChange={(next) => {
     const qs = new URLSearchParams(searchParams)
