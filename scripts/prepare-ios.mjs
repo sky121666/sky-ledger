@@ -2,7 +2,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { readMobileVersion } from "./mobile-version.mjs"
 import { createRequire } from "node:module"
-import { configureTargets, unquote, widgetSource } from "./ios-project.mjs"
+import { configureTargets, shareControllerSource, shareStoreSource, unquote, widgetSource } from "./ios-project.mjs"
 
 // Use the same parsers as the installed Capacitor CLI, including under pnpm.
 const requireClient = createRequire(new URL("../client/package.json", import.meta.url))
@@ -30,15 +30,15 @@ function configurePrivacy(info) {
   }
 }
 
-function configureWidget(settings, app, versionInfo) {
+function configureExtension(settings, app, versionInfo, suffix, minTarget) {
   const bundle = unquote(app.PRODUCT_BUNDLE_IDENTIFIER)
   if (!bundle) throw Error("Set PRODUCT_BUNDLE_IDENTIFIER on the iOS app before preparing its extension.")
   const existing = unquote(settings.PRODUCT_BUNDLE_IDENTIFIER)
   const validPrefix = existing.startsWith(bundle + ".")
-  if (!existing || existing === bundle || (existing.endsWith(".LedgerWidgets") && !validPrefix)) {
-    settings.PRODUCT_BUNDLE_IDENTIFIER = JSON.stringify(bundle + ".LedgerWidgets")
+  if (!existing || existing === bundle || (existing.endsWith("." + suffix) && !validPrefix)) {
+    settings.PRODUCT_BUNDLE_IDENTIFIER = JSON.stringify(bundle + "." + suffix)
   } else if (!validPrefix && !existing.includes("$") && !bundle.includes("$")) {
-    throw Error("The existing widget Bundle ID must be prefixed with the application Bundle ID.")
+    throw Error(`The existing ${suffix} Bundle ID must be prefixed with the application Bundle ID.`)
   }
   for (const key of ["DEVELOPMENT_TEAM", "CODE_SIGN_STYLE", "SWIFT_VERSION", "TARGETED_DEVICE_FAMILY"]) {
     if (app[key]) settings[key] ??= app[key]
@@ -49,12 +49,16 @@ function configureWidget(settings, app, versionInfo) {
   settings.LD_RUNPATH_SEARCH_PATHS ??= ['"$(inherited)"', '"@executable_path/Frameworks"', '"@executable_path/../../Frameworks"']
   settings.APPLICATION_EXTENSION_API_ONLY = "YES"
   settings.SKIP_INSTALL = "YES"
-  // Only the extension uses SwiftUI's iOS 17 widget container background.
   const minimum = unquote(settings.IPHONEOS_DEPLOYMENT_TARGET)
-  if (!minimum || parseFloat(minimum) < 17) {
+  if (!minimum || parseFloat(minimum) < minTarget) {
     const appMinimum = unquote(app.IPHONEOS_DEPLOYMENT_TARGET)
-    settings.IPHONEOS_DEPLOYMENT_TARGET = parseFloat(appMinimum) >= 17 ? app.IPHONEOS_DEPLOYMENT_TARGET : "17.0"
+    settings.IPHONEOS_DEPLOYMENT_TARGET = parseFloat(appMinimum) >= minTarget ? app.IPHONEOS_DEPLOYMENT_TARGET : `${minTarget}.0`
   }
+}
+
+function configureWidget(settings, app, versionInfo) {
+  // Only the widget extension uses SwiftUI's iOS 17 widget container background.
+  configureExtension(settings, app, versionInfo, "LedgerWidgets", 17)
   const conditions = settings.SWIFT_ACTIVE_COMPILATION_CONDITIONS
   const values = [conditions ?? []].flat().flatMap((item) => unquote(item).split(/\s+/)).filter(Boolean)
   if (!values.includes("LEDGER_WIDGET")) {
@@ -77,15 +81,17 @@ export function configureIOS(clientDir, nativeDir) {
   const root = path.resolve(clientDir, "ios/App")
   const plugins = path.join(nativeDir, "ios/Plugins")
   const widgets = path.join(nativeDir, "ios/LedgerWidgets")
+  const shareDir = path.join(nativeDir, "ios/LedgerShareExtension")
   const swift = fs.readdirSync(plugins).filter((file) => file.endsWith(".swift")).sort()
   const pbx = path.join(root, "App.xcodeproj/project.pbxproj")
   const project = xcode.project(pbx).parseSync()
-  const { host, widget, appConfigs, widgetConfigs, projectConfigs } = configureTargets(
-    project, [...swift, "LedgerViewController.swift", widgetSource],
+  const { host, widget, share, appConfigs, widgetConfigs, shareConfigs, projectConfigs } = configureTargets(
+    project, [...swift, "LedgerViewController.swift", widgetSource, shareStoreSource],
   )
   const planned = new Map()
   const read = (file) => fs.readFileSync(file, "utf8")
   const widgetInfo = plist.parse(read(path.join(widgets, "Info.plist")))
+  const shareInfo = plist.parse(read(path.join(shareDir, "Info.plist")))
 
   // Resolve only files inside this Xcode project. Validate all paths and
   // plist merges before writing anything, including per-configuration files.
@@ -143,10 +149,33 @@ export function configureIOS(clientDir, nativeDir) {
       info.NSExtension.NSExtensionPointIdentifier = widgetInfo.NSExtension.NSExtensionPointIdentifier
     }, true)
   }
+  for (const config of shareConfigs) {
+    const app = find(appConfigs, config.name) ?? appConfigs[0].buildSettings
+    const settings = config.buildSettings
+    configureExtension(settings, { ...find(projectConfigs, config.name), ...app }, versionInfo, "LedgerShareExtension", 16)
+    entitlements(share, config, "LedgerShareExtension/LedgerShareExtension.entitlements")
+    settings.INFOPLIST_FILE ??= "LedgerShareExtension/Info.plist"
+    editPlist(settings.INFOPLIST_FILE, share, config, (info) => {
+      const point = info.NSExtension?.NSExtensionPointIdentifier
+      if (info.CFBundlePackageType === "APPL" || (point && point !== shareInfo.NSExtension.NSExtensionPointIdentifier)) {
+        throw Error("LedgerShareExtension requires a separate Share Extension Info.plist.")
+      }
+      for (const [key, value] of Object.entries(shareInfo)) {
+        if (key !== "NSExtension") info[key] ??= value
+      }
+      info.NSExtension = {
+        ...shareInfo.NSExtension,
+        ...info.NSExtension,
+        NSExtensionPointIdentifier: shareInfo.NSExtension.NSExtensionPointIdentifier,
+      }
+    }, true)
+  }
 
   const app = path.join(root, "App")
   for (const file of swift) planned.set(path.join(app, file), read(path.join(plugins, file)))
   planned.set(path.join(app, widgetSource), read(path.join(widgets, widgetSource)))
+  planned.set(path.join(app, shareStoreSource), read(path.join(shareDir, shareStoreSource)))
+  planned.set(path.join(root, "LedgerShareExtension", shareControllerSource), read(path.join(shareDir, shareControllerSource)))
   const vc = path.join(app, "LedgerViewController.swift")
   if (!fs.existsSync(vc)) planned.set(vc, controller)
   const capView = path.join(app, "CapacitorView.swift")

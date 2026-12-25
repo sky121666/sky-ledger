@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils"
 import type { Account, QuickEntryDraft } from "@/types/api"
 import { AiStagePreview } from "./AiStagePreview"
 import { recognizeQuickEntry, type QuickEntryRecognizeResult } from "./api"
+import { usePendingSharePrefill } from "./usePendingSharePrefill"
 
 export function AiRecognizeBar({
   initialText = "",
@@ -39,6 +40,7 @@ export function AiRecognizeBar({
   const [compressing, setCompressing] = useState(false)
   const locked = busy || compressing
   const fileRef = useRef<HTMLInputElement>(null)
+  const markEdited = usePendingSharePrefill(open, initialText, text, setText)
 
   const selectImage = async (image?: File) => {
     if (!image || locked) return
@@ -130,7 +132,7 @@ export function AiRecognizeBar({
               <Input
                 value={text}
                 readOnly={busy}
-                onChange={(e) => { setText(e.target.value); setResult(null) }}
+                onChange={(e) => { markEdited(); setText(e.target.value); setResult(null) }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && !e.nativeEvent.isComposing) {
                     e.preventDefault()

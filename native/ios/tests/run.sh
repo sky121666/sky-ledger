@@ -24,3 +24,7 @@ swiftc -O -swift-version 6 -strict-concurrency=complete -warnings-as-errors \
     "$out/LedgerExportWriter.swift" "$out/LedgerExportDialogs.swift" \
     tests/ExportTestUI.swift tests/ExportDialogsTest.swift -o "$out/check"
 "$out/check" "$out"
+# Exercise the App Group pending share store directly.
+swiftc -O -swift-version 6 -strict-concurrency=complete -warnings-as-errors \
+    LedgerShareExtension/SharePayloadStore.swift tests/SharePayloadStoreTest.swift -o "$out/share"
+"$out/share" "$out"

@@ -53,35 +53,47 @@ test("Capacitor template produces a single embedded, dependent WidgetKit target 
   f.run()
   assert.deepEqual(f.snapshot(), first)
   const { targets, configs, phases, files, objects } = f.project()
-  assert.deepEqual(targets.map((target) => value(target.name)), ["App", "LedgerWidgets"])
-  const [app, widget] = targets
+  assert.deepEqual(targets.map((target) => value(target.name)), ["App", "LedgerWidgets", "LedgerShareExtension"])
+  const [app, widget, share] = targets
   const [copy] = phases(app, "PBXCopyFilesBuildPhase")
   assert.equal(copy.dstSubfolderSpec, 13)
-  assert.deepEqual(files(copy), ["LedgerWidgets.appex"])
-  assert.equal(app.dependencies.length, 1)
-  assert.equal(objects.PBXNativeTarget[objects.PBXTargetDependency[app.dependencies[0].value].target], widget)
+  assert.deepEqual(files(copy), ["LedgerWidgets.appex", "LedgerShareExtension.appex"])
+  assert.equal(app.dependencies.length, 2)
+  assert.deepEqual(
+    app.dependencies.map((ref) => objects.PBXNativeTarget[objects.PBXTargetDependency[ref.value].target]),
+    [widget, share],
+  )
   const sources = files(phases(app, "PBXSourcesBuildPhase")[0])
   for (const file of fs.readdirSync(path.join(native, "ios/Plugins")).filter((name) => name.endsWith(".swift"))) {
     assert.equal(sources.filter((name) => name === file).length, 1)
   }
   assert.ok(sources.includes("LedgerBentoWidget.swift"))
+  assert.ok(sources.includes("SharePayloadStore.swift"))
   assert.ok(sources.includes("LedgerViewController.swift"))
+  assert.ok(!sources.includes("ShareViewController.swift"))
   assert.match(f.read("App/CapacitorView.swift"), /LedgerViewController\(\)/)
   assert.deepEqual(files(phases(widget, "PBXSourcesBuildPhase")[0]), ["LedgerBentoWidget.swift"])
+  assert.deepEqual(files(phases(share, "PBXSourcesBuildPhase")[0]), ["SharePayloadStore.swift", "ShareViewController.swift"])
   for (const target of targets) {
     assert.deepEqual(configs(target).map((config) => config.name), ["Debug", "Release"])
     for (const { buildSettings: settings } of configs(target)) {
       assert.equal(settings.MARKETING_VERSION, "2.0.0")
       assert.equal(settings.CURRENT_PROJECT_VERSION, 20000)
-      const extension = target === widget
-      assert.equal(settings.IPHONEOS_DEPLOYMENT_TARGET, extension ? "17.0" : "16.0")
-      assert.equal(value(settings.PRODUCT_BUNDLE_IDENTIFIER), "com.skyapp.skyledger" + (extension ? ".LedgerWidgets" : ""))
-      assert.equal(value(settings.SWIFT_ACTIVE_COMPILATION_CONDITIONS).includes("LEDGER_WIDGET"), extension)
+      const isWidget = target === widget
+      const isShare = target === share
+      assert.equal(settings.IPHONEOS_DEPLOYMENT_TARGET, isWidget ? "17.0" : "16.0")
+      const suffix = isWidget ? ".LedgerWidgets" : isShare ? ".LedgerShareExtension" : ""
+      assert.equal(value(settings.PRODUCT_BUNDLE_IDENTIFIER), "com.skyapp.skyledger" + suffix)
+      assert.equal(value(settings.SWIFT_ACTIVE_COMPILATION_CONDITIONS).includes("LEDGER_WIDGET"), isWidget)
       assert.equal(settings.CODE_SIGNING_ALLOWED, undefined)
       assert.deepEqual(plist.parse(f.read(settings.CODE_SIGN_ENTITLEMENTS))[groupsKey], [group])
       const info = plist.parse(f.read(settings.INFOPLIST_FILE))
-      if (extension) assert.equal(info.NSExtension.NSExtensionPointIdentifier, "com.apple.widgetkit-extension")
-      else assert.ok(info.NSLocalNetworkUsageDescription)
+      if (isWidget) assert.equal(info.NSExtension.NSExtensionPointIdentifier, "com.apple.widgetkit-extension")
+      else if (isShare) {
+        assert.equal(info.NSExtension.NSExtensionPointIdentifier, "com.apple.share-services")
+        assert.equal(info.NSExtension.NSExtensionPrincipalClass, "$(PRODUCT_MODULE_NAME).ShareViewController")
+        assert.equal(info.NSExtension.NSExtensionAttributes.NSExtensionActivationRule.NSExtensionActivationSupportsText, true)
+      } else assert.ok(info.NSLocalNetworkUsageDescription)
     }
   }
 })
@@ -123,6 +135,15 @@ test("preserves host variants, custom signing, privacy keys, URL schemes and oth
   assert.equal(variant.buildSettings.PROVISIONING_PROFILE_SPECIFIER, undefined)
   assert.equal(variant.buildSettings.CURRENT_PROJECT_VERSION, 42)
   assert.equal(variant.buildSettings.MARKETING_VERSION, "3.2")
+  const shareVariant = configs(targets[2])[0]
+  assert.equal(value(shareVariant.name), "Custom Debug")
+  assert.equal(value(shareVariant.buildSettings.PRODUCT_BUNDLE_IDENTIFIER), "org.test.book.LedgerShareExtension")
+  assert.equal(shareVariant.buildSettings.DEVELOPMENT_TEAM, "TEAM123456")
+  assert.equal(shareVariant.buildSettings.CODE_SIGN_STYLE, "Manual")
+  assert.equal(shareVariant.buildSettings.PROVISIONING_PROFILE_SPECIFIER, undefined)
+  assert.equal(shareVariant.buildSettings.CURRENT_PROJECT_VERSION, 42)
+  assert.equal(shareVariant.buildSettings.MARKETING_VERSION, "3.2")
+  assert.equal(shareVariant.buildSettings.IPHONEOS_DEPLOYMENT_TARGET, "18.0")
 })
 
 test("adopts a manually named extension, preserving its profile, existing conditions and higher minimum", (t) => {
@@ -139,7 +160,7 @@ test("adopts a manually named extension, preserving its profile, existing condit
   project.save()
   f.run()
   const updated = f.project()
-  assert.deepEqual(updated.targets.map((target) => target.name), ["App", "MyWidgets"])
+  assert.deepEqual(updated.targets.map((target) => target.name), ["App", "MyWidgets", "LedgerShareExtension"])
   const result = updated.configs(updated.targets[1])[0].buildSettings
   assert.equal(result.PRODUCT_BUNDLE_IDENTIFIER, "com.skyapp.skyledger.custom")
   assert.equal(result.PROVISIONING_PROFILE_SPECIFIER, "CustomWidgetProfile")

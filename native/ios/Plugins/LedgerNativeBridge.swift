@@ -10,7 +10,7 @@ public final class LedgerNativeBridge: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LedgerNativeBridge"
     public let jsName = "LedgerWidget"
     public let pluginMethods: [CAPPluginMethod] = [
-        "syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings", "saveFile", "printPage", "setAppearance", "haptic"
+        "syncWidgetBundle", "authenticateBiometric", "scanBarcode", "openWidgetSettings", "saveFile", "printPage", "setAppearance", "haptic", "consumePendingShare"
     ].compactMap { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     private let exports = LedgerExportWriter()
@@ -140,6 +140,13 @@ public final class LedgerNativeBridge: CAPPlugin, CAPBridgedPlugin {
                 call.resolve(["code": code])
             } catch { call.reject("扫码失败", nil, error) }
         }
+    }
+
+    @objc func consumePendingShare(_ call: CAPPluginCall) {
+        guard let payload = SharePayloadStore.consume() else {
+            return call.resolve(["text": "", "created_at": ""])
+        }
+        call.resolve(["text": payload.text, "created_at": payload.created_at])
     }
 
     @objc func openWidgetSettings(_ call: CAPPluginCall) {
