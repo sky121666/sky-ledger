@@ -1,13 +1,9 @@
 import { useId, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent } from "react"
-import { ArrowBigUp, ArrowRight, Check, CircleAlert, Eye, EyeOff, KeyRound, User, X } from "lucide-react"
+import { ArrowRight, Check, CircleAlert, Eye, EyeOff, KeyRound, User, X } from "lucide-react"
 import { Button, Input } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import { getPasswordStrength, readLastUsername, submitAuth, writeLastUsername } from "./api"
-
-const ICON_CLS =
-  "pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--muted)] transition-colors group-focus-within:text-[var(--ink)]"
-const FIELD_BTN_CLS =
-  "absolute right-1.5 top-1/2 grid size-8 -translate-y-1/2 cursor-pointer place-items-center rounded-lg text-[var(--muted)] transition-colors outline-none hover:bg-[var(--slot-hover)] hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+import { AUTH_FIELD_BTN_CLS, AUTH_ICON_CLS, ConfirmPasswordField, PasswordStrengthHint } from "./AuthCardExtras"
 
 export function AuthCardForm({ initialized }: { initialized: boolean }) {
   const usernameId = useId()
@@ -36,7 +32,6 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
   const submitLabel = unlocked
     ? (initialized ? "已解锁" : "已创建")
     : (initialized ? "登录" : "创建账本")
-  const toneCls = strength.level === 1 ? "text-[var(--warn)]" : strength.level >= 2 ? "text-[var(--accent-ink)]" : undefined
 
   const clearError = () => {
     if (error) setError("")
@@ -81,7 +76,7 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
       <div className="grid min-w-0 gap-1.5">
         <label htmlFor={usernameId} className="text-[12.5px] font-medium text-[var(--muted)]">用户名</label>
         <div className="group relative">
-          <User aria-hidden size={15} className={ICON_CLS} />
+          <User aria-hidden size={15} className={AUTH_ICON_CLS} />
           <Input
             ref={userRef}
             id={usernameId}
@@ -97,7 +92,7 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
             <button
               type="button"
               aria-label="清空用户名"
-              className={FIELD_BTN_CLS}
+              className={AUTH_FIELD_BTN_CLS}
               onClick={() => { setUsername(""); writeLastUsername(""); clearError(); userRef.current?.focus() }}
             >
               <X aria-hidden size={13.5} />
@@ -109,30 +104,10 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
       <div className="grid min-w-0 gap-1.5">
         <div className="flex min-h-[18px] items-center justify-between gap-2">
           <label htmlFor={passwordId} className="text-[12.5px] font-medium text-[var(--muted)]">密码</label>
-          {capsLock ? (
-            <span role="status" className="inline-flex items-center gap-0.5 rounded-full bg-[var(--warn-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--warn)]">
-              <ArrowBigUp aria-hidden size={11} />
-              <span>大写锁定</span>
-            </span>
-          ) : !initialized ? (
-            <span className="inline-flex items-center gap-1.5 text-[11.5px] font-medium text-[var(--muted)]">
-              <span aria-hidden="true" className="inline-flex items-center gap-1">
-                {[1, 2, 3].map((step) => (
-                  <span
-                    key={step}
-                    className={cn(
-                      "h-1.5 w-3.5 rounded-full transition-colors duration-200",
-                      strength.level >= step ? (strength.level === 1 ? "bg-[var(--warn)]" : "bg-[var(--accent)]") : "bg-[var(--edge-strong)]",
-                    )}
-                  />
-                ))}
-              </span>
-              <span className={toneCls}>{strength.label}</span>
-            </span>
-          ) : null}
+          <PasswordStrengthHint capsLock={capsLock} initialized={initialized} strength={strength} />
         </div>
         <div className="group relative">
-          <KeyRound aria-hidden size={15} className={ICON_CLS} />
+          <KeyRound aria-hidden size={15} className={AUTH_ICON_CLS} />
           <Input
             ref={pwdRef}
             id={passwordId}
@@ -146,39 +121,22 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
             onChange={(e) => { setPassword(e.target.value); clearError() }}
             required
           />
-          <button type="button" aria-label={showPwd ? "隐藏密码" : "显示密码"} className={FIELD_BTN_CLS} onClick={() => setShowPwd((v) => !v)}>
+          <button type="button" aria-label={showPwd ? "隐藏密码" : "显示密码"} className={AUTH_FIELD_BTN_CLS} onClick={() => setShowPwd((v) => !v)}>
             {showPwd ? <EyeOff aria-hidden size={15} /> : <Eye aria-hidden size={15} />}
           </button>
         </div>
       </div>
 
       {!initialized && (
-        <div className="grid min-w-0 gap-1.5">
-          <div className="flex min-h-[18px] items-center justify-between gap-2">
-            <label htmlFor={confirmId} className="text-[12.5px] font-medium text-[var(--muted)]">确认密码</label>
-            {confirmPassword.length > 0 && (
-              <span className={cn("inline-flex items-center gap-0.5 text-[11.5px] font-medium", matches ? "text-[var(--accent-ink)]" : "text-[var(--warn)]")}>
-                {matches && <Check aria-hidden size={12} />}
-                <span>{matches ? "密码一致" : "尚未一致"}</span>
-              </span>
-            )}
-          </div>
-          <div className="group relative">
-            <KeyRound aria-hidden size={15} className={ICON_CLS} />
-            <Input
-              ref={confirmRef}
-              id={confirmId}
-              name="confirm_password"
-              type={showPwd ? "text" : "password"}
-              autoComplete="new-password"
-              className="h-11 rounded-[13px] pl-9 text-[14px]"
-              value={confirmPassword}
-              {...pwdEvents}
-              onChange={(e) => { setConfirmPassword(e.target.value); clearError() }}
-              required
-            />
-          </div>
-        </div>
+        <ConfirmPasswordField
+          confirmId={confirmId}
+          confirmRef={confirmRef}
+          confirmPassword={confirmPassword}
+          matches={matches}
+          showPwd={showPwd}
+          pwdEvents={pwdEvents}
+          onChange={(v) => { setConfirmPassword(v); clearError() }}
+        />
       )}
 
       {error && (

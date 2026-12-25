@@ -2,42 +2,11 @@ import { useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { Command } from "cmdk"
 import * as Dialog from "@radix-ui/react-dialog"
-import {
-  Eye,
-  EyeOff,
-  Home,
-  LayoutGrid,
-  LineChart,
-  ListOrdered,
-  Moon,
-  Package,
-  Plus,
-  Search,
-  Settings,
-  PenLine,
-  Sun,
-  Target,
-  Wallet,
-} from "lucide-react"
-import { formatMoney, useApiList, useApp } from "@/core"
+import { Eye, EyeOff, Moon, PenLine, Plus, Search, Sun } from "lucide-react"
+import { useApiList, useApp } from "@/core"
 import type { Account, Category } from "@/types/api"
-import { EntityIcon } from "./EntityIcon"
-import { hub, isAiTool, searchTarget, tools } from "@/tools/catalog"
 import { toolOrigin } from "@/tools/context"
-
-const NAV_ITEMS = [
-  ["/", "首页", Home],
-  ["/ledger", "明细", ListOrdered],
-  ["/accounts", "账户", Wallet],
-  ["/analytics", "统计", LineChart],
-  ["/budgets", "预算", Target],
-  ["/settings", "设置外观", Settings],
-] as const
-
-const SEARCH_ITEMS = [
-  ["/settings?tab=home", "首页布局", LayoutGrid],
-  ["/inventory", "物品药箱", Package],
-] as const
+import { CommandPaletteGroups } from "./CommandPaletteGroups"
 
 export function CommandPalette({
   open,
@@ -135,68 +104,14 @@ export function CommandPalette({
                   <span>切换{dark ? "浅色" : "深色"}外观</span>
                 </Command.Item>
               </Command.Group>
-              {accounts.length > 0 && (
-                <Command.Group heading="账户">
-                  {accounts.map((acc) => (
-                    <Command.Item
-                      key={`acc-${acc.id}`}
-                      value={`账户 ${acc.name} ${acc.type}`}
-                      onSelect={() => go(`/accounts?account_id=${acc.id}`)}
-                    >
-                      <EntityIcon name={acc.icon} size="sm" />
-                      <span className="min-w-0 flex-1 truncate">{acc.name}</span>
-                      <span className="shrink-0 text-[12.5px] font-medium tabular-nums text-[var(--muted)]">
-                        {prefs.hide_amounts ? "****" : formatMoney(acc.balance_cents)}
-                      </span>
-                    </Command.Item>
-                  ))}
-                </Command.Group>
-              )}
-              {categories.length > 0 && (
-                <Command.Group heading="分类明细">
-                  {categories.map((cat) => (
-                    <Command.Item
-                      key={`cat-${cat.id}`}
-                      value={`分类 ${cat.name} ${cat.type === "income" ? "收入" : "支出"}`}
-                      onSelect={() => go(`/ledger?type=${cat.type}&category_id=${cat.id}`)}
-                    >
-                      <EntityIcon name={cat.icon} size="sm" />
-                      <span className="min-w-0 flex-1 truncate">{cat.name}</span>
-                      <span className="shrink-0 text-[12px] text-[var(--muted)]">
-                        {cat.type === "income" ? "收入" : "支出"}
-                      </span>
-                    </Command.Item>
-                  ))}
-                </Command.Group>
-              )}
-              <Command.Group heading="跳转页面">
-                {NAV_ITEMS.map(([path, label, Icon]) => (
-                  <Command.Item key={path} onSelect={() => go(path)}>
-                    <Icon size={16} className="text-[var(--muted)]" />
-                    <span>{label}</span>
-                  </Command.Item>
-                ))}
-              </Command.Group>
-              {q && (
-                <Command.Group heading={hub.label}>
-                  {SEARCH_ITEMS.map(([path, label, Icon]) => (
-                    <Command.Item key={path} onSelect={() => go(path)}>
-                      <Icon size={16} className="text-[var(--muted)]" />
-                      <span>{label}</span>
-                    </Command.Item>
-                  ))}
-                  <Command.Item onSelect={() => go(hub.path)} keywords={["工具", "全部功能"]}>
-                    <LayoutGrid size={16} className="text-[var(--muted)]" />
-                    <span>{hub.label}</span>
-                  </Command.Item>
-                  {tools.filter((item) => aiEnabled || !isAiTool(item.key)).map((item) => (
-                    <Command.Item key={item.key} value={item.label} keywords={[item.key, item.group, item.hint, ...item.aliases.split(" ")]} onSelect={() => go(searchTarget(item, q))}>
-                      <item.Icon size={16} className="text-[var(--muted)]" />
-                      <span>{item.label}</span>
-                    </Command.Item>
-                  ))}
-                </Command.Group>
-              )}
+              <CommandPaletteGroups
+                accounts={accounts}
+                categories={categories}
+                hideAmounts={prefs.hide_amounts}
+                aiEnabled={aiEnabled}
+                query={q}
+                onNavigate={go}
+              />
             </Command.List>
           </Command>
         </Dialog.Content>

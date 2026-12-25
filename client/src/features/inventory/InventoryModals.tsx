@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react"
-import { ChevronDown } from "lucide-react"
 import { Button, DatePicker, Field, Input, ResponsiveModal, Switch, useConfirm } from "@/components/ui"
 import { decimal, run, save, useApp } from "@/core"
 import { api } from "@/platform/bridge"
 import type { InventoryItem } from "@/types/api"
 import { batches, deleteItemImage, items, uploadItemImage, type EditorState } from "./api"
-import { InventoryImagePicker } from "./InventoryImagePicker"
+import { InventoryOptionalFields } from "./InventoryModalFields"
 import type { CompressedImage } from "./imageUtils"
+
+const TOGGLE_CLS =
+  "flex h-11 cursor-pointer items-center justify-between rounded-xl border border-[var(--edge)] bg-[var(--slot)]/65 px-3 text-[13.5px] font-medium text-[var(--ink)] select-none"
 
 export function InventoryModals({ editor, close }: { editor: EditorState; close: () => void }) {
   const { mode } = editor
@@ -47,13 +49,7 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
     if (!Number.isFinite(quantity) || quantity < 0) return setError("库存不可为负数")
     if (mode === "补货" && !quantity) return setError("补货数量不可为零")
     setError("")
-    const lot = {
-      quantity,
-      opened_on: opened,
-      expires_on: expires,
-      location: value("location"),
-      note: value("batchNote"),
-    }
+    const lot = { quantity, opened_on: opened, expires_on: expires, location: value("location"), note: value("batchNote") }
     const body = batchMode ? lot : {
       name: value("name"),
       unit: value("unit"),
@@ -90,9 +86,6 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
       await save(target, undefined, "DELETE", close)
   }
 
-  const toggleCls =
-    "flex h-11 cursor-pointer items-center justify-between rounded-xl border border-[var(--edge)] bg-[var(--slot)]/65 px-3 text-[13.5px] font-medium text-[var(--ink)] select-none"
-
   const showExpiry = batchMode || (!item && (medicine || Boolean(expires)))
   const expiry = <Field label="到期日期"><DatePicker allowClear value={expires} onChange={setExpires} /></Field>
   const categoryField = (
@@ -101,7 +94,7 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
     </Field>
   )
   const restockToggle = (
-    <label className={toggleCls}>
+    <label className={TOGGLE_CLS}>
       <span>加入待买</span>
       <Switch checked={restock} onCheckedChange={setRestock} />
     </label>
@@ -131,7 +124,7 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
               <Input name="unit" required defaultValue={item?.unit ?? seed?.unit ?? (seed?.is_medicine ? "盒" : "件")} placeholder="盒 / 瓶 / 件" />
             </Field>
             {item && categoryField}
-            <label className={toggleCls + (item ? "" : showExpiry ? " self-end" : " col-span-2")}>
+            <label className={TOGGLE_CLS + (item ? "" : showExpiry ? " self-end" : " col-span-2")}>
               <span>放入药箱</span>
               <Switch checked={medicine} onCheckedChange={setMedicine} />
             </label>
@@ -140,53 +133,21 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
         )}
         {showExpiry && expiry}
         {expense > 0 && (
-          <label className={toggleCls + " col-span-2"}>
+          <label className={TOGGLE_CLS + " col-span-2"}>
             <span>保存后同步记支出 ¥{decimal(expense)}</span>
             <Switch aria-label={`保存后同步记支出 ¥${decimal(expense)}`} disabled={busy}
               checked={recordExpense} onCheckedChange={setRecordExpense} />
           </label>
         )}
-        <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}
-          className="col-span-2 flex min-h-10 cursor-pointer items-center justify-between rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-[12.5px] font-medium text-[var(--muted)] hover:text-[var(--ink)]">
-          <span className="shrink-0">{moreOpen ? "收起选填项" : "更多选填"}</span>
-          <span className="ml-2 flex min-w-0 items-center gap-1">
-            <span className="truncate">{summary}</span>
-            <ChevronDown size={15} className={`shrink-0 transition-transform motion-reduce:transition-none ${moreOpen ? "rotate-180" : ""}`} />
-          </span>
-        </button>
-        <div className="col-span-2 collapse-grid motion-reduce:transition-none" data-open={moreOpen} inert={!moreOpen}>
-          <div className="collapse-grid-inner">
-            <div className="grid grid-cols-2 gap-3 pt-1">
-              {!batchMode && (
-                <InventoryImagePicker
-                  itemId={item?.id} existingUrl={item?.image_url} pending={pendingImage} removed={removeImage} disabled={busy}
-                  onSelect={(img) => { setPendingImage(img); setRemoveImage(false) }}
-                  onRemove={() => { setPendingImage(null); setRemoveImage(true) }}
-                  onError={setError}
-                />
-              )}
-              {mode === "新增物品" && categoryField}
-              {!item && (
-                <>
-                  <Field label="位置">
-                    <Input name="location" defaultValue={batch?.location} placeholder="如：客厅药箱" />
-                  </Field>
-                  <Field label="开封日期"><DatePicker allowClear value={opened} onChange={setOpened} /></Field>
-                  {!showExpiry && expiry}
-                </>
-              )}
-              {!batchMode && (
-                <Field label="条码" className={item ? "col-span-2" : undefined}>
-                  <Input name="barcode" defaultValue={item?.barcode} placeholder="可选" />
-                </Field>
-              )}
-              {mode === "新增物品" && restockToggle}
-              <Field label={batchMode ? "批次备注" : "备注"} className="col-span-2">
-                <Input name={batchMode ? "batchNote" : "note"} value={note} onChange={(e) => setNote(e.target.value)} placeholder="可选" />
-              </Field>
-            </div>
-          </div>
-        </div>
+        <InventoryOptionalFields
+          mode={mode} batchMode={batchMode} item={item} batch={batch} moreOpen={moreOpen} summary={summary} busy={busy}
+          pendingImage={pendingImage} removeImage={removeImage} opened={opened} showExpiry={showExpiry}
+          expiry={expiry} categoryField={categoryField} restockToggle={restockToggle} note={note}
+          onToggleOpen={() => setMoreOpen(!moreOpen)}
+          onSelectImage={(img) => { setPendingImage(img); setRemoveImage(false) }}
+          onRemoveImage={() => { setPendingImage(null); setRemoveImage(true) }}
+          onError={setError} onOpenedChange={setOpened} onNoteChange={setNote}
+        />
         {error && (
           <p role="alert" className="col-span-2 m-0 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">
             {error}

@@ -1,20 +1,25 @@
-import { App } from "@capacitor/app"
 import { saveDownload } from "./fileExport"
 import { clearPaymentScope, ledgerPlugin as plugin } from "./ledgerNative"
 import { createWidgetSync } from "./widgetBridge"
-import { hasLocalLedger, isDesktop, onDesktopQuick } from "./desktopBridge"
+import { hasLocalLedger } from "./desktopBridge"
 import { buildScope, deleteSnapshot, getSnapshot, putSnapshot, snapshotGeneration } from "./offlineStore"
 import { OfflineCacheMiss, shouldCacheGet } from "./offlineRoutes"
 import { normalizeServerUrl } from "./serverConnect"
-export { normalizeServerUrl, probeServer } from "./serverConnect"
 import {
   assertSession, forgetPrincipal, isBookMember, legacyPrefix, mobile, native, principalId, server,
   sessionCurrent, sessionVersion, verifyPrincipal,
 } from "./bookSession"
 import { authenticating, send, written } from "./bookTransport"
 import { clearAuthToken as eraseToken, getAuthToken, setAuthToken } from "./tokens"
+import {
+  applySnapshotOverlay, getActiveSyncUser, isOffline, onNetworkStateChange,
+  scopeForPath, setActiveSyncUser, setOfflineState, setSnapshotOverlay,
+} from "./bridgeState"
 
+export { normalizeServerUrl, probeServer } from "./serverConnect"
+export { isQuickUrl, onQuick, parseQuickUrl } from "./quickEntryBridge"
 export { hasLocalLedger, mobile, native, server, getAuthToken, setAuthToken }
+export { getActiveSyncUser, isOffline, onNetworkStateChange, setActiveSyncUser, setOfflineState, setSnapshotOverlay }
 
 export const unlock = async () => (await plugin.authenticateBiometric()).authenticated
 
@@ -23,77 +28,8 @@ export function clearAuthToken() {
   forgetPrincipal()
 }
 
-let activeUserId = 0
 export const syncWidgetBundle = createWidgetSync(getActiveSyncUser)
 let preferencesRevision = 0
-let offlineState = false
-const networkListeners = new Set<() => void>()
-let snapshotOverlay: ((path: string, data: unknown) => unknown) | null = null
-
-export function setActiveSyncUser(userId: number): void {
-  activeUserId = userId > 0 ? userId : 0
-}
-
-export function getActiveSyncUser(): number {
-  return activeUserId
-}
-
-export function setSnapshotOverlay(fn: ((path: string, data: unknown) => unknown) | null): void {
-  snapshotOverlay = fn
-}
-
-export function isOffline(): boolean {
-  return offlineState
-}
-
-export function setOfflineState(next: boolean): void {
-  if (offlineState === next) return
-  offlineState = next
-  networkListeners.forEach((fn) => fn())
-}
-
-export function onNetworkStateChange(fn: () => void): () => void {
-  networkListeners.add(fn)
-  return () => networkListeners.delete(fn)
-}
-
-function scopeForPath(path: string): string {
-  return buildScope(server(), path.startsWith("auth/status") ? "auth" : activeUserId)
-}
-
-export function parseQuickUrl(url: string): "quick" | "ai" | null {
-  if (url === "skyledger://quick-add") return "quick"
-  if (url === "skyledger://ai-quick-entry") return "ai"
-  return null
-}
-
-export function isQuickUrl(url: string) {
-  return parseQuickUrl(url) !== null
-}
-
-export function onQuick(fn: (mode: "quick" | "ai") => void) {
-  if (mobile) {
-    let active = true
-    let received = false
-    function open(event?: { url: string }) {
-      const mode = event && parseQuickUrl(event.url)
-      if (!active || !mode) return
-      received = true
-      fn(mode)
-    }
-    const stop = App.addListener("appUrlOpen", open).catch(() => undefined)
-    // iOS 会保留最近一次 URL。已收到实时事件时，迟到的启动结果不能再打开抽屉。
-    void App.getLaunchUrl()
-      .then(event => { if (!received) open(event) })
-      .catch(() => undefined)
-    return () => {
-      active = false
-      void stop.then((handle) => handle?.remove())
-    }
-  }
-  if (!isDesktop()) return
-  return onDesktopQuick(fn)
-}
 
 export function clearAuthSnapshot(): void {
   void deleteSnapshot(buildScope(server(), "auth"), "auth/status")
@@ -149,7 +85,7 @@ export async function request(
   const check = bodyGuard(path)
   const upper = method.toUpperCase()
   return written(path, upper, async () => {
-    const response = await send(activeUserId, setOfflineState, path, upper, data, key, extraHeaders, options)
+    const response = await send(getActiveSyncUser(), setOfflineState, path, upper, data, key, extraHeaders, options)
     // 原始文件和预览在收完响应头后可能仍在下载。消费正文时再次核对身份和快照代数。
     for (const name of ["json", "blob", "text", "arrayBuffer", "formData"] as const) {
       if (typeof response[name] !== "function") continue
@@ -183,14 +119,14 @@ function acceptStatus(status: { authenticated?: boolean; user?: { id: number }; 
 export async function api(path: string, method = "GET", data?: unknown, key?: string, extraHeaders?: Record<string, string>) {
   const upper = method.toUpperCase()
   const version = sessionVersion()
-  const reqUser = activeUserId
+  const reqUser = getActiveSyncUser()
   const reqScope = scopeForPath(path)
   const generation = snapshotGeneration(reqScope)
   const status = path === "auth/status"
   const preferences = path === "auth/preferences"
   const revision = preferencesRevision
   const outdated = () => !sessionCurrent() || version !== sessionVersion() ||
-    generation !== snapshotGeneration(reqScope) || (!status && activeUserId !== reqUser)
+    generation !== snapshotGeneration(reqScope) || (!status && getActiveSyncUser() !== reqUser)
   if (upper !== "GET") return written(path, upper, async () => {
     const json = await (await send(reqUser, setOfflineState, path, upper, data, key, extraHeaders)).json()
     assertSession(version)
@@ -215,8 +151,8 @@ export async function api(path: string, method = "GET", data?: unknown, key?: st
     if (outdated()) throw Error("账本已切换，请刷新后查看")
     if (preferences && revision !== preferencesRevision) throw Error("偏好已更新，请重试")
     if (status) acceptStatus(json)
-    if (activeUserId > 0 && shouldCacheGet(path)) void putSnapshot(scopeForPath(path), path, json)
-    return snapshotOverlay ? snapshotOverlay(path, json) : json
+    if (getActiveSyncUser() > 0 && shouldCacheGet(path)) void putSnapshot(scopeForPath(path), path, json)
+    return applySnapshotOverlay(path, json)
   } catch (err) {
     if (!(err instanceof TypeError)) throw err
     if (!shouldCacheGet(path)) throw new TypeError("当前处于离线状态或无法连接服务器")
@@ -224,7 +160,7 @@ export async function api(path: string, method = "GET", data?: unknown, key?: st
       const cached = await getSnapshot(reqScope, path)
       if (cached !== undefined && !outdated() && (!preferences || revision === preferencesRevision)) {
         if (status) acceptStatus(cached as Parameters<typeof acceptStatus>[0])
-        return snapshotOverlay ? snapshotOverlay(path, cached) : cached
+        return applySnapshotOverlay(path, cached)
       }
     }
     throw new OfflineCacheMiss()

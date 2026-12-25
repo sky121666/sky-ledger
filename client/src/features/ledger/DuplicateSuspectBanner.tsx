@@ -1,51 +1,18 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { useQuery } from "@tanstack/react-query"
 import { AlertTriangle, BellOff, Check, GitMerge } from "lucide-react"
 import { Badge, Button, useConfirm } from "@/components/ui"
 import { formatMoney, invalidateDomainQueries, notify, txTypeLabels, useApp } from "@/core"
-import { api, isOffline } from "@/platform/bridge"
+import { api } from "@/platform/bridge"
 import { writeLedger } from "@/platform/syncGate"
-import { getSyncStatus } from "@/platform/syncQueue"
-import type { DuplicateSuspectItem, ListResponse, Transaction } from "@/types/api"
+import type { DuplicateSuspectItem, Transaction } from "@/types/api"
 import { BentoCard, MoneyText } from "@/components/bento"
-import { pendingChange } from "./batchTransactions"
+import { DUPLICATE_MESSAGES, mergeBlocker, useDuplicateSuspects, type DuplicateAction } from "./duplicateSuspects"
 
-const messages = {
-  merge: "已合并去重并回滚余额",
-  keep: "已保留两笔记录",
-  ignore_rule: "已保留并忽略此类重复提醒",
-}
-
-export function useDuplicateSuspects() {
-  const { data } = useQuery<ListResponse<DuplicateSuspectItem>>({
-    queryKey: ["transactions/duplicates"],
-    staleTime: 15_000,
-    queryFn: async () => {
-      if (isOffline()) return { items: [] }
-      try {
-        return (await api("transactions/duplicates")) as ListResponse<DuplicateSuspectItem>
-      } catch (e) {
-        if (isOffline() || (e instanceof Error && e.message.includes("离线"))) return { items: [] }
-        throw e
-      }
-    },
-  })
-  return data?.items ?? []
-}
+export { useDuplicateSuspects }
 
 export function DuplicateSuspectBanner() {
   const items = useDuplicateSuspects()
   return <DuplicateSuspectList items={items} standalone />
-}
-
-function mergeBlocker(dup: Transaction, orig: Transaction) {
-  if (!dup.updated_at?.trim() || !orig.updated_at?.trim()) return "缺少交易版本，无法合并，请刷新后核对"
-  const { items, offline, storageError } = getSyncStatus()
-  if (offline || storageError) return "无法核对同步状态，请恢复同步后再合并"
-  if ([dup, orig].some((tx) => tx._pending || pendingChange(items, tx.id) ||
-    (tx.client_key && items.some((op) => op.client_key === tx.client_key)))) {
-    return "交易或关联退款有待同步变更，暂时无法合并，请先完成同步"
-  }
 }
 
 function PairRow({ label, item }: { label: string; item: Transaction }) {
@@ -68,7 +35,7 @@ export function DuplicateSuspectList({ items, standalone = false }: { items: Dup
     latest.current = items
     return () => { latest.current = [] }
   }, [items])
-  const [pending, setPending] = useState<{ id: number; action: keyof typeof messages }>()
+  const [pending, setPending] = useState<{ id: number; action: DuplicateAction }>()
   const [keepingAll, setKeepingAll] = useState(false)
   const busy = keepingAll || !!pending
   if (!items.length) return null
@@ -91,7 +58,7 @@ export function DuplicateSuspectList({ items, standalone = false }: { items: Dup
     }
   }
 
-  const resolve = async ({ transaction: dup, original: orig }: DuplicateSuspectItem, action: keyof typeof messages) => {
+  const resolve = async ({ transaction: dup, original: orig }: DuplicateSuspectItem, action: DuplicateAction) => {
     if (busy) return
     setPending({ id: dup.id, action })
     try {
@@ -119,7 +86,7 @@ export function DuplicateSuspectList({ items, standalone = false }: { items: Dup
       } else {
         await api(path, "POST", { action })
       }
-      notify(messages[action])
+      notify(DUPLICATE_MESSAGES[action])
       await invalidateDomainQueries("transactions").catch(() => notify("刷新明细失败，请重新加载"))
     } catch (err) {
       if (action === "merge") {
@@ -151,35 +118,20 @@ export function DuplicateSuspectList({ items, standalone = false }: { items: Dup
               <PairRow label="新交易" item={item.transaction} />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
-              <Button
-                variant="soft"
-                size="sm"
-                disabled={busy}
+              <Button variant="soft" size="sm" disabled={busy}
                 loading={pending?.id === item.transaction.id && pending.action === "merge"}
-                onClick={() => void resolve(item, "merge")}
-              >
-                <GitMerge size={14} />
-                <span>合并去重</span>
+                onClick={() => void resolve(item, "merge")}>
+                <GitMerge size={14} /><span>合并去重</span>
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy}
+              <Button variant="ghost" size="sm" disabled={busy}
                 loading={pending?.id === item.transaction.id && pending.action === "keep"}
-                onClick={() => void resolve(item, "keep")}
-              >
-                <Check size={14} />
-                <span>保留两笔</span>
+                onClick={() => void resolve(item, "keep")}>
+                <Check size={14} /><span>保留两笔</span>
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={busy}
+              <Button variant="ghost" size="sm" disabled={busy}
                 loading={pending?.id === item.transaction.id && pending.action === "ignore_rule"}
-                onClick={() => void resolve(item, "ignore_rule")}
-              >
-                <BellOff size={14} />
-                <span>不再提醒同类</span>
+                onClick={() => void resolve(item, "ignore_rule")}>
+                <BellOff size={14} /><span>不再提醒同类</span>
               </Button>
             </div>
           </div>

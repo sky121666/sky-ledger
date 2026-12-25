@@ -4,18 +4,10 @@ import { MoneyText } from "@/components/bento"
 import { Button, DatePicker, Field, Input, ResponsiveModal, Select, useConfirm } from "@/components/ui"
 import { decimal, save, todayISO, useApiList } from "@/core"
 import type { Account } from "@/types/api"
-import { amount, currentDueCents, endpoint, type Tab, type Entry } from "./api"
+import { currentDueCents, endpoint, type Tab, type Entry } from "./api"
+import { buildLiabilityPayload, type LiabilitySeed } from "./liabilityForm"
 
-export type LiabilitySeed = {
-  name?: string
-  counterparty?: string
-  direction?: "lent" | "borrowed"
-  total_cents?: number
-  principal_cents?: number
-  installment_cents?: number
-  total_periods?: number
-  note?: string
-}
+export type { LiabilitySeed }
 
 export function LiabilityModals({ tab, row, pay, close, seed }: {
   tab: Tab; row?: Entry; pay: boolean; close: () => void; seed?: LiabilitySeed
@@ -52,33 +44,16 @@ export function LiabilityModals({ tab, row, pay, close, seed }: {
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const data = new FormData(e.currentTarget)
-    const field = (key: string) => String(data.get(key) ?? "").trim()
     try {
-      if ((pay || plans) && !date) throw Error("请选择日期")
-      if (pay && !account) throw Error("请选择收付账户")
-      const value = amount(field("amount"))
-      if (pay && row && value > row.remaining_cents) throw Error("金额超出剩余余额")
-      const note = field("note")
-      const body = pay
-        ? {
-            amount_cents: value,
-            [plans ? "from_account_id" : "account_id"]: Number(account),
-            occurred_on: date,
-            remark: note,
-          }
-        : plans
-          ? {
-              name: field("name"),
-              account_id: account ? Number(account) : null,
-              total_cents: value,
-              installment_cents: amount(field("installment")),
-              total_periods: Number(field("periods")),
-              due_day: Number(field("day") || date.slice(-2)),
-              next_due_date: date,
-              note,
-            }
-          : { counterparty: field("name"), direction, principal_cents: value, due_date: date, note }
+      const body = buildLiabilityPayload({
+        formData: new FormData(e.currentTarget),
+        pay,
+        plans,
+        date,
+        account,
+        direction,
+        row,
+      })
       setError("")
       setBusy(true)
       if (!(await save(target, body, row && !pay ? "PUT" : "POST", close))) setBusy(false)
@@ -89,7 +64,6 @@ export function LiabilityModals({ tab, row, pay, close, seed }: {
 
   const due = pay && plan ? currentDueCents(plan) : undefined
   const initial = pay ? (due ?? loan?.remaining_cents) : (plan?.total_cents ?? loan?.principal_cents)
-
   const principal = initial ?? seed?.total_cents ?? seed?.principal_cents
   const installment = plan?.installment_cents ?? seed?.installment_cents
   const accountField = (
@@ -120,10 +94,7 @@ export function LiabilityModals({ tab, row, pay, close, seed }: {
             <Select
               value={direction}
               onValueChange={setDirection}
-              options={[
-                { value: "lent", label: "借出" },
-                { value: "borrowed", label: "借入" },
-              ]}
+              options={[{ value: "lent", label: "借出" }, { value: "borrowed", label: "借入" }]}
             />
           </Field>
         )}
@@ -182,19 +153,11 @@ export function LiabilityModals({ tab, row, pay, close, seed }: {
         )}
         <div className="mt-1 flex items-center justify-between gap-2 pt-1">
           <div>
-            {row && !pay && (
-              <Button disabled={busy} variant="danger" size="sm" onClick={remove}>
-                删除
-              </Button>
-            )}
+            {row && !pay && <Button disabled={busy} variant="danger" size="sm" onClick={remove}>删除</Button>}
           </div>
           <div className="flex items-center gap-2">
-            <Button variant="soft" onClick={close}>
-              取消
-            </Button>
-            <Button loading={busy} variant="primary" type="submit">
-              {pay ? action : "保存"}
-            </Button>
+            <Button variant="soft" onClick={close}>取消</Button>
+            <Button loading={busy} variant="primary" type="submit">{pay ? action : "保存"}</Button>
           </div>
         </div>
       </form>
