@@ -6,32 +6,33 @@ import {
 import { modules, type ToolSlot } from "./modules"
 
 export const catalog = [
-  { key: "ask", feature: "insights", slot: "AskTool", group: "常用功能", label: "智能查账", hint: "自然语言问账本，按分类与时间速查", aliases: "AI 自然语言查账 问账本 消费查询", Icon: MessageCircleQuestion },
-  { key: "cards", group: "常用功能", label: "信用卡账单", hint: "查看账期、最低还款和到期日", aliases: "信用卡还款 已出账 未出账 欠款", Icon: CreditCard },
-  { key: "bank", group: "常用功能", label: "银行账单与对账", hint: "导入银行流水，核对漏记和差额", aliases: "银行卡 银行导入 账单导入 CSV XLSX Excel 智能对账", Icon: Landmark },
+  { key: "ask", feature: "insights", slot: "AskTool", group: "查账报表", label: "智能查账", hint: "自然语言问账本，按分类与时间速查", aliases: "AI 自然语言查账 问账本 消费查询", Icon: MessageCircleQuestion },
+  { key: "bank", group: "查账报表", label: "导入账单", hint: "导入账单流水，支持核对漏记和差额", aliases: "银行卡 银行导入 银行对账 账单导入 CSV XLSX Excel 智能对账", Icon: Landmark },
+  { key: "report", feature: "insights", slot: "ReportTool", group: "查账报表", label: "月度报告", hint: "自动汇总月度收支、异常与重复扣款", aliases: "自动月报 消费异常 重复扣款 月报 统计", Icon: FileChartPie },
+  { key: "yearly", group: "查账报表", label: "年度报告", hint: "回顾全年收支，导出 PDF", aliases: "年报 年度财务报告 打印", Icon: FileChartColumn },
 
-  { key: "report", feature: "insights", slot: "ReportTool", group: "统计与报表", label: "月度报告", hint: "自动汇总月度收支、异常与重复扣款", aliases: "自动月报 消费异常 重复扣款 月报 统计", Icon: FileChartPie },
-  { key: "yearly", group: "统计与报表", label: "年度报告", hint: "回顾全年收支，导出 PDF", aliases: "年报 年度财务报告 打印", Icon: FileChartColumn },
+  { key: "templates", feature: "ledger", slot: "TemplatesTool", group: "快捷记账", label: "记账模板", hint: "管理常用快捷模板，一键快速入账", aliases: "模板 常用消费 快捷记账", Icon: StickyNote },
+  { key: "recurring", feature: "ledger", slot: "RecurringTool", group: "快捷记账", label: "周期记账", hint: "设置按月、按周自动执行的固定流水", aliases: "定期记账 自动记账 固定收支 周期规则", Icon: Repeat },
+  { key: "subscriptions", feature: "plans", slot: "SubscriptionsTool", group: "快捷记账", label: "订阅管理", hint: "管理会员续费周期与扣款提醒", aliases: "自动续费 会员 周期扣费 订阅提醒", Icon: CalendarSync },
+  { key: "shopping", group: "快捷记账", label: "小票商品识别", hint: "拆分商品明细，关联家庭库存", aliases: "购物 拍照 扫描 物品 AI", Icon: ScanLine },
 
-  { key: "goals", feature: "plans", slot: "GoalsTool", group: "预算与借贷", label: "储蓄目标", hint: "设定存钱目标，记录存入与达成进度", aliases: "存钱 攒钱 目标进度 储蓄计划", Icon: PiggyBank },
-  { key: "subscriptions", feature: "plans", slot: "SubscriptionsTool", group: "预算与借贷", label: "订阅管理", hint: "管理会员续费周期与扣款提醒", aliases: "自动续费 会员 周期扣费 订阅提醒", Icon: CalendarSync },
-  { key: "installments", feature: "liabilities", slot: "InstallmentsTool", group: "预算与借贷", label: "分期计划", hint: "管理消费分期期数与每期还款进度", aliases: "分期付款 账单分期 白条 花呗 还款 负债", Icon: CalendarRange },
-  { key: "lendings", feature: "liabilities", slot: "LendingsTool", group: "预算与借贷", label: "往来借条", hint: "记录借出、借入往来与收还款进度", aliases: "借钱 借款 借出 借入 应收 应付 借条 负债", Icon: HandCoins },
+  { key: "cards", group: "借贷往来", label: "信用卡账单", hint: "查看账期、最低还款和到期日", aliases: "信用卡还款 已出账 未出账 欠款", Icon: CreditCard },
+  { key: "installments", feature: "liabilities", slot: "InstallmentsTool", group: "借贷往来", label: "分期计划", hint: "管理消费分期期数与每期还款进度", aliases: "分期付款 账单分期 白条 花呗 还款 负债", Icon: CalendarRange },
+  { key: "lendings", feature: "liabilities", slot: "LendingsTool", group: "借贷往来", label: "往来借条", hint: "记录借出、借入往来与收还款进度", aliases: "借钱 借款 借出 借入 应收 应付 借条 负债", Icon: HandCoins },
+  { key: "sharing", group: "借贷往来", label: "报销与 AA 分摊", hint: "记录垫付、应收款和回款进度", aliases: "多人 分账 共同消费 AA制", Icon: Users },
 
-  { key: "templates", feature: "ledger", slot: "TemplatesTool", group: "记账与整理", label: "记账模板", hint: "管理常用快捷模板，一键快速入账", aliases: "模板 常用消费 快捷记账", Icon: StickyNote },
-  { key: "recurring", feature: "ledger", slot: "RecurringTool", group: "记账与整理", label: "周期记账", hint: "设置按月、按周自动执行的固定流水", aliases: "定期记账 自动记账 固定收支 周期规则", Icon: Repeat },
-  { key: "shopping", group: "记账与整理", label: "小票商品识别", hint: "拆分商品明细，关联家庭库存", aliases: "购物 拍照 扫描 物品 AI", Icon: ScanLine },
-  { key: "rules", group: "记账与整理", label: "商户分类规则", hint: "按商户名称自动选择分类", aliases: "商家 自动分类 匹配", Icon: ListFilter },
-  { key: "splits", group: "记账与整理", label: "一笔多分类", hint: "把一笔交易拆分到多个分类", aliases: "拆账 分类拆分", Icon: Split },
-  { key: "sharing", group: "记账与整理", label: "报销与 AA 分摊", hint: "记录垫付、应收款和回款进度", aliases: "多人 分账 共同消费 AA制", Icon: Users },
-  { key: "history", group: "记账与整理", label: "修改历史", hint: "查看交易修改记录并预览回滚", aliases: "历史版本 回滚 审计 变更记录 撤销", Icon: History },
-  { key: "trash", feature: "history", slot: "TrashTool", group: "记账与整理", label: "回收站", hint: "找回 30 天内已删除的交易或永久清除", aliases: "删除 找回 恢复 误删", Icon: Trash2 },
+  { key: "goals", feature: "plans", slot: "GoalsTool", group: "资产储蓄", label: "储蓄目标", hint: "设定存钱目标，记录存入与达成进度", aliases: "存钱 攒钱 目标进度 储蓄计划", Icon: PiggyBank },
+  { key: "portfolio", feature: "assets", slot: "PortfolioTool", group: "资产储蓄", label: "投资持仓", hint: "追踪股票基金持仓成本与浮动盈亏", aliases: "投资 组合 理财 股票 基金 持仓 资产", Icon: ChartPie },
+  { key: "fx", feature: "assets", slot: "FxTool", group: "资产储蓄", label: "外币与汇率", hint: "换算外币记账与维护多币种汇率", aliases: "外币 汇兑 汇率 多币种", Icon: Coins },
 
-  { key: "fx", feature: "assets", slot: "FxTool", group: "资产、账本与安全", label: "外币与汇率", hint: "换算外币记账与维护多币种汇率", aliases: "外币 汇兑 汇率 多币种", Icon: Coins },
-  { key: "portfolio", feature: "assets", slot: "PortfolioTool", group: "资产、账本与安全", label: "投资持仓", hint: "追踪股票基金持仓成本与浮动盈亏", aliases: "投资 组合 理财 股票 基金 持仓 资产", Icon: ChartPie },
-  { key: "books", group: "资产、账本与安全", label: "账本与成员", hint: "切换账本，管理家庭共享权限", aliases: "多账本 邀请 协作", Icon: BookOpen },
-  { key: "devices", group: "资产、账本与安全", label: "登录设备", hint: "查看会话和同步时间，远程退出", aliases: "多设备管理 安全 登出", Icon: MonitorSmartphone },
-  { key: "remote", group: "资产、账本与安全", label: "远程备份", hint: "管理 WebDAV 和 S3 备份", aliases: "云端 恢复 数据", Icon: CloudUpload },
+  { key: "rules", group: "账目整理", label: "商户分类规则", hint: "按商户名称自动选择分类", aliases: "商家 自动分类 匹配", Icon: ListFilter },
+  { key: "splits", group: "账目整理", label: "一笔多分类", hint: "把一笔交易拆分到多个分类", aliases: "拆账 分类拆分", Icon: Split },
+  { key: "history", group: "账目整理", label: "修改历史", hint: "查看交易修改记录并预览回滚", aliases: "历史版本 回滚 审计 变更记录 撤销", Icon: History },
+  { key: "trash", feature: "history", slot: "TrashTool", group: "账目整理", label: "回收站", hint: "找回 30 天内已删除的交易或永久清除", aliases: "删除 找回 恢复 误删", Icon: Trash2 },
+
+  { key: "books", group: "账本安全", label: "账本与成员", hint: "切换账本，管理家庭共享权限", aliases: "多账本 邀请 协作", Icon: BookOpen },
+  { key: "devices", group: "账本安全", label: "登录设备", hint: "查看会话和同步时间，远程退出", aliases: "多设备管理 安全 登出", Icon: MonitorSmartphone },
+  { key: "remote", group: "账本安全", label: "远程备份", hint: "管理 WebDAV 和 S3 备份", aliases: "云端 恢复 数据", Icon: CloudUpload },
 ] as const
 
 export type ToolKey = (typeof catalog)[number]["key"]

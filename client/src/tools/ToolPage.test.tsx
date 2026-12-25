@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { mount, transaction } from "@/test/toolPage"
 import { expect, it, vi } from "vitest"
-import { fireEvent, screen } from "@testing-library/react"
+import { fireEvent, screen, within } from "@testing-library/react"
 import type { Account, Transaction } from "@/types/api"
 import { PlanNotice } from "./ToolContent"
 import { AccountShortcuts, ToolOverflowMenu, ToolShortcuts } from "./Shortcuts"
@@ -15,7 +15,8 @@ const account: Account = {
 
 it("只显示可用模块，支持多词、大小写和单结果回车直达，浏览列表不会预加载业务", async () => {
   mount()
-  expect(screen.getAllByRole("link")).toHaveLength(19)
+  const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
+  expect(within(catalogEl).getAllByRole("link")).toHaveLength(19)
   expect(screen.queryByText("小票商品识别")).toBeNull()
   const input = screen.getByRole("searchbox", { name: "搜索功能" })
   fireEvent.change(input, { target: { value: "商品识别" } })
@@ -159,16 +160,20 @@ it.each([
   expect(screen.getByTestId("path").textContent).toBe(to)
 })
 
-it("五组功能按目录顺序展示，工具无重复", () => {
-  const groups = ["常用功能", "统计与报表", "预算与借贷", "记账与整理", "资产、账本与安全"]
+it("六组功能按目录顺序展示，工具无重复", () => {
+  const groups = ["查账报表", "快捷记账", "借贷往来", "资产储蓄", "账目整理", "账本安全"]
   expect([...new Set(catalog.map(({ group }) => group))]).toEqual(groups)
   expect(groups.map((name) => catalog.filter(({ group }) => group === name).map(({ key }) => key))).toEqual([
-    ["ask", "cards", "bank"],
-    ["report", "yearly"],
-    ["goals", "subscriptions", "installments", "lendings"],
-    ["templates", "recurring", "shopping", "rules", "splits", "sharing", "history", "trash"],
-    ["fx", "portfolio", "books", "devices", "remote"],
+    ["ask", "bank", "report", "yearly"],
+    ["templates", "recurring", "subscriptions", "shopping"],
+    ["cards", "installments", "lendings", "sharing"],
+    ["goals", "portfolio", "fx"],
+    ["rules", "splits", "history", "trash"],
+    ["books", "devices", "remote"],
   ])
   mount()
-  expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(tools.map(({ path }) => path))
+  const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
+  expect(within(catalogEl).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(tools.map(({ path }) => path))
+  const pinnedLinks = within(screen.getByRole("region", { name: "常用功能" })).getAllByRole("link")
+  expect(pinnedLinks.map((link) => link.getAttribute("href"))).toEqual(["/tools/ask", "/tools/cards", "/tools/bank", "/tools/report"])
 })

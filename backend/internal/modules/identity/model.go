@@ -31,6 +31,7 @@ type Preferences struct {
 	BentoWidgets       []string `json:"bento_widgets"`
 	InventoryCardStyle string   `json:"inventory_card_style"`
 	InventoryBgOpacity int      `json:"inventory_bg_opacity"`
+	PinnedTools        []string `json:"pinned_tools"`
 }
 
 type credentials struct {
@@ -46,7 +47,11 @@ type passwordChange struct {
 	NewPassword     string `json:"new_password"`
 }
 
-const defaults = `{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20}`
+var defaultPinnedTools = []string{"ask", "cards", "bank", "report"}
+
+const validPinnedTools = "ask bank report yearly templates recurring subscriptions shopping cards installments lendings sharing goals portfolio fx rules splits history trash books devices remote"
+
+const defaults = `{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20,"pinned_tools":["ask","cards","bank","report"]}`
 
 // DefaultPreferences returns an independent copy for each new identity or book.
 func DefaultPreferences() Preferences {
@@ -64,6 +69,9 @@ func Normalize(p *Preferences) {
 	}
 	if p.InventoryBgOpacity == 0 {
 		p.InventoryBgOpacity = 20
+	}
+	if p.PinnedTools == nil {
+		p.PinnedTools = append([]string(nil), defaultPinnedTools...)
 	}
 }
 
@@ -115,6 +123,21 @@ func Validate(p Preferences) error {
 	for _, v := range p.BentoWidgets {
 		if !httpx.In(v, "monthly_flow budget spending recent net_worth accounts inventory_alerts liabilities_due savings_goals") {
 			return errs.Invalid()
+		}
+	}
+	if p.PinnedTools != nil {
+		if len(p.PinnedTools) > 8 {
+			return errs.Invalid()
+		}
+		seen := make(map[string]struct{}, len(p.PinnedTools))
+		for _, v := range p.PinnedTools {
+			if !httpx.In(v, validPinnedTools) {
+				return errs.Invalid()
+			}
+			if _, dup := seen[v]; dup {
+				return errs.Invalid()
+			}
+			seen[v] = struct{}{}
 		}
 	}
 	return nil

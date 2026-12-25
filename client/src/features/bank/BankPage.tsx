@@ -55,7 +55,7 @@ export function BankPage() {
     ?? 0
 
   return <div className="grid min-w-0 gap-4 text-[13.5px]">
-    <PageTopBar title="银行对账中心">
+    <PageTopBar title="导入账单">
       {!plan && <Button variant="soft" onClick={() => { setSaved(undefined); setHistory(!history) }}>
         {history ? <><Plus size={16} />新建对账</> : <><History size={16} />对账记录</>}
       </Button>}

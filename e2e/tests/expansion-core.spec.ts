@@ -52,7 +52,7 @@ function accountRow(page: Page, name: string) {
 
 async function openTool(page: Page, label: string) {
   await page.goto("/#/tools")
-  await page.getByRole("main").getByRole("link", { name: label, exact: true }).click()
+  await page.getByRole("main").locator("[data-tool-catalog]").getByRole("link", { name: label, exact: true }).click()
 }
 
 test("登录设备 · 手机登录并同步后，电脑远程退出该会话，旧 Cookie 和令牌都失效", async ({ page, phone, request }) => {
@@ -457,7 +457,7 @@ test("银行对账 · 手动区分同额手记、微信和支付宝，只补录�
   await page.goto("/#/accounts")
   await expect(accountRow(page, bank.name)).toContainText("¥44.50")
   await page.getByRole("button", { name: "更多账户操作" }).click()
-  await page.getByRole("menuitem", { name: "银行账单与对账" }).click()
+  await page.getByRole("menuitem", { name: "导入账单" }).click()
   await expect(page).toHaveURL(`/#/tools/bank?account=${account}`)
   await previewBank(page, bill, "38.15")
   const difference = page.getByText("银行 − 账面", { exact: true }).locator("..")

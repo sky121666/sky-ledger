@@ -33,6 +33,7 @@ function preferences(value: Preferences): Preferences | undefined {
     bento_widgets = [...defaultPreferences.bento_widgets],
     inventory_card_style,
     inventory_bg_opacity,
+    pinned_tools = [...defaultPreferences.pinned_tools],
   } = value
   const safeIcon = typeof brand_icon === "string" && brand_icon.trim() ? brand_icon : "bento"
   const safeCollapsed = Boolean(rail_collapsed)
@@ -48,7 +49,10 @@ function preferences(value: Preferences): Preferences | undefined {
     typeof hide_amounts !== "boolean" ||
     !Array.isArray(bento_widgets) || !bento_widgets.every((id) => widgets.has(id)) ||
     !["ambient", "thumb", "cover"].includes(invStyle) ||
-    typeof invOpacity !== "number" || !Number.isInteger(invOpacity) || invOpacity < 8 || invOpacity > 34
+    typeof invOpacity !== "number" || !Number.isInteger(invOpacity) || invOpacity < 8 || invOpacity > 34 ||
+    !Array.isArray(pinned_tools) || pinned_tools.length > 8 ||
+    !pinned_tools.every((k) => typeof k === "string" && k.length > 0 && k.length <= 24) ||
+    new Set(pinned_tools).size !== pinned_tools.length
   ) return
   return {
     theme,
@@ -63,6 +67,7 @@ function preferences(value: Preferences): Preferences | undefined {
     bento_widgets,
     inventory_card_style: invStyle,
     inventory_bg_opacity: invOpacity,
+    pinned_tools,
   }
 }
 

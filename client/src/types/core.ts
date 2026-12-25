@@ -28,6 +28,7 @@ export interface Preferences {
   bento_widgets: WidgetId[]
   inventory_card_style: InventoryCardStyle
   inventory_bg_opacity: number
+  pinned_tools: string[]
 }
 
 export interface UserProfile {

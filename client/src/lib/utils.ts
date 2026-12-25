@@ -19,6 +19,7 @@ export const defaultPreferences: Preferences = {
   bento_widgets: ["budget", "recent", "spending", "monthly_flow", "net_worth", "accounts"],
   inventory_card_style: "ambient",
   inventory_bg_opacity: 20,
+  pinned_tools: ["ask", "cards", "bank", "report"],
 }
 
 export const txTypeLabels = {
