@@ -30,6 +30,7 @@ func memberTransfer(from, to int) object {
 }
 
 func TestBooksMemberArchiveDuringUpload(t *testing.T) {
+	allowParallel(t)
 	for _, test := range []struct {
 		name string
 		body object
@@ -85,6 +86,7 @@ func TestBooksMemberArchiveDuringUpload(t *testing.T) {
 }
 
 func TestBooksMemberArchiveSync(t *testing.T) {
+	allowParallel(t)
 	owner, editor := memberArchiveFixture(t)
 	owner.request("PUT", "/accounts/1", object{"is_archived": true}, 200, "")
 	active := tx("income", 55, "2026-12-20")
@@ -115,6 +117,7 @@ func TestBooksMemberArchiveSync(t *testing.T) {
 }
 
 func TestBooksMemberArchiveReplayAndScope(t *testing.T) {
+	allowParallel(t)
 	owner, editor := memberArchiveFixture(t)
 	expense := tx("expense", 100, "2026-12-20")
 	original := editor.request("POST", "/transactions", expense, 201, "expense-key")

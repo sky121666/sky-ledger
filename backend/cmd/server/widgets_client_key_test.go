@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestWidgetsRecentTransactionClientKey(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, family := s.createBook("family")
 	family.account("cash", 10000)

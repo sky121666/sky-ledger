@@ -17,6 +17,7 @@ func objID(m object) int64 {
 }
 
 func TestRefundOffsetAndExcludeFromStats(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	bank := objID(f.create("/accounts", object{"name": "招行", "type": "bank", "initial_balance_cents": 100000}))
 	card := objID(f.create("/accounts", object{"name": "信用卡", "type": "credit", "initial_balance_cents": 0, "credit_limit_cents": 500000}))
@@ -172,6 +173,7 @@ func TestRefundOffsetAndExcludeFromStats(t *testing.T) {
 }
 
 func TestBatchUpdateAndAllHistoryAmountFilter(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	a1 := objID(f.create("/accounts", object{"name": "储蓄卡", "type": "bank", "initial_balance_cents": 100000}))
 	a2 := objID(f.create("/accounts", object{"name": "微信钱包", "type": "wallet", "initial_balance_cents": 50000}))
@@ -222,6 +224,7 @@ func TestBatchUpdateAndAllHistoryAmountFilter(t *testing.T) {
 }
 
 func TestRefundEdgeCasesBackupAndCrossMonthCategories(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	bank := objID(f.create("/accounts", object{"name": "储蓄卡", "type": "bank", "initial_balance_cents": 0}))
 	cats := rows(f.get("/categories?type=expense"))

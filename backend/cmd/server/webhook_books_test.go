@@ -17,6 +17,7 @@ func firstWebhookToken(t *testing.T, f *fixture) string {
 }
 
 func TestInboundWebhookBookIsolation(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	aID, a := s.createBook("family")
 	bID, b := s.createBook("work")
@@ -43,6 +44,7 @@ func TestInboundWebhookBookIsolation(t *testing.T) {
 }
 
 func TestInboundWebhookConcurrentLimit(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, book := s.createBook("work")
 	hook := s.as(id, firstWebhookToken(t, book), "")

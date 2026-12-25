@@ -20,6 +20,7 @@ func populateArchiveCollections(f *fixture) {
 }
 
 func TestArchiveEmptyCollectionsReplaceLocalRows(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	f.create("/inventory/items", object{"name": "牛奶"})
@@ -41,6 +42,7 @@ func TestArchiveEmptyCollectionsReplaceLocalRows(t *testing.T) {
 }
 
 func TestArchiveLegacyMissingCollectionsAndInvalidNull(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.create("/inventory/items", object{"name": "牛奶"})
 	legacy := f.get("/backup/export")

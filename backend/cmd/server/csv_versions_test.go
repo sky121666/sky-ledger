@@ -12,6 +12,7 @@ func commitSkyCSV(f *fixture, req object) object {
 }
 
 func TestSkyCSVAmbiguousRefundParent(t *testing.T) {
+	allowParallel(t)
 	for _, amount := range []string{"2000", "bad"} {
 		t.Run(amount, func(t *testing.T) {
 			f := setup(t)
@@ -34,6 +35,7 @@ func TestSkyCSVAmbiguousRefundParent(t *testing.T) {
 }
 
 func TestSkyCSVSameOriginKeepReplay(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	f.create("/transactions", tx("expense", 1000, "2026-12-01"))
@@ -52,6 +54,7 @@ func TestSkyCSVSameOriginKeepReplay(t *testing.T) {
 }
 
 func TestSkyCSVUndoKeepsOtherReceipts(t *testing.T) {
+	allowParallel(t)
 	src := setupBooks(t)
 	_, f := src.createBook("family")
 	src.account("cash", 100000)
@@ -94,6 +97,7 @@ func TestSkyCSVUndoKeepsOtherReceipts(t *testing.T) {
 }
 
 func TestSkyCSVRuleAndEditedVersions(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, f := s.createBook("family")
 	s.account("cash", 100000)
@@ -130,6 +134,7 @@ func TestSkyCSVRuleAndEditedVersions(t *testing.T) {
 }
 
 func TestSkyCSVRepeatedIdentityHeaders(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	for _, header := range []string{"tx_id", "refund_of_tx_id", "sky_origin"} {
@@ -145,6 +150,7 @@ func TestSkyCSVRepeatedIdentityHeaders(t *testing.T) {
 }
 
 func TestSkyCSVLegacyRuleCategory(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	f.create("/rules", testCategoryRule("description", "exact", "备注", 2, 3))
@@ -166,6 +172,7 @@ func TestSkyCSVLegacyRuleCategory(t *testing.T) {
 }
 
 func TestSkyCSVReassignedOrderMissingAmount(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	a := tx("expense", 1000, "2026-12-01")
@@ -188,6 +195,7 @@ func TestSkyCSVReassignedOrderMissingAmount(t *testing.T) {
 }
 
 func TestSkyCSVRefundOrderParentMismatch(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	f.create("/transactions", tx("expense", 1000, "2026-12-01"))
@@ -205,6 +213,7 @@ func TestSkyCSVRefundOrderParentMismatch(t *testing.T) {
 }
 
 func TestSkyCSVRemappedRefundOnly(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, f := s.createBook("family")
 	s.account("cash", 100000)

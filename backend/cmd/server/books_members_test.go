@@ -10,6 +10,7 @@ import (
 )
 
 func TestBooksMemberPermissions(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, family := s.createBook("family")
 	otherID, other := s.createBook("family")
@@ -92,6 +93,7 @@ func TestBooksMemberPermissions(t *testing.T) {
 }
 
 func TestBooksInviteAndSessionLifetime(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, family := s.createBook("family")
 	newInvite := func() object {
@@ -142,6 +144,7 @@ func TestBooksInviteAndSessionLifetime(t *testing.T) {
 }
 
 func TestBooksRevocationDuringUpload(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, family := s.createBook("family")
 	family.account("cash", 0)

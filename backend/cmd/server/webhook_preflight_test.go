@@ -74,6 +74,7 @@ func webhookFixture(t *testing.T, f *fixture) *fixture {
 }
 
 func TestWebhookPreflightWriterAndReplay(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	hook := webhookFixture(t, f)
@@ -114,6 +115,7 @@ func TestWebhookPreflightWriterAndReplay(t *testing.T) {
 }
 
 func TestWebhookPreflightKnownOrders(t *testing.T) {
+	allowParallel(t)
 	f, merged, _ := mergedWechatOrder(t)
 	hook := webhookFixture(t, f)
 	p := holdWebhookProvider(t, f)
@@ -139,6 +141,7 @@ func TestWebhookPreflightKnownOrders(t *testing.T) {
 }
 
 func TestWebhookPreflightAccountName(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	f.account("bank", 100000)
@@ -173,6 +176,7 @@ func TestWebhookPreflightAccountName(t *testing.T) {
 }
 
 func TestWebhookPreflightTransferAccount(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	f.account("bank", 0)
@@ -207,6 +211,7 @@ func checkNoWebhookTransfer(t *testing.T, f *fixture) {
 }
 
 func TestWebhookPreflightPostgresAccountLock(t *testing.T) {
+	allowParallel(t)
 	dsn := os.Getenv("LEDGER_TEST_POSTGRES_DSN")
 	if dsn == "" {
 		t.Skip("requires PostgreSQL row locks")
@@ -267,6 +272,7 @@ func TestWebhookPreflightPostgresAccountLock(t *testing.T) {
 }
 
 func TestWebhookPreflightRevalidation(t *testing.T) {
+	allowParallel(t)
 	for _, test := range []struct {
 		name, method, path string
 		body               object
@@ -312,6 +318,7 @@ func TestWebhookPreflightRevalidation(t *testing.T) {
 }
 
 func TestWebhookPreflightRestoreReusesAccountID(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	hook := webhookFixture(t, f)

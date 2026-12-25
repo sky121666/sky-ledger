@@ -6,6 +6,7 @@ import (
 )
 
 func TestImportReplacementInvalidatesPreviews(t *testing.T) {
+	allowParallel(t)
 	for name, req := range map[string]object{
 		"wechat": wechatBill("零钱", "WX-1234"),
 		"alipay": {"default_account_id": 1, "csv_content": "交易创建时间,交易对方,商品说明,收/支,金额,交易状态,交易号\n2026-12-19,茶铺,鲜果,支出,12.34,交易成功,A2"},
@@ -32,6 +33,7 @@ func TestImportReplacementInvalidatesPreviews(t *testing.T) {
 }
 
 func TestImportClearInvalidatesOnlySelectedBook(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, second := s.createBook("family")
 	second.account("bank", 10000)

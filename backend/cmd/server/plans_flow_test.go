@@ -21,6 +21,7 @@ func planRace(t *testing.T, f *fixture, op flowWrite, want int) {
 }
 
 func TestPlansSavingsFlow(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 5600)
 	goal := object{"client_key": "trip", "name": "旅行", "target_cents": 10000, "due_on": "2028-02-29"}
@@ -60,6 +61,7 @@ func testPlanSubscription() object {
 }
 
 func TestPlansSubscriptionFlow(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 5600)
 	now := time.Now()
@@ -109,6 +111,7 @@ func TestPlansSubscriptionFlow(t *testing.T) {
 }
 
 func TestPlansBackupRoundTrip(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.request("PUT", "/budgets/monthly", object{"month": "2024-01", "limit_cents": 99}, 200, "")
 	f.create(goalsPath, object{"client_key": "emergency", "name": "应急金", "target_cents": 100})
@@ -138,6 +141,7 @@ func TestPlansBackupRoundTrip(t *testing.T) {
 }
 
 func TestPlansSubscriptionAlreadyChargedToday(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	f.account("bank", 0)

@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestSkyCSVExistingCategories(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	meal := tx("expense", 1200, "2026-12-01")
@@ -53,6 +54,7 @@ func TestSkyCSVExistingCategories(t *testing.T) {
 }
 
 func TestSkyCSVExistingCategoryAcrossBooks(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, target := s.createBook("family")
 	s.account("cash", 5000)

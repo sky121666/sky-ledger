@@ -37,6 +37,7 @@ func previewBank(f *fixture, b object, actions ...any) object {
 }
 
 func TestBankWeChatManualReuploadAndRelease(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	f.account("bank", 10000)
@@ -98,6 +99,7 @@ func TestBankWeChatManualReuploadAndRelease(t *testing.T) {
 }
 
 func TestBankCreditExcelRollbackAndRace(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("credit", 0)
 	var buf bytes.Buffer
@@ -140,6 +142,7 @@ func TestBankCreditExcelRollbackAndRace(t *testing.T) {
 }
 
 func TestBankStaleAndTamper(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	b := bankRequestFor("自定义日期,自定义金额,说明\n20261218,-10.50,早饭", 8950)
@@ -159,6 +162,7 @@ func TestBankStaleAndTamper(t *testing.T) {
 }
 
 func TestBankAlipayTransferAndBackup(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	f.account("cash", 5000)
@@ -184,6 +188,7 @@ func TestBankAlipayTransferAndBackup(t *testing.T) {
 }
 
 func TestBankLinkedEditKeepsOmittedReference(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	body := tx("expense", 1200, "2026-12-10")

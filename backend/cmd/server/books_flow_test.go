@@ -87,6 +87,7 @@ func (s *bookTest) as(id, token, user string) *fixture {
 }
 
 func TestBooksConcurrentIsolation(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	eq(t, len(rows(s.get("/books"))), 1)
 	eq(t, s.get("/books")["current_id"], "main")
@@ -145,6 +146,7 @@ func TestBooksConcurrentIsolation(t *testing.T) {
 }
 
 func TestBooksDirectJobsAndRestore(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, family := s.createBook("family")
 	_, work := s.createBook("work")
@@ -191,6 +193,7 @@ func TestBooksDirectJobsAndRestore(t *testing.T) {
 }
 
 func TestBooksResumeWorkersWithoutTraffic(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, family := s.createBook("family")
 	family.account("cash", 100)
@@ -235,6 +238,7 @@ func TestBooksResumeWorkersWithoutTraffic(t *testing.T) {
 }
 
 func TestBooksHeaderAndMissingStore(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	s.account("cash", 100)
 	const missing = "11223344556677889900112233445566"

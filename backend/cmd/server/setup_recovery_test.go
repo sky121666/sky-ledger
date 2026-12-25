@@ -7,6 +7,7 @@ import (
 )
 
 func TestSetupAccountRetry(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	body := object{"name": "常用储蓄卡", "type": "bank", "initial_balance_cents": 10000}
 	first := f.request("POST", "/accounts", body, 201, "setup-1")
@@ -34,6 +35,7 @@ func TestSetupAccountRetry(t *testing.T) {
 }
 
 func TestSetupAccountClaimRollbackAndDelete(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	body := object{"name": "信用卡", "type": "credit", "initial_balance_cents": -1}
 	f.request("POST", "/accounts", body, 400, "setup")
@@ -53,6 +55,7 @@ func TestSetupAccountClaimRollbackAndDelete(t *testing.T) {
 }
 
 func TestSetupConcurrentAccountRetry(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	const n = 6
 	out := make(chan *httptest.ResponseRecorder, n)
@@ -77,6 +80,7 @@ func TestSetupConcurrentAccountRetry(t *testing.T) {
 }
 
 func TestSetupSeedDemoRejectsNonemptyLedger(t *testing.T) {
+	allowParallel(t)
 	for name, prepare := range map[string]func(*fixture){
 		"archived": func(f *fixture) {
 			f.account("cash", 10000)

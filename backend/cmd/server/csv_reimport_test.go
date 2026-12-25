@@ -40,6 +40,7 @@ func skyLegacy(t *testing.T, data string) string {
 }
 
 func TestSkyCSVSelfExport36(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 100000)
 	f.account("cash", 0)
@@ -100,6 +101,7 @@ func TestSkyCSVSelfExport36(t *testing.T) {
 }
 
 func TestSkyCSVBookCollision(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, second := s.createBook("family")
 	for _, f := range []*fixture{s.fixture, second} {
@@ -131,6 +133,7 @@ func TestSkyCSVBookCollision(t *testing.T) {
 }
 
 func TestSkyCSVLegacyConflictAndForce(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 1000)
 	f.create("/transactions", tx("expense", 100, "2026-12-05"))
@@ -166,6 +169,7 @@ func TestSkyCSVLegacyConflictAndForce(t *testing.T) {
 }
 
 func TestSkyCSVEditedOriginAndRefund(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	expense := tx("expense", 2000, "2026-12-01")
@@ -194,6 +198,7 @@ func TestSkyCSVEditedOriginAndRefund(t *testing.T) {
 }
 
 func TestSkyCSVShiftedIDsAndIdenticalPurchases(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, target := s.createBook("family")
 	for _, f := range []*fixture{s.fixture, target} {
@@ -247,6 +252,7 @@ func TestSkyCSVShiftedIDsAndIdenticalPurchases(t *testing.T) {
 }
 
 func TestSkyCSVExternalOrderPriority(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 5000)
 	expense := tx("expense", 300, "2026-12-01")
@@ -277,6 +283,7 @@ func TestSkyCSVExternalOrderPriority(t *testing.T) {
 }
 
 func TestSkyCSVLegacyMultiplicity(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	first := tx("expense", 1000, "2026-12-01")
@@ -295,6 +302,7 @@ func TestSkyCSVLegacyMultiplicity(t *testing.T) {
 }
 
 func TestSkyCSVForceKeepsCandidateClaimed(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 1000)
 	f.create("/transactions", tx("expense", 100, "2026-12-01"))
@@ -313,6 +321,7 @@ func TestSkyCSVForceKeepsCandidateClaimed(t *testing.T) {
 }
 
 func TestSkyCSVChangesIgnoreRemarkCRLF(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 1000)
 	in := tx("expense", 100, "2026-12-01")

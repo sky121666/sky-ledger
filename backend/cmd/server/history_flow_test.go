@@ -32,6 +32,7 @@ func historyRace(f *fixture, path string, body object) {
 }
 
 func TestHistoryRollbackRestoreAndReplay(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	f.account("bank", 500)
@@ -89,6 +90,7 @@ func TestHistoryRollbackRestoreAndReplay(t *testing.T) {
 }
 
 func TestHistoryBatchAndSync(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	start := f.create("/transactions", tx("expense", 700, "2026-12-10"))
@@ -115,6 +117,7 @@ func TestHistoryBatchAndSync(t *testing.T) {
 }
 
 func TestHistoryLinkedRefundAndBalanceRules(t *testing.T) {
+	allowParallel(t)
 	f, orig, refund := refundFixture(t)
 	f.request("POST", "/transactions/1/delete-with-refunds", deleteDecision(orig, refund, "delete"), 200, "")
 	trash := f.get(trashPath)
@@ -140,6 +143,7 @@ func TestHistoryLinkedRefundAndBalanceRules(t *testing.T) {
 }
 
 func TestHistoryImportOrderAndManualClaims(t *testing.T) {
+	allowParallel(t)
 	for _, kind := range []string{"manual", "edited", "undo"} {
 		t.Run(kind, func(t *testing.T) {
 			f := setup(t)
@@ -175,6 +179,7 @@ func TestHistoryImportOrderAndManualClaims(t *testing.T) {
 }
 
 func TestHistoryMergeAndAuth(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	a := f.create("/transactions", tx("expense", 2500, "2026-12-12"))
@@ -193,6 +198,7 @@ func TestHistoryMergeAndAuth(t *testing.T) {
 }
 
 func TestHistoryArchiveRulesAndSplits(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	f.create("/transactions", tx("expense", 850, "2026-12-01"))
@@ -235,6 +241,7 @@ func TestHistoryArchiveRulesAndSplits(t *testing.T) {
 }
 
 func TestHistoryMemberAccess(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, f := s.createBook("family")
 	f.account("cash", 10000)
@@ -260,6 +267,7 @@ func TestHistoryMemberAccess(t *testing.T) {
 }
 
 func TestHistoryRestoreManualBeforeBatch(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	f.create("/transactions", tx("expense", 1850, "2026-12-18"))
@@ -279,6 +287,7 @@ func TestHistoryRestoreManualBeforeBatch(t *testing.T) {
 }
 
 func TestHistoryConcurrentManualAndBatch(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	f.create("/transactions", tx("expense", 1850, "2026-12-18"))
@@ -305,6 +314,7 @@ func TestHistoryConcurrentManualAndBatch(t *testing.T) {
 }
 
 func TestHistoryRestoreOldExternalRef(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	original := tx("expense", 1850, "2026-12-18")

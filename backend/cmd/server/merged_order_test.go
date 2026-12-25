@@ -28,10 +28,12 @@ func mergedWechatOrder(t *testing.T) (*fixture, object, object) {
 }
 
 func TestMergedOrderReplay(t *testing.T) {
+	allowParallel(t)
 	testMergedOrderReplay(t, false)
 }
 
 func TestMergedOrderOriginalReplayAfterEdit(t *testing.T) {
+	allowParallel(t)
 	testMergedOrderReplay(t, true)
 }
 
@@ -87,6 +89,7 @@ func testMergedOrderReplay(t *testing.T, edit bool) {
 }
 
 func TestMergedOrderDeletedTargetAndLiveReplacement(t *testing.T) {
+	allowParallel(t)
 	f, merged, in := mergedWechatOrder(t)
 	f.request("DELETE", fmt.Sprintf("/transactions/%v", merged["id"]), nil, 200, "")
 	bill := wechatBill("零钱", "WX2")
@@ -121,6 +124,7 @@ func orderInput(source, ref string) object {
 }
 
 func TestMergedOrderWithoutBillMarker(t *testing.T) {
+	allowParallel(t)
 	for _, sample := range []struct{ first, second, other object }{
 		{orderInput("wechat", "WX1"), orderInput("wechat", "WX2"), orderInput("alipay", "WX2")},
 		{orderInput("wechat", "SAME"), orderInput("alipay", "SAME"), orderInput("shop", "SAME")},
@@ -149,6 +153,7 @@ func TestMergedOrderWithoutBillMarker(t *testing.T) {
 }
 
 func TestMergedOrderHistoryClaim(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	first, second := orderInput("shop", "A"), orderInput("shop", "B")
@@ -163,6 +168,7 @@ func TestMergedOrderHistoryClaim(t *testing.T) {
 }
 
 func TestMergedOrderReimportAfterManualTargetDeleted(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	in := orderInput("wechat", "WX2")
@@ -184,6 +190,7 @@ func TestMergedOrderReimportAfterManualTargetDeleted(t *testing.T) {
 }
 
 func TestMergedOrderLiveReferencePrecedesAlias(t *testing.T) {
+	allowParallel(t)
 	f, _, in := mergedWechatOrder(t)
 	replacement := f.create("/transactions", tx("expense", 600, "2026-12-18"))
 	in["amount_cents"] = 600
@@ -194,6 +201,7 @@ func TestMergedOrderLiveReferencePrecedesAlias(t *testing.T) {
 }
 
 func TestMergedOrderBackfilledReferenceSurvivesChange(t *testing.T) {
+	allowParallel(t)
 	for _, action := range []string{"edit", "rollback"} {
 		t.Run(action, func(t *testing.T) {
 			f := setup(t)
@@ -221,6 +229,7 @@ func TestMergedOrderBackfilledReferenceSurvivesChange(t *testing.T) {
 }
 
 func TestMergedOrderSurvivesUnrelatedClientKeyDeletion(t *testing.T) {
+	allowParallel(t)
 	f, merged, in := mergedWechatOrder(t)
 	unrelated := tx("income", 300, "2026-12-01")
 	unrelated["client_key"] = "bill:wx:WX2"
@@ -233,6 +242,7 @@ func TestMergedOrderSurvivesUnrelatedClientKeyDeletion(t *testing.T) {
 }
 
 func TestMergedOrderLegacyBillClaims(t *testing.T) {
+	allowParallel(t)
 	f, merged, _ := mergedWechatOrder(t)
 	current := f.request("PUT", fmt.Sprintf("/transactions/%v", merged["id"]), orderInput("custom", "edited"), 200, "")
 	// Older backups only carried the original bill and the redirected bill.
@@ -271,6 +281,7 @@ func TestMergedOrderLegacyBillClaims(t *testing.T) {
 }
 
 func TestMergedOrderNeedsMergeEvidence(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	bill := wechatBill("零钱", "WX1")
@@ -283,6 +294,7 @@ func TestMergedOrderNeedsMergeEvidence(t *testing.T) {
 }
 
 func TestMergedOrderEditedBeforeMerge(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	bill := wechatBill("零钱", "WX1", "WX2")
@@ -304,6 +316,7 @@ func TestMergedOrderEditedBeforeMerge(t *testing.T) {
 }
 
 func TestMergedOrderRepeatedMergeAndRestore(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	merged := mergeExternalOrders(t, f, orderInput("shop", "A"), orderInput("shop", "B"))
@@ -325,6 +338,7 @@ func TestMergedOrderRepeatedMergeAndRestore(t *testing.T) {
 }
 
 func TestMergedOrderIdempotencyKeyIsNotBillEvidence(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	first := orderInput("shop", "A")

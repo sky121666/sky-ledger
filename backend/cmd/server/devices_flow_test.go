@@ -23,6 +23,7 @@ func otherLogin(f *fixture) *fixture {
 }
 
 func TestDevicesSyncActivityAndRemoteRevocation(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 1000)
 	other := otherLogin(f)
@@ -87,6 +88,7 @@ func (body *delayedDeviceBody) Read(buf []byte) (int, error) {
 }
 
 func TestDevicesRevokedWhileReadingBody(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 0)
 	other := otherLogin(f)
@@ -121,6 +123,7 @@ func TestDevicesRevokedWhileReadingBody(t *testing.T) {
 }
 
 func TestDevicesOwnerSessionSpansBooks(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, book := s.createBook("work")
 	book.account("cash", 0)

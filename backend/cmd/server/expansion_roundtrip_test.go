@@ -6,6 +6,7 @@ import (
 )
 
 func TestExpansionRoundtripFamilyLedger(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, f := s.createBook("family")
 	invite := f.create("/books/invites", object{"name": "家人", "role": "viewer"})
@@ -97,6 +98,7 @@ func TestExpansionRoundtripFamilyLedger(t *testing.T) {
 }
 
 func TestExpansionRoundtripReconciledHistory(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	entry := tx("expense", 1250, "2026-12-10")
@@ -123,6 +125,7 @@ func TestExpansionRoundtripReconciledHistory(t *testing.T) {
 }
 
 func TestExpansionRoundtripConsumedBankPreview(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	before := f.get("/backup/export")
@@ -142,6 +145,7 @@ func TestExpansionRoundtripConsumedBankPreview(t *testing.T) {
 }
 
 func TestExpansionRoundtripBookScopedApprovals(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, a := s.createBook("family")
 	_, b := s.createBook("work")

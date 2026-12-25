@@ -5,6 +5,7 @@ import "testing"
 // A pending notification refers to the previous contents of the book. In
 // particular its recipient may change when the archive replaces the channels.
 func TestNotificationJobsFollowLedgerReplacement(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	archive := s.get("/backup/export")
 	assertJobs := func(want int) {

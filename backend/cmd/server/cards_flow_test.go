@@ -15,6 +15,7 @@ func cardConfiguration() object {
 }
 
 func TestCardsTransactionsFlow(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.create("/accounts", object{"type": "credit", "name": "账单卡", "initial_balance_cents": 1000, "credit_limit_cents": 20000})
 	f.account("bank", 50000)
@@ -80,6 +81,7 @@ func TestCardsTransactionsFlow(t *testing.T) {
 }
 
 func TestCardsSettingsFlow(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("credit", 4000)
 	f.account("loan", 15000)
@@ -124,6 +126,7 @@ func TestCardsSettingsFlow(t *testing.T) {
 }
 
 func TestCardsIndependentPostings(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("credit", 1000)
 	f.account("bank", 20000)
@@ -155,6 +158,7 @@ func TestCardsIndependentPostings(t *testing.T) {
 }
 
 func TestCardsRefundAccountAndAsOf(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("credit", 1000)
 	f.account("bank", 10000)
@@ -178,6 +182,7 @@ func TestCardsRefundAccountAndAsOf(t *testing.T) {
 }
 
 func TestCardsSettingsRollbackOnOverflow(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("credit", 1000)
 	f.create("/transactions", tx("expense", 1, "2024-01-31"))

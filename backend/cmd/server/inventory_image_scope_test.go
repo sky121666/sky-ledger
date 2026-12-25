@@ -8,6 +8,7 @@ import (
 )
 
 func TestInventoryImageBookScopedValidation(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, second := s.createBook("family")
 	put := func(f *fixture, value byte) []byte {

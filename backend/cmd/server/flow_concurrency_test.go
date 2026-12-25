@@ -40,6 +40,7 @@ func checkFlowBalance(f *fixture, balance, entries int) {
 }
 
 func TestFlowConcurrentImportConfirmation(t *testing.T) {
+	allowParallel(t)
 	for name, bill := range map[string]object{
 		"wechat": wechatBill("零钱", "WX1"),
 		// No external order ID to independently suppress a second insertion.
@@ -69,6 +70,7 @@ func TestFlowConcurrentImportConfirmation(t *testing.T) {
 }
 
 func TestFlowImportBalancedSkyTokenReplay(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	bill := object{"csv_content": "occurred_on,type,amount_cents,account_id\n2026-12-18,expense,1850,1\n2026-12-18,income,1850,1"}
@@ -94,6 +96,7 @@ func TestFlowImportBalancedSkyTokenReplay(t *testing.T) {
 }
 
 func TestFlowConcurrentImportUndoAndEdit(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	bill := wechatBill("零钱", "WX1")

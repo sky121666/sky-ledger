@@ -24,6 +24,7 @@ func shoppingPayload() object {
 }
 
 func TestShoppingRollbackSplitAndReplay(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	f.create("/inventory/items", object{"name": "卫生纸", "unit": "包", "needs_restock": true})
@@ -65,6 +66,7 @@ func TestShoppingRollbackSplitAndReplay(t *testing.T) {
 }
 
 func TestShoppingConcurrentImageAndBackup(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 2000)
 	b := shoppingPayload()
@@ -110,6 +112,7 @@ func TestShoppingConcurrentImageAndBackup(t *testing.T) {
 }
 
 func TestShoppingManualGuardsAndDeletion(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("wallet", 2000)
 	b := shoppingPayload()
@@ -139,6 +142,7 @@ func TestShoppingManualGuardsAndDeletion(t *testing.T) {
 }
 
 func TestShoppingVisionConsentAndPrivacy(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.create("/accounts", object{"name": "私有账户", "type": "cash"})
 	f.create("/inventory/items", object{"name": "私有库存"})

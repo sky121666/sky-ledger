@@ -6,6 +6,7 @@ import (
 )
 
 func TestBackupProviderEmptyPlaceholder(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.create("/ai/providers", object{
 		"name": "备份测试", "base_url": "https://model.invalid", "model": "fixture", "api_key": "fixture-local-key",
@@ -43,6 +44,7 @@ func TestBackupProviderEmptyPlaceholder(t *testing.T) {
 }
 
 func TestBackupRestoreOnlyResetsSelectedBookSync(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	id, family := s.createBook("family")
 	s.account("bank", 5000)

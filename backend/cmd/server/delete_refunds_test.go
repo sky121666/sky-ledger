@@ -26,6 +26,7 @@ func deleteDecision(orig, refund object, action string) object {
 }
 
 func TestNoImplicitRefundDetachment(t *testing.T) {
+	allowParallel(t)
 	f, orig, refund := refundFixture(t)
 	preview := f.get("/transactions/1/delete-preview")
 	eq(t, preview["transaction"].(object)["refunded_cents"], 3000)
@@ -63,6 +64,7 @@ func TestNoImplicitRefundDetachment(t *testing.T) {
 }
 
 func TestDeleteRefundChoices(t *testing.T) {
+	allowParallel(t)
 	for _, action := range []string{"delete", "keep_income", "relink"} {
 		t.Run(action, func(t *testing.T) {
 			f, orig, refund := refundFixture(t)
@@ -120,6 +122,7 @@ func TestDeleteRefundChoices(t *testing.T) {
 }
 
 func TestDeleteRefundRevalidatesPreview(t *testing.T) {
+	allowParallel(t)
 	f, orig, refund := refundFixture(t)
 	const path = "/transactions/1/delete-with-refunds"
 	req := deleteDecision(orig, refund, "relink")
@@ -150,6 +153,7 @@ func TestDeleteRefundRevalidatesPreview(t *testing.T) {
 }
 
 func TestRefundDecisionRollsBackOnDebtFailure(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("credit", 0)
 	orig := f.create("/transactions", tx("expense", 10000, "2026-12-01"))
@@ -166,6 +170,7 @@ func TestRefundDecisionRollsBackOnDebtFailure(t *testing.T) {
 }
 
 func TestDeleteRefundRequiresExactIDsAndTarget(t *testing.T) {
+	allowParallel(t)
 	f, orig, refund := refundFixture(t)
 	const path = "/transactions/1/delete-with-refunds"
 	peer := f.create("/transactions", tx("income", 1500, "2026-12-03"))

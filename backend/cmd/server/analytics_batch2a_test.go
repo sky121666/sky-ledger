@@ -9,6 +9,7 @@ import (
 )
 
 func TestAnalyticsBatch2ANetWorth(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 1000)
 	f.account("credit", 200)
@@ -50,6 +51,7 @@ func TestAnalyticsBatch2ANetWorth(t *testing.T) {
 }
 
 func TestAnalyticsBatch2AAccountNet(t *testing.T) {
+	allowParallel(t)
 	d, e := db.Open(":memory:")
 	if e != nil {
 		t.Fatal(e)
@@ -70,6 +72,7 @@ func TestAnalyticsBatch2AAccountNet(t *testing.T) {
 }
 
 func TestAnalyticsBatch2ATags(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	add := func(typ string, n int64, date string, orig int64, exclude bool, tags ...string) int64 {
@@ -109,6 +112,7 @@ func TestAnalyticsBatch2ATags(t *testing.T) {
 }
 
 func TestAnalyticsBatch2AEmptyAndArchived(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 5000)
 	f.create("/transactions", tx("expense", 100, "2024-02-01"))
@@ -124,6 +128,7 @@ func TestAnalyticsBatch2AEmptyAndArchived(t *testing.T) {
 }
 
 func TestUncategorizedExpenseFilter(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	f.account("cash", 0)

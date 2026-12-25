@@ -8,6 +8,7 @@ import (
 )
 
 func TestRecurringResumeConfirmationBoundToBook(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, a := s.createBook("family")
 	_, b := s.createBook("work")
@@ -38,6 +39,7 @@ func TestRecurringResumeConfirmationBoundToBook(t *testing.T) {
 }
 
 func TestImportUndoConfirmationBoundToBook(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, a := s.createBook("family")
 	_, b := s.createBook("work")
@@ -58,6 +60,7 @@ func TestImportUndoConfirmationBoundToBook(t *testing.T) {
 }
 
 func TestImportUndoBankConfirmation(t *testing.T) {
+	allowParallel(t)
 	for _, mode := range []string{"partial", "released", "connected"} {
 		t.Run(mode, func(t *testing.T) {
 			f := setup(t)

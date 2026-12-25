@@ -16,6 +16,7 @@ func submitBackupBill(t *testing.T, f *fixture, req object) string {
 }
 
 func TestImportBatchBackupRoundTripAndUndo(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	req := wechatBill("零钱", "WX1", "WX1")
@@ -48,6 +49,7 @@ func TestImportBatchBackupRoundTripAndUndo(t *testing.T) {
 }
 
 func TestImportBatchBackupReplacement(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	old := f.get("/backup/export")
 	delete(old["data"].(object), "import_batches")
@@ -73,6 +75,7 @@ func TestImportBatchBackupReplacement(t *testing.T) {
 }
 
 func TestImportBatchBackupRejectsMalformedAndRollsBack(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	submitBackupBill(t, f, wechatBill("零钱", "WX1", "WX1"))

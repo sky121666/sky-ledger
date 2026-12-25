@@ -3,6 +3,7 @@ package main
 import "testing"
 
 func TestSplitRefundVersionsAndMonthlyTotals(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	for _, id := range []int{1, 2} {

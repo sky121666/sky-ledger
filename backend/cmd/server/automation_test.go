@@ -11,6 +11,7 @@ import (
 )
 
 func TestInboundWebhookQuickRecord(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 0)
 	f.account("bank", 50000)
@@ -83,6 +84,7 @@ func TestInboundWebhookQuickRecord(t *testing.T) {
 }
 
 func TestInboundWebhookSuccessRateLimit(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 0)
 	created := f.create("/webhooks/tokens", object{"name": "限流测试"})
@@ -110,6 +112,7 @@ func TestInboundWebhookSuccessRateLimit(t *testing.T) {
 }
 
 func TestRecurringAutoRunner(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 100000)
 	today := time.Now().Format(time.DateOnly)
@@ -154,6 +157,7 @@ func TestRecurringAutoRunner(t *testing.T) {
 }
 
 func TestThirdPartyBillCSVImport(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("wallet", 100000)
 
@@ -195,6 +199,7 @@ func TestThirdPartyBillCSVImport(t *testing.T) {
 }
 
 func TestCrossPlatformBillDedup(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.create("/accounts", object{"name": "招商银行", "type": "bank", "initial_balance_cents": 100000, "note": "尾号1234"})
 	wxCSV := strings.Join([]string{
@@ -226,6 +231,7 @@ func TestCrossPlatformBillDedup(t *testing.T) {
 }
 
 func TestSyncOperationReplayAndExternalSourceNamespace(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	accID := f.create("/accounts", object{"name": "主账户", "type": "bank", "initial_balance_cents": 100000})["id"]
 	created := f.create("/transactions", object{
@@ -321,6 +327,7 @@ func TestSyncOperationReplayAndExternalSourceNamespace(t *testing.T) {
 }
 
 func TestSecurityAndProtocolFixes(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	// 1. gzip;q=0 must not compress response
 	req := httptest.NewRequest("GET", "/api/v1/health", nil)
@@ -383,6 +390,7 @@ func TestSecurityAndProtocolFixes(t *testing.T) {
 }
 
 func TestBillAccountRoutingAndManualDedup(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.create("/accounts", object{"name": "微信", "type": "wallet", "initial_balance_cents": 10000})                   // id=1
 	f.create("/accounts", object{"name": "支付宝", "type": "wallet", "initial_balance_cents": 10000})                  // id=2
@@ -448,6 +456,7 @@ func TestBillAccountRoutingAndManualDedup(t *testing.T) {
 }
 
 func TestBillDryRunPreviewAndForceOverride(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.create("/accounts", object{"name": "微信", "type": "wallet", "initial_balance_cents": 10000})                  // id=1
 	f.create("/accounts", object{"name": "招行信用卡", "type": "credit", "initial_balance_cents": 0, "note": "尾号8888"}) // id=2
@@ -525,6 +534,7 @@ func TestBillDryRunPreviewAndForceOverride(t *testing.T) {
 }
 
 func TestForcedDuplicateDoesNotConsumeManualSlot(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	manual := tx("expense", 1850, "2026-12-18")

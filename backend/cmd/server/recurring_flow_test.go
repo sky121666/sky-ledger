@@ -6,6 +6,7 @@ import (
 )
 
 func TestRecurringResumeSelectedDayOnce(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 50000)
 	now := time.Now()

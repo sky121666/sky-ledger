@@ -9,6 +9,7 @@ import (
 )
 
 func TestOfflineSyncHardAndSoftDeduplication(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	accID := f.create("/accounts", object{"name": "现金", "type": "cash", "initial_balance_cents": 100000})["id"]
 	// Hard dedup via client_key & Idempotency-Key.
@@ -92,6 +93,7 @@ func TestOfflineSyncHardAndSoftDeduplication(t *testing.T) {
 }
 
 func TestOptimisticConcurrencyAndBatchSyncSavepoints(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	accID := f.create("/accounts", object{"name": "招行", "type": "bank", "initial_balance_cents": 50000})["id"]
 	tx := f.create("/transactions", object{
@@ -188,6 +190,7 @@ func TestOptimisticConcurrencyAndBatchSyncSavepoints(t *testing.T) {
 }
 
 func TestLegacyV1BackupRestoresOntoV3Schema(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	accID := f.create("/accounts", object{"name": "现金", "type": "cash", "initial_balance_cents": 5000})["id"]
 	f.create("/transactions", object{
@@ -227,6 +230,7 @@ func TestLegacyV1BackupRestoresOntoV3Schema(t *testing.T) {
 }
 
 func TestMergeRequiresBothPreviewVersions(t *testing.T) {
+	allowParallel(t)
 	for _, changed := range []string{"transaction", "original"} {
 		t.Run(changed, func(t *testing.T) {
 			f := setup(t)
@@ -271,6 +275,7 @@ func TestMergeRequiresBothPreviewVersions(t *testing.T) {
 }
 
 func TestMergeRejectsRemovedOriginal(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 50000)
 	orig := f.create("/transactions", tx("expense", 10000, "2026-12-01"))

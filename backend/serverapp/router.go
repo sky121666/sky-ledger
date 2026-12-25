@@ -88,7 +88,9 @@ func securityHeaders(requireHTTPS bool) gin.HandlerFunc {
 }
 
 func SetupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
-	gin.SetMode(cfg.Mode)
+	if gin.Mode() != cfg.Mode {
+		gin.SetMode(cfg.Mode)
+	}
 	auth.SetTrustedProxies(cfg.TrustedProxies)
 	r := gin.New()
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {

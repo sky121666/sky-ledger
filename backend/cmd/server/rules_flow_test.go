@@ -17,6 +17,7 @@ func ruleEntry(text string, amount int64) object {
 }
 
 func TestRulesValidationOrderAndQuickEntry(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100000)
 	f.account("bank", 0)
@@ -73,6 +74,7 @@ func TestRulesValidationOrderAndQuickEntry(t *testing.T) {
 }
 
 func TestRulesSyncReplayAfterRuleChange(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 6000)
 	r := testCategoryRule("merchant", "exact", "无名店", 2, 5)
@@ -108,6 +110,7 @@ func ruleSelections(rows []any) object {
 }
 
 func TestRulesHistoryAtomicPreviewAndRollback(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	first := ruleEntry("茶园", 1001)
@@ -174,6 +177,7 @@ func TestRulesHistoryAtomicPreviewAndRollback(t *testing.T) {
 }
 
 func TestRulesBillsKeepOriginalDedupAndManualChoice(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 20000)
 	manual := ruleEntry("咖啡店", 1850)
@@ -205,6 +209,7 @@ func TestRulesBillsKeepOriginalDedupAndManualChoice(t *testing.T) {
 }
 
 func TestRulesImportPreviewBoundToBook(t *testing.T) {
+	allowParallel(t)
 	s := setupBooks(t)
 	_, a := s.createBook("family")
 	_, b := s.createBook("work")
@@ -222,6 +227,7 @@ func TestRulesImportPreviewBoundToBook(t *testing.T) {
 }
 
 func TestRulesBankConfirmationRechecksCategory(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	req := bankRequestFor(bankCSVHead+"2026-12-12,支出,6.20,南岸公交,R-11", 9380)
@@ -238,6 +244,7 @@ func TestRulesBankConfirmationRechecksCategory(t *testing.T) {
 }
 
 func TestRulesSkipSplitAndRejectChangedSelections(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	expense := f.create("/transactions", ruleEntry("云集", 500))
@@ -252,6 +259,7 @@ func TestRulesSkipSplitAndRejectChangedSelections(t *testing.T) {
 }
 
 func TestRulesBackupTypeGuardAndRoundtrip(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	empty := f.get("/backup/export")

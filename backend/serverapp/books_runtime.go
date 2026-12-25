@@ -17,27 +17,50 @@ import (
 	"sky-ledger/internal/platform/db"
 )
 
+const (
+	defaultMaxActiveBooks = 32
+	defaultBookIdleTTL    = 30 * time.Minute
+)
+
 // Each runtime owns a stable pair of connection pools. A request can select
 // a runtime but cannot change another request's database or scheduler.
 type bookRuntime struct {
-	store  *db.DB
-	engine *notifications.Engine
+	store      *db.DB
+	engine     *notifications.Engine
+	cancel     context.CancelFunc
+	done       chan struct{}
+	lastAccess time.Time
+	accessSeq  uint64
 }
 
 type BookHub struct {
-	root   *db.DB
-	key    auth.Key
-	worker bool
-	ctx    context.Context
-	stop   context.CancelFunc
-	wg     sync.WaitGroup
-	mu     sync.Mutex
-	active map[string]bookRuntime
+	root      *db.DB
+	key       auth.Key
+	worker    bool
+	ctx       context.Context
+	stop      context.CancelFunc
+	wg        sync.WaitGroup
+	mu        sync.Mutex
+	active    map[string]bookRuntime
+	maxActive int
+	idleTTL   time.Duration
+	seq       uint64
+	nowFn     func() time.Time
 }
 
 func NewBookHub(root *db.DB, key auth.Key, worker bool) *BookHub {
 	ctx, stop := context.WithCancel(context.Background())
-	h := &BookHub{root: root, key: key, worker: worker, ctx: ctx, stop: stop, active: map[string]bookRuntime{}}
+	h := &BookHub{
+		root:      root,
+		key:       key,
+		worker:    worker,
+		ctx:       ctx,
+		stop:      stop,
+		active:    map[string]bookRuntime{},
+		maxActive: defaultMaxActiveBooks,
+		idleTTL:   defaultBookIdleTTL,
+		nowFn:     time.Now,
+	}
 	h.start("main", root)
 	if worker {
 		h.wg.Go(h.resume)
@@ -45,10 +68,65 @@ func NewBookHub(root *db.DB, key auth.Key, worker bool) *BookHub {
 	return h
 }
 
+func (h *BookHub) now() time.Time {
+	if h.nowFn != nil {
+		return h.nowFn()
+	}
+	return time.Now()
+}
+
+func (h *BookHub) nextSeq() uint64 {
+	h.seq++
+	return h.seq
+}
+
+// SetPoolPolicy updates the active runtime cap (including "main", <=0 disables)
+// and idle TTL (<=0 disables), evicting excess or idle secondary books.
+func (h *BookHub) SetPoolPolicy(maxActive int, idleTTL time.Duration) {
+	var evicted []bookRuntime
+	h.mu.Lock()
+	if h.ctx.Err() == nil {
+		h.maxActive = maxActive
+		h.idleTTL = idleTTL
+		evicted = h.evictLocked("")
+		if len(evicted) > 0 {
+			h.wg.Add(1)
+		}
+	}
+	h.mu.Unlock()
+	if len(evicted) > 0 {
+		defer h.wg.Done()
+		for _, r := range evicted {
+			h.stopRuntime(r)
+		}
+	}
+}
+
+// EvictIdle closes all non-main book runtimes that have exceeded idleTTL.
+func (h *BookHub) EvictIdle() int {
+	var evicted []bookRuntime
+	h.mu.Lock()
+	if h.ctx.Err() == nil && h.idleTTL > 0 {
+		evicted = h.evictIdleLocked("")
+		if len(evicted) > 0 {
+			h.wg.Add(1)
+		}
+	}
+	h.mu.Unlock()
+	if len(evicted) > 0 {
+		defer h.wg.Done()
+		for _, r := range evicted {
+			h.stopRuntime(r)
+		}
+	}
+	return len(evicted)
+}
+
 func (h *BookHub) resume() {
 	// Start recurring entries and notices even for books nobody has visited
 	// since restarting. Retry unavailable stores without disabling healthy ones.
 	for {
+		h.EvictIdle()
 		items, err := db.Select[book](h.root.RO, "select id from books")
 		retry := err != nil
 		if err != nil {
@@ -77,63 +155,156 @@ func (h *BookHub) resume() {
 
 // start is called before publication or with mu held.
 func (h *BookHub) start(id string, store *db.DB) {
-	h.active[id] = bookRuntime{store, notifications.NewEngine(store, h.worker)}
+	rtCtx, cancel := context.WithCancel(h.ctx)
+	r := bookRuntime{
+		store:      store,
+		engine:     notifications.NewEngine(store, h.worker),
+		cancel:     cancel,
+		lastAccess: h.now(),
+		accessSeq:  h.nextSeq(),
+	}
 	if h.worker {
+		done := make(chan struct{})
+		r.done = done
 		h.wg.Go(func() {
-			notifications.StartScheduler(h.ctx, store, func(ctx context.Context, d *db.DB, now time.Time) {
+			defer close(done)
+			notifications.StartScheduler(rtCtx, store, func(ctx context.Context, d *db.DB, now time.Time) {
 				_, _ = ledger.RunDueRecurring(ctx, d, now)
 			})
 		})
 	}
+	h.active[id] = r
+}
+
+func (h *BookHub) stopRuntime(r bookRuntime) {
+	if r.cancel != nil {
+		r.cancel()
+	}
+	if r.done != nil {
+		<-r.done
+	}
+	r.engine.Close()
+	if r.store != h.root {
+		_ = r.store.Close()
+	}
+}
+
+// evictIdleLocked removes idle secondary runtimes while h.mu is held.
+func (h *BookHub) evictIdleLocked(keepID string) []bookRuntime {
+	if h.idleTTL <= 0 {
+		return nil
+	}
+	now := h.now()
+	var evicted []bookRuntime
+	for id, r := range h.active {
+		if id == "main" || id == keepID {
+			continue
+		}
+		if now.Sub(r.lastAccess) >= h.idleTTL {
+			evicted = append(evicted, r)
+			delete(h.active, id)
+		}
+	}
+	return evicted
+}
+
+// evictLocked removes idle runtimes first, then LRU secondary runtimes until
+// len(h.active) <= h.maxActive. The "main" runtime is never evicted.
+func (h *BookHub) evictLocked(keepID string) []bookRuntime {
+	evicted := h.evictIdleLocked(keepID)
+	if h.maxActive <= 0 {
+		return evicted
+	}
+	for len(h.active) > h.maxActive {
+		var victimID string
+		var victim bookRuntime
+		found := false
+		for id, r := range h.active {
+			if id == "main" || id == keepID {
+				continue
+			}
+			if !found || r.lastAccess.Before(victim.lastAccess) ||
+				(r.lastAccess.Equal(victim.lastAccess) && r.accessSeq < victim.accessSeq) {
+				victimID = id
+				victim = r
+				found = true
+			}
+		}
+		if !found {
+			break
+		}
+		evicted = append(evicted, victim)
+		delete(h.active, victimID)
+	}
+	return evicted
 }
 
 func (h *BookHub) Close() {
 	h.mu.Lock()
 	h.stop()
-	h.mu.Unlock()
-	h.wg.Wait()
-	for _, r := range h.active {
-		r.engine.Close()
-		if r.store != h.root {
-			_ = r.store.Close()
-		}
+	remaining := make([]bookRuntime, 0, len(h.active))
+	for id, r := range h.active {
+		remaining = append(remaining, r)
+		delete(h.active, id)
 	}
+	h.mu.Unlock()
+	for _, r := range remaining {
+		h.stopRuntime(r)
+	}
+	h.wg.Wait()
 }
 
 func (h *BookHub) open(ctx context.Context, id string) (*db.DB, error) {
 	if id == "main" {
 		return h.root, nil
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	if err := h.ctx.Err(); err != nil {
-		return nil, err
+	var evicted []bookRuntime
+	store, err := func() (*db.DB, error) {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if err := h.ctx.Err(); err != nil {
+			return nil, err
+		}
+		if r, ok := h.active[id]; ok {
+			r.lastAccess = h.now()
+			r.accessSeq = h.nextSeq()
+			h.active[id] = r
+			return r.store, nil
+		}
+		d, err := db.OpenBook(ctx, h.root, id, false)
+		if err != nil {
+			return nil, err
+		}
+		// A registered book is already initialized. Missing state is a storage
+		// failure; do not silently initialize or serve the primary database.
+		var ready bool
+		if err = d.RO.QueryRowContext(ctx, "select exists(select 1 from preferences where id=1)").Scan(&ready); err == nil && !ready {
+			err = errors.New("uninitialized book")
+		}
+		if err == nil {
+			err = ai.EncryptPlaintextSecrets(ctx, d)
+		}
+		if err == nil {
+			err = notifications.EncryptPlaintextSecrets(ctx, d)
+		}
+		if err != nil {
+			_ = d.Close()
+			return nil, err
+		}
+		h.start(id, d)
+		evicted = h.evictLocked(id)
+		if len(evicted) > 0 {
+			h.wg.Add(1)
+		}
+		return d, nil
+	}()
+	if len(evicted) > 0 {
+		defer h.wg.Done()
+		for _, r := range evicted {
+			h.stopRuntime(r)
+		}
 	}
-	if r, ok := h.active[id]; ok {
-		return r.store, nil
-	}
-	d, err := db.OpenBook(ctx, h.root, id, false)
-	if err != nil {
-		return nil, err
-	}
-	// A registered book is already initialized. Missing state is a storage
-	// failure; do not silently initialize or serve the primary database.
-	var ready bool
-	if err = d.RO.QueryRowContext(ctx, "select exists(select 1 from preferences where id=1)").Scan(&ready); err == nil && !ready {
-		err = errors.New("uninitialized book")
-	}
-	if err == nil {
-		err = ai.EncryptPlaintextSecrets(ctx, d)
-	}
-	if err == nil {
-		err = notifications.EncryptPlaintextSecrets(ctx, d)
-	}
-	if err != nil {
-		_ = d.Close()
-		return nil, err
-	}
-	h.start(id, d)
-	return d, nil
+	return store, err
 }
 
 // Provision before publishing the root metadata. Workers are started only

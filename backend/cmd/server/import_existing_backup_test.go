@@ -37,6 +37,7 @@ func skyBackupLines(t *testing.T, archive object) (object, []object) {
 }
 
 func TestSkyExistingBackupRoundTrip(t *testing.T) {
+	allowParallel(t)
 	for _, sample := range []struct {
 		name, second, status string
 		duplicates           int
@@ -86,6 +87,7 @@ func TestSkyExistingBackupRoundTrip(t *testing.T) {
 }
 
 func TestSkyExistingBackupLegacy(t *testing.T) {
+	allowParallel(t)
 	for _, sample := range []struct {
 		name, date string
 		cents      int
@@ -136,6 +138,7 @@ func TestSkyExistingBackupLegacy(t *testing.T) {
 }
 
 func TestSkyExistingBackupLegacyEditedTransaction(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	input := tx("expense", 100, "2026-12-18")
@@ -162,6 +165,7 @@ func TestSkyExistingBackupLegacyEditedTransaction(t *testing.T) {
 }
 
 func TestSkyExistingBackupLegacyDeletedTransaction(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	input := tx("expense", 100, "2026-12-18")
@@ -229,6 +233,7 @@ func TestSkyExistingBackupLegacyDeletedTransaction(t *testing.T) {
 }
 
 func TestSkyExistingNegativeDefaultAccount(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	req := object{"csv_content": skyOrderHeader + skyFirstOrder + "\n,expense,,,shop,A", "default_account_id": -1}
@@ -241,6 +246,7 @@ func TestSkyExistingNegativeDefaultAccount(t *testing.T) {
 }
 
 func TestSkyExistingBackupLegacyAmbiguous(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	req := object{"csv_content": skyOrderHeader + skyFirstOrder + "\n2026-12-18,expense,250,1,shop,B\n" + skyFirstOrder}
@@ -260,6 +266,7 @@ func TestSkyExistingBackupLegacyAmbiguous(t *testing.T) {
 }
 
 func TestSkyExistingBackupRejectsCorruptRows(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	submitBackupBill(t, f, object{"csv_content": skyOrderHeader + skyFirstOrder + "\n" + skyFirstOrder})
@@ -303,6 +310,7 @@ func TestSkyExistingBackupRejectsCorruptRows(t *testing.T) {
 }
 
 func TestSkyExistingBackupRejectsPlatformGaps(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	submitBackupBill(t, f, wechatBill("零钱", "WX1", "WX1"))

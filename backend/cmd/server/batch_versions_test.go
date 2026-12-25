@@ -16,6 +16,7 @@ func transactionVersions(f *fixture) object {
 }
 
 func TestBatchSelectionVersions(t *testing.T) {
+	allowParallel(t)
 	for _, action := range []string{"delete", "update"} {
 		t.Run(action, func(t *testing.T) {
 			f := setup(t)

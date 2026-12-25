@@ -37,6 +37,7 @@ func startSharing(t *testing.T, amount int64) *fixture {
 }
 
 func TestSharingEqualPaymentsAndStatistics(t *testing.T) {
+	allowParallel(t)
 	f := startSharing(t, 100)
 	initial := f.get(sharingPath)
 	eq(t, initial["plan"], nil)
@@ -87,6 +88,7 @@ func TestSharingEqualPaymentsAndStatistics(t *testing.T) {
 }
 
 func TestSharingReservationEditAndCancellation(t *testing.T) {
+	allowParallel(t)
 	f := startSharing(t, 500)
 	before := f.get(sharingPath)
 	ref := tx("income", 120, "2026-12-02")
@@ -147,6 +149,7 @@ func TestSharingReservationEditAndCancellation(t *testing.T) {
 }
 
 func TestSharingConcurrentRetriesAndReversal(t *testing.T) {
+	allowParallel(t)
 	f := startSharing(t, 400)
 	draft := shareDraft(f.get(sharingPath), "advance", object{"name": "朋友", "amount_cents": 360})
 	state := f.request("PUT", sharingPath, draft, 200, "")
@@ -190,6 +193,7 @@ func TestSharingConcurrentRetriesAndReversal(t *testing.T) {
 }
 
 func TestSharingExcludedAndArchive(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	expense := tx("expense", 100, "2026-11-30")
@@ -209,6 +213,7 @@ func TestSharingExcludedAndArchive(t *testing.T) {
 }
 
 func TestSharingConcurrentPlanAndOrdinaryRefund(t *testing.T) {
+	allowParallel(t)
 	f := startSharing(t, 100)
 	draft := shareDraft(f.get(sharingPath), "advance", object{"name": "同行人", "amount_cents": 80})
 	refund := tx("income", 50, "2026-12-01")
@@ -232,6 +237,7 @@ func TestSharingConcurrentPlanAndOrdinaryRefund(t *testing.T) {
 }
 
 func TestSharingFailedPostingRollsBack(t *testing.T) {
+	allowParallel(t)
 	f := startSharing(t, 100)
 	f.account("credit", 0)
 	draft := shareDraft(f.get(sharingPath), "reimbursement", object{"name": "单位", "amount_cents": 80})

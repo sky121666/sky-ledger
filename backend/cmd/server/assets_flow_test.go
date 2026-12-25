@@ -27,6 +27,7 @@ func testTrade(kind string, v int) object {
 }
 
 func TestAssetsLockedFX(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	quote := testQuote()
@@ -67,6 +68,7 @@ func TestAssetsLockedFX(t *testing.T) {
 }
 
 func TestAssetsConversion(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("wallet", 0)
 	f.account("bank", 100000)
@@ -94,6 +96,7 @@ func TestAssetsConversion(t *testing.T) {
 }
 
 func TestAssetsPortfolio(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("investment", 0)
 	f.account("bank", 100000)
@@ -135,6 +138,7 @@ func TestAssetsPortfolio(t *testing.T) {
 }
 
 func TestAssetsRejectAndRestore(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("investment", 0)
 	f.account("cash", 100000)

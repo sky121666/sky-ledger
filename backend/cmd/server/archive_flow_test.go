@@ -38,6 +38,7 @@ func removeV8ArchiveFields(snap object) {
 }
 
 func TestArchiveRejectsHistoryWithStrippedTransactionKeys(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	accID := f.create("/accounts", object{"name": "现金", "type": "cash", "initial_balance_cents": 5000})["id"]
 	f.create("/transactions", object{
@@ -55,6 +56,7 @@ func TestArchiveRejectsHistoryWithStrippedTransactionKeys(t *testing.T) {
 }
 
 func TestArchiveV8RoundTripAndClearHistory(t *testing.T) {
+	allowParallel(t)
 	f, snap := archiveWithHistory(t)
 	for _, k := range []string{"users", "auth_sessions", "books", "book_members", "remote_backup_config", "webhook_tokens", "sync_operations"} {
 		if _, ok := snap["data"].(object)[k]; ok {
@@ -92,6 +94,7 @@ func TestArchiveV8RoundTripAndClearHistory(t *testing.T) {
 }
 
 func TestArchiveRejectsInvalidExtensionAndRollsBack(t *testing.T) {
+	allowParallel(t)
 	f, snap := archiveWithHistory(t)
 	// The attempted replacement must roll back even after deleting newer data
 	// and inserting the first valid rows and all the original transactions.
@@ -136,6 +139,7 @@ func TestArchiveRejectsInvalidExtensionAndRollsBack(t *testing.T) {
 }
 
 func TestArchiveStandaloneHistoryBlocksDemo(t *testing.T) {
+	allowParallel(t)
 	f, snap := archiveWithHistory(t)
 	f.request("POST", "/backup/clear-data", object{}, 200, "")
 	empty := f.get("/backup/export")
@@ -154,6 +158,7 @@ func TestArchiveStandaloneHistoryBlocksDemo(t *testing.T) {
 }
 
 func TestArchiveNeverRedirectsSavedChannelCredentials(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	// Saving channel configuration and restoring it never initiates delivery.
 	f.create("/notifications/channels", object{

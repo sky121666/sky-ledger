@@ -6,6 +6,7 @@ import (
 )
 
 func TestRestoredHistoryCannotReuseDeletedCategory(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	old := f.create("/categories", object{"name": "旧支出分类", "type": "expense"})

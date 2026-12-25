@@ -92,6 +92,7 @@ func filesStart(f *fixture) filesRequest {
 }
 
 func TestFilesLifecycle(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	op := filesStart(f)
 	anon := &fixture{t: t, r: f.r}
@@ -167,6 +168,7 @@ func TestFilesLifecycle(t *testing.T) {
 }
 
 func TestFilesConcurrentAndFull(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	op := filesStart(f)
 	var wait, ready sync.WaitGroup
@@ -195,6 +197,7 @@ func TestFilesConcurrentAndFull(t *testing.T) {
 }
 
 func TestFilesPortableBackupAndTamper(t *testing.T) {
+	allowParallel(t)
 	source := filesFixture(t, "a")
 	op := filesStart(source)
 	op.expect(source, 201)
@@ -240,6 +243,7 @@ func TestFilesPortableBackupAndTamper(t *testing.T) {
 }
 
 func TestFilesBookIsolation(t *testing.T) {
+	allowParallel(t)
 	f := filesFixture(t, "a")
 	op := filesStart(f)
 	op.expect(f, 201)
@@ -272,6 +276,7 @@ func TestFilesBookIsolation(t *testing.T) {
 }
 
 func TestFilesStaticPDFDownload(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	op := filesStart(f)
 	// A one-page PDF with an ordinary xref table and a blank page.
@@ -304,6 +309,7 @@ func TestFilesStaticPDFDownload(t *testing.T) {
 }
 
 func TestFilesConcurrentTransactionDeletion(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	add := filesStart(f)
 	remove := filesRequest{method: "DELETE", path: "/transactions/1", version: add.version}

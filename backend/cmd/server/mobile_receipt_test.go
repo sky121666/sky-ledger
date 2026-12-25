@@ -20,6 +20,7 @@ import (
 // Exercise the real JPEG decoder, both vision routes and the reviewed receipt
 // write. The loopback provider returns fixed content, without performing OCR.
 func TestMobileReceiptLocalRoundTrip(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	img := image.NewGray(image.Rect(0, 0, 720, 1440))

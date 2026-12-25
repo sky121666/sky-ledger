@@ -13,7 +13,20 @@ import (
 
 	"sky-ledger/internal/platform/config"
 	"sky-ledger/internal/platform/db"
+
+	"github.com/gin-gonic/gin"
 )
+
+func init() {
+	gin.SetMode(gin.TestMode)
+}
+
+func allowParallel(t *testing.T) {
+	t.Helper()
+	if os.Getenv("LEDGER_TEST_POSTGRES_DSN") == "" {
+		t.Parallel()
+	}
+}
 
 type fixture struct {
 	t      *testing.T
@@ -84,6 +97,7 @@ func eq(t *testing.T, v, w any) {
 
 func rows(m object) []any { return m["items"].([]any) }
 func TestInit(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	if !f.cookie.HttpOnly || f.cookie.SameSite != http.SameSiteLaxMode || f.cookie.Name != "ledger_session" {
 		t.Fatal("cookie")
@@ -107,6 +121,7 @@ func tx(typ string, n int64, date string) object {
 }
 
 func TestLedger(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 0)
 	f.account("bank", 0)
@@ -143,6 +158,7 @@ func TestLedger(t *testing.T) {
 }
 
 func TestInventory(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	for i, d := range []int{-1, 0, 7, 8} {
 		r := f.create("/inventory/items", object{"name": "牛奶", "needs_restock": true, "initial_batch": object{"quantity": 1, "expires_on": time.Now().AddDate(0, 0, d).Format(time.DateOnly)}})
@@ -155,6 +171,7 @@ func TestInventory(t *testing.T) {
 }
 
 func TestLocal(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	for _, s := range []string{"昨天午餐12.34元", "前天工资到账12.34", "5月3日转账12.34元"} {
 		r := f.request("POST", "/ai/quick-entry", object{"text": s}, 200, "")
@@ -174,6 +191,7 @@ func TestLocal(t *testing.T) {
 }
 
 func TestSnapshot(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 100)
 	today := time.Now().Format(time.DateOnly)
@@ -204,6 +222,7 @@ func TestSnapshot(t *testing.T) {
 }
 
 func TestPaidCreditEdit(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("credit", 0)
 	f.account("bank", 100)
@@ -221,6 +240,7 @@ func TestPaidCreditEdit(t *testing.T) {
 }
 
 func TestPayments(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 1000)
 	f.account("loan", 500)
@@ -250,6 +270,7 @@ func Decode(s string) object {
 func Str(v any) string { s, _ := v.(string); return s }
 
 func TestTrendAndPreviousPeriod(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 0)
 	f.create("/transactions", tx("income", 500, "2024-02-29"))
@@ -272,6 +293,7 @@ func TestTrendAndPreviousPeriod(t *testing.T) {
 }
 
 func TestPreserveDueDayAndRecords(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 1000)
 	path := "/liabilities/plans"
@@ -295,6 +317,7 @@ func TestPreserveDueDayAndRecords(t *testing.T) {
 }
 
 func TestInventoryGroupingAndSnooze(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	for _, d := range []int{7, 8} {
 		f.create("/inventory/items", object{"name": "药", "needs_restock": true, "initial_batch": object{"quantity": d, "expires_on": time.Now().AddDate(0, 0, d).Format(time.DateOnly)}})
@@ -317,6 +340,7 @@ func TestInventoryGroupingAndSnooze(t *testing.T) {
 }
 
 func TestProtectionAndLibraries(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 0)
 	f.create("/tags", object{"name": "餐"})
@@ -340,6 +364,7 @@ func TestProtectionAndLibraries(t *testing.T) {
 }
 
 func TestConcurrentReadersAndWriters(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 0)
 	var wg sync.WaitGroup
@@ -374,6 +399,7 @@ func TestConcurrentReadersAndWriters(t *testing.T) {
 }
 
 func TestRestoreValidationAndKeyIsolation(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 0)
 	b := tx("expense", 25, "2026-01-01")
@@ -395,6 +421,7 @@ func TestRestoreValidationAndKeyIsolation(t *testing.T) {
 }
 
 func TestBudgetBoundaries(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 0)
 	b := tx("expense", 85, "2024-02-29")
@@ -409,6 +436,7 @@ func TestBudgetBoundaries(t *testing.T) {
 }
 
 func TestSeedDemoAndClearData(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	res := f.request("POST", "/backup/seed-demo", object{}, 200, "")
 	eq(t, res["ok"], true)
@@ -438,6 +466,7 @@ func TestSeedDemoAndClearData(t *testing.T) {
 }
 
 func TestRestoreResetsSequencesAndAllowsNewWrites(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 500)
 	b := tx("expense", 100, "2026-06-01")
@@ -457,6 +486,7 @@ func TestRestoreResetsSequencesAndAllowsNewWrites(t *testing.T) {
 }
 
 func TestConcurrentAdjustEraseAndRepay(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 1000)
 	f.account("cash", 1000)

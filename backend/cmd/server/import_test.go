@@ -31,6 +31,7 @@ func previewCSV(f *fixture, req object) object {
 }
 
 func TestImportCardDisambiguation(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	for _, name := range []string{"工行", "招商银行", "招行信用卡"} {
 		typ := "bank"
@@ -65,6 +66,7 @@ func TestImportCardDisambiguation(t *testing.T) {
 }
 
 func TestImportRecheckAndRestoreSkipped(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	m := tx("expense", 1850, "2026-12-18")
@@ -104,6 +106,7 @@ func TestImportRecheckAndRestoreSkipped(t *testing.T) {
 }
 
 func TestImportRestoreDeletedAndProtectLive(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	req := wechatBill("零钱", "WX1", "WX1")
@@ -127,6 +130,7 @@ func TestImportRestoreDeletedAndProtectLive(t *testing.T) {
 }
 
 func TestImportUndoPartialAndLinkedRefund(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	req := wechatBill("零钱", "EDIT", "LINK", "UNDO")
@@ -157,6 +161,7 @@ func TestImportUndoPartialAndLinkedRefund(t *testing.T) {
 }
 
 func TestImportStandardRefundAndDebtUndo(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	f.account("credit", 0)
@@ -201,6 +206,7 @@ func twoImportWriters(f *fixture, path string, body object) []int {
 }
 
 func TestImportConcurrentSubmitUndoRestore(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	b := wechatBill("零钱", "RACE")
@@ -223,6 +229,7 @@ func TestImportConcurrentSubmitUndoRestore(t *testing.T) {
 }
 
 func TestImportEditedAndMergedOrderAliases(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	req := wechatBill("零钱", "WX1", "WX2")
@@ -250,6 +257,7 @@ func TestImportEditedAndMergedOrderAliases(t *testing.T) {
 }
 
 func TestImportRestoreAfterHighWaterIDDeleted(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	req := wechatBill("零钱", "OLD")
@@ -271,6 +279,7 @@ func TestImportRestoreAfterHighWaterIDDeleted(t *testing.T) {
 }
 
 func TestImportMissingOrderNeverConsumesManualEntry(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	f.create("/transactions", tx("expense", 1850, "2026-12-18"))
@@ -298,6 +307,7 @@ func TestImportMissingOrderNeverConsumesManualEntry(t *testing.T) {
 }
 
 func TestImportSplitBankAndTailEvidence(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.create("/accounts", object{"name": "招行", "type": "bank", "initial_balance_cents": 10000})
 	f.create("/accounts", object{"name": "银行卡", "type": "bank", "note": "尾号4242", "initial_balance_cents": 10000})
@@ -312,6 +322,7 @@ func TestImportSplitBankAndTailEvidence(t *testing.T) {
 }
 
 func TestImportLegacyOrderKeysAndReusedTransactionID(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	unrelated := f.create("/transactions", tx("income", 100, "2026-12-01"))
@@ -333,6 +344,7 @@ func TestImportLegacyOrderKeysAndReusedTransactionID(t *testing.T) {
 }
 
 func TestImportRecoveryMakesManualCandidateAvailableInSameBatch(t *testing.T) {
+	allowParallel(t)
 	for _, idx := range []int{0, 1} {
 		t.Run(fmt.Sprintf("restored_row=%d", idx), func(t *testing.T) {
 			f := setup(t)
@@ -354,6 +366,7 @@ func TestImportRecoveryMakesManualCandidateAvailableInSameBatch(t *testing.T) {
 }
 
 func TestImportInvalidSkyTypeNormalizedOnEveryExit(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 10000)
 	req := object{"csv_content": "occurred_on,type,amount_cents,account_id,tx_id,refund_of_tx_id\n2026-12-01,expense,100,1,1,\n2026-12-01,bad,100,1,1,\n2026-12-01,??? ,100,1,2,missing\n2026-12-01,other,100,1,3,"}
@@ -375,6 +388,7 @@ func importUndoBody(f *fixture, path string) object {
 }
 
 func TestImportUndoRechecksBatchAfterBackupReplacement(t *testing.T) {
+	allowParallel(t)
 	f := setup(t)
 	f.account("bank", 10000)
 	req := wechatBill("零钱", "FIRST")
@@ -399,6 +413,7 @@ func TestImportUndoRechecksBatchAfterBackupReplacement(t *testing.T) {
 }
 
 func TestImportUndoNetDebtAndRecheckGroups(t *testing.T) {
+	allowParallel(t)
 	for _, extra := range []bool{false, true} {
 		t.Run(fmt.Sprintf("unrelated_paid_card=%t", extra), func(t *testing.T) {
 			f := setup(t)
