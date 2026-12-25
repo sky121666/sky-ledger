@@ -261,6 +261,11 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
   - `PushOpResult` 为 `{ op_id: string, status: "applied"|"duplicate_ignored"|"conflict"|"error", entity_type?: string, entity_id?: int64, client_key?: string, message?: string, conflict_preserved?: bool, entity?: object, previous_transaction?: Transaction }`。
   - 当 `transactions` 更新携带的 `base_updated_at` 过期时，服务端先将当前服务端旧版本自动写入 `transaction_history`，再应用新修改，返回 `status: "applied"`、`conflict_preserved: true` 与 `previous_transaction`（不静默丢账，可在历史记录中回滚）。
 
+### 桌面端本地 SQLite ↔ 云端双向同步控制（仅 `StartLocal` 本地模式启用，需所有者鉴权）
+- `GET /api/v1/local-sync/status` -> `200 LocalSyncStatus`：`{ enabled: bool, configured: bool, state: "unconfigured"|"synced"|"syncing"|"pending"|"conflict"|"error", remote_url: string, book_id: string, book_epoch: string, last_pulled_seq: int64, last_pushed_seq: int64, pending_count: int64, conflict_count: int64, last_synced_at: string, last_error: string }`。非本地模式返回 `{ enabled: false, configured: false, state: "unconfigured", ... }`；绝不返回明文访问令牌。
+- `PUT /api/v1/local-sync/config` -> 请求 `{ remote_url?: string, token?: string, pairing_link?: string, book_id?: string, enabled: bool }` -> `200 LocalSyncStatus`。传入 `pairing_link`（`skyledger://pair?server=...&code=...`）时自动调用远端 `POST /api/v1/auth/pair` 换取 Bearer Token 并经本地 `Vault` 加密保存至 `local_sync_state.json`（`0600` 权限）；`enabled: false` 断开同步并清除已保存令牌。
+- `POST /api/v1/local-sync/run` -> `200 { status: LocalSyncStatus, pushed: int, pulled: int, conflicts: [{ transaction_id?: int64, message: string }] }`。互斥执行一次 **Push → Pull** 同步循环：拉取变更在本地事务内幂等落库并重算账户余额与维护 `account_logs`（不写本地 `sync_changes` 避免回声循环），遇到 `409 reset_required` 自动从 `since_seq=0` 安全重拉。
+
 ### 批量修改与删除
 - `POST /api/v1/transactions/batch-delete` -> `{ ids: int64[], base_versions: Record<string, string> }` -> `200 { deleted: int, conflicts: BatchConflict[] }`
 - `POST /api/v1/transactions/batch-update` -> `{ ids: int64[], base_versions: Record<string, string>, account_id?: int64, category_id?: int64, clear_category?: bool, add_tags?: string[], remove_tags?: string[], exclude_from_stats?: bool }` -> `200 { updated: int, conflicts: BatchConflict[] }`

@@ -108,7 +108,14 @@ func StartLocal(dataDir string) (*LocalServer, error) {
 		d.Close()
 		return nil, err
 	}
-	router, stopBooks := SetupRouter(d, cfg)
+	syncEngine, err := newLocalSyncEngine(dataDir, d, nil)
+	if err != nil {
+		_ = ln.Close()
+		d.Close()
+		return nil, err
+	}
+	router, stopBooks := setupRouterWithLocalSync(d, cfg, syncEngine)
+	syncEngine.Start()
 	srv := &http.Server{Handler: router, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}
 	go func() {
 		if err := srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -123,6 +130,7 @@ func StartLocal(dataDir string) (*LocalServer, error) {
 			if closeErr != nil {
 				closeErr = errors.Join(closeErr, srv.Close())
 			}
+			syncEngine.Close()
 			stopBooks()
 			closeErr = errors.Join(closeErr, d.Close())
 		})

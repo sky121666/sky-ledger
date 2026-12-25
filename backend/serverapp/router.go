@@ -89,6 +89,10 @@ func securityHeaders(requireHTTPS bool) gin.HandlerFunc {
 }
 
 func SetupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
+	return setupRouterWithLocalSync(d, cfg, nil)
+}
+
+func setupRouterWithLocalSync(d *db.DB, cfg config.Config, localSync *localSyncEngine) (*gin.Engine, func()) {
 	if gin.Mode() != cfg.Mode {
 		gin.SetMode(cfg.Mode)
 	}
@@ -98,14 +102,21 @@ func SetupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 		log.Printf("WARNING: invalid LEDGER_TRUSTED_PROXIES: %v", err)
 	}
 	r.Use(httpx.Recovery(), securityHeaders(cfg.RequireHTTPS), cors(cfg.Origins), httpx.Compress())
+	if localSync != nil {
+		r.Use(localWriteNotifyMiddleware(localSync))
+	}
 	key := auth.Key(cfg.Secret)
 	books := NewBookHub(d, key, cfg.Mode != "test")
+	if localSync != nil {
+		localSync.storeForBook = books.open
+	}
 	loginLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookSuccessLim := auth.NewLimiter(60, time.Minute)
 	a := httpx.API{RouterGroup: r.Group("/api/v1", books.guard), DB: d, Scope: books.identity}
 	identity.Register(a, key, loginLim)
 	books.register(a)
+	registerLocalSyncRoutes(r, books, localSync)
 	a.Scope = books.selectStore
 	webhooks.RegisterPublic(a, webhookLim, webhookSuccessLim)
 	a.Scope = books.business
