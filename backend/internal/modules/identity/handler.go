@@ -23,7 +23,7 @@ func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 		version, e := db.SchemaVersion(c.Q)
 		return gin.H{
 			"status":             "ok",
-			"version":            "2.0.0",
+			"version":            "2.2.0",
 			"schema_version":     version,
 			"initialized":        ok,
 			"db_driver":          c.DB.Driver(),

@@ -138,9 +138,9 @@ test("native system bar backgrounds use the current Stone and Zinc light and dar
 test("Android uses VERSION and preserves a higher manual build number", () => {
   const file = path.join(temp, "android/app/build.gradle")
   const original = fs.readFileSync(file, "utf8")
-  assert.match(original, /^\s*versionName "2\.0\.0"$/m)
-  assert.match(original, /^\s*versionCode 20000$/m)
-  const manual = original.replace("versionCode 20000", "versionCode 20005")
+  assert.match(original, /^\s*versionName "2\.2\.0"$/m)
+  assert.match(original, /^\s*versionCode 20200$/m)
+  const manual = original.replace("versionCode 20200", "versionCode 20205")
   fs.writeFileSync(file, manual)
   configureAndroid(temp, path.join(root, "native"))
   assert.equal(fs.readFileSync(file, "utf8"), manual)

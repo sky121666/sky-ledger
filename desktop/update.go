@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	currentVersion        = "2.0.0"
+	currentVersion        = "2.2.0"
 	defaultReleaseAPIURL  = "https://api.github.com/repos/sky121666/sky-ledger/releases/latest"
 	defaultReleasePageURL = "https://github.com/sky121666/sky-ledger/releases/latest"
 	updateCheckTimeout    = 5 * time.Second

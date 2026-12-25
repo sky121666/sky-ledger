@@ -77,8 +77,8 @@ test("Capacitor template produces a single embedded, dependent WidgetKit target 
   for (const target of targets) {
     assert.deepEqual(configs(target).map((config) => config.name), ["Debug", "Release"])
     for (const { buildSettings: settings } of configs(target)) {
-      assert.equal(settings.MARKETING_VERSION, "2.0.0")
-      assert.equal(settings.CURRENT_PROJECT_VERSION, 20000)
+      assert.equal(settings.MARKETING_VERSION, "2.2.0")
+      assert.equal(settings.CURRENT_PROJECT_VERSION, 20200)
       const isWidget = target === widget
       const isShare = target === share
       assert.equal(settings.IPHONEOS_DEPLOYMENT_TARGET, isWidget ? "17.0" : "16.0")
