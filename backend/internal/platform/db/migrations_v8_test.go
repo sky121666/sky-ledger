@@ -257,10 +257,10 @@ func checkPostgresLegacyUpgrade(t *testing.T, tx *Tx) {
 			t.Fatal(err)
 		}
 		var ok bool
-		err := tx.QueryRow(`select (select version from ledger_schema_meta)=10
-			and (select count(*) from schema_migrations)=10
+		err := tx.QueryRow(`select (select version from ledger_schema_meta)=11
+			and (select count(*) from schema_migrations)=11
 			and (select name from schema_migrations where version=8)='ledger_extensions' and (select name from schema_migrations where version=9)='import_revision'
-			and (select name from schema_migrations where version=10)='sync_changelog_and_uids'
+			and (select name from schema_migrations where version=10)='sync_changelog_and_uids' and (select name from schema_migrations where version=11)='sync_extended_domains'
 			and (select id from import_batches)=37
 			and not exists(select 1 from transaction_history)`).Scan(&ok)
 		if err != nil || !ok {

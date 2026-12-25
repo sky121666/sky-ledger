@@ -124,7 +124,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     const healthRes = await page.request.get(`${baseUrl}/api/v1/health`)
     const health = (await healthRes.json()) as { db_driver: string; schema_version: number; encryption_enabled: boolean }
     expect(health.db_driver).toBe(dbDriver)
-    expect(health.schema_version).toBe(9)
+    expect(health.schema_version).toBe(11)
     expect(health.encryption_enabled).toBe(true)
 
     await page.goto(baseUrl)
