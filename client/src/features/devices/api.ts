@@ -1,4 +1,4 @@
-import { request } from "@/platform/bridge"
+import { request, server } from "@/platform/bridge"
 
 export interface Device {
   id: number
@@ -8,6 +8,11 @@ export interface Device {
   created_at: string
   last_active_at: string
   last_sync_at: string | null
+  expires_at: string
+}
+
+export interface PairingCode {
+  code: string
   expires_at: string
 }
 
@@ -28,4 +33,17 @@ export async function revoke(target: Device | "others"): Promise<number> {
   if (target.is_current) throw Error("请在账号设置中退出当前设备")
   await request(`auth/devices/${target.id}`, "DELETE")
   return 1
+}
+
+export async function createPairingCode(): Promise<PairingCode> {
+  const res = await request("auth/pairing-codes", "POST")
+  return (await res.json()) as PairingCode
+}
+
+export function pairingServerOrigin(): string {
+  return server() || window.location.origin
+}
+
+export function buildPairingUrl(origin: string, code: string): string {
+  return `skyledger://pair?server=${encodeURIComponent(origin)}&code=${encodeURIComponent(code)}`
 }

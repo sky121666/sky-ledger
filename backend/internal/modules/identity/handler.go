@@ -72,8 +72,26 @@ func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 			return login(c, k, true)
 		})
 	}
+	store := newPairingStore()
+	a.ReadOnly().Route("POST", "/auth/pair", func(c *httpx.C) (any, error) {
+		ip := c.ClientIP()
+		if wait, blocked := lim.Check(ip, c.Now); blocked {
+			c.Header("Retry-After", strconv.Itoa(wait))
+			return nil, errs.TooManyRequests("尝试次数过多，请稍后再试")
+		}
+		out, err := pairLogin(c, k, store)
+		if err != nil {
+			lim.RecordFailure(ip, c.Now)
+			return nil, err
+		}
+		lim.Reset(ip)
+		return out, nil
+	})
 	a.Route("POST", "/auth/logout", func(c *httpx.C) (any, error) { return logout(c, k) })
 	a.Check = k.Valid
+	a.Route("POST", "/auth/pairing-codes", func(c *httpx.C) (any, error) {
+		return createPairingCode(c, store)
+	})
 	a.Route("GET", "/auth/devices", listDevices)
 	a.Route("DELETE", "/auth/devices/:id", revokeDevice)
 	a.Route("POST", "/auth/devices/logout-others", revokeOthers)

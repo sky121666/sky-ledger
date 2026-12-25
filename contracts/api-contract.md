@@ -39,6 +39,10 @@ Response `200`: `{ "token": "...", "user": UserProfile }`
 ### `POST /api/v1/auth/logout` (public/auth)
 Response `200`: `{ "ok": true }`。撤销当前会话并清除 Cookie。无有效登录时也可退出。
 
+### 一次性二维码配对登录
+- `POST /api/v1/auth/pairing-codes`（需所有者鉴权）-> `200 { "code": string, "expires_at": string }`。生成 3 分钟有效的一次性配对码（`expires_at` 为 UTC RFC3339），服务端仅在内存保存 SHA-256 哈希，最多同时保留 16 个活跃配对码；响应带 `Cache-Control: no-store`。
+- `POST /api/v1/auth/pair`（公开接口）-> Request: `{ "code": string, "device_name"?: string, "platform"?: string }` -> `200 { "token": string, "user": UserProfile }`。`device_name` 与 `platform` 校验及 User-Agent 识别规则与登录一致。原子消费 `{ code }`（单次有效，无效、已用或过期返回 `401`），创建独立 30 天 `auth_sessions` 登录设备记录（出现在 `GET /api/v1/auth/devices` 中），写入 `ledger_session` HttpOnly Cookie 并返回 `{ token, user }`。限流：复用登录按 IP 限流（5 分钟内连续失败 5 次返回 `429 Too Many Requests` 并带 `Retry-After` 秒数），配对成功重置计数。
+
 ### 登录设备
 - `GET /api/v1/auth/devices` -> `200 { items: Device[] }`，仅所有者的有效会话，当前会话排首位，其余按最近活动时间和 ID 降序。响应带 `Cache-Control: no-store`。
 - `Device` 为 `{ id: int64, device_name: string, platform: string, is_current: bool, created_at: string, last_active_at: string, last_sync_at: string|null, expires_at: string }`。ID 标识一次登录。时间为 UTC RFC3339，未同步时 `last_sync_at=null`。成功请求后记录活动时间，只有 `POST /api/v1/transactions/sync` 成功且至少一项为 `applied` 或 `duplicate_ignored` 才记录同步时间。

@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { RefreshCw } from "lucide-react"
+import { QrCode, RefreshCw } from "lucide-react"
 import { BentoCard, PageTopBar } from "@/components/bento"
 import { Button, useConfirm } from "@/components/ui"
 import { invalidateTransactions, notify } from "@/core"
 import { devicesKey, listDevices, revoke, type Device } from "./api"
 import { DeviceRow } from "./DeviceRow"
+import { PairingModal } from "./PairingModal"
 
 export function DevicesPage() {
   const ask = useConfirm()
   const client = useQueryClient()
   const [warning, setWarning] = useState("")
+  const [pairingOpen, setPairingOpen] = useState(false)
   const query = useQuery({
     queryKey: devicesKey,
     queryFn: listDevices,
@@ -55,6 +57,9 @@ export function DevicesPage() {
   return (
     <>
       <PageTopBar title="登录设备">
+        <Button variant="primary" disabled={mutation.isPending} onClick={() => setPairingOpen(true)}>
+          <QrCode size={15} strokeWidth={1.75} aria-hidden />配对新设备
+        </Button>
         <Button
           variant="soft"
           disabled={busy}
@@ -100,6 +105,14 @@ export function DevicesPage() {
       <p className="mt-3 text-[13px] leading-relaxed text-[var(--muted)]">
         每次登录会单独列出。最后同步指离线记账记录成功同步到服务器的时间。远程退出不会清除设备上的本地数据。
       </p>
+      {pairingOpen && (
+        <PairingModal
+          onClose={() => {
+            setPairingOpen(false)
+            void query.refetch()
+          }}
+        />
+      )}
     </>
   )
 }

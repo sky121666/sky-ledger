@@ -7,6 +7,7 @@ import { AuthCardForm } from "./AuthCard"
 import { AuthTray } from "./AuthChrome"
 import { LedgerMark } from "./LedgerMark"
 import { ConnectionForm, LockCard } from "./LockCard"
+import { PairingLoginBox } from "./PairingLoginBox"
 import { databaseLabel } from "./api"
 
 export function Connection({ className }: { className?: string }) {
@@ -109,6 +110,7 @@ export function Identity({
         </Button>
       )}
       {initialized && <JoinFamily />}
+      {initialized !== false && <PairingLoginBox />}
       <Connection />
     </AuthTray>
   )
