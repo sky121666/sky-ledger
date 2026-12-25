@@ -87,13 +87,13 @@ func TestAppearanceColor(t *testing.T) {
 		mode, theme, want string
 		source            mygo.ThemeSource
 	}{
-		{"system", "stone", "light-dark(#f7f7f5, #0e0f12)", mygo.ThemeSystem},
-		{"light", "stone", "#f7f7f5", mygo.ThemeLight},
-		{"dark", "stone", "#0e0f12", mygo.ThemeDark},
-		{"system", "zinc", "light-dark(#f5f6f8, #0d0f13)", mygo.ThemeSystem},
+		{"system", "stone", "light-dark(#f5f6f8, #0c0f14)", mygo.ThemeSystem},
+		{"light", "stone", "#f5f6f8", mygo.ThemeLight},
+		{"dark", "stone", "#0c0f14", mygo.ThemeDark},
+		{"system", "zinc", "light-dark(#f5f6f8, #0c0f14)", mygo.ThemeSystem},
 		{"light", "zinc", "#f5f6f8", mygo.ThemeLight},
-		{"dark", "zinc", "#0d0f13", mygo.ThemeDark},
-		{"", "", "light-dark(#f7f7f5, #0e0f12)", mygo.ThemeSystem},
+		{"dark", "zinc", "#0c0f14", mygo.ThemeDark},
+		{"", "", "light-dark(#f5f6f8, #0c0f14)", mygo.ThemeSystem},
 	} {
 		for _, dark := range []bool{false, true} {
 			got, err := appearanceBackground(tc.mode, dark, tc.theme)

@@ -54,10 +54,7 @@ func normalizeAppearance(mode string, dark bool, theme string) (appearanceState,
 }
 
 func (a appearanceState) background() string {
-	light, dark := "#f7f7f5", "#0e0f12"
-	if a.Theme == "zinc" {
-		light, dark = "#f5f6f8", "#0d0f13"
-	}
+	const light, dark = "#f5f6f8", "#0c0f14"
 	switch a.Mode {
 	case "light":
 		return light

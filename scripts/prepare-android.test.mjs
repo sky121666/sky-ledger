@@ -113,8 +113,8 @@ test("Capacitor leaves insets to LedgerAndroid and uses DayNight launch backgrou
 test("launcher and widget resources resolve in both day and night palettes", () => {
   const keys = ["ledger_launch_bg", "widget_bg", "widget_surface", "widget_ink", "widget_muted", "widget_accent", "widget_on_accent"]
   for (const [folder, expected] of [
-    ["values", ["#f7f7f5", "#F7F7F5", "#FFFFFF", "#141413", "#57534E", "#059669", "#FFFFFF"]],
-    ["values-night", ["#0e0f12", "#09090B", "#121215", "#FAFAFA", "#D4D4D8", "#34D399", "#09090B"]],
+    ["values", ["#f5f6f8", "#F7F7F5", "#FFFFFF", "#141413", "#57534E", "#059669", "#FFFFFF"]],
+    ["values-night", ["#0c0f14", "#09090B", "#121215", "#FAFAFA", "#D4D4D8", "#34D399", "#09090B"]],
   ]) {
     const palette = xml(`res/${folder}/ledger_colors.xml`)
     assert.deepEqual(keys.map(key => palette.querySelector(`color[name="${key}"]`).textContent), expected)

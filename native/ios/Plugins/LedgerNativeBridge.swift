@@ -52,10 +52,8 @@ public final class LedgerNativeBridge: CAPPlugin, CAPBridgedPlugin {
 
     @MainActor private static func applyAppearance(_ bridge: CAPBridgeProtocol?, mode: String, dark: Bool, theme: String) {
         let style: UIUserInterfaceStyle = mode == "system" ? .unspecified : (dark ? .dark : .light)
-        let zinc = theme == "zinc"
-        let lightColor = zinc ? UIColor(red: 245/255, green: 246/255, blue: 248/255, alpha: 1)
-                              : UIColor(red: 247/255, green: 247/255, blue: 245/255, alpha: 1)
-        let darkColor = UIColor(red: (zinc ? 13 : 14)/255, green: 15/255, blue: (zinc ? 19 : 18)/255, alpha: 1)
+        let lightColor = UIColor(red: 245/255, green: 246/255, blue: 248/255, alpha: 1)
+        let darkColor = UIColor(red: 12/255, green: 15/255, blue: 20/255, alpha: 1)
         let background = mode == "system" ? UIColor { traits in
             traits.userInterfaceStyle == .dark ? darkColor : lightColor
         } : (dark ? darkColor : lightColor)

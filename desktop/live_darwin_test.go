@@ -82,13 +82,13 @@ func runLive() error {
 		q.wait("SQLite 加密状态", `has("SQLite","已加密","本机独立账本 · 离线可用")`)
 		q.wait("设置卡片可见", `(() => {
 			const cards = [...document.querySelectorAll('[data-slot="card"]')];
-			return has("个人资料与设备", "密码与会话") && cards.length >= 2 &&
+			return has("全端统一主题", "账号与安全", "服务器与加密状态") && cards.length >= 2 &&
 				cards.every(c => parseFloat(getComputedStyle(c).opacity) >= 0.9);
 		})()`)
-		q.wait("设置导航滑块已落位", `(() => {
-			const span = el('aside[aria-label="设置导航"] > span');
-			return span && getComputedStyle(span).opacity === "1" &&
-				new DOMMatrix(getComputedStyle(span).transform).m42 > 100;
+		q.wait("设置抽屉已展开", `(() => {
+			const drawer = el('[data-slot="drawer-content"]');
+			return drawer && getComputedStyle(drawer).opacity === "1" &&
+				drawer.getBoundingClientRect().width >= 300;
 		})()`)
 		q.shot("04-settings-dual-mode.png", checkSettingsPixels)
 		if remote := os.Getenv("SKY_DESKTOP_REMOTE_URL"); remote != "" {
@@ -132,7 +132,7 @@ type liveQA struct {
 const dom = `
 const el = selector => document.querySelector(selector);
 const has = (...words) => words.every(word => document.body.innerText.includes(word));
-const dialog = el('[data-slot="dialog-content"]');
+const dialog = el('[data-slot="dialog-content"], [data-slot="drawer-content"]');
 const button = name => [...(dialog || document).querySelectorAll('button')].find(b =>
   b.getClientRects().length && !b.disabled && (b.textContent.trim() === name || b.getAttribute('aria-label') === name));
 const fill = (selector, value) => {
@@ -213,8 +213,8 @@ func checkSettingsPixels(data []byte) {
 	for y := 150; y < bounds.Max.Y; y += 4 {
 		for x := 260; x < bounds.Max.X; x += 4 {
 			r, g, b, _ := img.At(x, y).RGBA()
-			// Allow four levels per channel around the #f7f7f5 background.
-			if r>>8 < 243 || r>>8 > 251 || g>>8 < 243 || g>>8 > 251 || b>>8 < 241 || b>>8 > 249 {
+			// Allow four levels per channel around the #f5f6f8 background.
+			if r>>8 < 241 || r>>8 > 249 || g>>8 < 242 || g>>8 > 250 || b>>8 < 244 || b>>8 > 252 {
 				count++
 			}
 		}
@@ -338,8 +338,10 @@ func (q liveQA) quickAdd(show func(), open func(string), health string) {
 
 func (q liveQA) settings() {
 	q.act(`location.hash = "#/settings"`)
-	q.click("账号与安全")
-	q.wait("数据连接", `has("数据连接","服务器地址") && el('input[inputmode=url]')`)
+	const serverBtn = `[...document.querySelectorAll('button')].find(b => b.getClientRects().length && !b.disabled && b.textContent.includes('服务连接'))`
+	q.wait("设置页服务连接入口", serverBtn)
+	q.act(serverBtn + `.click()`)
+	q.wait("数据连接", `el('[data-slot="drawer-content"]') && has("服务连接与加密","数据连接","服务器地址") && el('input[inputmode=url]')`)
 }
 
 func (q liveQA) switchServers(remote string) {

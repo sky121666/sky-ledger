@@ -39,6 +39,11 @@ internal object LedgerWidgetSnapshot {
 
     data class Display(val today: String, val alerts: String, val usage: String, val progress: Int)
 
+    private fun money(cents: Long): String {
+        val text = BigDecimal.valueOf(cents, 2).abs().toPlainString()
+        return if (cents < 0) "-¥$text" else "¥$text"
+    }
+
     fun read(store: SharedPreferences): Display {
         val empty = Display("打开 sky账本同步", "", "", 0)
         val data = runCatching { store.getString(KEY, null)?.let(::snapshot) }.getOrNull() ?: return empty
@@ -46,7 +51,7 @@ internal object LedgerWidgetSnapshot {
         val hasLimit = budget.getLong("monthly_limit_cents") > 0
         val percent = if (hasLimit) budget.getLong("usage_percent") else 0L
         return Display(
-            "¥" + BigDecimal.valueOf(data.getLong("today_expense_cents"), 2).toPlainString(),
+            money(data.getLong("today_expense_cents")),
             "临期 ${data.getJSONObject("alerts").getLong("expiring_soon_count")}",
             if (hasLimit) "本月预算已用 $percent%" else "未设置预算",
             percent.coerceIn(0L, 100L).toInt()
