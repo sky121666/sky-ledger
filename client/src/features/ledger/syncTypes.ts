@@ -1,24 +1,10 @@
-import type { RecurringItem, TxType } from "@/types/api"
+import type { OutboxPayload, RecurringItem } from "@/types/api"
 
 export type QuickMode = "transactions" | "templates" | "recurring"
 
-export interface SaveTransactionPayload {
-  type: TxType
-  amount_cents: number
-  account_id: number
-  to_account_id?: number | null
-  category_id?: number | null
-  use_category_rules?: boolean
+export interface SaveTransactionPayload extends Omit<OutboxPayload, "tags" | "remark"> {
   tags: string[]
-  occurred_on: string
   remark: string
-  client_key?: string
-  external_source?: string
-  external_ref?: string
-  exclude_from_stats?: boolean
-  refund_of_id?: number | null
-  force_duplicate?: boolean
-  base_updated_at?: string
   name?: string
   frequency?: RecurringItem["frequency"]
 }
