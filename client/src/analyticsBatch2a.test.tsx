@@ -112,7 +112,7 @@ it("分类环图合并正额尾项，跳过退款并按榜单原序双向联动"
   }))
   const view = render(wrap(<CategoryDonutCard {...month} rows={rows} totalCents={750}
     flowType="expense" onFlowTypeChange={vi.fn()} />))
-  const sectors = () => view.container.querySelectorAll(".recharts-pie-sector")
+  const sectors = () => view.container.querySelectorAll(".sky-chart-pie-sector")
   expect(sectors()).toHaveLength(7)
   fireEvent.mouseEnter(sectors()[0])
   expect(screen.getAllByText("分类1").length).toBeGreaterThan(1)
@@ -136,8 +136,8 @@ it("趋势图从空态恢复后绘制网格、正均值线和掩码刻度", () =
   expect(screen.getByText("日均支").textContent).toContain("¥10.00")
   view.rerender(wrap(<><SmoothAreaChart /><RoundedBarChart /></>))
   view.rerender(wrap(<><SmoothAreaChart rows={rows} /><RoundedBarChart rows={rows} /></>, true))
-  expect(view.container.querySelectorAll(".recharts-cartesian-grid-horizontal")).toHaveLength(2)
-  expect(view.container.querySelectorAll(".recharts-reference-line-line")).toHaveLength(2)
+  expect(view.container.querySelectorAll(".sky-chart-grid-horizontal")).toHaveLength(2)
+  expect(view.container.querySelectorAll(".sky-chart-reference-line")).toHaveLength(2)
   expect(screen.getAllByText("••••").length).toBeGreaterThan(1)
 })
 

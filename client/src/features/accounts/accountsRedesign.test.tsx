@@ -115,12 +115,12 @@ it("同日取最大流水 ID，按日末余额绘制曲线并显示净变动", a
   const fetchLogs = vi.spyOn(bridge, "api").mockResolvedValue({ items })
   const view = render(wrap(<AccountBalanceChart account={bank} />))
   await screen.findByText("+¥15.00")
-  await waitFor(() => expect(view.container.querySelector(".recharts-area-curve")).toBeTruthy())
+  await waitFor(() => expect(view.container.querySelector(".sky-chart-area-curve")).toBeTruthy())
   expect(fetchLogs).toHaveBeenCalledTimes(1)
   fetchLogs.mockResolvedValue({ items: items.slice(1) })
   view.rerender(wrap(<AccountBalanceChart account={credit} />))
   await screen.findByText("记入多日流水后展示余额走势")
-  expect(view.container.querySelector(".recharts-area-curve")).toBeNull()
+  expect(view.container.querySelector(".sky-chart-area-curve")).toBeNull()
 })
 
 it("储蓄卡优先记账，信用卡欠款优先还款，走势与流水共用查询", async () => {

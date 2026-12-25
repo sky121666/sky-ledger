@@ -1,0 +1,229 @@
+:where(.entity-icon) {
+  background: var(--icon-bg, var(--slot));
+  color: var(--icon-tint, var(--ink-secondary));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--icon-tint, var(--ink-secondary)) 14%, transparent);
+}
+:root[data-accent="mono"] :where(.entity-icon),
+:root[data-dark="true"][data-accent="mono"] :where(.entity-icon) {
+  background: var(--slot);
+  color: var(--ink-secondary);
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+.sky-hero-card,
+:root[data-dark="true"] .sky-hero-card,
+:root[data-accent="mono"] .sky-hero-card {
+  background: var(--card);
+  border-color: var(--edge);
+}
+:root[data-dark="true"] [role="switch"][data-state="unchecked"] > span {
+  background: #8b97ab;
+}
+
+/* Inventory Photo Card Styles */
+.inv-ambient-wrap {
+  position: absolute;
+  inset: 0 0 0 38%;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.inv-ambient-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 40%;
+  opacity: var(--inv-bg-opacity, 0.2);
+  filter: saturate(0.95) contrast(1.03);
+  transform: scale(1.05);
+  -webkit-mask-image: radial-gradient(ellipse 92% 76% at 94% 26%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.52) 44%, rgba(0, 0, 0, 0) 82%);
+  mask-image: radial-gradient(ellipse 92% 76% at 94% 26%, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.52) 44%, rgba(0, 0, 0, 0) 82%);
+  transition: opacity 150ms var(--ease), filter 180ms var(--ease);
+}
+:root[data-dark="true"] .inv-ambient-img {
+  opacity: calc(var(--inv-bg-opacity, 0.2) + 0.04);
+  filter: saturate(0.9) brightness(0.94);
+}
+:root[data-accent="mono"] .inv-ambient-img {
+  filter: grayscale(1) contrast(1.08);
+  opacity: calc(var(--inv-bg-opacity, 0.2) * 0.78);
+}
+:root[data-accent="mono"] .inv-thumb-img,
+:root[data-accent="mono"] .inv-cover-img {
+  filter: grayscale(1);
+}
+
+.satin-card {
+  position: relative;
+  overflow: hidden;
+  padding: 18px;
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .satin-card {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    transition: transform 220ms var(--ease);
+  }
+  .satin-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: var(--sheen, 0);
+    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.44), transparent 56%);
+    transition: opacity 240ms var(--ease);
+  }
+  :root[data-dark="true"] .satin-card::after {
+    background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.12), transparent 56%);
+  }
+}
+
+/* Identity Auth Keycap & Error Feedback */
+.auth-kbd {
+  display: inline-grid;
+  place-items: center;
+  height: 18px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: var(--radius-chip);
+  border: 1px solid var(--edge-strong);
+  background: var(--card);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink-secondary);
+  box-shadow: 0 1px 0 var(--edge);
+}
+@keyframes auth-shake {
+  0%, 100% { transform: translateX(0); }
+  18% { transform: translateX(-6px); }
+  42% { transform: translateX(5px); }
+  66% { transform: translateX(-3px); }
+  84% { transform: translateX(1.5px); }
+}
+.auth-shake {
+  animation: auth-shake 340ms var(--ease-out-strong);
+}
+
+/* Flat Unified Buttons (aligned with Obsidian/Silver Titanium palette) */
+.btn-keycap {
+  background: var(--slot);
+  border: 1px solid var(--edge);
+  box-shadow: none;
+  color: var(--ink);
+}
+@media (hover: hover) {
+  .btn-keycap:hover:not(:disabled) {
+    background: var(--slot-hover);
+  }
+}
+.btn-keycap:active:not(:disabled) {
+  background: var(--slot-hover);
+  box-shadow: none;
+}
+.btn-primary-key {
+  background: var(--accent);
+  color: var(--on);
+  border: 1px solid transparent;
+  text-shadow: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+@media (hover: hover) {
+  .btn-primary-key:hover:not(:disabled) {
+    opacity: 0.92;
+  }
+}
+.btn-primary-key:active:not(:disabled) {
+  opacity: 0.88;
+  box-shadow: none;
+}
+.btn-auth-primary {
+  background: #0f172a;
+  color: #ffffff;
+  border: 1px solid #0f172a;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px -8px rgba(15, 23, 42, 0.45);
+}
+:root[data-dark="true"] .btn-auth-primary {
+  background: #f5f7fa;
+  color: #0b0c0e;
+  border-color: #f5f7fa;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 8px 22px -10px rgba(0, 0, 0, 0.7);
+}
+@media (hover: hover) {
+  .btn-auth-primary:hover:not(:disabled) {
+    background: #1e293b;
+    border-color: #1e293b;
+  }
+  :root[data-dark="true"] .btn-auth-primary:hover:not(:disabled) {
+    background: #e2e8f0;
+    border-color: #e2e8f0;
+  }
+}
+.auth-dot-canvas {
+  background-color: var(--bg);
+  background-image: radial-gradient(color-mix(in srgb, var(--ink) 7%, transparent) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Command Palette (cmdk) */
+[cmdk-group-heading] {
+  padding: 6px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+[cmdk-item] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: var(--radius-slot);
+  font-size: 13.5px;
+  cursor: pointer;
+  color: var(--ink);
+  user-select: none;
+}
+[cmdk-item][data-selected="true"] {
+  background: var(--slot);
+}
+
+/* Toasts, Dialog Scrollbars & Floating Date Bubble */
+:root [data-sonner-toaster] [data-sonner-toast] {
+  background-color: var(--card);
+  color: var(--ink);
+  border-color: var(--edge);
+}
+[data-sonner-toast][data-mounted="true"][data-removed="false"][data-visible="true"] button:enabled {
+  pointer-events: auto;
+}
+:is([data-slot="dialog-content"], [role="dialog"], [role="listbox"], [cmdk-list]) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--ink) 18%, transparent) transparent;
+}
+:is([data-slot="dialog-content"], [role="dialog"], [role="listbox"], [cmdk-list])::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+:is([data-slot="dialog-content"], [role="dialog"], [role="listbox"], [cmdk-list])::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+:is([data-slot="dialog-content"], [role="dialog"], [role="listbox"], [cmdk-list])::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sky-scroll-date-bubble {
+  position: fixed;
+  right: max(12px, var(--safe-right));
+  top: calc(var(--safe-top) + 76px);
+  z-index: 25;
+  pointer-events: none;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: color-mix(in srgb, var(--ink) 88%, transparent);
+  color: var(--bg);
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-card);
+  transition: opacity 180ms var(--ease-out-strong), transform 180ms var(--ease-out-strong);
+}

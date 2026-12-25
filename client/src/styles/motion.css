@@ -1,0 +1,241 @@
+.bento-card-anim {
+  animation: bento-enter 180ms var(--ease-out-strong) both;
+}
+:where(.grid) > .bento-card-anim:nth-child(2) { animation-delay: 25ms; }
+:where(.grid) > .bento-card-anim:nth-child(3) { animation-delay: 50ms; }
+:where(.grid) > .bento-card-anim:nth-child(4) { animation-delay: 75ms; }
+:where(.grid) > .bento-card-anim:nth-child(5) { animation-delay: 100ms; }
+:where(.grid) > .bento-card-anim:nth-child(6) { animation-delay: 125ms; }
+@keyframes bento-enter {
+  from { opacity: 0.92; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.collapse-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--ease-out-strong);
+}
+.collapse-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.collapse-grid-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Skeleton Shimmer */
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--slot);
+}
+.skeleton-shimmer[data-slot="row-skeleton-list"] { background: transparent; }
+.skeleton-shimmer::after {
+  pointer-events: none;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
+  transform: translateX(-100%);
+  animation: shimmer-sweep 1.3s ease-in-out infinite;
+}
+:root[data-dark="true"] .skeleton-shimmer::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+}
+@keyframes shimmer-sweep {
+  to { transform: translateX(100%); }
+}
+
+/* Popover / Menu / Dialog Elastic Entry */
+.sky-popover-anim {
+  --pop-x: 0px;
+  --pop-y: -6px;
+  --pop-exit-x: 0px;
+  --pop-exit-y: -4px;
+  --pop-sx: 0.97;
+  --pop-sy: 0.92;
+}
+.sky-popover-anim[data-side="top"] {
+  --pop-y: 6px;
+  --pop-exit-y: 4px;
+}
+.sky-popover-anim:is([data-side="left"], [data-side="right"]) {
+  --pop-x: 6px;
+  --pop-y: 0px;
+  --pop-exit-x: 4px;
+  --pop-exit-y: 0px;
+  --pop-sx: 0.92;
+  --pop-sy: 0.97;
+}
+.sky-popover-anim[data-side="right"] {
+  --pop-x: -6px;
+  --pop-exit-x: -4px;
+}
+.sky-popover-anim:is([data-state="open"], :not([data-state])) {
+  animation: menu-enter 200ms var(--ease-overshoot) both, fade-in 100ms var(--ease-out) both;
+}
+.sky-popover-anim[data-state="closed"] {
+  animation: menu-exit 120ms var(--ease-in) both;
+}
+.sky-tooltip-anim {
+  --tip-x: 0px;
+  --tip-y: -4px;
+  transform-origin: var(--radix-tooltip-content-transform-origin, top center);
+}
+.sky-tooltip-anim[data-side="top"] { --tip-y: 4px; }
+.sky-tooltip-anim[data-side="left"] { --tip-x: 4px; --tip-y: 0px; }
+.sky-tooltip-anim[data-side="right"] { --tip-x: -4px; --tip-y: 0px; }
+.sky-tooltip-anim:is([data-state="delayed-open"], [data-state="instant-open"]) {
+  animation: tooltip-in 130ms var(--ease-out-strong) both;
+}
+.sky-tooltip-anim[data-state="closed"] {
+  animation: fade-out 70ms var(--ease-in) both;
+}
+.sky-dialog-anim {
+  animation: panel-enter 220ms var(--ease-out-strong) both, fade-in 110ms var(--ease-out) both;
+}
+.sky-fade-anim {
+  animation: fade-in var(--duration-sm) var(--ease-out) both;
+}
+.sky-dialog-anim[data-state="closed"] {
+  animation: panel-exit 130ms var(--ease-in) both;
+}
+.sky-fade-anim[data-state="closed"] {
+  animation: fade-out 140ms var(--ease-in) both;
+}
+.sky-cmd-anim {
+  animation: cmd-enter 120ms var(--ease-out-strong) both, fade-in 80ms var(--ease-out) both;
+}
+.sky-cmd-anim[data-state="closed"] {
+  animation: cmd-exit 90ms var(--ease-in) both;
+}
+.sky-drawer-anim {
+  animation: drawer-in-right 260ms var(--ease-drawer) both;
+}
+.sky-drawer-anim[data-state="closed"] {
+  animation: drawer-out-right 180ms var(--ease-in) both;
+}
+@keyframes cmd-enter {
+  from { transform: translateY(4px) scale(0.985); }
+  to { transform: translateY(0) scale(1); }
+}
+@keyframes cmd-exit {
+  to { opacity: 0; transform: translateY(2px) scale(0.99); }
+}
+@keyframes drawer-in-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+@keyframes drawer-out-right {
+  to { transform: translateX(100%); }
+}
+@keyframes menu-exit {
+  to { opacity: 0; transform: translate(var(--pop-exit-x), var(--pop-exit-y)) scale(0.96); }
+}
+@keyframes tooltip-in {
+  from { opacity: 0; transform: translate(var(--tip-x), var(--tip-y)); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes panel-exit {
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+@keyframes menu-enter {
+  from { transform: translate(var(--pop-x), var(--pop-y)) scale(var(--pop-sx), var(--pop-sy)); }
+  to { transform: translateY(0) scale(1); }
+}
+@keyframes panel-enter {
+  from { transform: translateY(8px) scale(0.97); }
+  to { transform: translateY(0) scale(1); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes digit-roll-up {
+  from { transform: translateY(38%); opacity: 0.3; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes digit-roll-down {
+  from { transform: translateY(-38%); opacity: 0.3; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes check-pop {
+  0% { transform: scale(0.7); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.digit-roll-up {
+  display: inline-block;
+  animation: digit-roll-up 240ms var(--ease-out-strong);
+}
+.digit-roll-down {
+  display: inline-block;
+  animation: digit-roll-down 240ms var(--ease-out-strong);
+}
+.digit-wheel {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+.digit-wheel::before {
+  content: attr(data-prev);
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+}
+.digit-wheel.is-up {
+  animation: wheel-in-up 280ms var(--spring-panel) var(--roll-delay, 0ms) both;
+}
+.digit-wheel.is-up::before {
+  animation: wheel-out-up 220ms var(--ease-out-strong) var(--roll-delay, 0ms) both;
+}
+.digit-wheel.is-down {
+  animation: wheel-in-down 280ms var(--spring-panel) var(--roll-delay, 0ms) both;
+}
+.digit-wheel.is-down::before {
+  animation: wheel-out-down 220ms var(--ease-out-strong) var(--roll-delay, 0ms) both;
+}
+@keyframes wheel-in-up {
+  from { transform: translateY(72%); opacity: 0.25; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes wheel-out-up {
+  from { transform: translateY(0); opacity: 0.85; }
+  to { transform: translateY(-78%); opacity: 0; }
+}
+@keyframes wheel-in-down {
+  from { transform: translateY(-72%); opacity: 0.25; }
+  to { transform: translateY(0); opacity: 1; }
+}
+@keyframes wheel-out-down {
+  from { transform: translateY(0); opacity: 0.85; }
+  to { transform: translateY(78%); opacity: 0; }
+}
+.check-pop {
+  animation: check-pop 200ms var(--ease-out-strong);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: opacity 60ms linear !important;
+    scroll-behavior: auto !important;
+  }
+  :is(.sky-popover-anim, .sky-tooltip-anim, .sky-dialog-anim, .sky-cmd-anim, .sky-drawer-anim, .sky-fade-anim) {
+    animation: fade-in 60ms linear both !important;
+  }
+  :is(.sky-popover-anim, .sky-tooltip-anim, .sky-dialog-anim, .sky-cmd-anim, .sky-drawer-anim, .sky-fade-anim)[data-state="closed"] {
+    animation: fade-out 60ms linear both !important;
+  }
+  .sky-popover-anim[data-state="closed"] { animation-duration: 40ms !important; }
+  .satin-card, .btn-keycap:active, .btn-primary-key:active {
+    transform: none !important;
+  }
+  button:active {
+    scale: none !important;
+  }
+}

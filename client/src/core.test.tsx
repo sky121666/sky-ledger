@@ -44,7 +44,7 @@ it("环图跳过退款后仍与对应排行和图标同色，单色模式沿用�
   }))
   const charts = <><RankList rows={rows} /><RoundedDonutChart rows={rows} /></>
   const { container, rerender } = render(charts)
-  const sector = () => container.querySelector(".recharts-pie-sector path")
+  const sector = () => container.querySelector(".sky-chart-pie-sector path")
   const tint = container.querySelectorAll<HTMLElement>(".rank-bar-fill")[1].style
   expect(tint.getPropertyValue("--bar-tint")).toBe("var(--tone-amber)")
   expect(container.querySelectorAll<HTMLElement>(".entity-icon")[1].style.getPropertyValue("--icon-tint")).toBe("var(--tone-amber)")

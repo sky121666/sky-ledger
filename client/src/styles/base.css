@@ -1,0 +1,113 @@
+@layer base {
+  * {
+    box-sizing: border-box;
+    scrollbar-width: thin;
+    scrollbar-color: var(--edge-strong) transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(h1, h2, h3, .sky-card-title, .sky-page-bar-title):lang(zh) { text-wrap: balance; }
+  :where(p, li):lang(zh) { text-wrap: pretty; }
+  :root:lang(zh), [lang]:lang(zh) {
+    text-autospace: normal;
+    text-spacing-trim: trim-start;
+  }
+  :is(input, textarea, code, pre, kbd, .font-mono):lang(zh) {
+    text-autospace: no-autospace;
+    text-spacing-trim: space-all;
+  }
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover {
+    -webkit-text-fill-color: var(--ink);
+    -webkit-box-shadow: 0 0 0 1000px var(--slot) inset;
+    transition: background-color 9999s ease-out;
+  }
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--ink);
+    -webkit-box-shadow: 0 0 0 1000px var(--card) inset;
+  }
+  html {
+    scrollbar-gutter: stable;
+  }
+  html body[data-scroll-locked] {
+    margin-right: 0 !important;
+    padding-right: 0 !important;
+  }
+  html[data-switching="true"] *,
+  html[data-switching="true"] *::before,
+  html[data-switching="true"] *::after {
+    transition: none !important;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: anywhere;
+  }
+  .lucide {
+    stroke-width: 1.75;
+    flex: none;
+  }
+}
+
+.scroll-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scroll-none::-webkit-scrollbar { display: none; }
+
+.sky-scroll-thumb { display: none; }
+@media (hover: hover) and (forced-colors: none) {
+  .sky-thin-scroll[data-scroll-mode] { scrollbar-width: none; }
+  .sky-thin-scroll[data-scroll-mode]::-webkit-scrollbar { display: none; }
+  .sky-scroll-thumb:not([hidden]) {
+    display: block;
+    position: absolute;
+    inset-inline-end: 0;
+    top: 0;
+    width: 12px;
+    touch-action: none;
+    opacity: 0;
+    transition: opacity 140ms var(--ease-out);
+  }
+  .sky-scroll-thumb::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 2px;
+    width: 4px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--muted) 65%, transparent);
+    transition: width 140ms var(--ease-out);
+  }
+  [data-scroll-mode="always"] > div > .sky-scroll-thumb,
+  .sky-scroll-thumb:is([data-scrolling], :hover, :active) { opacity: 1; }
+  .sky-scroll-thumb:is(:hover, :active)::after { width: 8px; }
+}
+@media (hover: none), (forced-colors: active) {
+  .sky-thin-scroll { scrollbar-width: auto; scrollbar-color: auto; }
+}
+
+@supports (corner-shape: superellipse(1.25)) {
+  :where(.sky-squircle, [data-slot="card"], [data-slot="dialog-content"], [data-slot="drawer-content"], .satin-card, .sky-popover-anim) {
+    corner-shape: superellipse(1.25);
+  }
+  .sky-segmented, .sky-segmented > .sky-nav-item, .sky-segmented .sliding-pill {
+    corner-shape: superellipse(1.25);
+  }
+  @media (min-width: 768px) {
+    .sky-main-nav, .sky-main-nav > .sky-nav-item {
+      corner-shape: superellipse(1.25);
+    }
+  }
+  @media (max-width: 767px) {
+    .sky-nav-group.sky-main-nav, .sky-nav-group.sky-main-nav::before,
+    .sky-main-nav > .sky-nav-item, .sky-main-nav .sky-dock-pill {
+      corner-shape: round;
+    }
+  }
+  :is(.rounded-full, .sky-mobile-quick, .sky-dock-pill, [role="switch"], [role="radio"]) {
+    corner-shape: round;
+  }
+}

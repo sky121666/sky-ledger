@@ -1,0 +1,17 @@
+.rank-bar-fill {
+  background: var(--bar-tint, var(--accent));
+  opacity: 0.92;
+}
+:root[data-dark="true"] .rank-bar-fill {
+  background: var(--bar-tint, var(--accent));
+  opacity: 0.92;
+}
+:root[data-accent="mono"] .rank-bar-fill {
+  background: var(--ink);
+  opacity: var(--mono-opacity, 0.72);
+}
+.sky-chart,
+.sky-chart *,
+.sky-chart-surface {
+  outline: none !important;
+}

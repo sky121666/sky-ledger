@@ -120,7 +120,7 @@ it("手机点其他扇区仅合并第七项起的正额，再点取消", () => {
     ...food, category_id: i, name: "分类" + i, amount_cents: i ? 100 : -50, tx_count: i, percent: i ? 12.5 : 0,
   }))
   mount(<CategoryDonutCard {...month} flowType="expense" rows={rows} totalCents={750} onFlowTypeChange={vi.fn()} />)
-  const other = screen.getByRole("img", { name: "分类构成" }).querySelectorAll(".recharts-pie-sector")[6]
+  const other = screen.getByRole("img", { name: "分类构成" }).querySelectorAll(".sky-chart-pie-sector")[6]
   fireEvent.click(other)
   expect(other.querySelector("path")?.getAttribute("fill-opacity")).toBe("1")
   screen.getByText("其他 · 共 2 项")
@@ -180,5 +180,5 @@ it("移动端统计顶栏分为两行且支出趋势曲线采用柔红 var(--dan
   expect(customBtn.closest(".sky-page-bar")).toBeNull()
   expect(customBtn.parentElement?.className).toContain("w-full")
   expect(screen.getByRole("button", { name: "更多功能" }).closest(".sky-page-bar")).toBeTruthy()
-  await waitFor(() => expect(document.querySelector(".recharts-area-curve")?.getAttribute("stroke")).toBe("var(--danger)"))
+  await waitFor(() => expect(document.querySelector(".sky-chart-area-curve")?.getAttribute("stroke")).toBe("var(--danger)"))
 })

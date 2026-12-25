@@ -89,11 +89,11 @@ function TrendChart({ rows = EMPTY_ROWS, height, onHoverPoint, series, autoDomai
   }
   if (!rows.length) return <div ref={boxRef} className="flex items-center justify-center text-[13px] text-[var(--muted)]" style={{ height }}>暂无趋势数据</div>
   return (
-    <div ref={boxRef} className="relative w-full touch-pan-y" style={{ height }}
+    <div ref={boxRef} className="sky-chart relative w-full touch-pan-y" style={{ height }}
       onPointerDown={track} onPointerMove={track} onPointerLeave={() => select(-1)} onPointerCancel={() => select(-1)}>
-      <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}
+      <svg className="sky-chart-surface" width="100%" height={height} viewBox={`0 0 ${width} ${height}`}
         role="img" aria-label={series.map(s => s.name).join("、") + "趋势"} fontSize={11} fill="var(--muted)">
-        <g className="recharts-cartesian-grid-horizontal">
+        <g className="sky-chart-grid-horizontal">
           {plot.ticks.map(v => (
             <g key={v} transform={`translate(0 ${y(v)})`}>
               <line x1={left} x2={right} strokeDasharray="3 4" stroke="var(--edge)" />
@@ -112,11 +112,11 @@ function TrendChart({ rows = EMPTY_ROWS, height, onHoverPoint, series, autoDomai
               </linearGradient>
             </defs>
             <path d={curve.fill} fill={`url(#${gid})`} />
-            <path className="recharts-area-curve" d={curve.stroke} fill="none" stroke={color} strokeWidth={2.25} strokeLinecap="round" />
+            <path className="sky-chart-area-curve" d={curve.stroke} fill="none" stroke={color} strokeWidth={2.25} strokeLinecap="round" />
           </>
         ) : plot.bars.map((bar, i) => <rect key={i} {...bar} rx={5} />)}
         {plot.means.map((m, i) => (
-          <line key={i} className="recharts-reference-line-line" x1={left} x2={right} y1={m.y} y2={m.y}
+          <line key={i} className="sky-chart-reference-line" x1={left} x2={right} y1={m.y} y2={m.y}
             stroke={m.color} strokeOpacity={0.55} strokeDasharray="5 4" />
         ))}
         {active && <line x1={x(hover)} x2={x(hover)} y1={8} y2={bottom} stroke="var(--edge-strong)" strokeDasharray="3 4" />}
@@ -171,11 +171,11 @@ export const RoundedDonutChart = memo(function RoundedDonutChart({
     ? -1 : data.findIndex(d => d.index === activeIndex || d.index === null)
   if (!data.length) return null
   return (
-    <div className="relative shrink-0" style={{ width: size, height: size }}>
-      <svg width={size} height={size} role="img" aria-label="分类构成" onPointerEnter={e => { touch.current = e.pointerType === "touch" }}>
+    <div className="sky-chart relative shrink-0" style={{ width: size, height: size }}>
+      <svg className="sky-chart-surface" width={size} height={size} role="img" aria-label="分类构成" onPointerEnter={e => { touch.current = e.pointerType === "touch" }}>
         <g transform={`translate(${radius} ${radius})`} className="cursor-pointer">
           {data.map((d, i) => (
-            <g key={d.index ?? "other"} className="recharts-pie-sector"
+            <g key={d.index ?? "other"} className="sky-chart-pie-sector"
               onMouseEnter={() => { if (!touch.current) { setHover(i); onHoverIndex?.(d.index) } }}
               onMouseLeave={() => { if (!touch.current) { setHover(-1); onHoverIndex?.(null) } }}
               onClick={() => onHoverIndex?.(active === i ? null : (d.index ?? -1))}>
