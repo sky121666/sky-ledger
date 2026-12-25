@@ -126,13 +126,38 @@ it("空常用状态显示引导文案，家庭成员不显示编辑按钮", () =
   expect(screen.queryByRole("button", { name: "去添加" })).toBeNull()
 })
 
-it("关闭 AI 后编辑常用功能会保留隐藏的已固定 AI 工具，卡片保持紧凑间距", () => {
+it("关闭 AI 后编辑常用功能会保留隐藏的已固定 AI 工具，且移动端为微信服务极简无框图标网格", () => {
   const { update } = renderHub(["ask", "cards", "bank", "report"], { ai_enabled: false })
+  const searchInput = screen.getByRole("searchbox", { name: "搜索功能" })
+  expect(searchInput.classList.contains("rounded-full")).toBe(true)
+
   const pinnedRegion = screen.getByRole("region", { name: "常用功能" })
   const card = pinnedRegion.querySelector('[data-slot="card"]') as HTMLElement
-  expect(card.classList.contains("max-md:p-2.5")).toBe(true)
-  const grid = within(pinnedRegion).getAllByRole("link")[0].parentElement as HTMLElement
-  expect(grid.classList.contains("gap-y-1.5")).toBe(true)
+  expect(card.classList.contains("max-md:px-2.5")).toBe(true)
+  expect(card.classList.contains("max-md:py-3")).toBe(true)
+  const catalogCard = document.querySelector("[data-tool-catalog]") as HTMLElement
+  expect(catalogCard.getAttribute("data-slot")).toBe("card")
+  expect(catalogCard.classList.contains("max-md:px-2.5")).toBe(true)
+  expect(catalogCard.classList.contains("max-md:py-3")).toBe(true)
+
+  const firstTile = within(pinnedRegion).getAllByRole("link")[0]
+  expect(firstTile.classList.contains("rounded-[12px]")).toBe(true)
+  expect(firstTile.classList.contains("max-md:ring-1")).toBe(false)
+  expect(firstTile.classList.contains("max-md:bg-[var(--slot)]/65")).toBe(false)
+  expect(firstTile.classList.contains("md:flex-row")).toBe(true)
+
+  const iconBox = firstTile.querySelector(".entity-icon") as HTMLElement
+  expect(iconBox.classList.contains("max-md:size-7")).toBe(true)
+  expect(iconBox.classList.contains("max-md:bg-transparent!")).toBe(true)
+  expect(iconBox.classList.contains("max-md:shadow-none!")).toBe(true)
+  expect(iconBox.classList.contains("max-md:rounded-none")).toBe(true)
+  expect(iconBox.classList.contains("md:size-9")).toBe(true)
+  expect(iconBox.querySelector("svg")?.classList.contains("size-[23px]")).toBe(true)
+
+  const grid = firstTile.parentElement as HTMLElement
+  expect(grid.classList.contains("grid-cols-4")).toBe(true)
+  expect(grid.classList.contains("gap-x-0.5")).toBe(true)
+  expect(grid.classList.contains("gap-y-2.5")).toBe(true)
 
   fireEvent.click(screen.getByRole("button", { name: "编辑" }))
   fireEvent.click(within(pinnedRegion).getByRole("button", { name: "从常用移除 信用卡账单" }))

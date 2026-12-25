@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { Pin, Search } from "lucide-react"
+import { Search } from "lucide-react"
 import { PageTopBar } from "@/components/bento"
 import { Button, Card, EmptyState, Input } from "@/components/ui"
 import { defaultPreferences, notify, useApp } from "@/core"
@@ -12,7 +12,7 @@ import { hub, isAiTool, searchTarget, searchTools, tools } from "./catalog"
 import { SearchToolRow, ToolTile } from "./ToolTile"
 
 const MAX_PINNED = 8
-const TOOL_GRID_CLASS = "grid grid-cols-4 gap-x-1 gap-y-1.5 md:grid-cols-3 md:gap-1.5 lg:grid-cols-4"
+const TOOL_GRID_CLASS = "grid grid-cols-4 gap-x-0.5 gap-y-2.5 px-1 md:grid-cols-3 md:gap-1.5 md:px-0 lg:grid-cols-4"
 
 function sameList(a: string[], b: string[]) {
   return a.length === b.length && a.every((v, i) => v === b[i])
@@ -88,7 +88,7 @@ export function ToolHub() {
       <Search size={16} aria-hidden className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-[var(--muted)]" />
       <Input
         type="search" aria-label="搜索功能" placeholder="搜索功能，如对账、报销、月报"
-        className="rounded-[var(--radius-slot)] bg-[var(--card)] pl-10"
+        className="rounded-full bg-[var(--card)] pl-10"
         value={query}
         onChange={(event) => {
           const next = event.target.value
@@ -116,11 +116,10 @@ export function ToolHub() {
           ) : (
             <>
               <section aria-label="常用功能">
-                <Card className="rounded-[var(--radius-card)] p-2.5 max-md:p-2.5 md:p-3.5">
-                  <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
+                <Card className="rounded-[var(--radius-card)] p-3 max-md:px-2.5 max-md:py-3 md:p-3.5">
+                  <div className="mb-2 flex items-center justify-between gap-2 px-2">
                     <div className="flex items-center gap-1.5">
-                      <Pin size={13} strokeWidth={2} aria-hidden className="text-[var(--accent-ink)]" />
-                      <h2 className="text-[13px] font-semibold text-[var(--ink-secondary)]">常用功能</h2>
+                      <h2 className="text-[13px] font-semibold text-[var(--ink)]">常用功能</h2>
                       {editing && (
                         <span className="ml-0.5 text-[12px] font-medium tabular-nums text-[var(--muted)]">
                           {activePinnedKeys.length}/{MAX_PINNED}
@@ -137,7 +136,7 @@ export function ToolHub() {
                     ))}
                   </div>
                   {editing && (
-                    <p className="mb-1.5 px-1 text-[12px] text-[var(--muted)]">
+                    <p className="mb-2 px-2 text-[12px] text-[var(--muted)]">
                       点右上角移除，或在下方分类点击添加到常用（最多 {MAX_PINNED} 项）
                     </p>
                   )}
@@ -169,34 +168,32 @@ export function ToolHub() {
                   )}
                 </Card>
               </section>
-              <div data-tool-catalog className="grid gap-2.5 md:gap-3">
+              <Card data-tool-catalog className="rounded-[var(--radius-card)] p-3 max-md:px-2.5 max-md:py-3 md:p-3.5">
                 {groups.map((group) => {
                   const items = matches.filter((item) => item.group === group)
                   return (
-                    <section key={group} aria-label={group}>
-                      <Card className="rounded-[var(--radius-card)] p-2.5 max-md:p-2.5 md:p-3.5">
-                        <h2 className="mb-1.5 px-1 text-[13px] font-semibold text-[var(--ink-secondary)]">{group}</h2>
-                        <div className={TOOL_GRID_CLASS}>
-                          {items.map((item) => {
-                            const isPinned = pinnedSet.has(item.key)
-                            return (
-                              <ToolTile
-                                key={item.key}
-                                item={item}
-                                query={query}
-                                pinned={isPinned}
-                                atLimit={atLimit}
-                                editAction={editing ? (isPinned ? "pinned" : "add") : undefined}
-                                onEditAction={editing ? () => togglePinned(item.key) : undefined}
-                              />
-                            )
-                          })}
-                        </div>
-                      </Card>
+                    <section key={group} aria-label={group} className="mt-3 border-t border-[var(--edge)] pt-3 first:mt-0 first:border-t-0 first:pt-0">
+                      <h2 className="mb-2 px-2 text-[12px] font-semibold text-[var(--muted)]">{group}</h2>
+                      <div className={TOOL_GRID_CLASS}>
+                        {items.map((item) => {
+                          const isPinned = pinnedSet.has(item.key)
+                          return (
+                            <ToolTile
+                              key={item.key}
+                              item={item}
+                              query={query}
+                              pinned={isPinned}
+                              atLimit={atLimit}
+                              editAction={editing ? (isPinned ? "pinned" : "add") : undefined}
+                              onEditAction={editing ? () => togglePinned(item.key) : undefined}
+                            />
+                          )
+                        })}
+                      </div>
                     </section>
                   )
                 })}
-              </div>
+              </Card>
             </>
           )}
         </div>

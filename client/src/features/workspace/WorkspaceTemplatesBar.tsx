@@ -58,7 +58,11 @@ function TemplateButtons() {
   }
 
   return (
-    <div role="group" aria-label="常用模板" className="scroll-none mb-3 flex max-w-full gap-2 overflow-x-auto">
+    <div
+      role="group"
+      aria-label="常用模板"
+      className="scroll-none mb-3 flex max-w-full gap-2 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent_100%)]"
+    >
       {templates.slice(0, 6).map(template => (
         <button key={template.id} type="button" disabled={busy} onClick={() => void apply(template)}
           className="flex min-h-9 shrink-0 items-center gap-2 rounded-full border border-[var(--edge)] bg-[var(--card)] px-3 text-xs text-[var(--ink)] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]/60 disabled:opacity-60">

@@ -170,6 +170,7 @@ it("手机主导航保留五格顺序，中央记一笔直接打开编辑器", (
   vi.stubGlobal("scrollY", 100)
   fireEvent.scroll(window)
   expect(nav.dataset.folded).toBeUndefined()
+  expect(document.querySelector(".sky-dock-fade")?.getAttribute("aria-hidden")).toBe("true")
   expect(nav.querySelectorAll("a, button")).toHaveLength(5)
   fireEvent.click(screen.getByRole("button", { name: "更多" }))
   const drawer = within(screen.getByRole("dialog", { name: "更多" }))

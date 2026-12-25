@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react"
 import { afterEach, expect, it, vi } from "vitest"
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { AppContext, defaults } from "@/core"
@@ -164,4 +164,21 @@ it.each(["categories", "overview"])("%s 失败时仅重试对应卡片", async e
   click("重试")
   expect(api).toHaveBeenCalledTimes(1)
   expect(api.mock.calls[0][0]).toContain("analytics/" + endpoint)
+})
+
+it("移动端统计顶栏分为两行且支出趋势曲线采用柔红 var(--danger)", async () => {
+  vi.stubGlobal("matchMedia", (q: string) => ({ matches: q === "(max-width: 767px)", addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  vi.spyOn(bridge, "api").mockImplementation(async path => {
+    if (path.startsWith("analytics/trend")) return { items: [
+      { label: "2024-02-01", expense_cents: 500, income_cents: 0 },
+      { label: "2024-02-02", expense_cents: 900, income_cents: 1200 },
+    ] }
+    return { items: [] }
+  })
+  mount(<Analytics />, "/analytics?month=2024-02")
+  const customBtn = await screen.findByRole("button", { name: "自定义" })
+  expect(customBtn.closest(".sky-page-bar")).toBeNull()
+  expect(customBtn.parentElement?.className).toContain("w-full")
+  expect(screen.getByRole("button", { name: "更多功能" }).closest(".sky-page-bar")).toBeTruthy()
+  await waitFor(() => expect(document.querySelector(".recharts-area-curve")?.getAttribute("stroke")).toBe("var(--danger)"))
 })

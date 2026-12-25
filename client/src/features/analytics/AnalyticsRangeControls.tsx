@@ -31,6 +31,36 @@ export function rangeError({ start, end }: Range) {
   return ""
 }
 
+export function AnalyticsPeriodTabs({ period, onPeriod, className }: {
+  period: AnalyticsPeriod
+  onPeriod: (period: AnalyticsPeriod) => void
+  className?: string
+}) {
+  return <SegmentedControl value={period} onChange={onPeriod} items={periods} className={className} />
+}
+
+export function AnalyticsDatePicker({ period, monthValue, onMonth }: {
+  period: AnalyticsPeriod
+  monthValue: string
+  onMonth: (month: string) => void
+}) {
+  if (period === "year") {
+    return (
+      <Select
+        value={monthValue.slice(0, 4)}
+        onValueChange={(y) => onMonth(`${y}${monthValue.slice(4) || "-01"}`)}
+        options={getYearOptions(monthValue.slice(0, 4))}
+        ariaLabel="选择年份"
+        className="h-9 w-[108px] rounded-[var(--radius-slot)] text-[13.5px] font-medium tabular-nums max-md:h-10"
+      />
+    )
+  }
+  if (period === "month") {
+    return <MonthPicker value={monthValue} onChange={onMonth} className="max-sm:gap-1 max-sm:px-2" />
+  }
+  return null
+}
+
 export function AnalyticsRangeControls({ period, monthValue, onPeriod, onMonth }: {
   period: AnalyticsPeriod; monthValue: string
   onPeriod: (period: AnalyticsPeriod) => void
@@ -38,18 +68,8 @@ export function AnalyticsRangeControls({ period, monthValue, onPeriod, onMonth }
 }) {
   return (
     <>
-      <SegmentedControl value={period} onChange={onPeriod} items={periods} />
-      {period === "year" ? (
-        <Select
-          value={monthValue.slice(0, 4)}
-          onValueChange={(y) => onMonth(`${y}${monthValue.slice(4) || "-01"}`)}
-          options={getYearOptions(monthValue.slice(0, 4))}
-          ariaLabel="选择年份"
-          className="h-9 w-[108px] rounded-[var(--radius-slot)] text-[13.5px] font-medium tabular-nums max-md:h-11"
-        />
-      ) : period === "month" ? (
-        <MonthPicker value={monthValue} onChange={onMonth} className="max-sm:gap-1 max-sm:px-2" />
-      ) : null}
+      <AnalyticsPeriodTabs period={period} onPeriod={onPeriod} />
+      <AnalyticsDatePicker period={period} monthValue={monthValue} onMonth={onMonth} />
     </>
   )
 }

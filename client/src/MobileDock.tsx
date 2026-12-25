@@ -56,6 +56,7 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
 
   const navEl = (
     <>
+      {isMobile && !folded && <div aria-hidden="true" className="sky-dock-fade" />}
       <nav ref={navRef} aria-label="主导航" data-folded={folded || undefined} className="sky-nav-group sky-main-nav">
         <SlidingPill rect={pillRect} className="sliding-pill sky-dock-pill" />
         {primaryLinks.slice(0, 2).map(primaryLink)}

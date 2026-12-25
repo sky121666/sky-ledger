@@ -50,7 +50,7 @@ export function TrendBentoCard({
       />
     </span>
   )
-  const activeColor = metric === "income" ? "var(--income)" : "var(--accent)"
+  const activeColor = metric === "income" ? "var(--income)" : "var(--danger)"
 
   return (
     <BentoCard

@@ -89,14 +89,14 @@ function HeroSparkline({ values }: { values: number[] }) {
       <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
         <defs>
           <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.08} />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+            <stop offset="0%" stopColor="var(--muted)" stopOpacity={0.12} />
+            <stop offset="100%" stopColor="var(--muted)" stopOpacity={0} />
           </linearGradient>
         </defs>
         <line x1={2} x2={layout.right} y1={layout.base} y2={layout.base} stroke="var(--edge)" strokeDasharray="3 4" />
         <path d={layout.fill} fill={`url(#${gid})`} />
-        <path d={layout.stroke} fill="none" stroke="var(--accent)" strokeWidth={1.75} strokeLinecap="round" />
-        <circle cx={layout.endX} cy={layout.endY} r={2.75} fill="var(--accent)" stroke="var(--card)" strokeWidth={1.5} />
+        <path d={layout.stroke} fill="none" stroke="var(--muted)" strokeWidth={1.75} strokeLinecap="round" />
+        <circle cx={layout.endX} cy={layout.endY} r={2.75} fill="var(--muted)" stroke="var(--card)" strokeWidth={1.5} />
       </svg>
     </div>
   )

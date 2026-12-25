@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
+import { useIsMobile } from "@/lib/useScrollFold"
 import { ToolOverflowMenu } from "@/tools/Shortcuts"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { useDelayedFlag } from "@/components/ui"
@@ -14,9 +15,17 @@ import {
 } from "./api"
 import { CategoryDonutCard } from "./CategoryDonutCard"
 import { TrendBentoCard } from "./TrendBentoCard"
-import { AnalyticsCustomBar, AnalyticsRangeControls, rangeError, recentRange } from "./AnalyticsRangeControls"
+import {
+  AnalyticsCustomBar,
+  AnalyticsDatePicker,
+  AnalyticsPeriodTabs,
+  AnalyticsRangeControls,
+  rangeError,
+  recentRange,
+} from "./AnalyticsRangeControls"
 
 export function Analytics() {
+  const isMobile = useIsMobile()
   const [searchParams, setSearchParams] = useSearchParams()
   const dimension = searchParams.get("view") === "tags" ? "tags" : "category"
   const raw = searchParams.get("period")
@@ -51,10 +60,20 @@ export function Analytics() {
   return (
     <>
       <PageTopBar title="统计">
-        <AnalyticsRangeControls period={period} monthValue={monthValue}
-          onPeriod={setPeriod} onMonth={value => update("month", value)} />
+        {isMobile ? (
+          <AnalyticsDatePicker period={period} monthValue={monthValue} onMonth={value => update("month", value)} />
+        ) : (
+          <AnalyticsRangeControls period={period} monthValue={monthValue}
+            onPeriod={setPeriod} onMonth={value => update("month", value)} />
+        )}
         <ToolOverflowMenu items={["ask", "report"]} month={monthValue} />
       </PageTopBar>
+
+      {isMobile && (
+        <div className="mb-3">
+          <AnalyticsPeriodTabs period={period} onPeriod={setPeriod} className="w-full [&>button]:flex-1" />
+        </div>
+      )}
 
       {period === "custom" && (
         <AnalyticsCustomBar range={range} onRange={dates => setPeriod("custom", dates)} />

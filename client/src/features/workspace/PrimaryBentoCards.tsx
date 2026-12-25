@@ -8,7 +8,7 @@ import {
 } from "@/components/bento"
 import { monoOpacity } from "@/components/bento/chartPalette"
 import { BarList, formatBlockMoney, LedgerItemRow } from "@/components/blocks"
-import { EmptyState } from "@/components/ui"
+import { Badge, EmptyState } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { RecentTransactionDetail } from "@/features/transactions"
 import type { Transaction, TrendPoint, WidgetsBundle } from "@/types/api"
@@ -40,7 +40,7 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
           </Link>
         )}
       </div>
-      <SmoothAreaChart rows={rows} field="expense_cents" height={124} color="var(--accent)" onHoverPoint={setHovered} />
+      <SmoothAreaChart rows={rows} field="expense_cents" height={124} color="var(--danger)" onHoverPoint={setHovered} />
     </div>
   )
 }
@@ -62,6 +62,7 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
   const limit = budget.limit_cents ?? budget.monthly_limit_cents ?? 0
   const over = budget.remaining_cents < 0
   const isOver = budget.status === "over" || over
+  const isNear = !isOver && budget.status === "near"
   const current = data.month === monthISO()
   return (
     <div className="flex flex-1 flex-col justify-between gap-3.5 text-xs tabular-nums text-[var(--muted)]">
@@ -72,7 +73,7 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
           percent={budget.usage_percent}
           pacePercent={budget.month_progress_percent}
           paceTitle={`月进度 ${budget.month_progress_percent}%`}
-          tone={isOver ? "danger" : "accent"}
+          tone={isOver ? "danger" : isNear ? "warn" : "accent"}
           label={`${budget.usage_percent}%`}
           sub="已用"
         />
@@ -80,8 +81,13 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
           <span>{switching && `${data.month} · `}{over ? "已超支" : "剩余可用"}</span>
           <MoneyText value={Math.abs(budget.remaining_cents)} big
             className={`mt-1 wrap-anywhere ${over ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
-          <div className="mt-1.5 text-[11.5px] tabular-nums text-[var(--muted)]">
-            月进度 {budget.month_progress_percent}%
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11.5px] tabular-nums text-[var(--muted)]">
+            <span>月进度 {budget.month_progress_percent}%</span>
+            {(isOver || isNear) && (
+              <Badge tone={isOver ? "danger" : "warn"} className="px-1.5 py-0 text-[10.5px] leading-4">
+                {isOver ? "已超支" : "接近上限"}
+              </Badge>
+            )}
           </div>
         </div>
       </div>

@@ -23,27 +23,27 @@
   --accent: #0d9488;
   --accent-soft: rgba(13, 148, 136, 0.10);
   --accent-ink: #0f766e;
-  --income: #059669;
-  --income-soft: rgba(5, 150, 105, 0.10);
-  --tone-amber: #0f766e;
-  --tone-amber-bg: rgba(15, 118, 110, 0.10);
-  --tone-blue: #2b6cb0;
-  --tone-blue-bg: rgba(43, 108, 176, 0.10);
-  --tone-indigo: #4c51bf;
-  --tone-indigo-bg: rgba(76, 81, 191, 0.10);
-  --tone-ochre: #475569;
-  --tone-ochre-bg: rgba(71, 85, 105, 0.10);
-  --tone-rose: #c83e5b;
-  --tone-rose-bg: rgba(200, 62, 91, 0.10);
-  --tone-purple: #6b5ca5;
-  --tone-purple-bg: rgba(107, 92, 165, 0.10);
-  --tone-emerald: #107c63;
-  --tone-emerald-bg: rgba(16, 124, 99, 0.10);
+  --income: #12855f;
+  --income-soft: rgba(18, 133, 95, 0.10);
+  --tone-amber: #b7791f;
+  --tone-amber-bg: rgba(183, 121, 31, 0.10);
+  --tone-blue: #2f6db0;
+  --tone-blue-bg: rgba(47, 109, 176, 0.10);
+  --tone-indigo: #5056b8;
+  --tone-indigo-bg: rgba(80, 86, 184, 0.10);
+  --tone-ochre: #b56537;
+  --tone-ochre-bg: rgba(181, 101, 55, 0.10);
+  --tone-rose: #c44a62;
+  --tone-rose-bg: rgba(196, 74, 98, 0.10);
+  --tone-purple: #7360aa;
+  --tone-purple-bg: rgba(115, 96, 170, 0.10);
+  --tone-emerald: #137d62;
+  --tone-emerald-bg: rgba(19, 125, 98, 0.10);
   --tone-neutral: #475569;
   --tone-neutral-bg: #f1f5f9;
   --chart-expense: #334155;
-  --danger: #e11d48;
-  --danger-soft: rgba(225, 29, 72, 0.10);
+  --danger: #cf465c;
+  --danger-soft: rgba(207, 70, 92, 0.10);
   --warn: #d97706;
   --warn-soft: rgba(217, 119, 6, 0.12);
   --on: #ffffff;
@@ -94,29 +94,29 @@
   --accent: #14b8a6;
   --accent-soft: rgba(20, 184, 166, 0.15);
   --accent-ink: #5eead4;
-  --income: #34d399;
-  --income-soft: rgba(52, 211, 153, 0.14);
-  --tone-amber: #2dd4bf;
-  --tone-amber-bg: rgba(45, 212, 191, 0.14);
-  --tone-blue: #60a5fa;
-  --tone-blue-bg: rgba(96, 165, 250, 0.14);
-  --tone-indigo: #818cf8;
-  --tone-indigo-bg: rgba(129, 140, 248, 0.14);
-  --tone-ochre: #94a3b8;
-  --tone-ochre-bg: rgba(148, 163, 184, 0.14);
-  --tone-rose: #fb7185;
-  --tone-rose-bg: rgba(251, 113, 133, 0.14);
-  --tone-purple: #a78bfa;
-  --tone-purple-bg: rgba(167, 139, 250, 0.14);
-  --tone-emerald: #34d399;
-  --tone-emerald-bg: rgba(52, 211, 153, 0.14);
+  --income: #4ec995;
+  --income-soft: rgba(78, 201, 149, 0.13);
+  --tone-amber: #d9a75c;
+  --tone-amber-bg: rgba(217, 167, 92, 0.10);
+  --tone-blue: #7aa7e0;
+  --tone-blue-bg: rgba(122, 167, 224, 0.10);
+  --tone-indigo: #949be6;
+  --tone-indigo-bg: rgba(148, 155, 230, 0.10);
+  --tone-ochre: #c98f6b;
+  --tone-ochre-bg: rgba(201, 143, 107, 0.10);
+  --tone-rose: #df8292;
+  --tone-rose-bg: rgba(223, 130, 146, 0.10);
+  --tone-purple: #b09ce0;
+  --tone-purple-bg: rgba(176, 156, 224, 0.10);
+  --tone-emerald: #60c29e;
+  --tone-emerald-bg: rgba(96, 194, 158, 0.10);
   --tone-neutral: #94a3b8;
-  --tone-neutral-bg: rgba(148, 163, 184, 0.14);
+  --tone-neutral-bg: rgba(148, 163, 184, 0.09);
   --chart-expense: #cbd5e1;
-  --danger: #fb7185;
-  --danger-soft: rgba(251, 113, 133, 0.14);
-  --warn: #f59e0b;
-  --warn-soft: rgba(245, 158, 11, 0.16);
+  --danger: #e57485;
+  --danger-soft: rgba(229, 116, 133, 0.13);
+  --warn: #e5a044;
+  --warn-soft: rgba(229, 160, 68, 0.15);
   --on: #ffffff;
   --key-top: #1c2230;
   --key-bot: #141923;
@@ -153,8 +153,11 @@
   --on: var(--card);
 }
 
-:where(.entity-icon),
-:root[data-dark="true"] :where(.entity-icon),
+:where(.entity-icon) {
+  background: var(--icon-bg, var(--slot));
+  color: var(--icon-tint, var(--ink-secondary));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--icon-tint, var(--ink-secondary)) 14%, transparent);
+}
 :root[data-accent="mono"] :where(.entity-icon),
 :root[data-dark="true"][data-accent="mono"] :where(.entity-icon) {
   background: var(--slot);
@@ -1014,7 +1017,27 @@
 .sky-dock-pill {
   background: var(--accent-soft);
 }
+.sky-dock-fade {
+  display: none;
+}
 @media (max-width: 767px) {
+  .sky-dock-fade {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(82px + var(--safe-bottom));
+    z-index: 29;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      color-mix(in srgb, var(--bg) 88%, transparent) 44%,
+      var(--bg) 74%,
+      var(--bg) 100%
+    );
+  }
   .sky-nav-group.sky-seg-mobile-full,
   .sky-nav-group.sky-segmented.max-md\:w-full { display: flex; width: 100%; }
   .sky-nav-group.sky-seg-mobile-full > .sky-nav-item,

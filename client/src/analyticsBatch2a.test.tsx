@@ -13,7 +13,7 @@ import { AnalyticsSummaryRow } from "./features/analytics/AnalyticsSummaryRow"
 import { TagAnalyticsCard } from "./features/analytics/TagAnalyticsCard"
 import { TrendBentoCard } from "./features/analytics/TrendBentoCard"
 import { CategoryDonutCard } from "./features/analytics/CategoryDonutCard"
-import { MonthlyFlowCard } from "./features/workspace/PrimaryBentoCards"
+import { BudgetCard, MonthlyFlowCard } from "./features/workspace/PrimaryBentoCards"
 import { RoundedBarChart, SmoothAreaChart } from "./components/bento"
 
 const month = { period: "month", monthValue: "2024-02" } as const
@@ -183,4 +183,14 @@ it("统计总览、趋势均值与首页近 7 天卡片统一收入绿色 +¥ �
     expect(el.className).not.toContain("text-[var(--income)]")
     expect(el.className).not.toContain("text-[var(--danger)]")
   }
+
+  rerender(wrap(
+    <BudgetCard switching={false} data={{
+      month: "2024-02", month_income_cents: 0, month_expense_cents: 85000, month_balance_cents: -85000,
+      today_expense_cents: 0, savings_rate_bps: 0, tx_count: 1, updated_at: "2024-02-20T00:00:00Z",
+      budget: { status: "near", limit_cents: 100000, spent_cents: 85000, remaining_cents: 15000, usage_percent: 85, month_progress_percent: 70, days_remaining: 9, daily_available_cents: 1666 },
+    } as WidgetsBundle} />,
+  ))
+  expect(screen.getByText("接近上限")).toBeTruthy()
+  expect(document.querySelector('path[stroke="var(--warn)"]')).toBeTruthy()
 })
