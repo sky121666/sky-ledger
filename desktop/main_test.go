@@ -6,6 +6,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/egoist/mygo"
@@ -131,8 +132,10 @@ func TestAppearancePersistence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if perm := info.Mode().Perm(); perm != 0o600 {
-		t.Errorf("appearance.json permissions %04o, want 0600", perm)
+	if runtime.GOOS != "windows" {
+		if perm := info.Mode().Perm(); perm != 0o600 {
+			t.Errorf("appearance.json permissions %04o, want 0600", perm)
+		}
 	}
 	for _, raw := range []string{`{"mode":`, `{"mode":"dark","theme":"invalid"}`} {
 		if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
