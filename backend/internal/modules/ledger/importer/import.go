@@ -83,8 +83,9 @@ func importPreview(raw []byte) bool {
 }
 
 // SQLite takes an immediate write transaction. On PostgreSQL serialize imports
-// and reject contended writes instead of waiting in a row/table lock inversion.
-// This also protects against new matching orders appearing between rows.
+// with a short bounded lock_timeout instead of NOWAIT so PostgreSQL cancels
+// background autovacuum/autoanalyze rather than raising a spurious 409, while
+// still rejecting truly contended writes cleanly.
 func lockImport(q db.Query, dry bool) error {
 	if dry || !db.IsPostgres(q) {
 		return nil
@@ -94,10 +95,33 @@ func lockImport(q db.Query, dry bool) error {
 	if _, err := q.Exec("select pg_advisory_xact_lock(1, 'import_batches'::regclass::oid::int)"); err != nil {
 		return err
 	}
-	if _, err := q.Exec("lock table transactions, accounts, categories, requests, import_batches, duplicate_ignore_rules, category_rules in exclusive mode nowait"); err != nil {
+	var curTimeout string
+	_ = q.QueryRow("show lock_timeout").Scan(&curTimeout)
+	adjusted := curTimeout == "" || curTimeout == "0" || curTimeout == "0ms"
+	if _, err := q.Exec("savepoint lock_import_tables"); err != nil {
+		return err
+	}
+	if adjusted {
+		if _, err := q.Exec("set local lock_timeout = '1500ms'"); err != nil {
+			_, _ = q.Exec("rollback to savepoint lock_import_tables")
+			_, _ = q.Exec("release savepoint lock_import_tables")
+			return err
+		}
+	}
+	if _, err := q.Exec("lock table transactions, accounts, categories, requests, import_batches, duplicate_ignore_rules, category_rules in exclusive mode"); err != nil {
+		_, _ = q.Exec("rollback to savepoint lock_import_tables")
+		_, _ = q.Exec("release savepoint lock_import_tables")
 		return errs.Conflict("账本正在更新，请重新预检并确认")
 	}
-	return nil
+	if adjusted {
+		if _, err := q.Exec("set local lock_timeout = '0'"); err != nil {
+			_, _ = q.Exec("rollback to savepoint lock_import_tables")
+			_, _ = q.Exec("release savepoint lock_import_tables")
+			return err
+		}
+	}
+	_, err := q.Exec("release savepoint lock_import_tables")
+	return err
 }
 
 func newImportPlan(q db.Query, req importRequest, source string, d Deps) (*importPlan, error) {

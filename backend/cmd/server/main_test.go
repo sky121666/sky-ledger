@@ -82,7 +82,9 @@ func setup(t *testing.T) *fixture {
 	t.Cleanup(func() { d.Close() })
 	cfg := config.Load()
 	cfg.Mode = "test"
-	f := &fixture{t: t, r: router(d, cfg)}
+	r, closeBooks := setupRouter(d, cfg)
+	t.Cleanup(closeBooks)
+	f := &fixture{t: t, r: r}
 	b := object{"username": "Sky", "password": "abcdef"}
 	f.token = Str(f.create("/auth/init", b)["token"])
 	return f
