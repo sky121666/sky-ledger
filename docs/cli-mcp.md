@@ -1,6 +1,6 @@
 # skyledger CLI & 内置 MCP Server
 
-`skyledger` 是 `sky-PersonalLedger` 的官方轻量命令行工具与内置 stdio JSON-RPC 2.0 MCP Server。仅使用 Go 标准库实现（零新增依赖），所有金额严格遵循契约以整数分（`*_cents`）传递，默认输出稳定 JSON。
+`skyledger` 是 `sky-PersonalLedger` 的官方轻量命令行工具与内置 MCP Server。MCP 协议层直接集成官方 `github.com/modelcontextprotocol/go-sdk`，所有金额严格遵循契约以整数分（`*_cents`）传递，默认输出稳定 JSON。
 
 ## 编译安装
 
@@ -93,7 +93,7 @@ skyledger tx add \
 
 ## 内置 MCP Server（`skyledger mcp`）
 
-`skyledger mcp` 通过标准输入输出（stdio）提供 JSON-RPC 2.0 MCP 服务，暴露 8 个工具：
+`skyledger mcp` 基于官方 `github.com/modelcontextprotocol/go-sdk` 通过标准输入输出（stdio）提供 MCP 服务，暴露 8 个工具：
 
 | 工具名 | 说明 |
 | --- | --- |

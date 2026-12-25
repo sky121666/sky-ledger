@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type recordedReq struct {
@@ -325,120 +327,121 @@ func TestCLITxAddDryRunAndConfirmGate(t *testing.T) {
 
 func TestMCPStdioProtocolAndTools(t *testing.T) {
 	srv, reqs, mu := newMockServer(t)
-	client := newClient(Config{
+	apiClient := newClient(Config{
 		URL:   srv.URL,
 		Token: "tok_mcp",
 		Book:  "mcp_book",
 	}, srv.Client())
 
-	lines := []string{
-		`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","clientInfo":{"name":"test","version":"1.0"}}}`,
-		`{"jsonrpc":"2.0","method":"notifications/initialized"}`,
-		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`,
-		`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"ledger_summary","arguments":{"month":"2026-12"}}}`,
-		`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"ledger_add_transaction","arguments":{"type":"expense","amount_cents":1200,"account_id":1,"note":"咖啡","date":"2026-12-25"}}}`,
-		`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"ledger_add_transaction","arguments":{"type":"expense","amount_cents":1200,"account_id":1,"note":"咖啡","date":"2026-12-25","confirm":true}}}`,
-		`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"ledger_wipe_all","arguments":{}}}`,
-		`{"jsonrpc":"2.0","id":7,"method":"unknown/method"}`,
-		`{not-valid-json`,
-	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
-	var out bytes.Buffer
-	err := serveMCP(context.Background(), client, strings.NewReader(strings.Join(lines, "\n")+"\n"), &out)
+	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	serverErr := make(chan error, 1)
+	go func() {
+		serverErr <- newMCPServer(apiClient).Run(ctx, serverTransport)
+	}()
+
+	mcpClient := mcp.NewClient(&mcp.Implementation{Name: "test", Version: "1.0"}, nil)
+	session, err := mcpClient.Connect(ctx, clientTransport, nil)
 	if err != nil {
-		t.Fatalf("serveMCP failed: %v", err)
+		t.Fatalf("connect MCP client: %v", err)
 	}
+	defer func() {
+		_ = session.Close()
+		cancel()
+		<-serverErr
+	}()
 
-	respLines := strings.Split(strings.TrimSpace(out.String()), "\n")
-	// 9 input lines minus 1 notification = 8 responses.
-	if len(respLines) != 8 {
-		t.Fatalf("expected 8 JSON-RPC responses, got %d:\n%s", len(respLines), out.String())
-	}
-
-	var responses []struct {
-		JSONRPC string          `json:"jsonrpc"`
-		ID      json.RawMessage `json:"id"`
-		Result  json.RawMessage `json:"result"`
-		Error   *rpcError       `json:"error"`
-	}
-	for i, line := range respLines {
-		var r struct {
-			JSONRPC string          `json:"jsonrpc"`
-			ID      json.RawMessage `json:"id"`
-			Result  json.RawMessage `json:"result"`
-			Error   *rpcError       `json:"error"`
-		}
-		if err := json.Unmarshal([]byte(line), &r); err != nil {
-			t.Fatalf("response %d invalid JSON: %v", i, err)
-		}
-		responses = append(responses, r)
-	}
-
-	// id=1: initialize
-	if responses[0].Error != nil || !strings.Contains(string(responses[0].Result), `"protocolVersion":"2024-11-05"`) {
-		t.Fatalf("unexpected initialize response: %+v", responses[0])
-	}
-
-	// id=2: tools/list must expose exact 8 tools
-	var listRes struct {
-		Tools []mcpTool `json:"tools"`
-	}
-	if err := json.Unmarshal(responses[1].Result, &listRes); err != nil {
-		t.Fatalf("decode tools/list: %v", err)
+	// Verify exact 8 tools are exposed via official SDK.
+	listRes, err := session.ListTools(ctx, nil)
+	if err != nil {
+		t.Fatalf("ListTools failed: %v", err)
 	}
 	if len(listRes.Tools) != 8 {
 		t.Fatalf("expected 8 MCP tools, got %d", len(listRes.Tools))
+	}
+	gotNames := map[string]bool{}
+	for _, tool := range listRes.Tools {
+		gotNames[tool.Name] = true
 	}
 	wantTools := []string{
 		"ledger_summary", "ledger_accounts", "ledger_budgets", "ledger_transactions",
 		"ledger_analytics", "ledger_books", "ledger_ai_parse", "ledger_add_transaction",
 	}
-	for i, name := range wantTools {
-		if listRes.Tools[i].Name != name {
-			t.Fatalf("tool[%d] = %q, want %q", i, listRes.Tools[i].Name, name)
+	for _, name := range wantTools {
+		if !gotNames[name] {
+			t.Fatalf("missing expected MCP tool %q (got %v)", name, gotNames)
 		}
 	}
 
-	// id=3: ledger_summary
-	var sumRes mcpToolResult
-	if err := json.Unmarshal(responses[2].Result, &sumRes); err != nil || sumRes.IsError || len(sumRes.Content) == 0 {
-		t.Fatalf("unexpected ledger_summary result: %+v", sumRes)
-	}
-	if !strings.Contains(sumRes.Content[0].Text, `"month_expense_cents": 703200`) {
-		t.Fatalf("unexpected ledger_summary text: %s", sumRes.Content[0].Text)
-	}
-
-	// id=4: ledger_add_transaction dry-run
-	var dryRes mcpToolResult
-	if err := json.Unmarshal(responses[3].Result, &dryRes); err != nil || dryRes.IsError {
-		t.Fatalf("unexpected dry-run tool result: %+v", dryRes)
-	}
-	if !strings.Contains(dryRes.Content[0].Text, `"dry_run": true`) {
-		t.Fatalf("expected dry_run=true, got: %s", dryRes.Content[0].Text)
+	toolText := func(res *mcp.CallToolResult) string {
+		t.Helper()
+		if len(res.Content) == 0 {
+			t.Fatalf("empty tool result content")
+		}
+		tc, ok := res.Content[0].(*mcp.TextContent)
+		if !ok {
+			t.Fatalf("expected *mcp.TextContent, got %T", res.Content[0])
+		}
+		return tc.Text
 	}
 
-	// id=5: ledger_add_transaction confirmed
-	var confirmRes mcpToolResult
-	if err := json.Unmarshal(responses[4].Result, &confirmRes); err != nil || confirmRes.IsError {
-		t.Fatalf("unexpected confirm tool result: %+v", confirmRes)
+	// ledger_summary
+	sumRes, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "ledger_summary",
+		Arguments: map[string]any{"month": "2026-12"},
+	})
+	if err != nil || sumRes.IsError {
+		t.Fatalf("ledger_summary failed: err=%v res=%+v", err, sumRes)
 	}
-	if !strings.Contains(confirmRes.Content[0].Text, `"confirmed": true`) {
-		t.Fatalf("expected confirmed=true, got: %s", confirmRes.Content[0].Text)
-	}
-
-	// id=6: unknown tool -> -32602
-	if responses[5].Error == nil || responses[5].Error.Code != -32602 {
-		t.Fatalf("expected -32602 for unknown tool, got %+v", responses[5].Error)
+	if !strings.Contains(toolText(sumRes), `"month_expense_cents": 703200`) {
+		t.Fatalf("unexpected ledger_summary text: %s", toolText(sumRes))
 	}
 
-	// id=7: unknown method -> -32601
-	if responses[6].Error == nil || responses[6].Error.Code != -32601 {
-		t.Fatalf("expected -32601 for unknown method, got %+v", responses[6].Error)
+	// ledger_add_transaction dry-run (default confirm=false)
+	dryRes, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "ledger_add_transaction",
+		Arguments: map[string]any{
+			"type":         "expense",
+			"amount_cents": 1200,
+			"account_id":   1,
+			"note":         "咖啡",
+			"date":         "2026-12-25",
+		},
+	})
+	if err != nil || dryRes.IsError {
+		t.Fatalf("dry-run ledger_add_transaction failed: err=%v res=%+v", err, dryRes)
+	}
+	if !strings.Contains(toolText(dryRes), `"dry_run": true`) {
+		t.Fatalf("expected dry_run=true, got: %s", toolText(dryRes))
 	}
 
-	// parse error -> -32700
-	if responses[7].Error == nil || responses[7].Error.Code != -32700 {
-		t.Fatalf("expected -32700 for parse error, got %+v", responses[7].Error)
+	// ledger_add_transaction confirmed (confirm=true)
+	confirmRes, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name: "ledger_add_transaction",
+		Arguments: map[string]any{
+			"type":         "expense",
+			"amount_cents": 1200,
+			"account_id":   1,
+			"note":         "咖啡",
+			"date":         "2026-12-25",
+			"confirm":      true,
+		},
+	})
+	if err != nil || confirmRes.IsError {
+		t.Fatalf("confirmed ledger_add_transaction failed: err=%v res=%+v", err, confirmRes)
+	}
+	if !strings.Contains(toolText(confirmRes), `"confirmed": true`) {
+		t.Fatalf("expected confirmed=true, got: %s", toolText(confirmRes))
+	}
+
+	// unknown tool must return a protocol error
+	if _, err := session.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "ledger_wipe_all",
+		Arguments: map[string]any{},
+	}); err == nil {
+		t.Fatalf("expected error for unknown tool ledger_wipe_all")
 	}
 
 	// Verify only 2 HTTP calls were made (summary + confirmed add; dry-run did not hit server)
