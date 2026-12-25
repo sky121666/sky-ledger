@@ -47,6 +47,9 @@ func eraseWithHistory(c *httpx.C, txs []Transaction, action string) error {
 		if e = appendHistory(c, action, &t, nil); e != nil {
 			return e
 		}
+		if e = appendTxSync(c, "delete", t); e != nil {
+			return e
+		}
 		if e = effect(c, t, true); e != nil {
 			return e
 		}

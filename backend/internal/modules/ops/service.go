@@ -198,6 +198,9 @@ func replace(q db.Query, b backup) (map[string]int, error) {
 	if e = checkBalances(q); e != nil {
 		return nil, e
 	}
+	if e = db.BackfillSyncUIDs(q); e != nil {
+		return nil, e
+	}
 	if e = db.ResetBusinessSequences(q, slices.Collect(maps.Keys(counts))); e != nil {
 		return nil, e
 	}

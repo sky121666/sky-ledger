@@ -1,6 +1,8 @@
 package ledger
 
 import (
+	"encoding/json"
+
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -35,8 +37,43 @@ func guardLedgerChange(c *httpx.C, old Transaction, next *Input) error {
 	return nil
 }
 
+func syncActorDeviceID(c *httpx.C) string {
+	if c.Context == nil {
+		return ""
+	}
+	return c.GetString("sync.actor_device_id")
+}
+
+func appendTxSync(c *httpx.C, op string, tx Transaction) error {
+	payload := "{}"
+	updatedAt := c.Stamp()
+	if op == "upsert" {
+		raw, err := json.Marshal(tx)
+		if err != nil {
+			return err
+		}
+		payload = string(raw)
+		if tx.UpdatedAt != "" {
+			updatedAt = tx.UpdatedAt
+		}
+	}
+	_, err := db.AppendSyncChange(c.Q, db.SyncChange{
+		EntityType:    "transactions",
+		EntityID:      tx.ID,
+		ClientKey:     tx.ClientKey,
+		Op:            op,
+		PayloadJSON:   payload,
+		UpdatedAt:     updatedAt,
+		ActorDeviceID: syncActorDeviceID(c),
+	})
+	return err
+}
+
 func ledgerWritten(c *httpx.C, old *Transaction, next Transaction, action string) error {
 	if e := appendHistory(c, action, old, &next); e != nil {
+		return e
+	}
+	if e := appendTxSync(c, "upsert", next); e != nil {
 		return e
 	}
 	for _, hook := range ledgerWriteHooks {
@@ -61,7 +98,10 @@ func touchLedgerTransaction(c *httpx.C, old Transaction) (Transaction, error) {
 	if err != nil {
 		return Transaction{}, err
 	}
-	return next, appendHistory(c, "update", &old, &next)
+	if err := appendHistory(c, "update", &old, &next); err != nil {
+		return Transaction{}, err
+	}
+	return next, appendTxSync(c, "upsert", next)
 }
 
 // Capture ON DELETE SET NULL changes as ordinary, versioned updates. Within

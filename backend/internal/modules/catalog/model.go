@@ -2,6 +2,7 @@ package catalog
 
 type Category struct {
 	ID        int64  `json:"id"`
+	SyncUID   string `json:"sync_uid,omitempty"`
 	Name      string `json:"name"`
 	Type      string `json:"type"`
 	Icon      string `json:"icon"`
@@ -10,6 +11,7 @@ type Category struct {
 }
 
 type Tag struct {
-	ID   int64  `json:"id"`
-	Name string `json:"name"`
+	ID      int64  `json:"id"`
+	SyncUID string `json:"sync_uid,omitempty"`
+	Name    string `json:"name"`
 }

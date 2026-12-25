@@ -59,18 +59,24 @@ func Register(a httpx.API) {
 				if b.CategoryID == nil {
 					return nil, errs.Invalid()
 				}
-				var typ string
-				if e = c.Q.QueryRow("select type from categories where id=?", b.CategoryID).Scan(&typ); e != nil {
-					return nil, e
-				}
-				if typ != "expense" {
-					return nil, errs.Invalid()
-				}
 			} else {
 				b.CategoryID = nil
 			}
-			return upsert(c.Q, b)
+			return UpsertSync(c, "", b)
 		})
 	}
-	a.DeleteRow("/budgets", "budgets")
+	a.Route("DELETE", "/budgets/:id", func(c *httpx.C) (any, error) {
+		var uid string
+		if e := c.Q.QueryRow("select sync_uid from budgets where id=?", c.ID).Scan(&uid); e != nil {
+			return nil, e
+		}
+		out, e := c.Remove("budgets")
+		if e != nil {
+			return nil, e
+		}
+		if e := appendBudgetSync(c, c.ID, uid, "delete", nil); e != nil {
+			return nil, e
+		}
+		return out, nil
+	})
 }

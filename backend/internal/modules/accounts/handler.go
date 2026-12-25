@@ -21,13 +21,24 @@ func Register(a httpx.API) {
 	})
 	a.Writes("/accounts", save)
 	a.Route("DELETE", "/accounts/:id", func(c *httpx.C) (any, error) {
+		old, e := Get(c.Q, c.ID)
+		if e != nil {
+			return nil, e
+		}
 		if e := protect(c); e != nil {
 			return nil, e
 		}
 		if e := retireAccountReceipt(c.Q, c.ID); e != nil {
 			return nil, e
 		}
-		return c.Remove("accounts")
+		out, e := c.Remove("accounts")
+		if e != nil {
+			return nil, e
+		}
+		if e := appendAccountSync(c, "delete", old); e != nil {
+			return nil, e
+		}
+		return out, nil
 	})
 	a.Route("POST", "/accounts/:id/adjust", adjust)
 }

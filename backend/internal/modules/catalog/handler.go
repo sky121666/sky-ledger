@@ -29,7 +29,18 @@ func Register(a httpx.API) {
 					return nil, errs.Conflict("标签已关联交易")
 				}
 			}
-			return c.Remove(t)
+			var uid string
+			if e := c.Q.QueryRow("select sync_uid from "+t+" where id=?", c.ID).Scan(&uid); e != nil {
+				return nil, e
+			}
+			out, e := c.Remove(t)
+			if e != nil {
+				return nil, e
+			}
+			if e := appendCatalogSync(c, t, c.ID, uid, "delete", nil); e != nil {
+				return nil, e
+			}
+			return out, nil
 		})
 	}
 }

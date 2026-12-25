@@ -17,7 +17,7 @@ func Seed(q db.Query) error {
 			return e
 		}
 	}
-	return nil
+	return db.BackfillSyncUIDs(q)
 }
 
 func linked(q db.Query, id int64) (bool, error) {

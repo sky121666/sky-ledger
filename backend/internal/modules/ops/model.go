@@ -106,6 +106,11 @@ func validate(table string, r httpx.Patch, fields []string) error {
 			_ = r.Set("allow_private_ip", false)
 		}
 	}
+	if httpx.In(table, "accounts categories tags budgets") {
+		if r["sync_uid"] == nil || string(r["sync_uid"]) == "null" {
+			_ = r.Set("sync_uid", "")
+		}
+	}
 	if table == "transactions" {
 		if r["client_key"] == nil || string(r["client_key"]) == "null" {
 			_ = r.Set("client_key", "")
@@ -194,6 +199,11 @@ func validate(table string, r httpx.Patch, fields []string) error {
 			if r.Decode(k, &s) != nil || utf8.RuneCountInString(s) > 128 || len(s) > 256 {
 				return errs.Invalid()
 			}
+		}
+	case "accounts", "categories", "tags", "budgets":
+		var uid string
+		if r.Decode("sync_uid", &uid) != nil || utf8.RuneCountInString(uid) > 128 || len(uid) > 256 {
+			return errs.Invalid()
 		}
 	case "plans":
 		var day int

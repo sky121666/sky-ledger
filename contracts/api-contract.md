@@ -99,8 +99,8 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - `POST /api/v1/books/invites` -> `{ name: string, role: Member.role }` -> `201 { member: Member, code: string }`。邀请码只在创建时返回，24 小时内有效。
 - `POST /api/v1/books/join`（公开，最多 4096 字节）-> `{ code: string }` -> `200 { user: UserProfile, token: string, book: Book }`。一次性兑换为 30 天成员会话，设置同名 Cookie。无效、已用或过期邀请码返回 `400`，同 IP 在 5 分钟内累计 5 次兑换失败后限流，返回 `429` 和 `Retry-After`。成功后重置计数。成员登录期间 `GET /api/v1/auth/status` 额外返回 `book: Book`，资料为成员本人，偏好为默认值。退出会删除成员授权，再加入需新邀请。
 - `PUT /api/v1/books/members/:id` -> `{ role: Member.role }` -> `200 Member`。`DELETE /api/v1/books/members/:id` -> `200 { ok: true }`，同时撤销未用邀请或有效会话。路径 ID 使用 `Member.id`。
-- `viewer` 可退出，受保护资源只允许读取以下路径（均相对 `GET /api/v1/`）　`auth/status`、`auth/profile`、`auth/preferences`、`books`、`accounts`、`categories`、`tags`、`transactions`、`templates`、`recurring`、`widgets/bundle`、`net-worth`、`budgets`、`analytics/overview`、`analytics/trend`、`analytics/categories`、`analytics/category-trend`、`analytics/tags`、`analytics/net-worth-history`。
-- `editor` 另可 `POST /api/v1/transactions` 和 `POST /api/v1/transactions/sync`。同步数组不能为空（`400`），只允许 `create`，混入其他动作整批返回 `403`。成员无权读取账户流水、标签统计，不能修改或删除已有交易、改偏好、管理成员、设备、凭据或备份。越权或指定其他账本返回 `403`，受保护请求会话失效或与身份头不符返回 `401`。所有者指定不存在的业务账本返回 `404`。
+- `viewer` 可退出，受保护资源只允许读取以下路径（均相对 `GET /api/v1/`）　`auth/status`、`auth/profile`、`auth/preferences`、`books`、`accounts`、`categories`、`tags`、`transactions`、`templates`、`recurring`、`widgets/bundle`、`net-worth`、`budgets`、`analytics/overview`、`analytics/trend`、`analytics/categories`、`analytics/category-trend`、`analytics/tags`、`analytics/net-worth-history`、`sync/status`、`sync/pull`。
+- `editor` 另可 `POST /api/v1/transactions`、`POST /api/v1/transactions/sync` 和 `POST /api/v1/sync/push`。同步数组不能为空（`400`），只允许新增交易（`/transactions/sync` 仅 `action: "create"`；`/sync/push` 仅 `entity_type: "transactions", op: "upsert", entity_id: 0`），混入其他动作或实体整批返回 `403`。成员无权读取账户流水、标签统计，不能修改或删除已有交易、改偏好、管理成员、设备、凭据或备份。越权或指定其他账本返回 `403`，受保护请求会话失效或与身份头不符返回 `401`。所有者指定不存在的业务账本返回 `404`。
 - `editor` 新增普通收支或转账时，服务端在幂等查重后、写入前核对当前家庭账本的账户状态。收支账户或转账任一端已归档时，普通请求返回 `409`，`error.message` 说明账户已归档。同步请求返回 `200`，对应操作为 `status: "conflict"`，`message` 提供相同提示，其他操作独立处理。已成功的交易仍可按原幂等键或同步操作 ID 重放，关联退款及报销沿用原规则。
 
 ## 2. Widgets Bundle (5 端首页 + 双端桌面小组件唯一快照)
@@ -247,6 +247,19 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - 修改或删除发生版本冲突时，若目标仍在，返回 `server_transaction`。用户确认覆盖或继续删除后，客户端生成**新的 `op_id`**，以用户核对过的 `server_transaction.updated_at` 作为 `base_updated_at`，不传 `force`。若期间又有修改，再次返回 `conflict`，须重新核对。目标已删除时，`update` 返回 `conflict` 且不含 `server_transaction`，`delete` 幂等返回 `applied`。
 - 服务端兼容旧调用的 `force: true`，仅跳过 `update` 或 `delete` 的版本检查，关联退款保护仍生效。创建时允许疑似重复使用 `payload.force_duplicate`，仍执行幂等去重。
 - 新增丢失回执后仍有本机修改时，若重放返回 `duplicate_ignored` 且服务端交易与首次提交时的业务字段不一致，客户端保留两份数据进入 `conflict`，不得自动使用回执中的新版本提交后续修改。
+
+### 增量同步协议（Schema V10，覆盖 5 大核心实体）
+- 首期覆盖 `accounts`、`categories`、`tags`、`budgets`、`transactions` 5 类实体的事实变更（`accounts` 仅同步元信息，不同步派生 `balance_cents`）；各表均具备跨端唯一键（`transactions.client_key` 与其余 4 表 `sync_uid`）。
+- `GET /api/v1/sync/status` -> `200 { book_epoch: string, latest_seq: int64, server_time: string }`。
+- `GET /api/v1/sync/pull?since_seq=N&limit=200&book_epoch=...` -> `200 { book_epoch: string, changes: SyncChange[], next_seq: int64, has_more: bool }`。
+  - `since_seq` 默认 `0`（须 `>= 0`）；`limit` 默认 `200`，上限 `500`。按 `seq > since_seq` 升序分页。
+  - 若传入非空 `book_epoch` 与当前账本不一致，返回 `409` 且 `error.code = "reset_required"`（备份恢复、数据重置或迁库会轮换 `book_epoch` 并清空旧 `sync_changes`）。
+  - `SyncChange` 为 `{ seq: int64, entity_type: "accounts"|"categories"|"tags"|"budgets"|"transactions", entity_id: int64, client_key: string, op: "upsert"|"delete", payload: object, updated_at: string, actor_device_id: string }`。
+- `POST /api/v1/sync/push` -> `{ book_epoch: string, device_id?: string, operations: [{ op_id: string, entity_type: string, op: "upsert"|"delete", entity_id?: int64, client_key?: string, base_updated_at?: string, payload?: object }] }` -> `200 { book_epoch: string, latest_seq: int64, results: PushOpResult[] }`。
+  - 单批最多 `100` 条；`book_epoch` 失配返回 `409`（`error.code = "reset_required"`）；批内重复 `op_id` 返回 `400`。
+  - 复用 `sync_operations` 实现 `op_id` 幂等重放，逐条以 `SAVEPOINT sync_op` 隔离。成功应用或幂等去重时更新当前设备 `last_sync_at`。
+  - `PushOpResult` 为 `{ op_id: string, status: "applied"|"duplicate_ignored"|"conflict"|"error", entity_type?: string, entity_id?: int64, client_key?: string, message?: string, conflict_preserved?: bool, entity?: object, previous_transaction?: Transaction }`。
+  - 当 `transactions` 更新携带的 `base_updated_at` 过期时，服务端先将当前服务端旧版本自动写入 `transaction_history`，再应用新修改，返回 `status: "applied"`、`conflict_preserved: true` 与 `previous_transaction`（不静默丢账，可在历史记录中回滚）。
 
 ### 批量修改与删除
 - `POST /api/v1/transactions/batch-delete` -> `{ ids: int64[], base_versions: Record<string, string> }` -> `200 { deleted: int, conflicts: BatchConflict[] }`

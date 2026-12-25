@@ -27,13 +27,17 @@ type Month struct {
 	Progress
 }
 
-type input struct {
+type SyncInput struct {
 	Month      string `json:"month"`
 	CategoryID *int64 `json:"category_id"`
 	LimitCents *int64 `json:"limit_cents"`
 }
 
-type row struct {
-	ID int64 `json:"id"`
-	input
+type SyncRow struct {
+	ID      int64  `json:"id"`
+	SyncUID string `json:"sync_uid,omitempty"`
+	SyncInput
 }
+
+type input = SyncInput
+type row = SyncRow

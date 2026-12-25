@@ -20,6 +20,7 @@ import (
 	"sky-ledger/internal/modules/liabilities"
 	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/modules/ops"
+	"sky-ledger/internal/modules/sync"
 	"sky-ledger/internal/modules/webhooks"
 	"sky-ledger/internal/modules/widgets"
 	"sky-ledger/internal/platform/auth"
@@ -111,7 +112,7 @@ func SetupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 	for _, register := range []func(httpx.API){
 		accounts.Register, ledger.Register, catalog.Register, inventory.Register, registerShopping,
 		ai.Register, liabilities.Register, analytics.Register, budgets.Register, notifications.Register,
-		webhooks.Register, ops.Register, widgets.Register,
+		webhooks.Register, ops.Register, widgets.Register, sync.Register,
 	} {
 		register(a)
 	}

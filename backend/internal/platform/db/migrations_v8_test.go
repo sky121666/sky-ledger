@@ -113,10 +113,11 @@ func TestSQLiteV7UpgradeRollbackAndReopen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = d.RO.QueryRow(`select (select user_version from pragma_user_version)=9 and
-			(select count(*) from schema_migrations)=9 and
+		err = d.RO.QueryRow(`select (select user_version from pragma_user_version)=10 and
+			(select count(*) from schema_migrations)=10 and
 			(select applied_at from schema_migrations where version=1)='2024-01-01T00:00:00Z' and
 			(select name from schema_migrations where version=8)='ledger_extensions' and (select name from schema_migrations where version=9)='import_revision' and
+			(select name from schema_migrations where version=10)='sync_changelog_and_uids' and
 			(select details from import_batches where id=19)='[]' and
 			(select balance_cents from accounts where name='旧账户')=1850`).Scan(&ok)
 		d.Close()
@@ -141,14 +142,14 @@ func TestV8CatalogCoversEverySQLiteTable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	all := append(slices.Clone(AllTables), "ledger_import_meta")
+	all := append(slices.Clone(AllTables), "ledger_import_meta", "sync_changes", "sync_meta")
 	slices.Sort(all)
 	if len(all) != len(defs) {
 		t.Fatalf("catalog has %d tables, database has %d", len(all), len(defs))
 	}
 	for i, def := range defs {
 		serial := strings.Contains(strings.ToUpper(def.SQL), "AUTOINCREMENT") || def.Name == "requests"
-		if def.Name != all[i] || serial != slices.Contains(SerialTables, def.Name) {
+		if def.Name != all[i] || (def.Name != "sync_changes" && serial != slices.Contains(SerialTables, def.Name)) {
 			t.Errorf("table %q serial=%v, registered %q", def.Name, serial, all[i])
 		}
 	}
@@ -197,9 +198,10 @@ func TestPostgresV8CatalogAndCleanupWhenConfigured(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ok bool
-	err = tx.QueryRow(`select (select version from ledger_schema_meta)=9 and
+	err = tx.QueryRow(`select (select version from ledger_schema_meta)=10 and
 		(select name from schema_migrations where version=8)='ledger_extensions' and (select name from schema_migrations where version=9)='import_revision' and
-		(select count(*) from schema_migrations)=9`).Scan(&ok)
+		(select name from schema_migrations where version=10)='sync_changelog_and_uids' and
+		(select count(*) from schema_migrations)=10`).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("migration history mismatch: %v / %v", ok, err)
 	}
@@ -254,9 +256,10 @@ func checkPostgresLegacyUpgrade(t *testing.T, tx *Tx) {
 			t.Fatal(err)
 		}
 		var ok bool
-		err := tx.QueryRow(`select (select version from ledger_schema_meta)=9
-			and (select count(*) from schema_migrations)=9
+		err := tx.QueryRow(`select (select version from ledger_schema_meta)=10
+			and (select count(*) from schema_migrations)=10
 			and (select name from schema_migrations where version=8)='ledger_extensions' and (select name from schema_migrations where version=9)='import_revision'
+			and (select name from schema_migrations where version=10)='sync_changelog_and_uids'
 			and (select id from import_batches)=37
 			and not exists(select 1 from transaction_history)`).Scan(&ok)
 		if err != nil || !ok {

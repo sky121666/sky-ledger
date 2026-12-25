@@ -57,11 +57,12 @@ func memberAllowed(c *gin.Context, role string) bool {
 		case "books", "auth/status", "auth/preferences", "auth/profile",
 			"accounts", "categories", "tags", "transactions", "templates", "recurring",
 			"widgets/bundle", "net-worth", "budgets", "analytics/overview", "analytics/trend",
-			"analytics/categories", "analytics/category-trend", "analytics/tags", "analytics/net-worth-history":
+			"analytics/categories", "analytics/category-trend", "analytics/tags", "analytics/net-worth-history",
+			"sync/status", "sync/pull":
 			return true
 		}
 	case "POST":
-		return path == "auth/logout" || role == "editor" && (path == "transactions" || path == "transactions/sync")
+		return path == "auth/logout" || role == "editor" && (path == "transactions" || path == "transactions/sync" || path == "sync/push")
 	}
 	return false
 }
@@ -184,6 +185,23 @@ func (h *BookHub) recheckMember(c *httpx.C, raw []byte) error {
 		}
 		for _, op := range batch.Operations {
 			if op.Action != "create" {
+				return errs.Forbidden("成员仅可同步新增记账")
+			}
+		}
+	}
+	if c.FullPath() == "/api/v1/sync/push" {
+		var batch struct {
+			Operations []struct {
+				EntityType string `json:"entity_type"`
+				Op         string `json:"op"`
+				EntityID   int64  `json:"entity_id"`
+			} `json:"operations"`
+		}
+		if json.Unmarshal(raw, &batch) != nil || len(batch.Operations) == 0 {
+			return errs.Invalid()
+		}
+		for _, op := range batch.Operations {
+			if op.EntityType != "transactions" || op.Op != "upsert" || op.EntityID != 0 {
 				return errs.Forbidden("成员仅可同步新增记账")
 			}
 		}

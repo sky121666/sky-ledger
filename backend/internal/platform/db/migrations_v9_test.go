@@ -88,7 +88,7 @@ func TestPostgresV8UpgradeImportRevisionWhenConfigured(t *testing.T) {
 	}
 	defer tx.Rollback()
 	// Reproduce a live V8 journal entirely inside this rolled-back transaction.
-	if _, err = tx.Exec("drop table ledger_import_meta; delete from schema_migrations where version=9; update ledger_schema_meta set version=8"); err != nil {
+	if _, err = tx.Exec("drop table ledger_import_meta, sync_meta, sync_changes; delete from schema_migrations where version>=9; update ledger_schema_meta set version=8"); err != nil {
 		t.Fatal(err)
 	}
 	if err = migratePostgres(tx); err != nil {

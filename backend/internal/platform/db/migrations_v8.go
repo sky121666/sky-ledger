@@ -54,7 +54,7 @@ func (r *registryV8) add(feature featureV8) error {
 			raw, private := strings.CutPrefix(spec, "!")
 			name, serial := strings.CutPrefix(raw, "+")
 			if !tableNameV8.MatchString(name) || slices.Contains(next.all, name) ||
-				name == "ledger_schema_meta" || name == "ledger_import_meta" || name == "schema_migrations" || strings.HasPrefix(name, "sqlite_") {
+				name == "ledger_schema_meta" || name == "ledger_import_meta" || name == "sync_meta" || name == "sync_changes" || name == "schema_migrations" || strings.HasPrefix(name, "sqlite_") {
 				return fmt.Errorf("invalid or duplicate V8 table in %s: %q", f.key, spec)
 			}
 			next.all = append(next.all, name)

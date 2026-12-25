@@ -312,8 +312,8 @@ func TestSQLiteV6PreservesExistingImportKeys(t *testing.T) {
 	err = d.RO.QueryRow(`select (select count(*) from import_batches)=0 and
  (select balance_cents from accounts where name='旧账户')=1850 and
  (select response from requests where key='bill:wx:old')='{"dedup":"manual"}' and
- (select count(*) from schema_migrations where version in (7,8,9))=3 and
- (select user_version from pragma_user_version)=9`).Scan(&ok)
+ (select count(*) from schema_migrations where version in (7,8,9,10))=4 and
+ (select user_version from pragma_user_version)=10`).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("v6 upgrade lost data: ok=%v err=%v", ok, err)
 	}

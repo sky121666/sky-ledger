@@ -65,7 +65,10 @@ func copyStore(tx *db.Tx, src db.Query, report migrationReport) error {
 	if err := db.ResetImportedSequences(tx, floors); err != nil {
 		return err
 	}
-	return db.RotateImportRevision(tx)
+	if err := db.RotateImportRevision(tx); err != nil {
+		return err
+	}
+	return db.RotateSyncEpoch(tx)
 }
 
 func copyTable(tx *db.Tx, src db.Query, table string) (int64, error) {

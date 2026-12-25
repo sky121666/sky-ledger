@@ -117,7 +117,7 @@ func TestReadOnlyV7SourceWithoutExtensionTables(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err = d.RW.Exec("drop table ledger_import_meta; delete from schema_migrations where version>=8; pragma user_version=7"); err != nil {
+	if _, err = d.RW.Exec("drop table ledger_import_meta; drop table sync_meta; drop table sync_changes; delete from schema_migrations where version>=8; pragma user_version=7"); err != nil {
 		t.Fatal(err)
 	}
 	if err = d.Close(); err != nil {

@@ -154,6 +154,9 @@ func prepareReplacement(q db.Query) error {
 	if err := db.RotateImportRevision(q); err != nil {
 		return err
 	}
+	if err := db.RotateSyncEpoch(q); err != nil {
+		return err
+	}
 	for _, table := range slices.Backward(db.BusinessTablesV8()) {
 		if _, err := q.Exec("delete from " + table); err != nil {
 			return err
