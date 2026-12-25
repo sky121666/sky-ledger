@@ -14,6 +14,7 @@ import (
 
 	"sky-ledger/internal/modules/ai"
 	"sky-ledger/internal/modules/notifications"
+	"sky-ledger/internal/platform/auth"
 	"sky-ledger/internal/platform/config"
 	"sky-ledger/internal/platform/crypto"
 	"sky-ledger/internal/platform/db"
@@ -139,6 +140,7 @@ func TestSecretsEncryptedAtRestAndLegacyMigrated(t *testing.T) {
 }
 
 func TestUntrustedForwardedProtoIgnored(t *testing.T) {
+	t.Cleanup(func() { auth.SetTrustedProxies(nil) })
 	d, err := db.Open(t.TempDir() + "/proxy.db")
 	if err != nil {
 		t.Fatal(err)

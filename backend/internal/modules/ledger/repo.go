@@ -34,14 +34,20 @@ func filter(c *httpx.C) (string, []any, error) {
 	contains := func(column string) string {
 		return "instr(lower(" + column + "),lower(?))>0"
 	}
+	tagVal := c.Query("tag")
+	tagSafePre := tagVal != "" && !strings.ContainsAny(tagVal, "\"\\<>&")
 	tagExpr := `(exists(select 1 from json_each(coalesce(nullif(t.tags,''),'[]')) tg where trim(tg.value,char(9,10,13,32))=?) or (t.type='income' and t.refund_of_id is not null and not exists(select 1 from json_each(coalesce(nullif(t.tags,''),'[]')) own where trim(own.value,char(9,10,13,32))<>'') and exists(select 1 from transactions orig join json_each(coalesce(nullif(orig.tags,''),'[]')) og where orig.id=t.refund_of_id and trim(og.value,char(9,10,13,32))=?)))`
 	if db.IsPostgres(c.Q) {
 		contains = func(column string) string {
 			return "position(lower(?) in lower(" + column + "))>0"
 		}
-		tagExpr = `(exists(select 1 from jsonb_array_elements_text(coalesce(nullif(t.tags,''),'[]')::jsonb) tg(value) where btrim(tg.value,E' \t\r\n')=?) or (t.type='income' and t.refund_of_id is not null and not exists(select 1 from jsonb_array_elements_text(coalesce(nullif(t.tags,''),'[]')::jsonb) own(value) where btrim(own.value,E' \t\r\n')<>'') and exists(select 1 from transactions orig cross join lateral jsonb_array_elements_text(coalesce(nullif(orig.tags,''),'[]')::jsonb) og(value) where orig.id=t.refund_of_id and btrim(og.value,E' \t\r\n')=?)))`
+		if tagSafePre {
+			tagExpr = `((position(? in t.tags)>0 and exists(select 1 from jsonb_array_elements_text(coalesce(nullif(t.tags,''),'[]')::jsonb) tg(value) where btrim(tg.value,E' \t\r\n')=?)) or (t.type='income' and t.refund_of_id is not null and (t.tags='[]' or t.tags='' or not exists(select 1 from jsonb_array_elements_text(coalesce(nullif(t.tags,''),'[]')::jsonb) own(value) where btrim(own.value,E' \t\r\n')<>'')) and exists(select 1 from transactions orig where orig.id=t.refund_of_id and position(? in orig.tags)>0 and exists(select 1 from jsonb_array_elements_text(coalesce(nullif(orig.tags,''),'[]')::jsonb) og(value) where btrim(og.value,E' \t\r\n')=?))))`
+		} else {
+			tagExpr = `(exists(select 1 from jsonb_array_elements_text(coalesce(nullif(t.tags,''),'[]')::jsonb) tg(value) where btrim(tg.value,E' \t\r\n')=?) or (t.type='income' and t.refund_of_id is not null and (t.tags='[]' or t.tags='' or not exists(select 1 from jsonb_array_elements_text(coalesce(nullif(t.tags,''),'[]')::jsonb) own(value) where btrim(own.value,E' \t\r\n')<>'')) and exists(select 1 from transactions orig where orig.id=t.refund_of_id and exists(select 1 from jsonb_array_elements_text(coalesce(nullif(orig.tags,''),'[]')::jsonb) og(value) where btrim(og.value,E' \t\r\n')=?))))`
+		}
 	}
-	searchExpr := "(" + contains("t.remark") + " or exists(select 1 from categories c where c.id=t.category_id and " + contains("c.name") + ") or exists(select 1 from transactions orig join categories ok on ok.id=orig.category_id where orig.id=t.refund_of_id and " + contains("ok.name") + ") or exists(select 1 from accounts a where (a.id=t.account_id or a.id=t.to_account_id) and " + contains("a.name") + "))"
+	searchExpr := "(" + contains("t.remark") + " or t.category_id in (select c.id from categories c where " + contains("c.name") + ") or (t.refund_of_id is not null and exists(select 1 from transactions orig join categories ok on ok.id=orig.category_id where orig.id=t.refund_of_id and " + contains("ok.name") + ")) or t.account_id in (select a.id from accounts a where " + contains("a.name") + ") or t.to_account_id in (select a.id from accounts a where " + contains("a.name") + "))"
 	catExpr := "(t.category_id=? or exists(select 1 from transactions orig where orig.id=t.refund_of_id and orig.category_id=?))"
 	for k, cond := range map[string]string{"month": "t.occurred_on between ? and ?||'-99'", "start": "t.occurred_on>=?", "end": "t.occurred_on<=?", "type": "t.type=?", "account_id": "(t.account_id=? or t.to_account_id=?)", "category_id": catExpr, "tag": tagExpr, "q": searchExpr} {
 		if v := c.Query(k); v != "" {

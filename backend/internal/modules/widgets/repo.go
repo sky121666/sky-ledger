@@ -57,7 +57,7 @@ func monthTotals(q db.Query, previous, month string) (bundle, error) {
 	return b, e
 }
 
-const streakPageSize = 60
+const streakPageSize = 4096
 
 func streakDays(c *httpx.C) (int64, error) {
 	next, bound := c.Now, c.Today()

@@ -39,7 +39,13 @@ func CategoriesRange(q db.Query, start, end, typ string) (Breakdown, error) {
 	if e != nil {
 		return b, e
 	}
+	return buildBreakdown(rows)
+}
+
+func buildBreakdown(rows []Category) (Breakdown, error) {
+	var b Breakdown
 	var posTotal int64
+	var e error
 	for _, r := range rows {
 		b.TotalCents, e = money.Add(b.TotalCents, r.AmountCents)
 		if e != nil {

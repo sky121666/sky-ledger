@@ -33,6 +33,12 @@ type bookRuntime struct {
 	accessSeq  uint64
 }
 
+type bookOpening struct {
+	done  chan struct{}
+	store *db.DB
+	err   error
+}
+
 type BookHub struct {
 	root      *db.DB
 	key       auth.Key
@@ -42,6 +48,8 @@ type BookHub struct {
 	wg        sync.WaitGroup
 	mu        sync.Mutex
 	active    map[string]bookRuntime
+	opening   map[string]*bookOpening
+	verified  map[string]bool
 	maxActive int
 	idleTTL   time.Duration
 	seq       uint64
@@ -57,6 +65,8 @@ func NewBookHub(root *db.DB, key auth.Key, worker bool) *BookHub {
 		ctx:       ctx,
 		stop:      stop,
 		active:    map[string]bookRuntime{},
+		opening:   map[string]*bookOpening{},
+		verified:  map[string]bool{},
 		maxActive: defaultMaxActiveBooks,
 		idleTTL:   defaultBookIdleTTL,
 		nowFn:     time.Now,
@@ -258,53 +268,99 @@ func (h *BookHub) open(ctx context.Context, id string) (*db.DB, error) {
 	if id == "main" {
 		return h.root, nil
 	}
-	var evicted []bookRuntime
-	store, err := func() (*db.DB, error) {
+	for {
 		h.mu.Lock()
-		defer h.mu.Unlock()
 		if err := h.ctx.Err(); err != nil {
+			h.mu.Unlock()
 			return nil, err
 		}
 		if r, ok := h.active[id]; ok {
 			r.lastAccess = h.now()
 			r.accessSeq = h.nextSeq()
 			h.active[id] = r
+			h.mu.Unlock()
 			return r.store, nil
 		}
-		d, err := db.OpenBook(ctx, h.root, id, false)
+		if inflight, ok := h.opening[id]; ok {
+			h.mu.Unlock()
+			select {
+			case <-inflight.done:
+				if inflight.err != nil {
+					return nil, inflight.err
+				}
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-h.ctx.Done():
+				return nil, h.ctx.Err()
+			}
+		}
+		inflight := &bookOpening{done: make(chan struct{})}
+		h.opening[id] = inflight
+		alreadyVerified := h.verified[id]
+		h.mu.Unlock()
+
+		// Perform all DB opening, migration checks, and secret encryption outside h.mu.
+		var d *db.DB
+		var err error
+		if alreadyVerified {
+			d, err = db.OpenBookFast(ctx, h.root, id)
+		} else {
+			d, err = db.OpenBook(ctx, h.root, id, false)
+			if err == nil {
+				// A registered book is already initialized. Missing state is a storage
+				// failure; do not silently initialize or serve the primary database.
+				var ready bool
+				if err = d.RO.QueryRowContext(ctx, "select exists(select 1 from preferences where id=1)").Scan(&ready); err == nil && !ready {
+					err = errors.New("uninitialized book")
+				}
+				if err == nil {
+					err = ai.EncryptPlaintextSecrets(ctx, d)
+				}
+				if err == nil {
+					err = notifications.EncryptPlaintextSecrets(ctx, d)
+				}
+				if err != nil {
+					_ = d.Close()
+					d = nil
+				}
+			}
+		}
+
+		var evicted []bookRuntime
+		h.mu.Lock()
+		delete(h.opening, id)
 		if err != nil {
+			inflight.err = err
+			close(inflight.done)
+			h.mu.Unlock()
 			return nil, err
 		}
-		// A registered book is already initialized. Missing state is a storage
-		// failure; do not silently initialize or serve the primary database.
-		var ready bool
-		if err = d.RO.QueryRowContext(ctx, "select exists(select 1 from preferences where id=1)").Scan(&ready); err == nil && !ready {
-			err = errors.New("uninitialized book")
-		}
-		if err == nil {
-			err = ai.EncryptPlaintextSecrets(ctx, d)
-		}
-		if err == nil {
-			err = notifications.EncryptPlaintextSecrets(ctx, d)
-		}
-		if err != nil {
+		if h.ctx.Err() != nil {
+			inflight.err = h.ctx.Err()
+			close(inflight.done)
+			h.mu.Unlock()
 			_ = d.Close()
-			return nil, err
+			return nil, inflight.err
 		}
+		h.verified[id] = true
 		h.start(id, d)
 		evicted = h.evictLocked(id)
 		if len(evicted) > 0 {
 			h.wg.Add(1)
 		}
-		return d, nil
-	}()
-	if len(evicted) > 0 {
-		defer h.wg.Done()
-		for _, r := range evicted {
-			h.stopRuntime(r)
+		inflight.store = d
+		close(inflight.done)
+		h.mu.Unlock()
+
+		if len(evicted) > 0 {
+			defer h.wg.Done()
+			for _, r := range evicted {
+				h.stopRuntime(r)
+			}
 		}
+		return d, nil
 	}
-	return store, err
 }
 
 // Provision before publishing the root metadata. Workers are started only

@@ -327,7 +327,6 @@ func TestSyncOperationReplayAndExternalSourceNamespace(t *testing.T) {
 }
 
 func TestSecurityAndProtocolFixes(t *testing.T) {
-	allowParallel(t)
 	f := setup(t)
 	// 1. gzip;q=0 must not compress response
 	req := httptest.NewRequest("GET", "/api/v1/health", nil)

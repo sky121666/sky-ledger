@@ -73,12 +73,38 @@ func migrateSQLite(tx *Tx) error {
 		}
 		version = m.version
 	}
+	return ensurePerfIndexes(tx)
+}
+
+func ensurePerfIndexes(tx *Tx) error {
+	for _, stmt := range []string{
+		`CREATE INDEX IF NOT EXISTS log_occurred_account_delta ON account_logs(occurred_on, account_id, delta_cents)`,
+		`CREATE INDEX IF NOT EXISTS tx_type_amount_date ON transactions(type, amount_cents, occurred_on) WHERE suspect_of_id IS NULL`,
+	} {
+		if _, err := tx.Exec(stmt); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+func postgresPerfIndexesReady(tx *Tx) bool {
+	var ready bool
+	err := tx.QueryRow(`SELECT to_regclass('log_occurred_account_delta') IS NOT NULL AND to_regclass('tx_type_amount_date') IS NOT NULL`).Scan(&ready)
+	return err == nil && ready
 }
 
 func migratePostgres(tx *Tx) error {
 	if registrationErrV8 != nil {
 		return registrationErrV8
+	}
+	// Fast read-only path for already-migrated databases and reopened books.
+	var hasMigrations bool
+	if err := tx.QueryRow(`SELECT to_regclass('schema_migrations') IS NOT NULL`).Scan(&hasMigrations); err == nil && hasMigrations {
+		var cur int
+		if err := tx.QueryRow(`SELECT COALESCE(MAX(version),0) FROM schema_migrations`).Scan(&cur); err == nil && cur == CurrentSchemaVersion && postgresPerfIndexesReady(tx) {
+			return nil
+		}
 	}
 	// Serialize concurrent startups before any DDL so PostgreSQL never races on pg_type creation.
 	if _, err := tx.Exec(`SELECT pg_advisory_xact_lock(?)`, postgresAdvisoryLockID); err != nil {
@@ -121,6 +147,9 @@ func migratePostgres(tx *Tx) error {
 			return err
 		}
 		version = m.version
+	}
+	if err := ensurePerfIndexes(tx); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(`CREATE TABLE IF NOT EXISTS ledger_schema_meta(id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NULL)`); err != nil {
 		return err

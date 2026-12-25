@@ -7,7 +7,6 @@ import (
 
 	"sky-ledger/internal/modules/ledger"
 	"sky-ledger/internal/platform/db"
-	"sky-ledger/internal/platform/money"
 )
 
 const sums = "coalesce(sum(amount_cents) filter(where type='income' and exclude_from_stats=0 and refund_of_id is null),0) income_cents,coalesce(sum(case when type='expense' and exclude_from_stats=0 then amount_cents when type='income' and refund_of_id is not null and exclude_from_stats=0 then -amount_cents else 0 end),0) expense_cents"
@@ -29,39 +28,36 @@ func categories(q db.Query, v, typ string) ([]Category, error) {
 }
 
 func categoriesRange(q db.Query, start, end, typ string) ([]Category, error) {
-	entries, err := ledger.CategoryAllocations(q, start, end)
+	entries, err := ledger.SummarizeCategories(q, start, end)
 	if err != nil {
 		return nil, err
 	}
+	return filterCategorySummaries(entries, typ), nil
+}
+
+func filterCategorySummaries(entries []ledger.CategorySummary, typ string) []Category {
 	byID := map[int64]Category{}
 	for _, entry := range entries {
-		if entry.Type != typ {
+		if entry.Type != typ || entry.AmountCents == 0 {
 			continue
 		}
 		var id int64
 		if entry.CategoryID != nil {
 			id = *entry.CategoryID
 		}
-		c, ok := byID[id]
-		if !ok {
-			c = Category{CategoryID: entry.CategoryID, Name: entry.CategoryName, Icon: entry.CategoryIcon}
+		byID[id] = Category{
+			CategoryID:  entry.CategoryID,
+			Name:        entry.CategoryName,
+			Icon:        entry.CategoryIcon,
+			AmountCents: entry.AmountCents,
+			TxCount:     entry.TxCount,
 		}
-		if entry.RefundOfID == nil {
-			c.TxCount++
-		}
-		c.AmountCents, err = money.Add(c.AmountCents, entry.AmountCents)
-		if err != nil {
-			return nil, err
-		}
-		byID[id] = c
 	}
 	ids := slices.Sorted(maps.Keys(byID))
 	out := make([]Category, 0, len(ids))
 	for _, id := range ids {
-		if c := byID[id]; c.AmountCents != 0 {
-			out = append(out, c)
-		}
+		out = append(out, byID[id])
 	}
 	slices.SortStableFunc(out, func(a, b Category) int { return cmp.Compare(b.AmountCents, a.AmountCents) })
-	return out, nil
+	return out
 }

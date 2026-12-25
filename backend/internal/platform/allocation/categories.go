@@ -24,6 +24,55 @@ type Entry struct {
 	RefundOfID    *int64
 }
 
+type CategorySummary struct {
+	Type         string
+	CategoryID   *int64
+	CategoryName string
+	CategoryIcon string
+	AmountCents  int64
+	TxCount      int64
+}
+
+// Aggregate all non-split rows directly in SQL; only split transactions and
+// their refunds need Go-side largest-remainder apportionment.
+// Resolve refund parent categories via PK lookup instead of hashing the entire transactions table.
+const unsplitSummarySQL = `select
+	case when t.refund_of_id is not null then 'expense' else t.type end typ,
+	k.id category_id,
+	coalesce(k.name,'未分类') name,
+	coalesce(k.icon,'circle') icon,
+	coalesce(sum(case when t.refund_of_id is not null then -t.amount_cents else t.amount_cents end),0) amount_cents,
+	count(*) filter(where t.refund_of_id is null) tx_count
+from (
+	select t.type, t.amount_cents, t.refund_of_id,
+		case when t.refund_of_id is null then t.category_id
+		     else (select orig.category_id from transactions orig where orig.id=t.refund_of_id) end resolved_category_id
+	from transactions t
+	where t.occurred_on between ? and ? and t.exclude_from_stats=0 and t.type<>'transfer'
+	  and not exists (select 1 from transaction_splits s where s.transaction_id=coalesce(t.refund_of_id,t.id))
+) t
+left join categories k on k.id=t.resolved_category_id
+group by 1,2,3,4`
+
+const splitCategoryRows = `with period_rows as (
+	select id,type,account_id,occurred_on,category_id,amount_cents,refund_of_id
+	from transactions t
+	where t.occurred_on between ? and ? and t.exclude_from_stats=0 and t.type<>'transfer'
+	  and exists (select 1 from transaction_splits s where s.transaction_id=coalesce(t.refund_of_id,t.id))
+), relevant as (
+	select * from period_rows
+	union all
+	select r.id,r.type,r.account_id,r.occurred_on,r.category_id,r.amount_cents,r.refund_of_id
+	from transactions r where r.occurred_on<? and r.exclude_from_stats=0 and r.refund_of_id in (
+		select distinct p.refund_of_id from period_rows p where p.refund_of_id is not null)
+)
+select t.id,t.account_id,t.occurred_on,t.type,k.id,coalesce(k.name,'未分类'),coalesce(k.icon,'circle'),
+	coalesce(s.amount_cents,t.amount_cents),t.refund_of_id,t.amount_cents
+from relevant t
+left join transaction_splits s on s.transaction_id=coalesce(t.refund_of_id,t.id)
+left join categories k on k.id=coalesce(s.category_id,t.category_id,case when t.refund_of_id is not null then (select orig.category_id from transactions orig where orig.id=t.refund_of_id) end)
+order by coalesce(t.refund_of_id,t.id),t.occurred_on,t.id,s.category_id`
+
 // Fetch earlier refunds only for split expenses refunded in this period.
 // Their remaining category balances determine how the next cents are rounded.
 // Excluded refunds have no effect on a later period's category statistics.
@@ -48,29 +97,89 @@ order by coalesce(t.refund_of_id,t.id),t.occurred_on,t.id,s.category_id`
 
 func Categories(q db.Query, start, end string) ([]Entry, error) {
 	out := []Entry{}
-	err := walk(q, start, end, func(e Entry) error {
+	err := walkQuery(q, categoryRows, start, end, func(e Entry) error {
 		out = append(out, e)
 		return nil
 	})
 	return out, err
 }
 
-func MonthlyExpenses(q db.Query, month string) (map[int64]int64, error) {
-	net := map[int64]int64{}
-	err := walk(q, month, month+"-99", func(e Entry) error {
-		if e.Type != "expense" || e.CategoryID == nil {
-			return nil
+func SummarizeCategories(q db.Query, start, end string) ([]CategorySummary, error) {
+	type key struct {
+		typ string
+		id  int64
+	}
+	byKey := map[key]*CategorySummary{}
+	rows, err := q.Query(unsplitSummarySQL, start, end)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var s CategorySummary
+		if err = rows.Scan(&s.Type, &s.CategoryID, &s.CategoryName, &s.CategoryIcon, &s.AmountCents, &s.TxCount); err != nil {
+			return nil, err
 		}
-		id := *e.CategoryID
-		n, err := money.Add(net[id], e.AmountCents)
-		net[id] = n
-		return err
+		var cid int64
+		if s.CategoryID != nil {
+			cid = *s.CategoryID
+		}
+		k := key{s.Type, cid}
+		cur := s
+		byKey[k] = &cur
+	}
+	if err = rows.Err(); err != nil {
+		return nil, err
+	}
+	err = walkQuery(q, splitCategoryRows, start, end, func(e Entry) error {
+		var cid int64
+		if e.CategoryID != nil {
+			cid = *e.CategoryID
+		}
+		k := key{e.Type, cid}
+		cur, ok := byKey[k]
+		if !ok {
+			cur = &CategorySummary{Type: e.Type, CategoryID: e.CategoryID, CategoryName: e.CategoryName, CategoryIcon: e.CategoryIcon}
+			byKey[k] = cur
+		}
+		if e.RefundOfID == nil {
+			cur.TxCount++
+		}
+		var addErr error
+		cur.AmountCents, addErr = money.Add(cur.AmountCents, e.AmountCents)
+		return addErr
 	})
-	return net, err
+	if err != nil {
+		return nil, err
+	}
+	out := make([]CategorySummary, 0, len(byKey))
+	for _, s := range byKey {
+		out = append(out, *s)
+	}
+	return out, nil
 }
 
-func walk(q db.Query, start, end string, visit func(Entry) error) error {
-	rows, err := q.Query(categoryRows, start, end, start)
+func MonthlyExpenses(q db.Query, month string) (map[int64]int64, error) {
+	items, err := SummarizeCategories(q, month, month+"-99")
+	if err != nil {
+		return nil, err
+	}
+	net := make(map[int64]int64, len(items))
+	for _, s := range items {
+		if s.Type != "expense" || s.CategoryID == nil {
+			continue
+		}
+		n, err := money.Add(net[*s.CategoryID], s.AmountCents)
+		if err != nil {
+			return nil, err
+		}
+		net[*s.CategoryID] = n
+	}
+	return net, nil
+}
+
+func walkQuery(q db.Query, query, start, end string, visit func(Entry) error) error {
+	rows, err := q.Query(query, start, end, start)
 	if err != nil {
 		return err
 	}

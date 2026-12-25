@@ -3,6 +3,7 @@ package analytics
 import (
 	"time"
 
+	"sky-ledger/internal/modules/ledger"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -79,13 +80,16 @@ func buildYearReport(q db.Query, start time.Time) (yearReport, error) {
 			return report, err
 		}
 	}
-	// The shared breakdown handles split allocations and credits the original
-	// expense categories, including when a refund arrives in a different year.
-	report.IncomeCategories, err = Categories(q, report.Current.Year, "income")
+	// Fetch both income and expense category summaries in one pass.
+	summaries, err := ledger.SummarizeCategories(q, report.Current.Year, report.Current.Year+"-99")
 	if err != nil {
 		return report, err
 	}
-	report.ExpenseCategories, err = Categories(q, report.Current.Year, "expense")
+	report.IncomeCategories, err = buildBreakdown(filterCategorySummaries(summaries, "income"))
+	if err != nil {
+		return report, err
+	}
+	report.ExpenseCategories, err = buildBreakdown(filterCategorySummaries(summaries, "expense"))
 	return report, err
 }
 

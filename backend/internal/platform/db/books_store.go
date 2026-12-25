@@ -86,13 +86,23 @@ func openSQLiteBook(ctx context.Context, root *DB, id string, create bool) (*DB,
 // OpenBook owns new pools for a single child store, never mutating the root.
 // Creation is exclusive. Existing stores may be migrated, never recreated.
 func OpenBook(ctx context.Context, root *DB, id string, create bool) (*DB, error) {
+	return openBookWithMode(ctx, root, id, create, false)
+}
+
+// OpenBookFast reopens an already-verified secondary store after LRU eviction,
+// skipping redundant PostgreSQL migration checks while still pinning search_path.
+func OpenBookFast(ctx context.Context, root *DB, id string) (*DB, error) {
+	return openBookWithMode(ctx, root, id, false, true)
+}
+
+func openBookWithMode(ctx context.Context, root *DB, id string, create, fast bool) (*DB, error) {
 	var d *DB
 	var err error
 	switch root.Driver() {
 	case DriverSQLite:
 		d, err = openSQLiteBook(ctx, root, id, create)
 	case DriverPostgres:
-		d, err = openPostgresBook(ctx, root, id, create)
+		d, err = openPostgresBook(ctx, root, id, create, fast)
 	default:
 		err = errors.New("unsupported book database driver")
 	}
@@ -123,7 +133,7 @@ func postgresBookConfig(ctx context.Context, root *DB) (*pgx.ConnConfig, error) 
 	return cfg, err
 }
 
-func openPostgresBook(ctx context.Context, root *DB, id string, create bool) (*DB, error) {
+func openPostgresBook(ctx context.Context, root *DB, id string, create, fast bool) (*DB, error) {
 	schema, err := BookPostgresSchema(id)
 	if err != nil {
 		return nil, err
@@ -133,6 +143,7 @@ func openPostgresBook(ctx context.Context, root *DB, id string, create bool) (*D
 		return nil, err
 	}
 	cfg.RuntimeParams["search_path"] = schema
+	cfg.RuntimeParams["jit"] = "off"
 	pool := func() *Conn {
 		// Pin every physical connection, including replacements after reconnect.
 		s := stdlib.OpenDB(*cfg, stdlib.OptionAfterConnect(func(ctx context.Context, conn *pgx.Conn) error {
@@ -146,6 +157,9 @@ func openPostgresBook(ctx context.Context, root *DB, id string, create bool) (*D
 		return &Conn{DB: s, driver: DriverPostgres}
 	}
 	d := &DB{driver: DriverPostgres, RW: pool(), RO: pool()}
+	if fast && !create {
+		return d, nil
+	}
 	err = d.WithTx(ctx, func(tx *Tx) error {
 		if create {
 			if _, e := tx.Exec("CREATE SCHEMA " + schema); e != nil {
