@@ -7,6 +7,7 @@ import { Badge, Button, Field, Input, Switch } from "@/components/ui"
 import { Connection, databaseLabel } from "@/features/identity"
 import { api, mobile, native, setAuthToken, unlock } from "@/platform/bridge"
 import { logout } from "./api"
+import { LocalSyncCard } from "./LocalSyncCard"
 
 export function AccountSecurityCard({ section = "all" }: { section?: "all" | "account" | "server" } = {}) {
   const { data: status } = useQuery<AuthStatus>({ queryKey: ["status"], queryFn: () => api("auth/status") as Promise<AuthStatus> })
@@ -83,29 +84,35 @@ export function AccountSecurityCard({ section = "all" }: { section?: "all" | "ac
   return (
     <>
       {section === "all" && (
-        <BentoCard title="个人资料与设备">
-          <div className="flex flex-col">
-            {profileForm}
-            <Connection className="border-b border-[var(--edge)] py-4" />
-            {mobile && (
-              <CleanRow title="生物识别解锁" sub="冷启动时使用 Face ID 或指纹保护账本">
-                <Switch checked={bio} aria-label="生物识别" onCheckedChange={toggleBio} />
-              </CleanRow>
-            )}
-            {envRow}
-          </div>
-        </BentoCard>
+        <>
+          <BentoCard title="个人资料与设备">
+            <div className="flex flex-col">
+              {profileForm}
+              <Connection className="border-b border-[var(--edge)] py-4" />
+              {mobile && (
+                <CleanRow title="生物识别解锁" sub="冷启动时使用 Face ID 或指纹保护账本">
+                  <Switch checked={bio} aria-label="生物识别" onCheckedChange={toggleBio} />
+                </CleanRow>
+              )}
+              {envRow}
+            </div>
+          </BentoCard>
+          <LocalSyncCard />
+        </>
       )}
 
       {section === "account" && <BentoCard title="个人资料">{profileForm}</BentoCard>}
 
       {section === "server" && (
-        <BentoCard title="服务器与加密状态">
-          <div className="flex flex-col">
-            <Connection className="border-b border-[var(--edge)] pb-4" />
-            {envRow}
-          </div>
-        </BentoCard>
+        <>
+          <BentoCard title="服务器与加密状态">
+            <div className="flex flex-col">
+              <Connection className="border-b border-[var(--edge)] pb-4" />
+              {envRow}
+            </div>
+          </BentoCard>
+          <LocalSyncCard />
+        </>
       )}
 
       {showAccount && (

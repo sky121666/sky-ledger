@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Bot, ChevronRight, Database, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react"
+import { Bot, ChevronRight, Cloud, Database, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Badge, HelpTip, Switch } from "@/components/ui"
 import { run, useApiList, useApp } from "@/core"
@@ -9,6 +9,7 @@ import { isBookMember } from "@/platform/bookSession"
 import type { AIProvider, AuthStatus } from "@/types/api"
 import type { SettingsSection } from "./AppearanceBentoCard"
 import { providers } from "./api"
+import { getLocalSyncPresentation, useLocalSyncStatus } from "./localSyncApi"
 
 const rowBtn =
   "flex min-h-[48px] w-full cursor-pointer items-center justify-between gap-3 border-t border-[var(--edge)] bg-transparent px-1 py-2 text-left transition-colors [@media(hover:hover)]:hover:bg-[var(--slot)]/60 active:bg-[var(--slot)] rounded-[var(--radius-slot)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
@@ -18,6 +19,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
   const member = isBookMember()
   const aiEnabled = prefs.ai_enabled !== false
   const { data: status } = useQuery<AuthStatus>({ queryKey: ["status"], queryFn: () => api("auth/status") as Promise<AuthStatus> })
+  const { data: localSync } = useLocalSyncStatus()
   const aiProviders = useApiList<AIProvider>(aiEnabled ? providers : "")
   const [bio, setBio] = useState(() => localStorage.bio === "on")
 
@@ -83,6 +85,24 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
             <ChevronRight size={15} aria-hidden className="text-[var(--muted)]" />
           </span>
         </button>
+
+        {localSync && (() => {
+          const syncPres = getLocalSyncPresentation(localSync)
+          return (
+            <button type="button" onClick={() => onOpen("server")} className={rowBtn}>
+              <span className="flex min-w-0 items-center gap-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-[9px] bg-[var(--slot)] text-[var(--ink-secondary)]">
+                  <Cloud size={16} strokeWidth={1.75} />
+                </span>
+                <span className="truncate text-[13.5px] font-medium text-[var(--ink)]">云端同步</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-1.5">
+                <Badge tone={syncPres.tone}>{syncPres.shortLabel}</Badge>
+                <ChevronRight size={15} aria-hidden className="text-[var(--muted)]" />
+              </span>
+            </button>
+          )
+        })()}
       </BentoCard>
 
       <BentoCard

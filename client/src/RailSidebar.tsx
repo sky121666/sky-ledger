@@ -22,6 +22,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { BrandMark, SyncStatusPill } from "@/components/bento"
+import { LocalSyncPill } from "@/features/settings"
 import { Button, ThinScrollArea, Tip } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
@@ -168,7 +169,8 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
       </ThinScrollArea>
 
       <div className="mt-auto flex flex-col gap-2 border-t border-[var(--edge)] pt-2">
-        <div className={cn("flex empty:hidden", collapsed ? "justify-center" : "justify-start")}>
+        <div className={cn("flex gap-1.5 empty:hidden", collapsed ? "flex-col items-center" : "flex-wrap justify-start")}>
+          <LocalSyncPill compact={collapsed} />
           <SyncStatusPill compact={collapsed} />
         </div>
         <div className={cn("flex items-center", collapsed ? "flex-col gap-1" : "justify-between")}>

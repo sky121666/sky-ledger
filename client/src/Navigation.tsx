@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { Eye, EyeOff, Moon, Plus, Search, Settings, Sun } from "lucide-react"
 import { BrandMark, SyncStatusPill } from "@/components/bento"
+import { LocalSyncPill } from "@/features/settings"
 import { Button, Tip, buttonVariants } from "@/components/ui"
 import { useApp } from "@/core"
 import { useIsMobile, useIsRailViewport } from "@/lib/useScrollFold"
@@ -49,6 +50,7 @@ export function Navigation({
         <MobileDock isMobile={isMobile} />
 
         <div className="sky-header-right flex shrink-0 items-center gap-1.5 max-md:gap-0.5">
+          <LocalSyncPill />
           <SyncStatusPill />
           {onOpenCommand && (
             <Tip label="搜索与命令面板" shortcut="⌘K">
