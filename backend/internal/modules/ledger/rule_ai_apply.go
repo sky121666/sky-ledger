@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"database/sql"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -106,6 +107,14 @@ func applyAIRules(c *httpx.C) (any, error) {
 		}
 	}
 
+	// Serialize category/rule mutations on PostgreSQL before reading existing
+	// rules or inserting new categories/rules.
+	if db.IsPostgres(c.Q) {
+		if _, err = c.Q.Exec("lock table category_rules, categories in share row exclusive mode nowait"); err != nil {
+			return nil, ruleConflict()
+		}
+	}
+
 	existing, err := loadCategoryRules(c.Q)
 	if err != nil {
 		return nil, err
@@ -146,20 +155,49 @@ func applyAIRules(c *httpx.C) (any, error) {
 
 	classified := 0
 	if body.ApplyToUncategorized {
+		slices.SortStableFunc(tempRules, func(a, b categoryRule) int {
+			return b.Priority - a.Priority
+		})
 		activeRules := tempRules
-		if body.CreateRules {
-			if merged, err := loadCategoryRules(c.Q); err == nil {
-				activeRules = merged
-			}
-		}
-		txs, err := db.Select[Transaction](c.Q, Select+`where t.category_id is null and t.type in ('income','expense')
+		candidates, err := db.Select[struct {
+			ID     int64  `db:"id"`
+			Type   string `db:"type"`
+			Remark string `db:"remark"`
+		}](c.Q, `select t.id,t.type,t.remark from transactions t
+			where t.category_id is null and t.type in ('income','expense')
 			and t.refund_of_id is null and t.remark<>''
 			and not exists(select 1 from transaction_splits s where s.transaction_id=t.id)
 			order by t.id desc limit 500`)
 		if err != nil {
 			return nil, err
 		}
-		for _, t := range txs {
+		matchedIDs := make([]int64, 0, len(candidates))
+		for _, cand := range candidates {
+			if activeRules.match(cand.Type, cand.Remark) != nil {
+				matchedIDs = append(matchedIDs, cand.ID)
+			}
+		}
+		// Lock matched transaction rows in ascending ID order to prevent PG deadlocks
+		// and re-verify eligibility under the row lock before persisting.
+		slices.Sort(matchedIDs)
+		for _, id := range matchedIDs {
+			t, err := getForUpdate(c.Q, id)
+			if missingTransaction(err) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			if t.CategoryID != nil || t.RefundOfID != nil || t.Type == "transfer" || t.Remark == "" {
+				continue
+			}
+			var split bool
+			if err = c.Q.QueryRow("select exists(select 1 from transaction_splits where transaction_id=?)", t.ID).Scan(&split); err != nil {
+				return nil, err
+			}
+			if split {
+				continue
+			}
 			hit := activeRules.match(t.Type, t.Remark)
 			if hit == nil {
 				continue

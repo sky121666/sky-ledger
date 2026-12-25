@@ -217,6 +217,13 @@ func readRulePrefs(q db.Query) (useAI bool, allowCreate bool) {
 
 func analyzeRules(c *httpx.C) (any, error) {
 	c.Header("Cache-Control", "private, no-store")
+	enabled, err := isAIEnabled(c.Q)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return nil, errs.Forbidden("AI 功能已关闭")
+	}
 	b, err := httpx.Bind[analyzeRulesRequest](c)
 	if err != nil {
 		return nil, errs.Invalid()
@@ -242,7 +249,7 @@ func analyzeRules(c *httpx.C) (any, error) {
 	txs, err := db.Select[ruleTxRow](c.Q, `select t.id,t.type,t.category_id,t.remark from transactions t
 		where t.type in ('income','expense') and t.refund_of_id is null and t.remark<>''
 		and not exists(select 1 from transaction_splits s where s.transaction_id=t.id)
-		order by t.id desc limit 300`)
+		order by case when t.category_id is null then 0 else 1 end, t.id desc limit 500`)
 	if err != nil {
 		return nil, err
 	}

@@ -1,9 +1,12 @@
 package ai
 
 import (
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
+
+var storeSuffixRE = regexp.MustCompile(`[(（][^()（）]{1,16}[)）]`)
 
 var safeCategoryIcons = map[string]bool{
 	"utensils": true, "car": true, "shopping-bag": true, "home": true,
@@ -54,6 +57,9 @@ func cleanMerchantText(raw string) (pattern string, hasSep bool) {
 	if joined && strings.TrimSpace(merchant) != "" {
 		target = strings.TrimSpace(merchant)
 		hasSep = true
+	}
+	if stripped := strings.TrimSpace(storeSuffixRE.ReplaceAllString(target, " ")); stripped != "" {
+		target = stripped
 	}
 	cleaned := strings.Trim(categoryPrivateText.ReplaceAllString(target, " "), " ·，,。!！?？:：-_/\t\n")
 	// Collapse repeated whitespace
@@ -122,6 +128,9 @@ func buildRuleClusters(txs []ruleTxRow, rules []existingRuleRow) []ruleCluster {
 			}
 			byKey[key] = c
 			order = append(order, key)
+		} else if hasSep && c.Field != "merchant" {
+			c.Field = "merchant"
+			c.hasMerchantSeparator = true
 		}
 		c.TotalCount++
 		if tx.CategoryID == nil {
@@ -210,7 +219,7 @@ var localKnowledge = []localRuleHint{
 	{typ: "expense", catName: "生活缴费", icon: "zap", fallback: "居住", keywords: []string{"电费", "水费", "燃气", "煤气", "物业", "宽带", "话费", "充值", "中国移动", "中国联通", "中国电信", "国家电网", "供电"}, reason: "匹配水电通讯缴费关键词"},
 	{typ: "expense", catName: "会员订阅", icon: "tv", fallback: "娱乐", keywords: []string{"会员", "订阅", "icloud", "apple", "netflix", "spotify", "youtube", "bilibili", "b站", "爱奇艺", "腾讯视频", "优酷", "网易云", "qq音乐", "百度网盘", "夸克", "chatgpt", "openai", "88vip", "plus"}, reason: "匹配会员订阅关键词"},
 	{typ: "expense", catName: "旅行出行", icon: "plane", fallback: "交通", keywords: []string{"机票", "酒店", "民宿", "携程", "去哪儿", "飞猪", "同程", "12306", "高铁", "火车", "航班", "景区", "门票"}, reason: "匹配差旅出行关键词"},
-	{typ: "expense", catName: "交通", icon: "car", keywords: []string{"滴滴", "打车", "高德", "曹操", "t3", "地铁", "公交", "停车", "加油", "中石化", "中石油", "高速", "etc", "骑行", "哈啰", "青桔"}, reason: "匹配交通出行关键词"},
+	{typ: "expense", catName: "交通", icon: "car", keywords: []string{"滴滴", "打车", "高德", "曹操", "t3出行", "地铁", "公交", "停车", "加油", "中石化", "中石油", "高速", "etc", "骑行", "哈啰", "青桔"}, reason: "匹配交通出行关键词"},
 	{typ: "expense", catName: "购物", icon: "shopping-bag", keywords: []string{"淘宝", "天猫", "京东", "拼多多", "抖音商城", "超市", "山姆", "盒马", "沃尔玛", "永辉", "胖东来", "便利店", "711", "全家", "罗森", "优衣库", "宜家", "无印", "名创"}, reason: "匹配商超网购关键词"},
 	{typ: "expense", catName: "医疗", icon: "stethoscope", keywords: []string{"药房", "药店", "医院", "诊所", "体检", "牙科", "挂号", "医保", "门诊"}, reason: "匹配医疗健康关键词"},
 	{typ: "expense", catName: "教育", icon: "graduation-cap", keywords: []string{"课程", "培训", "书店", "图书", "学费", "考试", "报名", "得到"}, reason: "匹配学习教育关键词"},
@@ -232,7 +241,12 @@ func findCategoryByName(cats []catOption, typ, name string) (catOption, bool) {
 
 func suggestRulesLocally(clusters []ruleCluster, cats []catOption, allowCreateCategory bool) []ruleProposal {
 	out := []ruleProposal{}
+	seen := map[string]bool{}
 	for _, cl := range clusters {
+		sig := cl.Type + "|" + cl.Field + "|contains|" + strings.ToLower(cl.Pattern)
+		if seen[sig] {
+			continue
+		}
 		lower := strings.ToLower(cl.Pattern)
 		for _, hint := range localKnowledge {
 			if hint.typ != cl.Type {
@@ -275,6 +289,7 @@ func suggestRulesLocally(clusters []ruleCluster, cats []catOption, allowCreateCa
 			} else {
 				break
 			}
+			seen[sig] = true
 			out = append(out, p)
 			break
 		}

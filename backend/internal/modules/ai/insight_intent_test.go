@@ -150,3 +150,48 @@ func TestInsightDateRangesAreExplicit(t *testing.T) {
 		}
 	}
 }
+
+func TestInsightParsesThinkAndCodeFence(t *testing.T) {
+	now := time.Date(2024, 3, 31, 0, 0, 0, 0, time.UTC)
+	cases := []string{
+		"<think>分析问题：上个月 外卖 支出\n{\"metric\":\"income\"}</think>\n```json\n{\"metric\":\"expense\",\"period\":\"last_month\",\"keyword\":\"外卖\"}\n```",
+		"```json\n{\"metric\":\"expense\",\"period\":\"last_month\",\"keyword\":\"外卖\"}\n```",
+		"<think>reasoning</think>{\"metric\":\"expense\",\"period\":\"last_month\",\"keyword\":\"外卖\"}",
+	}
+	for _, raw := range cases {
+		got, ok := parseInsightResponse(now, "上个月外卖花了多少钱", raw)
+		if !ok || got != (queryIntent{intentFields{"expense", "外卖"}, "2024-02-01", "2024-02-29"}) {
+			t.Fatalf("raw=%q => got=%+v ok=%v", raw, got, ok)
+		}
+	}
+	for _, bad := range []string{
+		"```json\n{\"metric\":\"expense\",\"period\":\"today\",\"keyword\":\"\"}{}\n```",
+		"<think>ok</think>{\"metric\":\"expense\",\"period\":\"today\",\"keyword\":\"\"}{}",
+	} {
+		if _, ok := parseInsightResponse(now, "今天支出", bad); ok {
+			t.Fatalf("expected multi-object fenced/think response rejected: %q", bad)
+		}
+	}
+}
+
+func TestIsAIEnabledFailsClosedOnDBError(t *testing.T) {
+	d, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Empty preferences row defaults to enabled (true).
+	if ok, err := isAIEnabled(d.RO); err != nil || !ok {
+		t.Fatalf("empty preferences: ok=%v err=%v", ok, err)
+	}
+	if _, err := d.RW.Exec(`insert into preferences(id,body) values(1,'{"ai_enabled":false}')`); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := isAIEnabled(d.RO); err != nil || ok {
+		t.Fatalf("disabled preferences: ok=%v err=%v", ok, err)
+	}
+	// Closed DB must return an error rather than failing open.
+	_ = d.Close()
+	if ok, err := isAIEnabled(d.RO); err == nil || ok {
+		t.Fatalf("closed db should fail closed: ok=%v err=%v", ok, err)
+	}
+}

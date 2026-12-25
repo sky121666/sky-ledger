@@ -69,6 +69,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
   "inventory_card_style": "ambient",
   "inventory_bg_opacity": 20,
   "pinned_tools": ["ask", "cards", "bank", "report"],
+  "ai_enabled": true,
   "ai_auto_classify": false,
   "ai_auto_create_category": false,
   "ai_auto_create_rules": false
@@ -80,7 +81,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - iOS 使用 `LedgerWidget.setAppearance({ mode, dark, theme })`。
 - Android 使用 `LedgerAndroid.setAppearance({ mode?, dark, theme })`，兼容未传 `mode` 的旧调用。
 
-枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono`；`brand_mode` ∈ `both|icon|text`；`brand_icon` 为预设图标 slug（默认 `bento`，小写字母/数字/`-`，最长 32）或安全位图 Data URL（`image/png`、`image/webp`、`image/jpeg`，解码后 `<= 24 KB`，拒绝 SVG）；`nav_mode` ∈ `top|rail`；`rail_collapsed` 为布尔值（默认 `false`）；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）；`pinned_tools` 为功能中心钉选工具键数组（默认 `["ask", "cards", "bank", "report"]`，最多 8 项，允许空数组 `[]`，不可重复，元素须为当前 18 个有效工具键之一：`ask bank report templates recurring shopping cards liabilities sharing goals portfolio fx rules splits history books devices remote`；旧数据缺省回退默认值）；`ai_auto_classify`、`ai_auto_create_category`、`ai_auto_create_rules` 为 AI 自动化偏好布尔值（默认均 `false`，旧数据缺省回退 `false`）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`, `savings_goals`。
+枚举校验：`theme` ∈ `zinc|stone`；`color_mode` ∈ `dark|light|system`；`accent` ∈ `emerald|indigo|mono` 或 6 位小写十六进制色值 `#rrggbb`（`^#[0-9a-f]{6}$`）；`brand_mode` ∈ `both|icon|text`；`brand_icon` 为预设图标 slug（默认 `bento`，小写字母/数字/`-`，最长 32）或安全位图 Data URL（`image/png`、`image/webp`、`image/jpeg`，解码后 `<= 24 KB`，拒绝 SVG）；`nav_mode` ∈ `top|rail`；`rail_collapsed` 为布尔值（默认 `false`）；`brand_title` 长度 1..24 字符；`inventory_card_style` ∈ `ambient|thumb|cover`（缺省回退 `ambient`）；`inventory_bg_opacity` 为整数 `8..34`（缺省回退 `20`）；`pinned_tools` 为功能中心钉选工具键数组（默认 `["ask", "cards", "bank", "report"]`，最多 8 项，允许空数组 `[]`，不可重复，元素须为当前 21 个有效工具键之一：`ask bank report templates recurring shopping cards liabilities sharing goals portfolio fx rules splits history books devices remote catalog webhooks notifications`；旧数据缺省回退默认值）；`ai_enabled` 为全局 AI 功能总开关布尔值（默认 `true`，旧数据缺省回退 `true`；关闭后前端隐藏全站 AI 入口，后端所有 AI 能力停止外发或返回已关闭状态）；`ai_auto_classify`、`ai_auto_create_category`、`ai_auto_create_rules` 为 AI 自动化偏好布尔值（默认均 `false`，旧数据缺省回退 `false`）。可选 widget ID：`monthly_flow`, `budget`, `spending`, `recent`, `net_worth`, `accounts`, `inventory_alerts`, `liabilities_due`, `savings_goals`。
 
 ### 账本选择与家庭成员
 
@@ -167,7 +168,7 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 
 仅 Android 注册 Capacitor 插件 `LedgerAndroid`。方法均返回 Promise。
 
-- `setAppearance({ dark: boolean, theme: "stone" | "zinc" })` 返回 `void`。按应用实际明暗状态和主题同步系统栏背景与图标。
+- `setAppearance({ mode?: "system" | "light" | "dark", dark: boolean, theme: "stone" | "zinc" })` 返回 `void`。按应用实际明暗状态和主题同步系统栏背景与图标，兼容未传 `mode` 的旧调用。
 - `requestLocalNetwork()` 返回 `{ granted: boolean }`。仅在用户主动检查局域网服务器连接时调用。系统和目标 SDK 均为 API 37 及以上时按需请求 `ACCESS_LOCAL_NETWORK`，其他版本直接返回 `true`。拒绝或取消连接后不发送健康检查请求，授权等待时间不计入 6 秒连接超时。
 
 ### Android 支付提醒桥接
@@ -177,10 +178,11 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
 - `peekPendingNotifications({ scope: string })` 返回 `{ scope, items: [{ hash, amount_cents, merchant, source, created_at }] }`，读取不清空。
 - `ackPendingNotifications({ scope: string, hashes: string[] })` 仅在本地存储写入成功后按作用域和哈希确认。重复确认不影响新到记录。每个作用域的原生队列上限为 100 项，满时保留未确认项，拒收的新项不写入去重表。
 
-### Android 与 iOS 文件导出和打印
+### Android 与 iOS 触感反馈、文件导出和打印
 
 Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用失败时拒绝。移动端不将浏览器下载链接的点击视为系统回执。
 
+- `haptic({ style?: "light" | "medium" | "success" })` 触发双端原生触感反馈（默认 `"light"`），返回 `void`。
 - `saveFile({ name: string, mimeType: string, base64: string })` 接收无路径的文件名、媒体类型和原始字节的标准 Base64（不含 Data URL 前缀）。单次最多 512 KiB，单文件最多 128 MiB，均按解码后字节数计算。
 - 超过 512 KiB 时每片独立编码，追加 `{ id: string, index: number, final: boolean }`。同一文件的 `id` 为 32 位小写十六进制字符串，文件名、媒体类型和 `id` 保持不变。`index` 从 0 递增，非末片须等到 `{ status: "pending" }` 才发下一片。仅末片传 `final: true` 并打开系统保存界面。中断时用同一 `id`、空 `base64` 和 `abort: true` 请求清理临时文件，返回 `{ status: "cancelled" }`。
 - 单次或末片返回 `{ status: "saved" | "shared" | "cancelled" }`。仅 `saved` 表示系统确认保存，`shared` 仅表示已分享，`cancelled` 表示取消。缺失或不符合阶段的回执视为错误。
@@ -332,7 +334,7 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - 启用的规则按优先级降序、ID 升序取首个匹配。新建普通收支（含同步 `create`）未选分类时可匹配，有分类时只有 `use_category_rules=true` 才允许重选。备注按 `商户 · 描述` 分隔，无分隔符时两个字段均使用整段。微信和支付宝预检使用原商户及描述，先判断重复，再匹配规则，逐行指定分类优先。编辑、关联退款、转账、历史恢复和回滚不自动套用。
 - `GET /api/v1/rules/preview` -> `200 { items: [{ id, updated_at, occurred_on, type, amount_cents, account_name, remark, rule_id, pattern, category_id, category_name, preview_token }], next_before_id: int64 }`。仅列命中的未分类、未拆分普通收支，按交易 ID 倒序，每页至多 100 笔。可用 `?tx=` 指定交易。`next_before_id` 非零时以 `?before_id=` 翻页。
 - `POST /api/v1/rules/apply` -> `{ confirm: true, items: [{ id, base_updated_at, preview_token }] }` -> `200 { updated: int }`。一次选择 1–100 笔不重复的交易，规则或交易变化整批返回 `409`。
-- `POST /api/v1/rules/ai-apply` -> `{ create_categories: bool, create_rules: bool, apply_to_uncategorized: bool, items: [{ pattern, field, mode, type, category_id?, new_category?: { name, icon }, priority? }] }`（1–30 项）-> `200 { created_categories: int, created_rules: int, classified_transactions: int }`。单事务内幂等创建缺失分类（重名复用已有同类型分类，图标须在安全白名单内）、写入去重规则并归类未分类未拆单普通收支（同步修改历史与账户流水分类名/图标）。仅限账本所有者。
+- `POST /api/v1/rules/ai-apply` -> `{ create_categories: bool, create_rules: bool, apply_to_uncategorized: bool, items: [{ pattern, field, mode, type, category_id?, new_category?: { name, icon }, priority? }] }`（1–30 项）-> `200 { created_categories: int, created_rules: int, classified_transactions: int }`。单事务内幂等创建缺失分类（重名复用已有同类型分类，图标须在安全白名单内）、写入去重规则并仅按本次提交的规则归类未分类未拆单普通收支（同步修改历史与账户流水分类名/图标）。仅限账本所有者。
 
 ### 交易附件
 - `GET /api/v1/transactions/:id/files` -> `200 FileList`，即 `{ transaction: Transaction, items: [{ id, mime_type, size_bytes, created_at }], used_bytes, used_count, max_total_bytes, max_total_count, max_file_bytes, max_per_transaction }`。按附件 ID 倒序，`used_*` 为整本用量。
@@ -435,6 +437,8 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `GET /api/v1/inventory/shopping?page=1&page_size=10` -> `200 { page, page_size, total, items: [{ id, transaction_id, created_at, active: bool, receipt: ShoppingReceipt }] }`。最新在前，每页最多 50。历史小票只读，删除原交易后 `active=false`。
 
 ## 10. AI Quick Entry (支持外部 OpenAI 兼容 API + 本地智能中文兜底)
+
+当当前账本 `ai_enabled=false` 时：`/ai/quick-entry` 仅走本地正则（绝不外发）、`/ai/classify-categories` 返回 `available: false`、`/ai/insight-intent` 忽略 `use_ai` 仅本地解析、`/ai/analyze-rules` 与 `/ai/shopping` 返回 `403`。
 - `GET /api/v1/ai/providers` -> `{ "items": AIProvider[] }`（绝不回传明文 `api_key`，仅返回 `has_api_key: bool`、`api_key_preview: "sk-***1234"`，以及 `allow_data_upload`、`allow_private_ip`）
 - `POST /api/v1/ai/providers` -> `{ name, base_url, model, api_key, is_default, allow_data_upload, allow_private_ip }`。新服务商默认不发送账单内容，也不允许访问本机或内网地址。
 - `PUT /api/v1/ai/providers/:id`（`api_key` 为空字符串表示保留原密钥）

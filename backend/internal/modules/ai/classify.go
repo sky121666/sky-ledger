@@ -140,6 +140,13 @@ func classifyCategories(c *httpx.C) (any, error) {
 		}
 		seen[b.Items[i].RowKey] = true
 	}
+	enabled, err := isAIEnabled(c.Q)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return gin.H{"available": false, "suggestions": []categorySuggestion{}, "message": "AI 功能已关闭"}, nil
+	}
 	cats, err := db.Select[choice](c.Q, "select id,name from categories where type=? order by sort_order,id", b.Type)
 	if err != nil {
 		return nil, err

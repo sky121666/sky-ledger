@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/base64"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"sky-ledger/internal/platform/netguard"
 )
 
 func TestNotificationsCRUDRedactionAndValidation(t *testing.T) {
@@ -65,6 +68,10 @@ func TestNotificationsDeliveryAndDigest(t *testing.T) {
 	f := setup(t)
 	var seen []string
 	var dingQuery string
+	restoreDNS := netguard.SetLookupIPAddrForTest(func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+	})
+	defer restoreDNS()
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()
 	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {
@@ -218,6 +225,10 @@ func TestNotificationsFeishuBarkWebhookAndRealtime(t *testing.T) {
 	var feishuBody, barkBody, hookBody string
 	var hookAuth string
 	hookCount := 0
+	restoreDNS := netguard.SetLookupIPAddrForTest(func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+	})
+	defer restoreDNS()
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()
 	http.DefaultTransport = transport(func(r *http.Request) (*http.Response, error) {

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"sky-ledger/internal/platform/errs"
+	"sky-ledger/internal/platform/netguard"
 )
 
 var (
@@ -26,22 +27,7 @@ var (
 // Never grant access to metadata, loopback, translation or special-use ranges.
 // Explicit consent additionally permits RFC1918 and IPv6 unique-local addresses.
 func remoteAddressAllowed(ip netip.Addr, private bool) bool {
-	ip = ip.Unmap()
-	if !ip.IsGlobalUnicast() || ip.Zone() != "" || ip == netip.MustParseAddr("fd00:ec2::254") {
-		return false
-	}
-	if ip.IsPrivate() {
-		return private
-	}
-	if ip.Is6() && !netip.MustParsePrefix("2000::/3").Contains(ip) {
-		return false
-	}
-	for _, s := range []string{"0.0.0.0/8", "100.64.0.0/10", "168.63.129.16/32", "192.0.0.0/24", "192.0.2.0/24", "192.88.99.0/24", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "2001::/23", "2001:db8::/32", "2002::/16", "3fff::/20"} {
-		if netip.MustParsePrefix(s).Contains(ip) {
-			return false
-		}
-	}
-	return true
+	return netguard.RemoteAddressAllowed(ip, private)
 }
 
 type remoteNetwork struct {

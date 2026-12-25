@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/netguard"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -55,6 +57,10 @@ func TestNotificationOutboxRetriesAndRemovesDeliveredJob(t *testing.T) {
 	}
 	enqueueJob(d, time.Now(), []string{"budget_alert"}, "test-job", "预算提醒", "测试内容")
 	attempts := 0
+	restoreDNS := netguard.SetLookupIPAddrForTest(func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+	})
+	defer restoreDNS()
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()
 	http.DefaultTransport = roundTripFunc(func(*http.Request) (*http.Response, error) {
@@ -110,6 +116,10 @@ func TestNotificationOutboxStopsAtMaxAttempts(t *testing.T) {
 	if _, err = d.RW.Exec("update notification_jobs set attempts=?", maxJobAttempts-1); err != nil {
 		t.Fatal(err)
 	}
+	restoreDNS := netguard.SetLookupIPAddrForTest(func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+	})
+	defer restoreDNS()
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()
 	http.DefaultTransport = roundTripFunc(func(*http.Request) (*http.Response, error) {

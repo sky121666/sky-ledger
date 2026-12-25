@@ -46,6 +46,13 @@ type shoppingDraft struct {
 }
 
 func recognizeShopping(c *httpx.C) (any, error) {
+	enabled, err := isAIEnabled(c.Q)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return nil, errs.Forbidden("AI 功能已关闭")
+	}
 	b, err := httpx.Bind[shoppingRequest](c)
 	if err != nil {
 		return nil, err

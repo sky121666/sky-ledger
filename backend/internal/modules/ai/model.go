@@ -1,5 +1,34 @@
 package ai
 
+import (
+	"database/sql"
+	"encoding/json"
+	"errors"
+
+	"sky-ledger/internal/platform/db"
+)
+
+func isAIEnabled(q db.Query) (bool, error) {
+	var raw string
+	err := q.QueryRow("select body from preferences limit 1").Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	var p struct {
+		AIEnabled *bool `json:"ai_enabled"`
+	}
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		return false, err
+	}
+	if p.AIEnabled == nil {
+		return true, nil
+	}
+	return *p.AIEnabled, nil
+}
+
 type Draft struct {
 	Type                  string   `json:"type"`
 	AmountCents           int64    `json:"amount_cents"`

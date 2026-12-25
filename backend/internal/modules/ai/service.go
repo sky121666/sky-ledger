@@ -55,6 +55,13 @@ func parseQuick(c *httpx.C, b quick, usedProvider *int64) (string, Draft, string
 		}
 		return "local", d, msg, nil
 	}
+	enabled, err := isAIEnabled(c.Q)
+	if err != nil {
+		return "local", d, "", err
+	}
+	if !enabled {
+		return fallback("AI 功能已关闭")
+	}
 	rows, err := db.Select[Provider](c.Q, "select * from providers where is_default=1 order by id limit 1")
 	if err != nil {
 		return "local", d, "", err

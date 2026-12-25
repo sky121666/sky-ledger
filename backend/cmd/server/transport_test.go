@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"sky-ledger/internal/modules/ai"
 	"sky-ledger/internal/platform/config"
 	"sky-ledger/internal/platform/db"
@@ -529,10 +530,12 @@ func TestPreferencesInventoryStyleAndWidgetsTransfer(t *testing.T) {
 	eq(t, p["inventory_card_style"], "ambient")
 	eq(t, p["inventory_bg_opacity"], 20)
 	eq(t, p["pinned_tools"], []any{"ask", "cards", "bank", "report"})
+	eq(t, p["ai_enabled"], true)
 	eq(t, p["ai_auto_classify"], false)
 	eq(t, p["ai_auto_create_category"], false)
 	eq(t, p["ai_auto_create_rules"], false)
 
+	p["ai_enabled"] = false
 	p["ai_auto_classify"] = true
 	p["ai_auto_create_category"] = true
 	p["ai_auto_create_rules"] = true
@@ -540,6 +543,7 @@ func TestPreferencesInventoryStyleAndWidgetsTransfer(t *testing.T) {
 	p["inventory_bg_opacity"] = 28
 	updated := f.request("PUT", "/auth/preferences", p, 200, "")
 	eq(t, updated["inventory_card_style"], "cover")
+	eq(t, updated["ai_enabled"], false)
 	eq(t, updated["ai_auto_classify"], true)
 	eq(t, updated["ai_auto_create_category"], true)
 	eq(t, updated["ai_auto_create_rules"], true)
@@ -566,6 +570,16 @@ func TestPreferencesInventoryStyleAndWidgetsTransfer(t *testing.T) {
 	eight := []string{"ask", "bank", "report", "templates", "recurring", "shopping", "cards", "liabilities"}
 	pin["pinned_tools"] = eight
 	eq(t, f.request("PUT", "/auth/preferences", pin, 200, "")["pinned_tools"], []any{"ask", "bank", "report", "templates", "recurring", "shopping", "cards", "liabilities"})
+	pin["pinned_tools"] = []string{"catalog", "webhooks", "notifications"}
+	eq(t, f.request("PUT", "/auth/preferences", pin, 200, "")["pinned_tools"], []any{"catalog", "webhooks", "notifications"})
+
+	pin["accent"] = "#2563eb"
+	eq(t, f.request("PUT", "/auth/preferences", pin, 200, "")["accent"], "#2563eb")
+	eq(t, f.get("/auth/preferences")["accent"], "#2563eb")
+	for _, invalidAccent := range []string{"#123", "#GGGGGG", "#2563EB", "blue"} {
+		pin["accent"] = invalidAccent
+		f.request("PUT", "/auth/preferences", pin, 400, "")
+	}
 
 	good := f.get("/auth/preferences")
 	good["brand_icon"] = "wallet"
@@ -648,4 +662,31 @@ func TestInventoryImageLifecycleAndBackup(t *testing.T) {
 	w404 := httptest.NewRecorder()
 	f.r.ServeHTTP(w404, req404)
 	eq(t, w404.Code, 404)
+}
+
+func TestPanicRecoveryReturnsJSON500(t *testing.T) {
+	d, err := db.Open(t.TempDir() + "/panic.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	cfg := config.Load()
+	cfg.Mode = "test"
+	r, stop := setupRouter(d, cfg)
+	defer stop()
+	r.GET("/api/v1/_panic", func(*gin.Context) {
+		panic("unexpected failure Bearer secret-token-value")
+	})
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/_panic", nil)
+	req.Header.Set("Accept-Encoding", "gzip")
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	eq(t, w.Code, 500)
+	body := Decode(w.Body.String())
+	errObj := body["error"].(object)
+	eq(t, errObj["code"], "500")
+	if strings.Contains(w.Body.String(), "secret-token-value") {
+		t.Fatalf("response leaked panic secret: %s", w.Body.String())
+	}
 }

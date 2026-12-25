@@ -178,3 +178,28 @@ func TestCategoryTrend(t *testing.T) {
 		get("category-trend?"+q, 400, nil)
 	}
 }
+
+func TestNetWorthExcludesLendings(t *testing.T) {
+	const seed = `
+insert into accounts(id,name,type,initial_balance_cents,balance_cents) values(1,'银行','bank',1000000,1000000);
+insert into lendings(direction,counterparty,principal_cents,remaining_cents,status) values
+('lent','甲',800000,690000,'open'),
+('borrowed','乙',1200000,1100000,'open'),
+('lent','丙',500000,500000,'settled');
+insert into account_logs(account_id,transaction_id,type,delta_cents,occurred_on,created_at) values
+(1,null,'expense',-50000,'2026-12-10','');`
+	d := yearDB(t, seed)
+	q := &counted{Conn: d.RO}
+	h, err := NetWorthHistory(q, period{kind: "month", start: time.Date(2026, time.December, 1, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if q.calls != 2 {
+		t.Fatalf("queries=%d, want 2", q.calls)
+	}
+	// Contract §8: net-worth-history tracks unarchived accounts only (excludes timeless lendings).
+	last := h.Items[len(h.Items)-1]
+	if h.StartNetCents != 1000000 || last.AssetsCents != 950000 || last.LiabilitiesCents != 0 || last.NetAssetsCents != 950000 || h.EndNetCents != 950000 || h.ChangeCents != -50000 {
+		t.Fatalf("start=%d end=%d change=%d last=%+v", h.StartNetCents, h.EndNetCents, h.ChangeCents, last)
+	}
+}

@@ -94,7 +94,7 @@ func SetupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		log.Printf("WARNING: invalid LEDGER_TRUSTED_PROXIES: %v", err)
 	}
-	r.Use(securityHeaders(cfg.RequireHTTPS), cors(cfg.Origins), httpx.Compress())
+	r.Use(httpx.Recovery(), securityHeaders(cfg.RequireHTTPS), cors(cfg.Origins), httpx.Compress())
 	key := auth.Key(cfg.Secret)
 	books := NewBookHub(d, key, cfg.Mode != "test")
 	loginLim := auth.NewLimiter(5, 5*time.Minute)

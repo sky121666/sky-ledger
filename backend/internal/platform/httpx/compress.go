@@ -173,9 +173,13 @@ func Compress() gin.HandlerFunc {
 			c.Next()
 			return
 		}
-		gw := &gzipWriter{ResponseWriter: c.Writer}
+		orig := c.Writer
+		gw := &gzipWriter{ResponseWriter: orig}
 		c.Writer = gw
-		defer gw.close()
+		defer func() {
+			gw.close()
+			c.Writer = orig
+		}()
 		c.Next()
 	}
 }

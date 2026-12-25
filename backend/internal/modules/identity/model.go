@@ -32,6 +32,7 @@ type Preferences struct {
 	InventoryCardStyle string   `json:"inventory_card_style"`
 	InventoryBgOpacity   int      `json:"inventory_bg_opacity"`
 	PinnedTools          []string `json:"pinned_tools"`
+	AIEnabled            *bool    `json:"ai_enabled"`
 	AIAutoClassify       bool     `json:"ai_auto_classify"`
 	AIAutoCreateCategory bool     `json:"ai_auto_create_category"`
 	AIAutoCreateRules    bool     `json:"ai_auto_create_rules"`
@@ -52,9 +53,9 @@ type passwordChange struct {
 
 var defaultPinnedTools = []string{"ask", "cards", "bank", "report"}
 
-const validPinnedTools = "ask bank report templates recurring shopping cards liabilities sharing goals portfolio fx rules splits history books devices remote"
+const validPinnedTools = "ask bank report templates recurring shopping cards liabilities sharing goals portfolio fx rules splits history books devices remote catalog webhooks notifications"
 
-const defaults = `{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20,"pinned_tools":["ask","cards","bank","report"],"ai_auto_classify":false,"ai_auto_create_category":false,"ai_auto_create_rules":false}`
+const defaults = `{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20,"pinned_tools":["ask","cards","bank","report"],"ai_enabled":true,"ai_auto_classify":false,"ai_auto_create_category":false,"ai_auto_create_rules":false}`
 
 // DefaultPreferences returns an independent copy for each new identity or book.
 func DefaultPreferences() Preferences {
@@ -75,6 +76,10 @@ func Normalize(p *Preferences) {
 	}
 	if p.PinnedTools == nil {
 		p.PinnedTools = append([]string(nil), defaultPinnedTools...)
+	}
+	if p.AIEnabled == nil {
+		v := true
+		p.AIEnabled = &v
 	}
 }
 
@@ -110,8 +115,24 @@ func validateBrandIcon(s string) error {
 	return nil
 }
 
+func validAccent(s string) bool {
+	if httpx.In(s, "emerald indigo mono") {
+		return true
+	}
+	if len(s) != 7 || s[0] != '#' {
+		return false
+	}
+	for i := 1; i < 7; i++ {
+		ch := s[i]
+		if !((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')) {
+			return false
+		}
+	}
+	return true
+}
+
 func Validate(p Preferences) error {
-	if !httpx.In(p.Theme, "zinc stone") || !httpx.In(p.ColorMode, "dark light system") || !httpx.In(p.Accent, "emerald indigo mono") || !httpx.In(p.BrandMode, "both icon text") || !httpx.In(p.NavMode, "top rail") || strings.TrimSpace(p.BrandTitle) == "" || utf8.RuneCountInString(p.BrandTitle) > 24 || p.HideAmounts == nil || p.BentoWidgets == nil {
+	if !httpx.In(p.Theme, "zinc stone") || !httpx.In(p.ColorMode, "dark light system") || !validAccent(p.Accent) || !httpx.In(p.BrandMode, "both icon text") || !httpx.In(p.NavMode, "top rail") || strings.TrimSpace(p.BrandTitle) == "" || utf8.RuneCountInString(p.BrandTitle) > 24 || p.HideAmounts == nil || p.BentoWidgets == nil {
 		return errs.Invalid()
 	}
 	if err := validateBrandIcon(p.BrandIcon); err != nil {

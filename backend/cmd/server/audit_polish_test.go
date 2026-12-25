@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"testing"
 	"time"
+
+	"sky-ledger/internal/modules/ai"
 )
 
 const auditRules = "/transactions/duplicate-ignore-rules"
@@ -139,6 +143,10 @@ func TestAuditPolishBackup(t *testing.T) {
 }
 
 func TestAuditPolishNotificationLogs(t *testing.T) {
+	restoreDNS := ai.SetLookupIPAddrForTest(func(context.Context, string) ([]net.IPAddr, error) {
+		return []net.IPAddr{{IP: net.ParseIP("93.184.216.34")}}, nil
+	})
+	defer restoreDNS()
 	f := setup(t)
 	old := http.DefaultTransport
 	defer func() { http.DefaultTransport = old }()
