@@ -127,7 +127,9 @@ func completeJob(tx *db.Tx, job notificationJob, cause error) error {
 	attempts := job.Attempts + 1
 	status, next := "dead", "9999-12-31T23:59:59Z"
 	if attempts < maxJobAttempts {
-		status, next = "pending", now.Add(retryDelay(attempts)).Format(time.RFC3339)
+		// RFC3339 truncates sub-second precision, so round up by 1s to ensure
+		// a 1s retry backoff never expires within the same second boundary.
+		status, next = "pending", now.Truncate(time.Second).Add(time.Second+retryDelay(attempts)).Format(time.RFC3339)
 	}
 	msg := []rune(cause.Error())
 	return checked(tx.Exec(`update notification_jobs set status=?,attempts=?,next_attempt_at=?,last_error=?,updated_at=?`+ownsJob,
