@@ -4,20 +4,27 @@ import { Link } from "react-router-dom"
 import { MoneyText } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
 import { formatMoney, useApp } from "@/core"
-import type { QuickEntryDraft } from "@/types/api"
+import type { Account, QuickEntryDraft } from "@/types/api"
+import { AiMultiDraftList } from "./AiMultiDraftList"
 import type { QuickEntryRecognizeResult } from "./api"
 import { formatReceiptSize, type CompressedReceipt } from "@/lib/receiptImage"
 
 type Props = {
   receipt: CompressedReceipt | null
   result: QuickEntryRecognizeResult | null
+  accounts?: Account[]
+  defaultAccountId?: number
   disabled: boolean
   onRemove: () => void
   onApply: (draft: QuickEntryDraft) => void
+  onBatchSaved?: () => void
+  onClearResult?: () => void
   onSettings?: () => void
 }
 
-export function AiReceiptPreview({ receipt, result, disabled, onRemove, onApply, onSettings }: Props) {
+export function AiReceiptPreview({
+  receipt, result, accounts, defaultAccountId, disabled, onRemove, onApply, onBatchSaved, onClearResult, onSettings,
+}: Props) {
   const { prefs } = useApp()
   const [revealed, setRevealed] = useState(false)
   useEffect(() => setRevealed(false), [receipt, result])
@@ -62,7 +69,18 @@ export function AiReceiptPreview({ receipt, result, disabled, onRemove, onApply,
           )}
         </div>
       )}
-      {draft && (
+      {result?.drafts && result.drafts.length > 1 ? (
+        <AiMultiDraftList
+          source={result.source}
+          drafts={result.drafts}
+          accounts={accounts}
+          defaultAccountId={defaultAccountId}
+          disabled={disabled}
+          onApplySingle={onApply}
+          onBatchSaved={onBatchSaved}
+          onClear={() => onClearResult?.()}
+        />
+      ) : draft && (
         <div className="mt-2 flex items-center gap-2 rounded-xl border border-[var(--edge)] bg-[var(--card)] px-3 py-2">
           <div className="min-w-0 flex-1 space-y-1 text-xs text-[var(--muted)]">
             <div className="flex flex-wrap items-center gap-2">

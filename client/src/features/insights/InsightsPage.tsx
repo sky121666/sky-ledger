@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react"
 import { useLocation, useSearchParams } from "react-router-dom"
 import { monthISO } from "@/core"
 import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
+import { ReportAiSummaryCard } from "@/components/blocks"
 import { Button, MonthPicker, SegmentedControl } from "@/components/ui"
 import { useInsights, type Monthly } from "./api"
 import { AskLedger } from "./AskLedger"
@@ -34,12 +35,15 @@ export function AskTool() {
 function MonthlyPanel({ month }: { month: string }) {
   const report = useInsights<Monthly>(`analytics/insights?month=${encodeURIComponent(month)}`)
   return (
-    <BentoGrid>
-      <BentoCard span={12} title="自动月报">
-        {report.data ? <Report report={report.data} /> : <ReadState error={report.error} retry={report.refetch} />}
-      </BentoCard>
-      {report.data && <Alerts report={report.data} />}
-    </BentoGrid>
+    <>
+      <ReportAiSummaryCard scope="month" month={month} className="mb-4" />
+      <BentoGrid>
+        <BentoCard span={12} title="自动月报">
+          {report.data ? <Report report={report.data} /> : <ReadState error={report.error} retry={report.refetch} />}
+        </BentoCard>
+        {report.data && <Alerts report={report.data} />}
+      </BentoGrid>
+    </>
   )
 }
 

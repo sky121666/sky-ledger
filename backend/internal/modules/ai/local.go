@@ -24,19 +24,23 @@ func has(s, words string) bool {
 	return false
 }
 
-func Local(c *httpx.C, s string) (Draft, error) {
-	typ := "expense"
-	if has(s, "收入 收到 入账 到账 进账 工资 薪水 奖金 赚了 收款 退款 卖出") {
-		typ = "income"
-	}
-	if has(s, "转账 转到 转入 转出 转给") {
-		typ = "transfer"
-	}
-	date := c.Today()
+var localCategoryWords = map[string]string{
+	"餐饮": "吃 饭 早饭 午饭 晚饭 早餐 午餐 晚餐 外卖 面条 火锅 麻辣烫",
+	"交通": "停车 地铁 公交 打车 加油 出租车 滴滴 高铁",
+	"购物": "买 淘宝 京东 超市 日用品",
+	"饮品": "奶茶 咖啡 星巴克 瑞幸 喜茶 蜜雪",
+	"居住": "房租 水电 物业 宽带",
+	"医疗": "药 医院 挂号 体检",
+	"工资": "薪水 奖金 发工资",
+	"娱乐": "电影 游戏 演出",
+}
+
+func parseLocalDate(c *httpx.C, s string) (string, bool) {
 	if strings.Contains(s, "前天") {
-		date = c.Now.AddDate(0, 0, -2).Format(time.DateOnly)
-	} else if strings.Contains(s, "昨天") {
-		date = c.Now.AddDate(0, 0, -1).Format(time.DateOnly)
+		return c.Now.AddDate(0, 0, -2).Format(time.DateOnly), true
+	}
+	if strings.Contains(s, "昨天") {
+		return c.Now.AddDate(0, 0, -1).Format(time.DateOnly), true
 	}
 	if v := dateRE.FindStringSubmatch(s); v != nil {
 		year := v[1]
@@ -46,53 +50,89 @@ func Local(c *httpx.C, s string) (Draft, error) {
 		m, _ := strconv.Atoi(v[2])
 		d, _ := strconv.Atoi(v[3])
 		if t, e := time.Parse(time.DateOnly, fmt.Sprintf("%s-%02d-%02d", year, m, d)); e == nil {
-			date = t.Format(time.DateOnly)
+			return t.Format(time.DateOnly), true
 		}
 	}
+	return c.Today(), false
+}
+
+func parseLocalAmount(s string) int64 {
 	rest := dateRE.ReplaceAllString(s, "")
 	a := amountRE.FindString(rest)
 	if v := currencyRE.FindStringSubmatch(rest); v != nil {
 		a = v[1] + v[2]
 	}
 	whole, frac, _ := strings.Cut(a, ".")
-	n, e := strconv.ParseInt(whole+(frac + "00")[:2], 10, 64)
+	n, e := strconv.ParseInt(whole+(frac+"00")[:2], 10, 64)
 	if e != nil {
-		n = 0
+		return 0
 	}
-	draft := Draft{Type: typ, AmountCents: n, OccurredOn: date, Remark: s, Confidence: 0.65}
-	words := map[string]string{"餐饮": "吃 饭 早餐 午餐 晚餐 外卖 面条 火锅", "交通": "停车 地铁 公交 打车 加油 出租车", "购物": "买 淘宝 京东 超市", "饮品": "奶茶 咖啡", "居住": "房租 水电", "医疗": "药 医院", "工资": "薪水 奖金", "娱乐": "电影 游戏"}
+	return n
+}
+
+func parseLocalType(s string) string {
+	typ := "expense"
+	if has(s, "收入 收到 入账 到账 进账 工资 薪水 奖金 赚了 收款 退款 卖出") {
+		typ = "income"
+	}
+	if has(s, "转账 转到 转入 转出 转给") {
+		typ = "transfer"
+	}
+	return typ
+}
+
+func matchLocalCategory(s, typ string, cats []catOption) (*int64, string) {
+	if typ == "transfer" {
+		return nil, ""
+	}
 	score := 0
-	cats, e := db.Select[choice](c.Q, "select id,name from categories where type=? order by length(name) desc,id", typ)
-	if e != nil {
-		return draft, e
-	}
-	for _, r := range cats {
-		name := r.Name
+	var matchedID *int64
+	var matchedName string
+	for i := range cats {
+		r := &cats[i]
+		if r.Type != typ {
+			continue
+		}
 		v := 0
-		if strings.Contains(s, name) {
+		if strings.Contains(s, r.Name) {
 			v = 3
-		} else if has(s, words[name]) {
+		} else if has(s, localCategoryWords[r.Name]) {
 			v = 2
-			if name == "购物" {
+			if r.Name == "购物" {
 				v = 1
 			}
 		}
 		if v > score {
 			score = v
-			draft.SuggestedCategoryID = &r.ID
-			draft.SuggestedCategoryName = name
+			matchedID = &r.ID
+			matchedName = r.Name
 		}
 	}
+	return matchedID, matchedName
+}
+
+func matchLocalAccount(s string, accs []choice) (*int64, string) {
+	for i := range accs {
+		if strings.Contains(s, accs[i].Name) {
+			return &accs[i].ID, accs[i].Name
+		}
+	}
+	return nil, ""
+}
+
+func Local(c *httpx.C, s string) (Draft, error) {
+	typ := parseLocalType(s)
+	date, _ := parseLocalDate(c, s)
+	draft := Draft{Type: typ, AmountCents: parseLocalAmount(s), OccurredOn: date, Remark: s, Confidence: 0.65}
+	cats, e := db.Select[catOption](c.Q, "select id,name,type from categories order by length(name) desc,id")
+	if e != nil {
+		return draft, e
+	}
+	draft.SuggestedCategoryID, draft.SuggestedCategoryName = matchLocalCategory(s, typ, cats)
 	acc, e := db.Select[choice](c.Q, "select id,name from accounts where is_archived=0 order by length(name) desc")
 	if e != nil {
 		return draft, e
 	}
-	for _, r := range acc {
-		if strings.Contains(s, r.Name) {
-			draft.SuggestedAccountID = &r.ID
-			draft.SuggestedAccountName = r.Name
-			break
-		}
-	}
+	draft.SuggestedAccountID, draft.SuggestedAccountName = matchLocalAccount(s, acc)
 	return draft, nil
 }

@@ -49,11 +49,14 @@ func Register(a httpx.API) {
 		if e != nil {
 			return nil, e
 		}
-		source, d, diag, e := parseQuickDetailed(c, b)
+		source, d, drafts, diag, e := parseQuickAll(c, b, nil)
 		if e != nil {
 			return nil, e
 		}
 		out := gin.H{"source": source, "draft": d}
+		if len(drafts) >= 2 {
+			out["drafts"] = drafts
+		}
 		if diag != "" {
 			out["message"] = diag
 		}
@@ -61,6 +64,7 @@ func Register(a httpx.API) {
 	})
 	a.ReadOnly().Route("POST", "/ai/classify-categories", classifyCategories)
 	a.ReadOnly().Route("POST", "/ai/analyze-rules", analyzeRules)
+	a.ReadOnly().Route("POST", "/ai/report-summary", reportSummary)
 	a.WithLimit(8<<20).ReadOnly().Route("POST", "/ai/shopping", recognizeShopping)
 	registerInsightIntent(a)
 }

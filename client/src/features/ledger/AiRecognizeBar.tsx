@@ -8,19 +8,23 @@ import { notify, useApp } from "@/core"
 import { enqueueAiReceipts, enqueueAiText } from "@/features/aiInbox"
 import { isBookMember } from "@/platform/bookSession"
 import { cn } from "@/lib/utils"
-import type { QuickEntryDraft } from "@/types/api"
+import type { Account, QuickEntryDraft } from "@/types/api"
 import { AiStagePreview } from "./AiStagePreview"
 import { recognizeQuickEntry, type QuickEntryRecognizeResult } from "./api"
 
 export function AiRecognizeBar({
   initialText = "",
   open, onOpenChange, children,
+  accounts, defaultAccountId, onBatchSaved,
   onApply,
 }: {
   initialText?: string
   open: boolean
   onOpenChange: (open: boolean) => void
   children?: ReactNode
+  accounts?: Account[]
+  defaultAccountId?: number
+  onBatchSaved?: () => void
   onApply: (draft: QuickEntryDraft) => void
 }) {
   const { user } = useApp()
@@ -184,9 +188,13 @@ export function AiRecognizeBar({
             <AiReceiptPreview
               receipt={file}
               result={result}
+              accounts={accounts}
+              defaultAccountId={defaultAccountId}
               disabled={locked}
               onSettings={() => setSettings(true)}
               onRemove={() => { original.current = undefined; setFile(null); setResult(null) }}
+              onClearResult={() => setResult(null)}
+              onBatchSaved={onBatchSaved}
               onApply={(draft) => { onApply(draft); setResult(null) }}
             />
           </div>

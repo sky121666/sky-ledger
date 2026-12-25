@@ -135,7 +135,15 @@ function QuickForm({
             )}
             {!transaction && <Field label="名称"><Input value={draft.name} onChange={(e) => update({ name: e.target.value })} placeholder="如：房租 / 咖啡" /></Field>}
             {aiEnabled && transaction && !isRefund ? (
-              <AiRecognizeBar open={aiOpen} onOpenChange={setAiOpen} initialText={draft.first ? prefillText : ""} onApply={applyAI}>
+              <AiRecognizeBar
+                open={aiOpen}
+                onOpenChange={setAiOpen}
+                initialText={draft.first ? prefillText : ""}
+                accounts={accounts}
+                defaultAccountId={accountId}
+                onBatchSaved={() => { onSaved?.(); close() }}
+                onApply={applyAI}
+              >
                 {amount}
               </AiRecognizeBar>
             ) : amount}

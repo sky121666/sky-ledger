@@ -3,6 +3,7 @@ import { useLocation, useSearchParams } from "react-router-dom"
 import { ChevronLeft, ChevronRight, Printer } from "lucide-react"
 import { todayISO, useApp } from "@/core"
 import { PageTopBar } from "@/components/bento"
+import { ReportAiSummaryCard } from "@/components/blocks"
 import { Button, EmptyState, Select } from "@/components/ui"
 import { mobile } from "@/platform/bridge"
 import { android, ledgerPlugin } from "@/platform/ledgerNative"
@@ -67,6 +68,7 @@ export function YearlyPage({ title = "年度报告", tabs }: { title?: string; t
         </Button>
       </PageTopBar>
       {tabs}
+      <ReportAiSummaryCard scope="year" year={year} className="mb-4" />
       <p id="yearly-export-help" className="mb-4 text-[13px] leading-relaxed text-[var(--muted)]">
         {hidden ? "金额已隐藏。请先取消隐藏，再导出年度报告。"
           : mobile && !android ? "导出会打开系统打印。在打印预览中点分享，可将 PDF 存储到“文件”。"

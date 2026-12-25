@@ -438,7 +438,7 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 
 ## 10. AI Quick Entry (支持外部 OpenAI 兼容 API + 本地智能中文兜底)
 
-当当前账本 `ai_enabled=false` 时：`/ai/quick-entry` 仅走本地正则（绝不外发）、`/ai/classify-categories` 返回 `available: false`、`/ai/insight-intent` 忽略 `use_ai` 仅本地解析、`/ai/analyze-rules` 与 `/ai/shopping` 返回 `403`。
+当当前账本 `ai_enabled=false` 时：`/ai/quick-entry` 仅走本地正则（绝不外发）、`/ai/report-summary` 仅返回本地规则简评（绝不外发）、`/ai/classify-categories` 返回 `available: false`、`/ai/insight-intent` 忽略 `use_ai` 仅本地解析、`/ai/analyze-rules` 与 `/ai/shopping` 返回 `403`。
 - `GET /api/v1/ai/providers` -> `{ "items": AIProvider[] }`（绝不回传明文 `api_key`，仅返回 `has_api_key: bool`、`api_key_preview: "sk-***1234"`，以及 `allow_data_upload`、`allow_private_ip`）
 - `POST /api/v1/ai/providers` -> `{ name, base_url, model, api_key, is_default, allow_data_upload, allow_private_ip }`。新服务商默认不发送账单内容，也不允许访问本机或内网地址。
 - `PUT /api/v1/ai/providers/:id`（`api_key` 为空字符串表示保留原密钥）
@@ -446,13 +446,17 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `DELETE /api/v1/ai/providers/:id`
 - `POST /api/v1/ai/providers/:id/test` -> `{ "ok": bool, "latency_ms": int, "message": string }`（失败时 `message` 返回不含密钥的安全诊断信息，如私网拦截、密钥无效、模型或地址不存在、请求限流、超时）
 - `POST /api/v1/ai/quick-entry` -> `{ "text"?: string, "image_base64"?: string, "mime_type"?: "image/jpeg"|"image/png"|"image/webp"|"image/gif" }`（单接口 HTTP 请求体上限 `8 MB`，`mime_type` 兼容移动端 `image/jpg` / `image/pjpeg` 别名并归一化为 `image/jpeg`，也允许留空由服务端按魔数与真实解码校验位图格式与尺寸上限；解码后上限 `4 MB`，拒绝 `image/svg+xml`、伪造魔数与非法 base64 并返回 `400`）
-  - Response `200`: `{ "source": "ai"|"local", "message"?: string, "draft": { "type": "expense"|"income"|"transfer", "amount_cents": int64, "occurred_on": "YYYY-MM-DD", "remark": string, "suggested_category_id": int64|null, "suggested_category_name": string, "suggested_account_id": int64|null, "suggested_account_name"?: string, "suggested_tags"?: string[], "confidence": float64 } }`
+  - Response `200`: `{ "source": "ai"|"local", "message"?: string, "draft": { "type": "expense"|"income"|"transfer", "amount_cents": int64, "occurred_on": "YYYY-MM-DD", "remark": string, "suggested_category_id": int64|null, "suggested_category_name": string, "suggested_account_id": int64|null, "suggested_account_name"?: string, "suggested_tags"?: string[], "confidence": float64 }, "drafts"?: Draft[] }`
+  - 支持「一句话记多笔」并保持 100% 向后兼容：单笔场景省略 `drafts`，响应与既有结构完全一致；当本地解析或外部模型从一句话中识别出 `>= 2` 笔有效账单（每笔 `amount_cents` 严格整数分且 `> 0`，最多 20 笔）时，额外返回 `drafts` 数组并将首笔同步填入 `draft`。共享日期与账户自动继承到各笔。
   - 调用默认且已开启 `allow_data_upload` 的服务商时，自动传入当前账本分类白名单、未归档账户白名单与常用标签；视觉识别优先提取**实付金额**（兼容 `amount_yuan` 纯十进制精确转整数分，千分位须符合三位分组）、商户与核心商品摘要、支付账户、日期与最多 3 个推荐标签；剥离 `<think>` 推理块与 Markdown 代码围栏，仅采纳白名单内同类型分类与未归档账户（转账置空分类）。
   - 无外部 Provider、未开启 `allow_data_upload`、上游不支持视觉或解析失败时，不抛 `500`：图片请求在 `message` 返回不含密钥的安全诊断文案并回退本地解析；纯文本请求静默回退本地解析（省略 `message`）。
 - `POST /api/v1/ai/classify-categories` -> `{ "type": "expense"|"income", "items": [{ "row_key": string, "text": string }] }` -> `{ "available": bool, "suggestions": [{ "row_key": string, "category_id": int64, "category_name": string, "confidence": float64 }], "message"?: string }`（只返回当前账本白名单内的分类建议，不参与账单重复判断，不直接写入交易；未配置默认服务商、未开启 `allow_data_upload` 或上游失败时，均返回 `available: false` 并在 `message` 给出安全诊断文案）
   - 每次 1–64 项，去除首尾空白后 `row_key` 必须非空且批内唯一，`text` 为 1–512 字符，非法返回 `400`。用户确认分析范围后，导入客户端仅处理微信或支付宝预检中 `ready` 且未分类的收支，按类型分组，每批最多 50 项。分类请求使用临时行键和过滤后的描述，不附加订单号、支付方式或账户信息。仅将用户逐项采纳的建议按原行键写入 `category_overrides`，随后重新预检。
   - 服务端用请求内临时编号替换原行键，过滤描述中可识别的订单号、数字、邮箱和支付信息。外部服务商接收收支类型、同类型分类白名单、临时编号及过滤后的描述。响应映射回原 `row_key`。自由文本仍可能含个人信息。
 
+- `POST /api/v1/ai/report-summary`（只读）-> `{ "scope": "month"|"year", "month"?: "YYYY-MM", "year"?: "YYYY" }` -> `200 { "source": "ai"|"local", "scope": "month"|"year", "period": string, "headline": string, "highlights": string[], "suggestions": string[], "message"?: string }`。
+  - `scope="month"` 默认当月（禁止未来月份，非法返回 `400`），`scope="year"` 默认当年（合法范围 `0001–9999`，非法返回 `400`）。
+  - 严格由后端先查出精确整数分 `*_cents` 统计汇总（总收入、总支出、净结余、环比/同比、Top 支出分类、预算执行与年度峰值月），**仅将脱敏汇总数字与分类占比喂给 AI**（绝不上传明细备注、商户或账户名）。当 `ai_enabled=false`、未配置默认服务商、未开启 `allow_data_upload`、无流水或上游失败时，自动降级为纯规则本地简评（`source: "local"`），不返回错误。
 - `POST /api/v1/ai/analyze-rules` -> `{ "use_ai"?: bool, "allow_create_category"?: bool }` -> `200 { "source": "ai"|"local", "message"?: string, "analyzed_transactions": int, "uncategorized_count": int, "proposals": RuleProposal[] }`。`RuleProposal` 为 `{ pattern, field: "merchant"|"description", mode: "contains"|"exact", type: "expense"|"income", category_id: int64, category_name: string, new_category: { name, icon, type }|null, confidence: float64, reason: string, matched_uncategorized_count: int, matched_total_count: int, sample_remarks: string[] }`。扫描未分类及未覆盖高频商户并经脱敏处理；缺省参数读取当前账本偏好 `ai_auto_classify` 与 `ai_auto_create_category`；仅在 `use_ai=true` 且默认服务商允许上传时调用外部模型，失败自动降级本地智能引擎。
 
 ### 查账意图与商品识别

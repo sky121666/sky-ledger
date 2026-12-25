@@ -32,39 +32,48 @@ type catOption struct {
 
 // ParseQuickInput runs local regex parsing and optionally enhances with the default AI provider.
 func ParseQuickInput(c *httpx.C, b quick) (string, Draft, error) {
-	source, d, _, err := parseQuickDetailed(c, b)
+	source, d, _, _, err := parseQuickAll(c, b, nil)
 	return source, d, err
 }
 
-func parseQuickDetailed(c *httpx.C, b quick) (string, Draft, string, error) {
-	return parseQuick(c, b, nil)
-}
-
-func parseQuick(c *httpx.C, b quick, usedProvider *int64) (string, Draft, string, error) {
+func parseQuickAll(c *httpx.C, b quick, usedProvider *int64) (string, Draft, []Draft, string, error) {
 	if err := validateQuickImage(&b); err != nil {
-		return "local", Draft{}, "", err
+		return "local", Draft{}, nil, "", err
 	}
-	d, err := Local(c, b.Text)
-	if err != nil {
-		return "local", d, "", err
+	var localDrafts []Draft
+	var d Draft
+	var err error
+	if b.ImageBase64 == "" {
+		localDrafts, err = LocalMulti(c, b.Text)
+		if err != nil {
+			return "local", Draft{}, nil, "", err
+		}
+	}
+	if len(localDrafts) >= 2 {
+		d = localDrafts[0]
+	} else {
+		d, err = Local(c, b.Text)
+		if err != nil {
+			return "local", d, nil, "", err
+		}
 	}
 	image := b.ImageBase64 != ""
-	fallback := func(msg string) (string, Draft, string, error) {
+	fallback := func(msg string) (string, Draft, []Draft, string, error) {
 		if !image {
 			msg = ""
 		}
-		return "local", d, msg, nil
+		return "local", d, localDrafts, msg, nil
 	}
 	enabled, err := isAIEnabled(c.Q)
 	if err != nil {
-		return "local", d, "", err
+		return "local", d, localDrafts, "", err
 	}
 	if !enabled {
 		return fallback("AI 功能已关闭")
 	}
 	rows, err := db.Select[Provider](c.Q, "select * from providers where is_default=1 order by id limit 1")
 	if err != nil {
-		return "local", d, "", err
+		return "local", d, localDrafts, "", err
 	}
 	if len(rows) == 0 {
 		return fallback("未配置默认 AI 服务商，请先前往「设置 → AI 设置」配置支持视觉的模型")
@@ -106,10 +115,14 @@ func parseQuick(c *httpx.C, b quick, usedProvider *int64) (string, Draft, string
 	if !ok {
 		return fallback(msg)
 	}
-	if !applyAIDraft(raw, &d, cats, accs, c.Today(), image) {
+	aiDrafts, ok := applyAIDrafts(raw, d, cats, accs, c.Today(), image)
+	if !ok || len(aiDrafts) == 0 {
 		return fallback("AI 未能从小票中识别出有效金额，请更换清晰图片或补充文字说明")
 	}
-	return "ai", d, "", nil
+	if len(aiDrafts) >= 2 {
+		return "ai", aiDrafts[0], aiDrafts, "", nil
+	}
+	return "ai", aiDrafts[0], nil, "", nil
 }
 
 // ParseQuickText parses natural language quick-entry text without an image attachment.
@@ -121,7 +134,7 @@ func ParseQuickText(c *httpx.C, text string) (string, Draft, error) {
 // can recheck upload permission in the write transaction after a slow request.
 func ParseQuickTextForWrite(c *httpx.C, text string) (string, Draft, int64, error) {
 	var providerID int64
-	source, draft, _, err := parseQuick(c, quick{Text: text}, &providerID)
+	source, draft, _, _, err := parseQuickAll(c, quick{Text: text}, &providerID)
 	return source, draft, providerID, err
 }
 

@@ -42,6 +42,7 @@ export function parseTags(raw: string): string[] {
 export type QuickEntryRecognizeResult = {
   source: "ai" | "local"
   draft: QuickEntryDraft | null
+  drafts?: QuickEntryDraft[]
   message?: string
 }
 
@@ -56,9 +57,19 @@ export async function recognizeQuickEntry(
     body.mime_type = receipt.mime_type
   }
   const result = (await api("ai/quick-entry", "POST", body)) as QuickEntryRecognizeResult
+  const validDrafts = Array.isArray(result.drafts)
+    ? result.drafts
+        .map((item) => quickEntryDraftSchema.safeParse(item))
+        .filter((res): res is { success: true; data: QuickEntryDraft } => res.success && res.data.amount_cents > 0)
+        .map((res) => res.data)
+    : []
+  const draft = validDrafts.length >= 2
+    ? validDrafts[0]
+    : (result.draft && result.draft.amount_cents > 0 ? quickEntryDraftSchema.parse(result.draft) : null)
   return {
     source: result.source === "ai" ? "ai" : "local",
-    draft: result.draft && result.draft.amount_cents > 0 ? quickEntryDraftSchema.parse(result.draft) : null,
+    draft,
+    ...(validDrafts.length >= 2 ? { drafts: validDrafts } : {}),
     message: result.message,
   }
 }

@@ -43,6 +43,16 @@ function parseDraft(input: unknown): QuickEntryDraft {
   return draft
 }
 
+export interface ReportAiSummary {
+  source: "ai" | "local"
+  scope: "month" | "year"
+  period: string
+  headline: string
+  highlights: string[]
+  suggestions: string[]
+  message?: string
+}
+
 export const quickEntryDraftSchema = {
   parse: parseDraft,
   safeParse(input: unknown) {
