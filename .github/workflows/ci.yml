@@ -149,3 +149,25 @@ jobs:
       - run: pnpm --dir client install --frozen-lockfile && pnpm --dir client build
       - run: pnpm --dir e2e install --frozen-lockfile && pnpm --dir e2e exec playwright install --with-deps chromium
       - run: pnpm --dir e2e test
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t sky-ledger:ci .
+
+  native-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh native/ios/tests/run.sh
+
+  native-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run pure-JVM Kotlin tests
+        run: |
+          # PendingPaymentsTest/WidgetTest require ANDROID_JAR and a standalone org.json JAR not preinstalled on ubuntu-latest.
+          GRADLE_LIB="${GRADLE_HOME:-$(dirname "$(dirname "$(readlink -f "$(command -v gradle)")")")}/lib"
+          GRADLE_LIB="$GRADLE_LIB" sh native/android/tests/run.sh

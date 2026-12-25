@@ -10,7 +10,7 @@
 
 ## 2. 视觉与三端性能基线
 
-- **唯一令牌源**：[style.css](../client/src/style.css)。默认 Stone 浅暖灰 / Zinc 中性底，浅深双色 + 单主色（`emerald` / `indigo` / `mono`），发丝描边 `var(--edge)`，零斜向背景渐变。
+- **唯一令牌源**：[style.css](../client/src/style.css)。Stone / Zinc 主题统一使用中性表面色板（浅色画布 `#f5f6f8` / 卡片 `#ffffff` / 槽位 `#eef1f5`，深色画布 `#0c0f14` / 卡片 `#151922` / 槽位 `#1e2430`），浅深双色 + 单主色（`emerald` / `indigo` / `mono`），发丝描边 `var(--edge)`，零斜向背景渐变。
 - **材质与 60fps 保护**：正文卡片一律纯实色（`var(--card)` / `var(--slot)`）；`backdrop-filter` 磨砂仅允许出现在手机底栏与弹层遮罩，避免 Android WebView / Windows WebView2 滚动掉帧。
 - **图标与排版**：统一 `lucide-react` `1.75px` 线性图标；所有金额与数字开启 `tabular-nums`，并使用整数分 `*_cents` 经 `formatBlockMoney` 渲染（隐私态显示 `••••`）。
 - **动效与无障碍**：金额使用纯 CSS 逐位滚动（`RollingPart` 配合 `digit-roll-up` / `digit-roll-down`），无 Shadow DOM，尊重 `prefers-reduced-motion`；全站交互元件支持键盘访问与清晰焦点环。
@@ -42,7 +42,7 @@
 - `client/src/**/*.tsx`（含测试）≤ 220 行
 - `client/src/**/*.ts`（非测试）≤ 280 行
 - `backend/internal/**/*.go`（非测试）≤ 320 行
-- 禁止 `autoFocus`（防移动端弹出软键盘）、禁止 `preserveAspectRatio="none"`（图表使用 Recharts `ResponsiveContainer` 或等比 `viewBox`）、禁止 `window.confirm()` / `confirm()`、禁止循环依赖与跨模块私有导入。
+- 禁止 `autoFocus`（防移动端弹出软键盘）、禁止 `preserveAspectRatio="none"`（图表使用 `d3-shape` 自绘 SVG 配合实测宽度与等比 `viewBox`）、禁止 `window.confirm()` / `confirm()`、禁止循环依赖与跨模块私有导入。
 - 保护 `client/src/platform/`（离线缓存、同步队列与原生桥接）和现有路由、`aria-label`、测试断言契约。
 
 ## 4. 参考与许可边界
@@ -58,7 +58,7 @@
 
 | 区块 | 文件 | 核心用途 |
 |---|---|---|
-| 指标卡 | `MetricCard.tsx` | 主数值（支持滚轮数字）、涨跌徽章、迷你 Recharts 趋势线、点击下钻 |
+| 指标卡 | `MetricCard.tsx` | 主数值（支持滚轮数字）、涨跌徽章、基于 `d3-shape` 自绘的迷你 SVG 趋势线、点击下钻 |
 | 排行条 | `BarList.tsx` | 文字下方相对榜首归一化的 5px 进度条，支持金额/占比切换与点击筛选 |
 | 31 天花销格条 | `SpendingTracker.tsx` | 1–31 日圆角竖格（低消费/偏高/零消费/未来/选中），带 Tooltip 与日期回调 |
 | 桑基图卡 | `SankeyFlowCard.tsx` + `sankeyMath.ts` | 等比 SVG 资金流向图，悬停高亮链路、`<1%` 小占比与点击下钻 |

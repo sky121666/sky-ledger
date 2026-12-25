@@ -77,7 +77,7 @@ docker compose run --rm \
 - **生产启动强校验**：设置 `LEDGER_REQUIRE_PRODUCTION_SECURITY=true`（`scripts/setup.sh` 默认开启）后，启动时强制要求固定且 `>=32` 位强 `LEDGER_JWT_SECRET`、非空 `LEDGER_ENCRYPTION_KEY`，并在 PostgreSQL 模式下拒绝空密码或弱占位密码（`change-me` / `postgres` / `password`）。
 - **强制 HTTPS 传输**：设置 `LEDGER_REQUIRE_HTTPS=true`（或 `scripts/setup.sh --require-https`）后，服务端会拒绝所有非 HTTPS 请求（仅豁免环回地址访问 `/api/v1/health` 供容器健康检查），并对 HTTPS 响应自动附加 `Strict-Transport-Security`、`X-Content-Type-Options: nosniff`、`Referrer-Policy`。
 - **反向代理信任边界**：仅当直连来源命中 `LEDGER_TRUSTED_PROXIES`（默认 `127.0.0.1/32,::1/128`）时才采信 `X-Forwarded-Proto: https`。若反代运行在独立 Docker 网桥，请显式加入其网段。
-- **认证与会话**　同源 Web 使用 `HttpOnly; SameSite=Lax` Cookie `ledger_session`。Tauri、Capacitor 和 API 客户端使用 `Authorization: Bearer <token>`。每次登录独立有效 30 天。修改密码后 `epoch` 递增，所有者旧令牌失效，仅当前设备取得新会话。远程退出不会擦除离线记录。家庭成员授权由所有者在家庭账本中单独撤销。
+- **认证与会话**　同源 Web 使用 `HttpOnly; SameSite=Lax` Cookie `ledger_session`。MyGo 桌面端、Capacitor 移动端和 API 客户端使用 `Authorization: Bearer <token>`（服务端默认 CORS 仍兼容保留 `tauri://localhost` 等历史来源）。每次登录独立有效 30 天。修改密码后 `epoch` 递增，所有者旧令牌失效，仅当前设备取得新会话。远程退出不会擦除离线记录。家庭成员授权由所有者在家庭账本中单独撤销。
 - **反代请求头**　透传 `X-Book-ID`、`X-Expected-User`、`Authorization`、`Idempotency-Key` 和 `If-Unmodified-Since`。不要把某个账本 ID 写死在代理里。透传 Webhook 的 `X-Webhook-Token` 时避免将凭据写入日志。备份恢复需要代理允许相应请求大小，应用上限为 128 MiB。库存图片和交易附件须遵守 `Cache-Control: private, no-store`，请禁用反代缓存。升级前若缓存过库存图片，请清除这些旧缓存。
 - **失败限流**：`POST /api/v1/auth/login` 与 `POST /api/v1/webhooks/quick-record` 对同一 IP 在 5 分钟内连续失败 5 次返回 `429 Too Many Requests`（带 `Retry-After` 秒数），成功即重置计数。
 - **密钥隔离**：`GET /api/v1/ai/providers`、`GET /api/v1/notifications/channels`、`GET /api/v1/webhooks/tokens` 与 `GET /api/v1/backup/export` 均脱敏密钥，不回传明文。

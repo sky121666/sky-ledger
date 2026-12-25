@@ -12,13 +12,14 @@
 | :--- | :--- | :--- | :--- |
 | `syncWidgetBundle` | `{ bundle }` 或 `{ json }` | Promise | 同步桌面小组件快照；退出登录或隐藏金额时传 `{ json: "" }` 清除快照 |
 | `authenticateBiometric` | 无 | `{ authenticated }` | 生物识别解锁校验 |
+| `haptic` | `{ style?: "light" \| "medium" \| "success" }` | Promise | 触发原生触感反馈（默认 `"light"`） |
 | `saveFile` | `{ name, mimeType, base64 }`，大文件另传分片字段 | `{ status }` | 非末片返回 `pending`，写入系统选择的位置后返回 `saved`，取消返回 `cancelled`，失败拒绝 Promise |
 | `printPage` | `{ name }` | `{ status }` | 当前 WebView 打开系统打印面板返回 `presented`，取消返回 `cancelled`。不能据此判断 PDF 是否已保存 |
 | `setPendingNotificationScope` | `{ scope }` | Promise | 绑定采集范围，空串解绑 |
 | `peekPendingNotifications` | `{ scope }` | `{ scope, items: [{ hash, amount_cents, merchant, source, created_at }] }` | 读取当前范围的提醒，保留原生记录 |
 | `ackPendingNotifications` | `{ scope, hashes: string[] }` | Promise | 前端保存成功后按标识幂等确认 |
 
-单文件上限为 128 MiB。超过 512 KiB 时，每片最多 512 KiB 原始字节，独立编码 Base64 并追加 `{ id, index, final }`。同一文件保持 32 位小写十六进制 `id`、文件名和类型不变，从 `index: 0` 顺序发送，仅末片打开保存面板。中断时用同一 `id`、空 `base64` 和 `abort: true` 清理私有临时文件。详见[导出与打印契约](../../contracts/api-contract.md#android-与-ios-文件导出和打印)。
+单文件上限为 128 MiB。超过 512 KiB 时，每片最多 512 KiB 原始字节，独立编码 Base64 并追加 `{ id, index, final }`。同一文件保持 32 位小写十六进制 `id`、文件名和类型不变，从 `index: 0` 顺序发送，仅末片打开保存面板。中断时用同一 `id`、空 `base64` 和 `abort: true` 清理私有临时文件。详见[触感反馈、导出与打印契约](../../contracts/api-contract.md#android-与-ios-触感反馈文件导出和打印)。
 
 ## `LedgerAndroid` 插件接口
 

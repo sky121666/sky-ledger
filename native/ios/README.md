@@ -23,6 +23,8 @@
 | `authenticateBiometric` | 无 | `{ authenticated }`，使用 Face ID 或 Touch ID 解锁 |
 | `scanBarcode` | `{ imageBase64 }` | `{ code }`，传入无前缀 JPEG 帧 |
 | `openWidgetSettings` | 无 | `{ opened }`，打开 App 系统设置。编辑小组件需长按桌面组件 |
+| `haptic` | `{ style?: "light" \| "medium" \| "success" }` | 触发原生触感反馈（默认 `"light"`），`success` 为通知反馈，其余为轻/中强度冲击反馈 |
+| `setAppearance` | `{ mode?: "system" \| "light" \| "dark", dark: boolean, theme?: "stone" \| "zinc" }` | 持久化并同步窗口、控制器与 WebView 的明暗外观及背景色（浅色 `#f5f6f8` / 深色 `#0c0f14`） |
 | `saveFile` | `{ name, mimeType, base64 }`，分块时追加下述字段 | `{ status }`，未传完为 `pending`，系统文件选择器完成保存或取消后为 `saved` 或 `cancelled` |
 | `printPage` | `{ name }` | 调用系统打印面板。回调为 `{ status: "presented" }` 或 `{ status: "cancelled" }`。从预览另存 PDF 后关闭面板也可能返回取消，不能凭该状态判断 PDF 是否保存 |
 
