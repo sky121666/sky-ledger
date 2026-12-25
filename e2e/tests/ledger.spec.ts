@@ -156,7 +156,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
   test("2. 登出与登录闭环（含错误密码提示）", async () => {
     await page.goto(`${baseUrl}/#/settings`)
     await page.getByRole("button", { name: /服务连接/ }).click()
-    await expect(page.getByText("已加密")).toBeVisible()
+    await expect(page.getByRole("dialog", { name: "服务连接与加密" }).getByText("已加密")).toBeVisible()
     await page.getByRole("button", { name: "关闭" }).click()
     await page.getByRole("button", { name: /昵称、密码与退出/ }).click()
     const [logout] = await Promise.all([
@@ -175,6 +175,8 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await page.getByLabel("密码", { exact: true }).fill("Secret12345")
     const [accepted] = await Promise.all([page.waitForResponse("**/api/v1/auth/login"), login.click()])
     expect(accepted.status()).toBe(200)
+    await expect(page.getByRole("dialog", { name: "账号与密码" })).toBeVisible()
+    await page.getByRole("button", { name: "关闭" }).click()
     await expect(page.getByRole("heading", { name: "设置", exact: true })).toBeVisible()
     await page.goto(`${baseUrl}/#/`)
     await expect(page.getByRole("main").getByText("招行储蓄卡").first()).toBeVisible()
@@ -322,9 +324,10 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.locator('input[name="model"]')).toHaveValue("mock-chat-v1")
     await page.getByRole("button", { name: "保存", exact: true }).click()
 
-    await expect(page.getByText("MockAI")).toBeVisible()
-    await page.getByRole("button", { name: "探测" }).click()
-    await expect(page.getByText(/^\d+\s*ms$/)).toBeVisible()
+    const drawer = page.getByRole("dialog", { name: "模型服务" })
+    await expect(drawer.getByText("MockAI")).toBeVisible()
+    await drawer.getByRole("button", { name: "探测" }).click()
+    await expect(drawer.getByText(/^\d+\s*ms$/)).toBeVisible()
   })
 
   test("5a. AI 小票图片识别、预览回填与入账", async () => {
@@ -390,7 +393,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
         dialog.getByRole("button", { name: restore ? "替换并恢复" : "确认清空", exact: true }).click(),
       ])
       expect(response.status()).toBe(200)
-      await expect(page.getByRole("heading", { name: "设置", exact: true })).toBeVisible()
+      await expect(page.getByRole("dialog", { name: "本地备份与重置" })).toBeVisible()
     }
 
     await page.getByRole("button", { name: "清空账务" }).click()
@@ -745,6 +748,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
 
     await page.getByRole("button", { name: /卡片与导航布局/ }).click()
     await page.getByRole("button", { name: "侧栏", exact: true }).click()
+    await page.getByRole("button", { name: "关闭" }).click()
     const rail = page.locator("aside.sky-rail")
     await expect(rail).toBeVisible()
     await expect(rail.getByRole("link", { name: "预算" })).toBeVisible()

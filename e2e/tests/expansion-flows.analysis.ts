@@ -94,12 +94,12 @@ test("P3 跨年拆分退款按到账月冲减，月报与本地查账按分类�
   await put(page, "budgets/categories", { month, category_id: goods, limit_cents: 300 })
   await page.goto("/#/analytics")
   await page.getByRole("button", { name: "更多功能" }).click()
-  await page.getByRole("menuitem", { name: "月度报告" }).click()
+  await page.getByRole("menuitem", { name: "财务报告" }).click()
   const report = page.locator("section").filter({ has: page.getByRole("heading", { name: "自动月报" }) })
   await expect(report).toContainText("1 笔交易 · 1 笔退款")
   await expect(report).toContainText("本月总预算还剩 ¥1.77")
   await expect(report).toContainText("超分类预算 ¥0.23")
-  await expect(report.getByText("¥1.23", { exact: true })).toBeVisible()
+  await expect(report.locator("p", { hasText: /^净支出$/ }).locator("+ strong")).toHaveText("−¥1.23")
   expect(await read(page, `analytics/insights?month=${month}`)).toMatchObject({
     current: { income_cents: 0, expense_cents: 123, balance_cents: -123, tx_count: 1, refund_count: 1 },
     categories: expect.arrayContaining([

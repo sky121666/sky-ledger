@@ -72,7 +72,8 @@ test("P2 → P4 一笔多分类部分退款，余额、分类预算、月度统�
   }
   expect(await read(page, `analytics/categories?period=month&value=${month}&type=expense`)).toMatchObject(breakdown)
   await page.getByRole("button", { name: "更多功能" }).click()
-  await page.getByRole("menuitem", { name: "年度报告" }).click()
+  await page.getByRole("menuitem", { name: "财务报告" }).click()
+  await page.getByRole("button", { name: "年度报告", exact: true }).click()
   const report = page.getByTestId("yearly-report")
   await expect(report).toHaveAttribute("data-year", year)
   await expect(report.getByText("收支 1 笔 · 退款 1 笔")).toBeVisible()
