@@ -52,26 +52,29 @@ func needsRemoteLookup(ch db.SyncChange, st *localSyncState) bool {
 			}
 		}
 	}
-	return false
+	return needsExtendedRemoteLookup(ch, st)
 }
 
 func needsAccountLookup(ch db.SyncChange, st *localSyncState) bool {
-	if ch.Op != "upsert" || ch.EntityType != "transactions" {
+	if ch.Op != "upsert" {
 		return false
 	}
-	var tx ledger.Transaction
-	if json.Unmarshal([]byte(ch.PayloadJSON), &tx) != nil {
-		return false
-	}
-	if _, ok := st.IDMap.remoteID("accounts", tx.AccountID); !ok {
-		return true
-	}
-	if tx.ToAccountID != nil && *tx.ToAccountID > 0 {
-		if _, ok := st.IDMap.remoteID("accounts", *tx.ToAccountID); !ok {
+	if ch.EntityType == "transactions" {
+		var tx ledger.Transaction
+		if json.Unmarshal([]byte(ch.PayloadJSON), &tx) != nil {
+			return false
+		}
+		if _, ok := st.IDMap.remoteID("accounts", tx.AccountID); !ok {
 			return true
 		}
+		if tx.ToAccountID != nil && *tx.ToAccountID > 0 {
+			if _, ok := st.IDMap.remoteID("accounts", *tx.ToAccountID); !ok {
+				return true
+			}
+		}
+		return false
 	}
-	return false
+	return needsExtendedAccountLookup(ch, st)
 }
 
 func buildPushOp(ctx context.Context, store *db.DB, st *localSyncState, ch db.SyncChange) (modsync.PushOp, bool, error) {
@@ -207,6 +210,6 @@ func buildPushOp(ctx context.Context, store *db.DB, st *localSyncState, ch db.Sy
 		op.Payload = raw
 		return op, true, nil
 	default:
-		return op, false, nil
+		return buildExtendedPushOp(st, ch, op)
 	}
 }

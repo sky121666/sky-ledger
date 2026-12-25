@@ -44,6 +44,7 @@ type ruleFields struct {
 type Rule struct {
 	ruleFields
 	ID           int64  `json:"id"`
+	SyncUID      string `json:"sync_uid,omitempty"`
 	CategoryName string `json:"category_name"`
 	Enabled      bool   `json:"enabled"`
 	UpdatedAt    string `json:"updated_at"`
@@ -122,7 +123,19 @@ func saveCategoryRule(c *httpx.C) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	return db.One[Rule](c.Q, selectCategoryRules+"where r.id=?", id)
+	uid, err := db.EnsureSyncUID(c.Q, "category_rules", id)
+	if err != nil {
+		return nil, err
+	}
+	r, err := db.One[Rule](c.Q, selectCategoryRules+"where r.id=?", id)
+	if err != nil {
+		return nil, err
+	}
+	r.SyncUID = uid
+	if err := appendRuleSync(c, id, uid, "upsert", &r); err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
 func changeCategoryRule(c *httpx.C, stmt string, args ...any) error {
@@ -150,7 +163,12 @@ func removeCategoryRule(c *httpx.C) (any, error) {
 	if b.Base == "" {
 		return nil, errs.Invalid()
 	}
+	var uid string
+	_ = c.Q.QueryRow("select sync_uid from category_rules where id=?", c.ID).Scan(&uid)
 	if err = changeCategoryRule(c, "delete from category_rules where id=? and updated_at=?", c.ID, b.Base); err != nil {
+		return nil, err
+	}
+	if err = appendRuleSync(c, c.ID, uid, "delete", nil); err != nil {
 		return nil, err
 	}
 	return httpx.OK()

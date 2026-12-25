@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"sky-ledger/internal/modules/accounts"
+	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
 )
@@ -60,7 +61,19 @@ func save(c *httpx.C, t string) (any, error) {
 		if p.RemainingCents == 0 {
 			p.Status = "paid"
 		}
-		return persistProgress(c, p)
+		p, e = persistProgress(c, p)
+		if e != nil {
+			return nil, e
+		}
+		uid, e := db.EnsureSyncUID(c.Q, "plans", p.ID)
+		if e != nil {
+			return nil, e
+		}
+		p.SyncUID = uid
+		if e = appendLiabilitySync(c, "liabilities", p.ID, uid, "upsert", p); e != nil {
+			return nil, e
+		}
+		return p, nil
 	}
 	l, e := lending(c.Q, id)
 	if e != nil {
@@ -68,6 +81,14 @@ func save(c *httpx.C, t string) (any, error) {
 	}
 	if l.PrincipalCents <= 0 || !httpx.In(l.Status, "open settled") {
 		return nil, errs.Invalid()
+	}
+	uid, e := db.EnsureSyncUID(c.Q, "lendings", l.ID)
+	if e != nil {
+		return nil, e
+	}
+	l.SyncUID = uid
+	if e = appendLiabilitySync(c, "lendings", l.ID, uid, "upsert", l); e != nil {
+		return nil, e
 	}
 	return l, nil
 }
@@ -152,7 +173,19 @@ func pay(c *httpx.C, b Payment) (any, error) {
 	if p.RemainingCents == 0 {
 		p.Status = "paid"
 	}
-	return persistProgress(c, p)
+	p, e = persistProgress(c, p)
+	if e != nil {
+		return nil, e
+	}
+	uid, e := db.EnsureSyncUID(c.Q, "plans", p.ID)
+	if e != nil {
+		return nil, e
+	}
+	p.SyncUID = uid
+	if e = appendLiabilitySync(c, "liabilities", p.ID, uid, "upsert", p); e != nil {
+		return nil, e
+	}
+	return p, nil
 }
 
 func repay(c *httpx.C, b Payment) (any, error) {
@@ -184,5 +217,17 @@ func repay(c *httpx.C, b Payment) (any, error) {
 	if _, e = c.Q.Exec("update lendings set remaining_cents=?,status=? where id=?", l.RemainingCents, l.Status, l.ID); e != nil {
 		return nil, e
 	}
-	return lending(c.Q, l.ID)
+	out, e := lending(c.Q, l.ID)
+	if e != nil {
+		return nil, e
+	}
+	uid, e := db.EnsureSyncUID(c.Q, "lendings", out.ID)
+	if e != nil {
+		return nil, e
+	}
+	out.SyncUID = uid
+	if e = appendLiabilitySync(c, "lendings", out.ID, uid, "upsert", out); e != nil {
+		return nil, e
+	}
+	return out, nil
 }

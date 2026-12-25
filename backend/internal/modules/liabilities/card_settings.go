@@ -118,6 +118,18 @@ func putCard(c *httpx.C) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	uid, err := db.EnsureSyncUID(c.Q, "card_settings", c.ID)
+	if err != nil {
+		return nil, err
+	}
+	row, err := loadCardSettingsSync(c.Q, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	row.SyncUID = uid
+	if err := appendLiabilitySync(c, "card_settings", c.ID, uid, "upsert", row); err != nil {
+		return nil, err
+	}
 	return readCard(c.Q, a, today)
 }
 

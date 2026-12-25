@@ -37,7 +37,7 @@ func applySQLiteV10(tx *Tx) error {
 			return err
 		}
 	}
-	if err := BackfillSyncUIDs(tx); err != nil {
+	if err := backfillSyncUIDTables(tx, syncUIDTables); err != nil {
 		return err
 	}
 	for _, table := range syncUIDTables {
@@ -79,7 +79,7 @@ func applyPostgresV10(tx *Tx) error {
 			return err
 		}
 	}
-	if err := BackfillSyncUIDs(tx); err != nil {
+	if err := backfillSyncUIDTables(tx, syncUIDTables); err != nil {
 		return err
 	}
 	for _, table := range syncUIDTables {

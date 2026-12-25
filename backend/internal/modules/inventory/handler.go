@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"sky-ledger/internal/modules/notifications"
+	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
 )
@@ -32,6 +33,13 @@ func markRestockIfDepleted(c *httpx.C, itemID int64, itemName string, prevTotal 
 	if newTotal == 0 {
 		if _, err := c.Q.Exec("update inventory_items set needs_restock=1,snoozed_until='' where id=?", itemID); err != nil {
 			return err
+		}
+		if uid, err := db.EnsureSyncUID(c.Q, "inventory_items", itemID); err == nil {
+			if it, err := item(c, itemID); err == nil {
+				if err := appendInventorySync(c, itemID, uid, "upsert", &it); err != nil {
+					return err
+				}
+			}
 		}
 		return notifications.QueueStockZero(c, itemID, itemName)
 	}
@@ -65,9 +73,34 @@ func Register(a httpx.API) {
 				return nil, e
 			}
 		}
-		return item(c, id)
+		uid, e := db.EnsureSyncUID(c.Q, "inventory_items", id)
+		if e != nil {
+			return nil, e
+		}
+		it, e := item(c, id)
+		if e != nil {
+			return nil, e
+		}
+		it.SyncUID = uid
+		if e = appendInventorySync(c, id, uid, "upsert", &it); e != nil {
+			return nil, e
+		}
+		return it, nil
 	})
-	a.DeleteRow(path, "inventory_items")
+	a.Route("DELETE", path+"/:id", func(c *httpx.C) (any, error) {
+		var uid string
+		if e := c.Q.QueryRow("select sync_uid from inventory_items where id=?", c.ID).Scan(&uid); e != nil {
+			return nil, e
+		}
+		out, e := c.Remove("inventory_items")
+		if e != nil {
+			return nil, e
+		}
+		if e = appendInventorySync(c, c.ID, uid, "delete", nil); e != nil {
+			return nil, e
+		}
+		return out, nil
+	})
 	a.Route("GET", path+"/:id/image", serveImage)
 	a.WithLimit(512<<10).Route("PUT", path+"/:id/image", putImage)
 	a.Route("DELETE", path+"/:id/image", deleteImage)
@@ -86,7 +119,18 @@ func Register(a httpx.API) {
 		if _, e = c.Q.Exec("update inventory_items set needs_restock=0,snoozed_until='' where id=?", c.ID); e != nil {
 			return nil, e
 		}
-		return item(c, c.ID)
+		uid, e := db.EnsureSyncUID(c.Q, "inventory_items", c.ID)
+		if e != nil {
+			return nil, e
+		}
+		it, e := item(c, c.ID)
+		if e != nil {
+			return nil, e
+		}
+		if e = appendInventorySync(c, c.ID, uid, "upsert", &it); e != nil {
+			return nil, e
+		}
+		return it, nil
 	})
 	a.Route("PATCH", "/inventory/batches/:id", func(c *httpx.C) (any, error) {
 		p, e := httpx.Bind[httpx.Patch](c)
@@ -125,6 +169,17 @@ func Register(a httpx.API) {
 		if _, e = c.Q.Exec("update inventory_items set snoozed_until=? where id=?", c.Now.Add(24*time.Hour).UTC().Format(time.RFC3339), c.ID); e != nil {
 			return nil, e
 		}
-		return item(c, c.ID)
+		uid, e := db.EnsureSyncUID(c.Q, "inventory_items", c.ID)
+		if e != nil {
+			return nil, e
+		}
+		it, e := item(c, c.ID)
+		if e != nil {
+			return nil, e
+		}
+		if e = appendInventorySync(c, c.ID, uid, "upsert", &it); e != nil {
+			return nil, e
+		}
+		return it, nil
 	})
 }

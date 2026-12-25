@@ -104,6 +104,18 @@ func (h handler) saveShare(c *httpx.C) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	saved, err := db.One[SyncRow](c.Q, "select id,sync_uid,transaction_id,mode,basis_cents,expected_cents,participants_json from share_plans where transaction_id=?", c.ID)
+	if err != nil {
+		return nil, err
+	}
+	uid, err := db.EnsureSyncUID(c.Q, "share_plans", saved.ID)
+	if err != nil {
+		return nil, err
+	}
+	saved.SyncUID = uid
+	if err = appendSharePlanSync(c, saved.ID, uid, "upsert", &saved); err != nil {
+		return nil, err
+	}
 	return h.finishShare(c, state.Transaction)
 }
 
@@ -245,7 +257,12 @@ func (h handler) cancelShare(c *httpx.C) (any, error) {
 		return nil, err
 	}
 	// Remove tracking only. Actual money stays in ordinary linked refunds.
+	var uid string
+	_ = c.Q.QueryRow("select sync_uid from share_plans where id=?", state.Plan.ID).Scan(&uid)
 	if _, err = c.Q.Exec("delete from share_plans where id=?", state.Plan.ID); err != nil {
+		return nil, err
+	}
+	if err = appendSharePlanSync(c, state.Plan.ID, uid, "delete", nil); err != nil {
 		return nil, err
 	}
 	return h.finishShare(c, state.Transaction)

@@ -96,8 +96,17 @@ func Register(a httpx.API) {
 			if e != nil {
 				return nil, e
 			}
-			e = b.Set("id", id)
-			return b, e
+			uid, e := db.EnsureSyncUID(c.Q, table, id)
+			if e != nil {
+				return nil, e
+			}
+			if e = b.Set("id", id); e != nil {
+				return nil, e
+			}
+			if e = appendLibrarySync(c, table, id, uid, "upsert", b); e != nil {
+				return nil, e
+			}
+			return b, nil
 		})
 		a.Route("POST", path+"/:id/"+action, func(c *httpx.C) (any, error) {
 			r, e := libraryForUpdate(c.Q, table, c.ID)
@@ -131,13 +140,26 @@ func Register(a httpx.API) {
 				return nil, e
 			}
 			if table == "recurring" {
-				if e = advanceRuleIfDue(c.Q, c.ID, rule, c.Today()); e != nil {
+				if e = advanceRuleIfDue(c, c.ID, rule, c.Today()); e != nil {
 					return nil, e
 				}
 			}
 			return tx, nil
 		})
-		a.DeleteRow(path, table)
+		a.Route("DELETE", path+"/:id", func(c *httpx.C) (any, error) {
+			var uid string
+			if e := c.Q.QueryRow("select sync_uid from "+table+" where id=?", c.ID).Scan(&uid); e != nil {
+				return nil, e
+			}
+			out, e := c.Remove(table)
+			if e != nil {
+				return nil, e
+			}
+			if e = appendLibrarySync(c, table, c.ID, uid, "delete", nil); e != nil {
+				return nil, e
+			}
+			return out, nil
+		})
 	}
 	for _, register := range featureRoutes {
 		register(a)

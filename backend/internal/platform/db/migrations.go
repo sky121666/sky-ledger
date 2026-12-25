@@ -6,7 +6,7 @@ import (
 )
 
 // CurrentSchemaVersion is the database schema version served by /api/v1/health.
-const CurrentSchemaVersion = 10
+const CurrentSchemaVersion = 11
 
 const postgresAdvisoryLockID = 7283910451
 
@@ -28,6 +28,7 @@ var schemaMigrations = []migration{
 	{version: 8, name: "ledger_extensions", sqlite: applyV8, pg: applyV8},
 	{version: 9, name: "import_revision", sqlite: applyV9, pg: applyV9},
 	{version: 10, name: "sync_changelog_and_uids", sqlite: applySQLiteV10, pg: applyPostgresV10},
+	{version: 11, name: "sync_extended_domains", sqlite: applySQLiteV11, pg: applyPostgresV11},
 }
 
 // SchemaVersion reads the live database schema version without exposing dialect specifics to modules.

@@ -84,8 +84,12 @@ func LatestSyncSeq(q Query) (int64, error) {
 	return seq, nil
 }
 
+func isSyncUIDTable(table string) bool {
+	return slices.Contains(syncUIDTables, table) || slices.Contains(syncUIDTablesV11, table)
+}
+
 func EnsureSyncUID(q Query, table string, id int64) (string, error) {
-	if !slices.Contains(syncUIDTables, table) {
+	if !isSyncUIDTable(table) {
 		return "", fmt.Errorf("unsupported sync_uid table: %q", table)
 	}
 	var uid string
@@ -106,7 +110,14 @@ func EnsureSyncUID(q Query, table string, id int64) (string, error) {
 }
 
 func BackfillSyncUIDs(q Query) error {
-	for _, table := range syncUIDTables {
+	if err := backfillSyncUIDTables(q, syncUIDTables); err != nil {
+		return err
+	}
+	return backfillSyncUIDTables(q, syncUIDTablesV11)
+}
+
+func backfillSyncUIDTables(q Query, tables []string) error {
+	for _, table := range tables {
 		rows, err := q.Query("select id from " + table + " where sync_uid='' order by id")
 		if err != nil {
 			return err

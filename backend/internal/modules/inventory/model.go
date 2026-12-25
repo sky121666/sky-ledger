@@ -8,6 +8,7 @@ import (
 
 type Item struct {
 	ID             int64   `json:"id"`
+	SyncUID        string  `json:"sync_uid,omitempty"`
 	Name           string  `json:"name"`
 	Category       string  `json:"category"`
 	IsMedicine     bool    `json:"is_medicine"`

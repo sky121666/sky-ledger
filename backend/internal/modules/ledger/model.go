@@ -31,8 +31,9 @@ type batchUpdateRequest struct {
 }
 
 type stored struct {
-	ID   int64  `json:"id"`
-	Body string `json:"body"`
+	ID      int64  `json:"id"`
+	Body    string `json:"body"`
+	SyncUID string `json:"sync_uid,omitempty"`
 }
 
 func inputFrom(b httpx.Patch) (Input, error) {

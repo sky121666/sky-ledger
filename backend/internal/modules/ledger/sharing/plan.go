@@ -56,6 +56,7 @@ type shareDetail struct {
 
 type shareRow struct {
 	ID            int64  `json:"id"`
+	SyncUID       string `json:"sync_uid,omitempty"`
 	TransactionID int64  `json:"transaction_id"`
 	Mode          string `json:"mode"`
 	Basis         int64  `json:"basis_cents"`

@@ -19,6 +19,7 @@ type goalInput struct {
 type savingsGoal struct {
 	goalInput
 	ID        int64          `json:"id"`
+	SyncUID   string         `json:"sync_uid,omitempty"`
 	Saved     int64          `json:"saved_cents"`
 	Completed bool           `json:"completed"`
 	Entries   []savingsEntry `json:"entries"`
@@ -120,7 +121,22 @@ func saveGoal(c *httpx.C) (any, error) {
 		return nil, err
 	}
 	// A target lowered below the current sum fails here and rolls back.
-	return currentGoal(c)
+	return finishGoalWrite(c)
+}
+
+func finishGoalWrite(c *httpx.C) (any, error) {
+	out, err := currentGoal(c)
+	if err != nil {
+		return nil, err
+	}
+	uid, err := db.EnsureSyncUID(c.Q, "savings_goals", c.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := appendSavingsGoalSync(c, c.ID, uid, "upsert"); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func claimGoal(c *httpx.C, version int64) error {
@@ -152,7 +168,7 @@ func addSavings(c *httpx.C) (any, error) {
 		return nil, err
 	}
 	c.StatusCode = 201
-	return currentGoal(c)
+	return finishGoalWrite(c)
 }
 
 func revokeSavings(c *httpx.C) (any, error) {
@@ -172,5 +188,5 @@ func revokeSavings(c *httpx.C) (any, error) {
 	if err = checkChanged(c.Q.Exec("update savings_entries set revoked=1 where id=? and goal_id=? and revoked=0", b.EntryID, c.ID)); err != nil {
 		return nil, err
 	}
-	return currentGoal(c)
+	return finishGoalWrite(c)
 }

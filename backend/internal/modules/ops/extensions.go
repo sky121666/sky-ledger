@@ -107,12 +107,19 @@ func restoreExtensions(q db.Query, data dataSet, counts map[string]int) error {
 			return err
 		}
 		names := make([]string, len(cols))
+		hasSyncUID := false
 		for i, col := range cols {
 			names[i] = col.Name
+			if col.Name == "sync_uid" {
+				hasSyncUID = true
+			}
 		}
 		stmt := "insert into " + table + "(" + strings.Join(names, ",") + ") values(" + strings.Repeat("?,", len(cols)-1) + "?)"
 		args := make([]any, len(cols))
 		for _, row := range rows {
+			if hasSyncUID && (row["sync_uid"] == nil || string(row["sync_uid"]) == "null") {
+				_ = row.Set("sync_uid", "")
+			}
 			if len(row) != len(cols) {
 				return errs.Invalid()
 			}

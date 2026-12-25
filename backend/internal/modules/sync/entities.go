@@ -33,6 +33,22 @@ func applyPushOp(c *httpx.C, op PushOp) PushOpResult {
 		return applyBudgetOp(c, op)
 	case "transactions":
 		return applyTransactionOp(c, op)
+	case "recurring_rules", "templates":
+		return applyLibraryOp(c, op)
+	case "category_rules":
+		return applyCategoryRuleOp(c, op)
+	case "savings_goals":
+		return applySavingsGoalOp(c, op)
+	case "liabilities":
+		return applyLiabilityPlanOp(c, op)
+	case "lendings":
+		return applyLendingOp(c, op)
+	case "card_settings":
+		return applyCardSettingsOp(c, op)
+	case "inventory_items":
+		return applyInventoryItemOp(c, op)
+	case "share_plans":
+		return applySharePlanOp(c, op)
 	default:
 		return PushOpResult{OpID: op.OpID, EntityType: op.EntityType, Status: "error", Message: "不支持的同步实体类型"}
 	}

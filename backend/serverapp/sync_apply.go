@@ -45,7 +45,11 @@ func applyRemoteChangePage(ctx context.Context, store *db.DB, st *localSyncState
 			case "transactions":
 				err = applyRemoteTransaction(tx, st, ch, touchedAccounts)
 			default:
-				continue
+				var handled bool
+				handled, err = applyRemoteExtendedChange(tx, st, ch)
+				if !handled {
+					continue
+				}
 			}
 			if err != nil {
 				return err

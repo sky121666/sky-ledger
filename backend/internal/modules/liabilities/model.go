@@ -4,6 +4,7 @@ import "sky-ledger/internal/platform/installment"
 
 type Plan struct {
 	ID          int64  `json:"id"`
+	SyncUID     string `json:"sync_uid,omitempty"`
 	Name        string `json:"name"`
 	AccountID   *int64 `json:"account_id"`
 	AccountName string `json:"account_name"`
@@ -23,6 +24,7 @@ type Record struct {
 
 type Lending struct {
 	ID             int64    `json:"id"`
+	SyncUID        string   `json:"sync_uid,omitempty"`
 	Direction      string   `json:"direction"`
 	Counterparty   string   `json:"counterparty"`
 	PrincipalCents int64    `json:"principal_cents"`

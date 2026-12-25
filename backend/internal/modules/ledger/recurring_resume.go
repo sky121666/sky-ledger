@@ -175,5 +175,12 @@ func resumeRecurring(c *httpx.C) (any, error) {
 	if err := storeRecurring(c.Q, c.ID, p.rule); err != nil {
 		return nil, err
 	}
+	uid, err := db.EnsureSyncUID(c.Q, "recurring", c.ID)
+	if err != nil {
+		return nil, err
+	}
+	if err := appendLibrarySync(c, "recurring", c.ID, uid, "upsert", p.rule); err != nil {
+		return nil, err
+	}
 	return gin.H{"executed": len(req.Dates), "next_run_on": next}, nil
 }

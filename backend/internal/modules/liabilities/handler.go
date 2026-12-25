@@ -17,7 +17,24 @@ func Register(a httpx.API) {
 			return httpx.Items(lendings(c.Q, 0))
 		})
 		a.Writes(path, func(c *httpx.C) (any, error) { return save(c, t) })
-		a.DeleteRow(path, t)
+		a.Route("DELETE", path+"/:id", func(c *httpx.C) (any, error) {
+			var uid string
+			if e := c.Q.QueryRow("select sync_uid from "+t+" where id=?", c.ID).Scan(&uid); e != nil {
+				return nil, e
+			}
+			out, e := c.Remove(t)
+			if e != nil {
+				return nil, e
+			}
+			entityType := "lendings"
+			if t == "plans" {
+				entityType = "liabilities"
+			}
+			if e = appendLiabilitySync(c, entityType, c.ID, uid, "delete", nil); e != nil {
+				return nil, e
+			}
+			return out, nil
+		})
 		a.Route("POST", path+"/:id/"+action, func(c *httpx.C) (any, error) {
 			b, e := httpx.Bind[Payment](c)
 			if e != nil {

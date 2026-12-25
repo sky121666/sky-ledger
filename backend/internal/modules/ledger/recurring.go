@@ -121,7 +121,7 @@ func storeRecurring(q db.Query, id int64, b httpx.Patch) error {
 	return err
 }
 
-func advanceRuleIfDue(q db.Query, id int64, b httpx.Patch, today string) error {
+func advanceRuleIfDue(c *httpx.C, id int64, b httpx.Patch, today string) error {
 	next := patchStr(b, "next_run_on")
 	if !patchBoolDefault(b, "auto_enabled", true) || next == "" || next > today {
 		return nil
@@ -136,7 +136,14 @@ func advanceRuleIfDue(q db.Query, id int64, b httpx.Patch, today string) error {
 	if err := b.Set("last_run_on", today); err != nil {
 		return err
 	}
-	return storeRecurring(q, id, b)
+	if err := storeRecurring(c.Q, id, b); err != nil {
+		return err
+	}
+	uid, err := db.EnsureSyncUID(c.Q, "recurring", id)
+	if err != nil {
+		return err
+	}
+	return appendLibrarySync(c, "recurring", id, uid, "upsert", b)
 }
 
 // RunDueRecurring executes all enabled recurring rules due on or before now.
@@ -205,6 +212,13 @@ func RunDueRecurring(ctx context.Context, d *db.DB, now time.Time) (int, error) 
 					return e
 				}
 				c := &httpx.C{Q: tx, DB: d, Now: now}
+				uid, e := db.EnsureSyncUID(c.Q, "recurring", row.ID)
+				if e != nil {
+					return e
+				}
+				if e = appendLibrarySync(c, "recurring", row.ID, uid, "upsert", b); e != nil {
+					return e
+				}
 				v.ForceDuplicate = true
 				created, e = write(c, 0, v)
 				if e != nil {

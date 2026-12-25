@@ -113,11 +113,12 @@ func TestSQLiteV7UpgradeRollbackAndReopen(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		err = d.RO.QueryRow(`select (select user_version from pragma_user_version)=10 and
-			(select count(*) from schema_migrations)=10 and
+		err = d.RO.QueryRow(`select (select user_version from pragma_user_version)=11 and
+			(select count(*) from schema_migrations)=11 and
 			(select applied_at from schema_migrations where version=1)='2024-01-01T00:00:00Z' and
 			(select name from schema_migrations where version=8)='ledger_extensions' and (select name from schema_migrations where version=9)='import_revision' and
 			(select name from schema_migrations where version=10)='sync_changelog_and_uids' and
+			(select name from schema_migrations where version=11)='sync_extended_domains' and
 			(select details from import_batches where id=19)='[]' and
 			(select balance_cents from accounts where name='旧账户')=1850`).Scan(&ok)
 		d.Close()

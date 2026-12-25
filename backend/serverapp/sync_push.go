@@ -57,11 +57,11 @@ func (e *localSyncEngine) pushLocalChanges(ctx context.Context, store *db.DB, st
 					return totalPushed, conflicts, err
 				}
 			}
-			if (ch.EntityType == "transactions" || ch.EntityType == "budgets") && !syncedCatalog {
+			if (ch.EntityType == "transactions" || ch.EntityType == "budgets" || ch.EntityType == "category_rules" || ch.EntityType == "recurring_rules" || ch.EntityType == "templates") && !syncedCatalog {
 				_ = e.syncRemoteCategoryMap(ctx, store, st, token)
 				syncedCatalog = true
 			}
-			if ch.EntityType == "transactions" && !syncedAccounts && needsAccountLookup(ch, st) {
+			if !syncedAccounts && needsAccountLookup(ch, st) {
 				_ = e.syncRemoteAccountMap(ctx, store, st, token)
 				syncedAccounts = true
 			}
