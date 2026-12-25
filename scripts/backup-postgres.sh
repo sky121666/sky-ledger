@@ -66,7 +66,7 @@ trap - EXIT HUP INT TERM
 
 if [ -n "$keep" ] && [ "$keep" -gt 0 ]; then
   ls -1t "${out_dir}"/ledger-*.dump 2>/dev/null | tail -n "+$((keep + 1))" | while IFS= read -r old; do
-    [ -n "$old" ] && rm -f "$old"
+    [ -n "$old" ] && rm -f "$old" "${old}.sha256"
   done
 fi
 

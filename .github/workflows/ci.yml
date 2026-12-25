@@ -16,6 +16,33 @@ jobs:
       - run: node scripts/verify-architecture.mjs
       - run: sh scripts/test-postgres-ops.sh
 
+  desktop:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            desktop/go.sum
+      - run: CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test ./...
+
+  mobile-ops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - run: npm install -g pnpm@12.29.0
+      - run: pnpm --dir client install --frozen-lockfile
+      - run: node --test scripts/prepare-ios.test.mjs scripts/prepare-android.test.mjs native/check-signing.test.mjs
+      - run: sh scripts/test-postgres-ops.sh
+
   backend:
     runs-on: ubuntu-latest
     defaults:

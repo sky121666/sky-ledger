@@ -36,6 +36,9 @@ jobs:
       - run: npm install -g pnpm@12.29.0
       - run: pnpm --dir client install --frozen-lockfile
       - run: pnpm --dir client build
+      - name: Verify desktop unit tests
+        working-directory: desktop
+        run: go vet ./... && go test ./...
       - name: Build desktop installer
         working-directory: desktop
         run: go tool mygo build -platform ${{ matrix.target }} -skip-build-command

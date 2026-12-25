@@ -119,6 +119,14 @@ reject restore --target postgres:5432/ledger --target "$target"
 cp builtin .env
 backup internal.dump >>out
 grep -qx 'pg_dump postgres 5432 ledger ledger disable' ops
+mkdir -p prune-dir
+echo PGDUMP >prune-dir/ledger-20260101-000001.dump
+echo HASH >prune-dir/ledger-20260101-000001.dump.sha256
+touch -t 202601010001 prune-dir/ledger-20260101-000001.dump
+backup prune-dir/ledger-20260102-000001.dump --keep 1 >>out
+[ ! -e prune-dir/ledger-20260101-000001.dump ]
+[ ! -e prune-dir/ledger-20260101-000001.dump.sha256 ]
+[ -f prune-dir/ledger-20260102-000001.dump ]
 backup --env-file "external env" --target "$target" external.dump >>out
 grep -qx 'pg_dump ext.example 6432 ledger ledger disable' ops
 cp "external env" deployed
