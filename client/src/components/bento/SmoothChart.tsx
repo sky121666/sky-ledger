@@ -157,7 +157,7 @@ export const SmoothAreaChart = memo(function SmoothAreaChart({
 
 const BAR_SERIES: Series[] = [
   { field: "income_cents", name: "收入", color: "var(--income)" },
-  { field: "expense_cents", name: "支出", color: "var(--chart-expense)" },
+  { field: "expense_cents", name: "支出", color: "var(--danger)" },
 ]
 
 export const RoundedBarChart = memo(function RoundedBarChart({ height = 200, ...props }: TrendProps) {

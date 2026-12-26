@@ -125,7 +125,7 @@ export function TrendBentoCard({
                 )}
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-[var(--chart-expense)]" aria-hidden="true" />
+                <span className="h-2 w-2 rounded-full bg-[var(--danger)]" aria-hidden="true" />
                 <span>支出</span>
                 {hovered && (
                   <MoneyText
