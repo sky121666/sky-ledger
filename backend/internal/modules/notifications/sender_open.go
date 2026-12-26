@@ -229,3 +229,43 @@ func sendCustomWebhook(ctx context.Context, cfg map[string]any, event, title, co
 	}
 	return nil
 }
+
+func sendTelegram(ctx context.Context, cfg map[string]any, title, content string) error {
+	botToken := cfgStr(cfg, "bot_token")
+	chatID := cfgStr(cfg, "chat_id")
+	if !validTelegramToken(botToken) || !validTelegramChatID(chatID) {
+		return errors.New("Telegram 配置不完整")
+	}
+	apiBase := strings.TrimRight(cfgStr(cfg, "api_base"), "/")
+	if apiBase == "" {
+		apiBase = "https://api.telegram.org"
+	}
+	if !validHTTPSURL(apiBase) {
+		return errors.New("Telegram API 地址必须为合法 HTTPS 地址")
+	}
+	text := strings.TrimSpace(title + "\n" + content)
+	if title == "" {
+		text = content
+	} else if content == "" {
+		text = title
+	}
+	endpoint := apiBase + "/bot" + botToken + "/sendMessage"
+	var res struct {
+		OK          bool   `json:"ok"`
+		ErrorCode   int    `json:"error_code"`
+		Description string `json:"description"`
+	}
+	if err := postJSON(ctx, endpoint, map[string]any{
+		"chat_id": chatID,
+		"text":    text,
+	}, &res); err != nil {
+		return err
+	}
+	if !res.OK {
+		if res.Description != "" {
+			return fmt.Errorf("Telegram 返回错误(%d): %s", res.ErrorCode, res.Description)
+		}
+		return errors.New("Telegram 返回失败状态")
+	}
+	return nil
+}

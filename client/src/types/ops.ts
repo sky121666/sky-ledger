@@ -5,7 +5,7 @@ export interface BackupEnvelope {
   data: Record<string, unknown>
 }
 
-export type NotificationChannelType = "wecom" | "dingtalk" | "feishu" | "email" | "wechat_mp" | "bark" | "webhook"
+export type NotificationChannelType = "wecom" | "dingtalk" | "feishu" | "email" | "wechat_mp" | "bark" | "webhook" | "telegram"
 export type NotificationEvent = "budget_alert" | "inventory_expiry" | "liability_due" | "daily_summary"
 
 export interface NotificationChannel {

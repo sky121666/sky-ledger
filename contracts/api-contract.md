@@ -512,9 +512,9 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `POST /api/v1/backup/remote/restore` 提交 `{ revision, name, token, confirm: true }`，须为发起预览的会话。重新下载核验，同事务消费令牌和恢复，返回 `{ counts: Record<string, int> }`。配置或本地数据变化、预览失效、重放返回 `409`。文件损坏、跨账本或缺少确认返回 `400`。远端文件不存在返回 `404`，超限 `413`，连接失败 `502`，请求超时 `504`。
 
 ## 12. Notifications (多通道消息通知)
-- 支持通道 `type` ∈ `wecom | dingtalk | feishu | email | wechat_mp | bark | webhook`；订阅事件 `events` ⊆ `budget_alert | inventory_expiry | liability_due | daily_summary`；`schedule_hour` ∈ `-1`（关闭自动推送）或 `0..23`。
+- 支持通道 `type` ∈ `wecom | dingtalk | feishu | email | wechat_mp | bark | webhook | telegram`；订阅事件 `events` ⊆ `budget_alert | inventory_expiry | liability_due | daily_summary`；`schedule_hour` ∈ `-1`（关闭自动推送）或 `0..23`。
 - `NotificationChannel`: `{ "id", "type", "name", "enabled", "events": string[], "schedule_hour": int, "config": object, "has_secret": bool, "secret_preview": string, "last_status": ""|"sent"|"failed", "last_error": string, "last_sent_at": string, "created_at", "updated_at" }`。
-  - 敏感字段（`webhook_url`、`secret`、`corp_secret`、`password`、`app_secret`、`push_token`、`device_key`、`bearer_token`、`custom_headers`）读取时置空，更新时留空表示保留原密钥。
+  - 敏感字段（`webhook_url`、`secret`、`corp_secret`、`password`、`app_secret`、`push_token`、`device_key`、`bot_token`、`bearer_token`、`custom_headers`）读取时置空，更新时留空表示保留原密钥。
   - `wecom`：`mode: "webhook"`（`webhook_url`, `mention_all?`）或 `mode: "app"`（`corp_id`, `agent_id`, `corp_secret`, `to_user`）。
   - `dingtalk`：`webhook_url`, `secret?`（HMAC-SHA256 加签）。
   - `feishu`：`webhook_url`, `secret?`（秒级时间戳 + HMAC-SHA256 飞书签名校验）。
@@ -522,6 +522,7 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
   - `wechat_mp`：`mode: "official"`（`app_id`, `app_secret`, `template_id`, `open_id`, `jump_url?`）或 `mode: "bridge"`（`bridge_provider`: `wxpusher|pushplus|serverchan`, `push_token`, `uid?`）。
   - `bark`：`server_url`（默认 `https://api.day.app`）, `device_key`, `group?`, `sound?`, `level?`。
   - `webhook`：`webhook_url`, `method`（`POST|GET`）, `bearer_token?`, `custom_headers?`, `body_template?`（支持 `{{title}}`/`{{content}}`/`{{event}}`/`{{timestamp}}`）, `allow_private_ip?`（默认禁止访问本机/私网/链路本地/CGNAT 地址，显式设为 `true` 才放行）。
+  - `telegram`：`bot_token`（BotFather 令牌）, `chat_id`（数字 ID 或 `@channel`）, `api_base?`（可选自定义 HTTPS 反代域名，默认 `https://api.telegram.org`，强制 HTTPS 且禁止访问本机/私网/保留地址）。
 - 实时通知仅在有匹配的已启用订阅时入队。预算检查、库存归零和周期执行通知随业务事务提交，回滚不投递。恢复或清空账本时在同一事务内丢弃旧账本的待处理任务。
 - 后台进程启动后可继续领取已到期或租约过期的任务。投递失败退避重试，连续 8 轮失败转入 `dead`，后续同键事件可重新入队。外部服务已接收而本地尚未提交投递记录时中断，仍可能重发。
 - 摘要巡检与实时预警：

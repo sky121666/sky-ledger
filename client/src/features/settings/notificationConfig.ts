@@ -63,6 +63,13 @@ export const CHANNEL_META: Record<
     tint: "#059669",
     Icon: Bell,
   },
+  telegram: {
+    label: "Telegram 机器人",
+    short: "Telegram",
+    desc: "Bot API / 支持自定义反代",
+    tint: "#0088cc",
+    Icon: Send,
+  },
 }
 
 export const CHANNEL_ORDER: NotificationChannelType[] = [
@@ -73,6 +80,7 @@ export const CHANNEL_ORDER: NotificationChannelType[] = [
   "dingtalk",
   "email",
   "wechat_mp",
+  "telegram",
 ]
 
 export const EVENT_ITEMS: Array<{ id: NotificationEvent; label: string }> = [

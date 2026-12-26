@@ -93,6 +93,24 @@ export function NotificationChannelFields({
     )
   }
 
+  if (type === "telegram") {
+    return (
+      <>
+        <Field label="Bot Token">
+          <Input type="password" required={!hasSecret} value={str("bot_token")} onChange={(e) => setField("bot_token", e.target.value)} placeholder={secretPh("123456:ABC-DEF...")} />
+        </Field>
+        <Field label="Chat ID">
+          <Input required value={str("chat_id")} onChange={(e) => setField("chat_id", e.target.value)} placeholder="数字 ID 或 @channel" />
+        </Field>
+        <NotificationAdvancedSection title="网络代理" hint="可选">
+          <Field label="自定义 API 反代地址（可选）">
+            <Input type="url" value={str("api_base")} onChange={(e) => setField("api_base", e.target.value)} placeholder="https://api.telegram.org" />
+          </Field>
+        </NotificationAdvancedSection>
+      </>
+    )
+  }
+
   if (type === "bark") {
     return (
       <>

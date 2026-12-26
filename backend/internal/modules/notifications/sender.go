@@ -270,6 +270,8 @@ func deliver(ctx context.Context, typ string, cfg map[string]any, event, title, 
 		err = sendBark(ctx, cfg, title, content)
 	case "webhook":
 		err = sendCustomWebhook(ctx, cfg, event, title, content)
+	case "telegram":
+		err = sendTelegram(ctx, cfg, title, content)
 	default:
 		err = errors.New("未知的通知通道")
 	}

@@ -4,12 +4,13 @@ import { CHANNEL_META, CHANNEL_ORDER } from "./notificationConfig"
 import { buildCurlSnippet, buildShortcutConfig } from "./webhookApi"
 
 describe("notification channels and webhook helpers", () => {
-  it("registers all 7 outbound notification channels", () => {
-    expect(CHANNEL_ORDER).toEqual(["webhook", "bark", "feishu", "wecom", "dingtalk", "email", "wechat_mp"])
+  it("registers all 8 outbound notification channels", () => {
+    expect(CHANNEL_ORDER).toEqual(["webhook", "bark", "feishu", "wecom", "dingtalk", "email", "wechat_mp", "telegram"])
     for (const key of CHANNEL_ORDER) {
       expect(CHANNEL_META[key].label.length).toBeGreaterThan(0)
       expect(CHANNEL_META[key].Icon).toBeDefined()
     }
+    expect(CHANNEL_META.telegram.label).toBe("Telegram 机器人")
   })
 
   it("builds valid curl and iOS shortcut payloads", () => {

@@ -10,7 +10,7 @@ import (
 	"sky-ledger/internal/platform/httpx"
 )
 
-const validTypes = "wecom dingtalk feishu email wechat_mp bark webhook"
+const validTypes = "wecom dingtalk feishu email wechat_mp bark webhook telegram"
 const validEvents = "budget_alert inventory_expiry liability_due daily_summary"
 
 var secretKeys = map[string]bool{
@@ -21,6 +21,7 @@ var secretKeys = map[string]bool{
 	"app_secret":     true,
 	"push_token":     true,
 	"device_key":     true,
+	"bot_token":      true,
 	"bearer_token":   true,
 	"custom_headers": true,
 }
@@ -125,7 +126,7 @@ func redactConfig(cfg map[string]any) (map[string]any, bool, string) {
 	safe := map[string]any{}
 	hasSecret := false
 	preview := ""
-	order := []string{"webhook_url", "corp_secret", "password", "app_secret", "push_token", "device_key", "bearer_token", "secret"}
+	order := []string{"webhook_url", "corp_secret", "password", "app_secret", "push_token", "device_key", "bot_token", "bearer_token", "secret"}
 	for k, v := range cfg {
 		if secretKeys[k] {
 			if cfgStr(cfg, k) != "" {
@@ -176,6 +177,37 @@ func sanitizeError(msg string, cfg map[string]any) string {
 func validHTTPURL(raw string) bool {
 	u, err := url.Parse(raw)
 	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+func validHTTPSURL(raw string) bool {
+	if hasCRLF(raw) {
+		return false
+	}
+	u, err := url.Parse(raw)
+	return err == nil && u.Scheme == "https" && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == ""
+}
+
+func validTelegramToken(raw string) bool {
+	return raw != "" && !strings.ContainsAny(raw, " \t\r\n/?#")
+}
+
+func validTelegramChatID(raw string) bool {
+	if raw == "" || hasCRLF(raw) {
+		return false
+	}
+	if strings.HasPrefix(raw, "@") {
+		if len(raw) < 2 {
+			return false
+		}
+		for _, r := range raw[1:] {
+			if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_') {
+				return false
+			}
+		}
+		return true
+	}
+	_, err := strconv.ParseInt(raw, 10, 64)
+	return err == nil
 }
 
 func hasCRLF(s string) bool {
@@ -253,6 +285,13 @@ func validateChannel(typ, name string, events []string, hour int, cfg map[string
 			return errs.Invalid()
 		}
 		if jump := cfgStr(cfg, "jump_url"); jump != "" && !validHTTPURL(jump) {
+			return errs.Invalid()
+		}
+	case "telegram":
+		if !validTelegramToken(cfgStr(cfg, "bot_token")) || !validTelegramChatID(cfgStr(cfg, "chat_id")) {
+			return errs.Invalid()
+		}
+		if apiBase := cfgStr(cfg, "api_base"); apiBase != "" && !validHTTPSURL(apiBase) {
 			return errs.Invalid()
 		}
 	}
