@@ -133,9 +133,21 @@ func ParseQuickText(c *httpx.C, text string) (string, Draft, error) {
 // ParseQuickTextForWrite also identifies the provider contacted, so callers
 // can recheck upload permission in the write transaction after a slow request.
 func ParseQuickTextForWrite(c *httpx.C, text string) (string, Draft, int64, error) {
-	var providerID int64
-	source, draft, _, _, err := parseQuickAll(c, quick{Text: text}, &providerID)
+	source, draft, providerID, _, err := ParseQuickInputForWrite(c, text, "", "")
 	return source, draft, providerID, err
+}
+
+// ParseQuickInputForWrite parses text and/or a receipt screenshot for write paths
+// (such as iOS Shortcuts webhooks), returning the contacted provider ID and any
+// fallback diagnostic message.
+func ParseQuickInputForWrite(c *httpx.C, text, imageBase64, mimeType string) (string, Draft, int64, string, error) {
+	var providerID int64
+	source, draft, _, msg, err := parseQuickAll(c, quick{
+		Text:        text,
+		ImageBase64: imageBase64,
+		MimeType:    mimeType,
+	}, &providerID)
+	return source, draft, providerID, msg, err
 }
 
 func safeCallError(err error) string {

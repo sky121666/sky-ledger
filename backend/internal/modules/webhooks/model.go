@@ -36,6 +36,8 @@ type PatchTokenInput struct {
 
 type QuickRecordInput struct {
 	Text           string   `json:"text"`
+	ImageBase64    string   `json:"image_base64"`
+	MimeType       string   `json:"mime_type"`
 	Type           string   `json:"type"`
 	AmountCents    int64    `json:"amount_cents"`
 	Amount         string   `json:"amount"`

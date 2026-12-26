@@ -3,6 +3,8 @@ package webhooks
 import (
 	"cmp"
 	"database/sql"
+	"encoding/base64"
+	"io"
 	"strings"
 	"time"
 
@@ -12,6 +14,57 @@ import (
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
 )
+
+const maxWebhookImageBytes = 4 << 20
+
+func bindQuickRecordInput(c *httpx.C) (QuickRecordInput, error) {
+	ct := strings.ToLower(strings.TrimSpace(c.GetHeader("Content-Type")))
+	if !strings.HasPrefix(ct, "multipart/form-data") {
+		return httpx.Bind[QuickRecordInput](c)
+	}
+	if err := c.Request.ParseMultipartForm(maxWebhookImageBytes + (1 << 20)); err != nil {
+		return QuickRecordInput{}, errs.BadRequest("表单内容无效或图片超过 4 MB")
+	}
+	in := QuickRecordInput{
+		Text:           c.PostForm("text"),
+		Type:           c.PostForm("type"),
+		Amount:         c.PostForm("amount"),
+		AccountName:    c.PostForm("account_name"),
+		CategoryName:   c.PostForm("category_name"),
+		OccurredOn:     c.PostForm("occurred_on"),
+		Remark:         c.PostForm("remark"),
+		ClientKey:      c.PostForm("client_key"),
+		ExternalSource: c.PostForm("external_source"),
+		ExternalRef:    c.PostForm("external_ref"),
+		ImageBase64:    c.PostForm("image_base64"),
+		MimeType:       c.PostForm("mime_type"),
+	}
+	for _, field := range []string{"image", "file"} {
+		fh, err := c.FormFile(field)
+		if err != nil {
+			continue
+		}
+		if fh.Size > maxWebhookImageBytes {
+			return QuickRecordInput{}, errs.BadRequest("小票图片不能超过 4 MB")
+		}
+		f, err := fh.Open()
+		if err != nil {
+			return QuickRecordInput{}, errs.BadRequest("无法读取上传图片")
+		}
+		raw, err := io.ReadAll(io.LimitReader(f, maxWebhookImageBytes+1))
+		_ = f.Close()
+		if err != nil || len(raw) == 0 {
+			return QuickRecordInput{}, errs.BadRequest("无法读取上传图片")
+		}
+		if len(raw) > maxWebhookImageBytes {
+			return QuickRecordInput{}, errs.BadRequest("小票图片不能超过 4 MB")
+		}
+		in.ImageBase64 = base64.StdEncoding.EncodeToString(raw)
+		in.MimeType = fh.Header.Get("Content-Type")
+		break
+	}
+	return in, nil
+}
 
 func (in QuickRecordInput) direct() bool {
 	return in.AmountCents > 0 || strings.TrimSpace(in.Amount) != ""
@@ -48,8 +101,8 @@ func (in QuickRecordInput) candidate(c *httpx.C, tok Token, draft *ai.Draft) (le
 			}
 		}
 		b.OccurredOn = cmp.Or(b.OccurredOn, c.Today())
-	case strings.TrimSpace(in.Text) == "":
-		return b, errs.BadRequest("请提供 text 或 amount_cents")
+	case strings.TrimSpace(in.Text) == "" && strings.TrimSpace(in.ImageBase64) == "":
+		return b, errs.BadRequest("请提供 text、image_base64 或 amount_cents")
 	case draft == nil:
 		return b, nil
 	default:
@@ -73,7 +126,7 @@ func (in QuickRecordInput) candidate(c *httpx.C, tok Token, draft *ai.Draft) (le
 
 func (p *pendingRecords) handleQuickRecord(c *httpx.C, write httpx.Write, plain string, tok Token) (string, ledger.Transaction, error) {
 	var tx ledger.Transaction
-	in, err := httpx.Bind[QuickRecordInput](c)
+	in, err := bindQuickRecordInput(c)
 	if err != nil {
 		return "", tx, err
 	}
@@ -110,9 +163,13 @@ func (p *pendingRecords) handleQuickRecord(c *httpx.C, write httpx.Write, plain 
 	var draft ai.Draft
 	var providerID int64
 	if !in.direct() {
-		source, draft, providerID, err = ai.ParseQuickTextForWrite(c, strings.TrimSpace(in.Text))
+		var aiMsg string
+		source, draft, providerID, aiMsg, err = ai.ParseQuickInputForWrite(c, strings.TrimSpace(in.Text), in.ImageBase64, in.MimeType)
 		if err != nil {
 			return "", tx, err
+		}
+		if draft.AmountCents <= 0 && aiMsg != "" {
+			return "", tx, errs.BadRequest(aiMsg)
 		}
 	}
 	_, err = write(func(c *httpx.C) (any, error) {
