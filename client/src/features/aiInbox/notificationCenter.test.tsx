@@ -72,8 +72,8 @@ it("铃铛角标实时同步，抽屉支持原地已核对、全部已读与推�
   await waitFor(() => expect(bell.textContent).toBe("3"))
   fireEvent.click(bell)
   const drawer = await screen.findByRole("dialog", { name: "通知与提醒" })
-  expect(within(drawer).getByRole("link", { name: "推送渠道" }).getAttribute("href")).toBe("/tools/notifications")
-  const largeRow = within(drawer).getByText("大额支出").parentElement!.parentElement!
+  expect(within(drawer).getByRole("link", { name: /推送渠道/ }).getAttribute("href")).toBe("/tools/notifications")
+  const largeRow = within(drawer).getByText("大额支出").closest("article")!
   fireEvent.click(within(largeRow).getByRole("button", { name: "已核对" }))
   await waitFor(() => expect(within(drawer).queryByText("大额支出")).toBeNull())
   expect(bell.textContent).toBe("2")

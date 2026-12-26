@@ -103,7 +103,7 @@ it("跳过重复与未临期，金额与摘要遮蔽，原地已核对后重挂�
   ])
   expect(screen.getByText("¥1.80")).toBeTruthy()
   expect(view.container.textContent).not.toMatch(/不应出现|未临期/)
-  fireEvent.click(within(title.parentElement!.parentElement!).getByRole("button", { name: "已核对" }))
+  fireEvent.click(within(title.closest("article")!).getByRole("button", { name: "已核对" }))
   expect(JSON.parse(localStorage.getItem(scope)!)).toEqual(["alert:large:48"])
   view.unmount()
   const next = render(tree(true))
