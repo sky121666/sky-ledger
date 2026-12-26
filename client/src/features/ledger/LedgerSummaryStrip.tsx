@@ -1,4 +1,5 @@
 import { Pencil, Trash2 } from "lucide-react"
+import { MoneyText } from "@/components/bento"
 import { Button } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
@@ -56,6 +57,10 @@ export function groupTransactionsByDate(items: Transaction[]): TransactionDayGro
 
 export function LedgerSummaryStrip({
   disabled,
+  isError,
+  incomeCents,
+  expenseCents,
+  totalCount,
   selectedCount,
   onBatchEdit,
   onBatchDelete,
@@ -75,15 +80,52 @@ export function LedgerSummaryStrip({
   filterContext?: string
   onResetFilters?: () => void
 }) {
-  const active = Boolean(filterContext || selectedCount > 0)
+  const hasSummary = !isError && (typeof incomeCents === "number" || typeof expenseCents === "number" || typeof totalCount === "number")
+  const netCents = typeof incomeCents === "number" && typeof expenseCents === "number" ? incomeCents - expenseCents : undefined
+  const active = Boolean(hasSummary || filterContext || selectedCount > 0)
   return (
     <div
       data-slot={active ? "card" : undefined}
       className={cn(
         "overflow-hidden rounded-[var(--radius-card)]",
-        active ? "mb-3.5 border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]" : "mb-0 border-0",
+        active ? "mb-3 border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]" : "mb-0 border-0",
       )}
     >
+      {hasSummary && (
+        <div
+          className={cn(
+            "grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-1.5",
+            (filterContext || selectedCount > 0) && "border-b border-[var(--edge)]",
+            disabled && "opacity-65",
+          )}
+        >
+          <div className="flex items-baseline justify-between gap-2 sm:justify-start">
+            <span className="text-[12px] text-[var(--muted)]">支出</span>
+            <MoneyText value={typeof expenseCents === "number" ? -expenseCents : undefined} className="text-[14px] text-[var(--danger)]" />
+          </div>
+          <div className="flex items-baseline justify-between gap-2 sm:justify-start">
+            <span className="text-[12px] text-[var(--muted)]">收入</span>
+            <MoneyText value={incomeCents} signed className="text-[14px] text-[var(--income)]" />
+          </div>
+          <div className="flex items-baseline justify-between gap-2 sm:justify-start">
+            <span className="text-[12px] text-[var(--muted)]">结余</span>
+            <MoneyText
+              value={netCents}
+              signed
+              className={cn(
+                "text-[14px]",
+                typeof netCents === "number" && netCents < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]",
+              )}
+            />
+          </div>
+          <div className="flex items-baseline justify-between gap-2 sm:ml-auto sm:justify-start">
+            <span className="text-[12px] text-[var(--muted)]">笔数</span>
+            <span className="text-[13.5px] font-semibold tabular-nums text-[var(--ink)]">
+              {typeof totalCount === "number" ? `${totalCount} 笔` : "—"}
+            </span>
+          </div>
+        </div>
+      )}
       {filterContext && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] bg-[var(--slot)]/45 px-4 py-2 text-[12px]">
           <span className="min-w-0 flex-1 truncate font-medium text-[var(--ink-secondary)]" title={filterContext}>

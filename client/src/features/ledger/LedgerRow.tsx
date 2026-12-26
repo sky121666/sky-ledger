@@ -40,14 +40,14 @@ export function LedgerRow({
   const [primary, ...secondary] = states
   const extras = [...(t.tags ?? []).map((tag) => `#${tag}`), ...secondary]
   const fileCount = t.file_count ?? 0
-  const mobileTitle = "max-lg:order-first max-lg:w-full max-lg:truncate max-lg:text-[14px] max-lg:font-medium max-lg:text-[var(--ink)]"
+  const mobileTitle = "max-md:order-first max-md:w-full max-md:truncate max-md:text-[14px] max-md:font-medium max-md:text-[var(--ink)]"
 
   return (
     <div
       role="button"
       tabIndex={0}
       aria-label={`编辑 ${entry}`}
-      className="[&>button]:rounded-[var(--radius-chip)] -mx-2 flex min-h-[54px] cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-2 py-2.5 text-left [@media(hover:hover)]:hover:bg-[var(--slot)]/75 active:bg-[var(--slot)] motion-safe:transition-[background-color,scale] motion-safe:active:scale-[0.994] max-sm:gap-2"
+      className="[&>button]:rounded-[var(--radius-chip)] -mx-2 flex min-h-[54px] cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-2 py-2.5 text-left md:min-h-[42px] md:py-1.5 [@media(hover:hover)]:hover:bg-[var(--slot)]/75 active:bg-[var(--slot)] motion-safe:transition-[background-color,scale] motion-safe:active:scale-[0.994] max-sm:gap-2"
       onClick={() => onEdit(t)}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return
@@ -60,30 +60,30 @@ export function LedgerRow({
         hint={!isTransfer && (!t.category_icon || t.category_icon === "tag") ? t.category_name || t.remark : undefined}
         size="sm"
       />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center wrap-anywhere text-[12px] text-[var(--muted)] lg:grid lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.4fr)] lg:items-center lg:gap-x-4 lg:gap-y-0.5">
-        <div className={cn("contents lg:col-start-1 lg:row-start-1 lg:flex lg:min-w-0 lg:items-center lg:gap-1.5", !extras.length && !fileCount && "lg:row-span-2")}>
-          <span className={cn("lg:block lg:truncate lg:text-[14px] lg:font-medium lg:text-[var(--ink)]", t.remark ? mobileTitle : "max-lg:hidden")}>{t.remark || txTypeLabels[t.type]}</span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center wrap-anywhere text-[12px] text-[var(--muted)] md:grid md:grid-cols-[minmax(0,1fr)_6.5rem_8rem] md:items-center md:gap-x-4 md:gap-y-0.5 lg:grid-cols-[minmax(0,1fr)_7.5rem_10rem]">
+        <div className={cn("contents md:col-start-1 md:row-start-1 md:flex md:min-w-0 md:items-center md:gap-1.5", !extras.length && !fileCount && "md:row-span-2")}>
+          <span className={cn("md:block md:truncate md:text-[14px] md:font-medium md:text-[var(--ink)]", t.remark ? mobileTitle : "max-md:hidden")}>{t.remark || txTypeLabels[t.type]}</span>
           {primary && (
             <Badge tone={primary === "待同步" || primary === "疑似重复" ? "warn" : "neutral"}
-              className="max-lg:mr-1.5 lg:shrink-0 rounded-[var(--radius-chip)] px-1.5 py-0 text-[11px]">
+              className="max-md:mr-1.5 md:shrink-0 rounded-[var(--radius-chip)] px-1.5 py-0 text-[11px]">
               {primary}
             </Badge>
           )}
-          {!hideDate && <span className="lg:shrink-0">{t.occurred_on}<span aria-hidden="true" className="whitespace-pre lg:hidden"> · </span></span>}
+          {!hideDate && <span className="md:shrink-0">{t.occurred_on}<span aria-hidden="true" className="whitespace-pre md:hidden"> · </span></span>}
         </div>
-        <span className={cn("lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:self-center lg:truncate lg:text-[13px] lg:text-[var(--ink-secondary)]", !t.remark && t.category_name && mobileTitle)}>
+        <span className={cn("md:col-start-2 md:row-start-1 md:row-span-2 md:self-center md:truncate md:text-right md:text-[13px] md:text-[var(--ink-secondary)]", !t.remark && t.category_name && mobileTitle)}>
           {t.category_name}
         </span>
         {t.category_name && accountText && (
-          <span className={t.remark ? "contents" : "hidden lg:contents"}>
-            <span aria-hidden="true" className="whitespace-pre lg:sr-only">{" · "}</span>
+          <span className={t.remark ? "contents" : "hidden md:contents"}>
+            <span aria-hidden="true" className="whitespace-pre md:sr-only">{" · "}</span>
           </span>
         )}
-        <span className={cn("lg:col-start-3 lg:row-start-1 lg:row-span-2 lg:self-center lg:truncate lg:text-[13px] lg:text-[var(--ink-secondary)]", !t.remark && !t.category_name && mobileTitle)}>
+        <span className={cn("md:col-start-3 md:row-start-1 md:row-span-2 md:self-center md:truncate md:text-right md:text-[13px] md:text-[var(--ink-secondary)]", !t.remark && !t.category_name && mobileTitle)}>
           {accountText}
         </span>
         {(extras.length > 0 || fileCount > 0) && (
-          <div className="max-lg:mt-0.5 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)] lg:col-start-1 lg:row-start-2">
+          <div className="max-md:mt-0.5 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)] md:col-start-1 md:row-start-2">
             {extras.map((detail, index) => (
               <span key={index} className="inline-flex max-w-full">
                 {index > 0 && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
@@ -100,7 +100,7 @@ export function LedgerRow({
           </div>
         )}
       </div>
-      <div className="flex shrink-0 flex-col items-end lg:min-w-28">
+      <div className="flex shrink-0 flex-col items-end md:w-28">
         <MoneyText value={amount} signed={!isTransfer}
           className={isIncome ? "text-[14px] text-[var(--income)]" : !isTransfer ? "text-[14px] text-[var(--danger)]" : "text-[14px] text-[var(--ink)]"} />
         {(t.refunded_cents ?? 0) > 0 && (
@@ -125,7 +125,7 @@ export function LedgerRow({
           {checked && <Check size={14} />}
         </button>
       )}
-      {!links.length && <span aria-hidden className="hidden size-7 shrink-0 lg:block" />}
+      {!links.length && <span aria-hidden className="hidden size-7 shrink-0 md:block" />}
       <TransactionMenu id={t.id} links={links} />
     </div>
   )

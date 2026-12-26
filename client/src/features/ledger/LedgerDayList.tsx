@@ -101,19 +101,22 @@ export function LedgerDayList({
             </div>
           )}
           {!isLoading && (
-            <div className="mb-1 hidden items-center gap-3 border-b border-[var(--edge)] pb-2 text-[11.5px] font-medium text-[var(--muted)] lg:flex">
+            <div className="mb-1 hidden items-center gap-3 border-b border-[var(--edge)] pb-2 text-[11.5px] font-medium text-[var(--muted)] md:flex">
               <span aria-hidden className="h-8 w-8 shrink-0" />
-              <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,2.2fr)_minmax(0,1fr)_minmax(0,1.4fr)] gap-x-4">
-                <span>交易</span><span>分类</span><span>账户</span>
+              <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_6.5rem_8rem] gap-x-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_10rem]">
+                <span>交易</span><span className="text-right">分类</span><span className="text-right">账户</span>
               </div>
-              <span className="min-w-28 shrink-0 text-right">金额</span>
+              <span className="w-28 shrink-0 text-right">金额</span>
               {(selectionMode || selectedIds.length > 0) && <span aria-hidden className="size-6 shrink-0" />}
               <span aria-hidden className="size-7 shrink-0" />
             </div>
           )}
           {groups.map((group, index) => (
-            <div key={group.date} data-day-label={group.label} className={index > 0 ? "mt-5" : undefined}>
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] py-1.5 text-[12px] font-medium text-[var(--muted)]">
+            <div key={group.date} data-day-label={group.label} className={index > 0 ? "mt-5 md:mt-3" : undefined}>
+              <div className={cn(
+                "mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] py-1.5 text-[12px] font-medium text-[var(--muted)]",
+                selectionMode || selectedIds.length > 0 ? "md:pr-[76px]" : "md:pr-10",
+              )}>
                 <span className="tabular-nums">{group.label}</span>
                 <span className="flex shrink-0 items-center gap-3 font-semibold tabular-nums">
                   {group.incomeCents > 0 && <MoneyText value={group.incomeCents} signed className="text-[var(--income)]" />}

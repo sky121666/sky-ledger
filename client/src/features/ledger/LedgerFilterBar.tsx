@@ -3,9 +3,17 @@ import { RotateCcw, SlidersHorizontal, X } from "lucide-react"
 import { SearchPillInput } from "@/components/bento"
 import { Button } from "@/components/ui"
 import { monthISO, txTypeLabels } from "@/core"
+import { cn } from "@/lib/utils"
 import type { Account, Category, Tag } from "@/types/api"
 import { hasActiveFilters, type LedgerFilters } from "./api"
 import { LedgerAdvancedFilters } from "./LedgerAdvancedFilters"
+
+const TYPE_SEGMENTS = [
+  { value: "", label: "全部" },
+  { value: "expense", label: "支出" },
+  { value: "income", label: "收入" },
+  { value: "transfer", label: "转账" },
+] as const
 
 export function LedgerFilterBar({
   filters,
@@ -53,11 +61,34 @@ export function LedgerFilterBar({
   const [showSecondary, setShowSecondary] = useState(false)
 
   return (
-    <div className="mb-4 [&_input]:rounded-[var(--radius-slot)]">
-      <div className="md:flex md:flex-wrap md:items-center md:gap-2 md:max-lg:gap-1 md:max-lg:[&>div>button]:px-1.5 md:max-lg:[&>div>button]:gap-1">
+    <div className="mb-3 [&_input]:rounded-[var(--radius-slot)]">
+      <div className="md:flex md:flex-wrap md:items-center md:gap-2">
         <div className="flex items-center gap-1.5 md:contents">
           <SearchPillInput value={filters.q} onChange={(q) => onChange({ q })} placeholder="搜索备注或分类"
-            className="min-w-0 flex-1 md:order-1 md:w-[240px] md:flex-none md:max-w-[260px] md:max-lg:w-[clamp(150px,calc(100vw-620px),240px)]" />
+            className="min-w-0 flex-1 md:order-1 md:w-[220px] md:flex-none lg:w-[250px]" />
+          <div role="radiogroup" aria-label="交易类型筛选"
+            className="hidden h-9 shrink-0 items-center rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] p-0.5 md:order-2 md:inline-flex">
+            {TYPE_SEGMENTS.map(({ value, label }) => {
+              const selected = filters.type === value
+              return (
+                <button
+                  key={value || "all"}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => onChange({ type: value })}
+                  className={cn(
+                    "h-full cursor-pointer rounded-[calc(var(--radius-slot)-2px)] px-2.5 text-[12.5px] font-medium transition-colors",
+                    selected
+                      ? "bg-[var(--card)] text-[var(--ink)] shadow-xs"
+                      : "text-[var(--muted)] hover:text-[var(--ink)]",
+                  )}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
           <Button variant={showSecondary ? "accent" : "soft"} size="sm"
             aria-expanded={showSecondary} onClick={() => setShowSecondary((v) => !v)}
             className={`rounded-[var(--radius-slot)] max-md:h-10 md:order-6 md:h-9 ${secondaryCount > 0

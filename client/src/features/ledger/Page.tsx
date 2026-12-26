@@ -126,8 +126,17 @@ export function Ledger() {
         </div>
       </div>
 
-      <LedgerSummaryStrip disabled={stale || expired || !data}
-        selectedCount={selectedIds.length} onBatchEdit={() => setBatchEditOpen(true)} onBatchDelete={() => void batch.remove()} onClearSelection={exitBatch} />
+      <LedgerSummaryStrip
+        disabled={stale || expired || !data}
+        isError={isError}
+        incomeCents={data?.income_cents}
+        expenseCents={data?.expense_cents}
+        totalCount={data?.total}
+        selectedCount={selectedIds.length}
+        onBatchEdit={() => setBatchEditOpen(true)}
+        onBatchDelete={() => void batch.remove()}
+        onClearSelection={exitBatch}
+      />
       <DuplicateSuspectBanner />
       <BentoCard>
         <LedgerFilterBar filters={filters} accounts={accounts} categories={allCats} tags={tags} onChange={updateFilters} onReset={resetFilters}
