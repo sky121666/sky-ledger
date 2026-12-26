@@ -8,8 +8,9 @@ export function LendingGrid({ open }: { open: OpenEditor }) {
   if (showSkeleton) {
     return (
       <>
-        <Skeleton className="col-span-6 h-[210px] rounded-[var(--radius-card)] max-md:col-span-12" />
-        <Skeleton className="col-span-6 h-[210px] rounded-[var(--radius-card)] max-md:col-span-12" />
+        <Skeleton className="col-span-12 h-[210px] rounded-[var(--radius-card)] lg:col-span-6 xl:col-span-4" />
+        <Skeleton className="col-span-12 h-[210px] rounded-[var(--radius-card)] lg:col-span-6 xl:col-span-4" />
+        <Skeleton className="col-span-12 h-[210px] rounded-[var(--radius-card)] lg:col-span-6 xl:col-span-4" />
       </>
     )
   }
@@ -41,8 +42,8 @@ export function LendingGrid({ open }: { open: OpenEditor }) {
     return (
       <BentoCard
         key={row.id}
-        span={6}
-        className="justify-between gap-4"
+        span="auto"
+        className="col-span-12 justify-between gap-4 lg:col-span-6 xl:col-span-4"
         title={
           <span className="flex items-center gap-2.5">
             <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[var(--slot)] text-[13px] font-semibold text-[var(--ink)]">

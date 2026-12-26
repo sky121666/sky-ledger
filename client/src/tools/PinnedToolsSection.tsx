@@ -3,7 +3,7 @@ import type { ToolEntry } from "./catalog"
 import { ToolTile } from "./ToolTile"
 
 export const MAX_PINNED = 8
-export const TOOL_GRID_CLASS = "grid grid-cols-4 gap-x-0.5 gap-y-2.5 px-1 md:grid-cols-3 md:gap-1.5 md:px-0 lg:grid-cols-4"
+export const TOOL_GRID_CLASS = "grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
 
 export function sameList(a: string[], b: string[]) {
   return a.length === b.length && a.every((v, i) => v === b[i])

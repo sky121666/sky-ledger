@@ -1,4 +1,4 @@
-import { Check } from "lucide-react"
+import { Check, ChevronRight, Sparkles } from "lucide-react"
 import { DEFAULT_THEME_PREVIEW, THEME_PRESETS } from "@/lib/colorTheme"
 import { cn } from "@/lib/utils"
 import type { ColorTheme } from "@/types/api"
@@ -33,14 +33,19 @@ const ITEMS: readonly PresetCardItem[] = [
 export function ThemePresetGrid({
   activeTheme,
   onSelect,
+  onOpenStudio,
+  studioSummary = "AI 生成 · 自定义",
 }: {
   activeTheme?: ColorTheme | null
   onSelect: (theme: ColorTheme | null) => void
+  onOpenStudio: () => void
+  studioSummary?: string
 }) {
   const activeId = activeTheme?.id ?? "default"
+  const isCustomActive = activeId === "custom" || activeId === "ai"
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
       {ITEMS.map((item) => {
         const active = item.isDefault ? !activeTheme : activeId === item.id
         const swatches = [
@@ -63,7 +68,7 @@ export function ThemePresetGrid({
                 : "border-[var(--edge)] bg-[var(--slot)]/60 [@media(hover:hover)]:hover:bg-[var(--slot)]",
             )}
           >
-            <div className="flex items-center justify-between gap-1.5">
+            <div className="flex h-4 items-center justify-between gap-1.5">
               <div className="flex items-center gap-1" aria-hidden="true">
                 {swatches.map((hex, idx) => (
                   <span
@@ -86,6 +91,33 @@ export function ThemePresetGrid({
           </button>
         )
       })}
+      <button
+        type="button"
+        onClick={onOpenStudio}
+        className={cn(
+          "group flex cursor-pointer flex-col gap-1.5 rounded-[var(--radius-slot)] border border-dashed p-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+          isCustomActive
+            ? "border-[var(--accent)] bg-[var(--accent-soft)]/70"
+            : "border-[var(--edge-strong)] bg-[var(--accent-soft)]/30 [@media(hover:hover)]:hover:border-[var(--accent)]/60 [@media(hover:hover)]:hover:bg-[var(--accent-soft)]/55",
+        )}
+      >
+        <div className="flex h-4 items-center justify-between gap-1.5">
+          <span className="inline-flex items-center gap-1 text-[var(--accent-ink)]" aria-hidden="true">
+            <Sparkles size={13} strokeWidth={1.9} />
+          </span>
+          {isCustomActive ? (
+            <span className="grid size-4 shrink-0 place-items-center rounded-full bg-[var(--accent)] text-[var(--on)]">
+              <Check size={10} strokeWidth={2.6} aria-hidden />
+            </span>
+          ) : (
+            <ChevronRight size={13} strokeWidth={1.75} className="shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5" aria-hidden />
+          )}
+        </div>
+        <div className="min-w-0">
+          <div className="truncate text-[12.5px] font-semibold text-[var(--ink)]">主题工坊</div>
+          <div className="truncate text-[11px] text-[var(--muted)]">{studioSummary}</div>
+        </div>
+      </button>
     </div>
   )
 }

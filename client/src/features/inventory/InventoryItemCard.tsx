@@ -33,7 +33,7 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
 
   return (
     <>
-      <BentoCard span={6} className="relative flex flex-col overflow-hidden">
+      <BentoCard span="auto" className="relative col-span-12 flex flex-col overflow-hidden lg:col-span-6 xl:col-span-4">
         {showAmbient && (
           <div className="inv-ambient-wrap" aria-hidden="true">
             <img
@@ -51,14 +51,14 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
             type="button"
             onClick={() => setZoom(imgSrc)}
             aria-label={`查看${item.name}大图`}
-            className="relative z-[1] -mx-5 -mt-5 mb-4 h-[108px] cursor-zoom-in overflow-hidden border-b border-[var(--edge)] bg-[var(--slot)] p-0 max-md:-mx-4 max-md:-mt-4 max-md:mb-3.5"
+            className="relative z-[1] -mx-5 -mt-5 mb-3 h-[96px] cursor-zoom-in overflow-hidden border-b border-[var(--edge)] bg-[var(--slot)] p-0 max-md:-mx-4 max-md:-mt-4 max-md:mb-2.5"
           >
             <img src={imgSrc} alt={item.name} loading="lazy" className="inv-cover-img h-full w-full object-cover object-center transition-transform duration-300 [@media(hover:hover)]:hover:scale-[1.03]" />
           </button>
         )}
 
         <div ref={card} className="relative z-[1] flex flex-1 flex-col">
-          <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-2.5">
               {showThumb ? (
                 <button
@@ -100,12 +100,12 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
           )}
 
           {item.batches && item.batches.length > 0 && (
-            <div className="mt-3 rounded-2xl bg-[var(--slot)]/80 px-3 py-1.5">
+            <div className="mt-2.5 rounded-[var(--radius-slot)] bg-[var(--slot)]/80 px-2.5 py-1">
               <BatchList item={item} edit={(batch) => open({ mode: "编辑批次", batch })} />
             </div>
           )}
 
-          <div className="mt-auto flex flex-wrap gap-2 pt-4">
+          <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
             <Button variant="secondary" size="sm" onClick={() => open({ mode: "补货", item })}>
               补货
             </Button>

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react"
 import { Link } from "react-router-dom"
-import { Check, ChevronRight, Minus, Plus } from "lucide-react"
+import { Check, ChevronRight, Minus, Pin, Plus } from "lucide-react"
 import type { CategoryTone } from "@/components/bento"
 import { hapticTap } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
@@ -97,6 +97,15 @@ export function ToolTile({
         <span className="hidden truncate text-[13.5px] font-semibold text-[var(--ink)] md:block">{label}</span>
         <span id={hintId} className="mt-0.5 hidden truncate text-[12px] text-[var(--muted)] md:block">{hint}</span>
       </span>
+      {!isEditing && pinned && (
+        <span
+          aria-hidden
+          data-pinned-indicator="true"
+          className="pointer-events-none grid size-5 shrink-0 place-items-center rounded-full text-[var(--accent-ink)]/70 max-md:absolute max-md:top-1 max-md:right-1 md:self-center"
+        >
+          <Pin size={12} strokeWidth={1.75} />
+        </span>
+      )}
     </>
   )
 

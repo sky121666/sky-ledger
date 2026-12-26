@@ -1,4 +1,4 @@
-import { ChevronRight, Eye, LayoutGrid, Palette, Sparkles } from "lucide-react"
+import { ChevronRight, Eye, LayoutGrid, Palette } from "lucide-react"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Badge, Switch } from "@/components/ui"
 import { useApp } from "@/core"
@@ -28,7 +28,7 @@ export function AppearanceBentoCard({ onOpen }: { onOpen: (section: SettingsSect
   const layoutSummary = `${prefs.bento_widgets.length} 卡${isRailViewport ? ` · ${prefs.nav_mode === "rail" ? "侧栏" : "顶部"}` : ""}`
   const studioSummary = activeTheme && (activeTheme.id === "custom" || activeTheme.id === "ai")
     ? activeTheme.name
-    : (prefs.ai_enabled !== false ? "AI 生成 · 6 色自定义" : "6 色自定义")
+    : (prefs.ai_enabled !== false ? "AI 生成 · 自定义" : "6 色自定义")
 
   function handleSelectPreset(next: ColorTheme | null) {
     if (!next) {
@@ -70,19 +70,13 @@ export function AppearanceBentoCard({ onOpen }: { onOpen: (section: SettingsSect
           <span className="text-[12.5px] font-semibold text-[var(--ink)]">颜色主题</span>
           <Badge tone="neutral">{activeTheme?.name ?? "默认翡翠"}</Badge>
         </div>
-        <ThemePresetGrid activeTheme={activeTheme} onSelect={handleSelectPreset} />
+        <ThemePresetGrid
+          activeTheme={activeTheme}
+          onSelect={handleSelectPreset}
+          onOpenStudio={() => onOpen("theme")}
+          studioSummary={studioSummary}
+        />
       </div>
-
-      <button type="button" onClick={() => onOpen("theme")} className={rowBtn}>
-        <span className="flex min-w-0 items-center gap-3">
-          <span className={iconBox}><Sparkles size={16} strokeWidth={1.75} /></span>
-          <span className="truncate text-[13.5px] font-medium text-[var(--ink)]">主题工坊</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1 text-[12.5px] text-[var(--muted)]">
-          <span className="max-w-[140px] truncate">{studioSummary}</span>
-          <ChevronRight size={15} aria-hidden />
-        </span>
-      </button>
 
       <CleanRow className="border-t border-[var(--edge)] px-1" icon={<span className={iconBox}><Eye size={16} strokeWidth={1.75} /></span>} title="隐藏金额">
         <Switch aria-label="隐藏金额" checked={prefs.hide_amounts} onCheckedChange={(hide_amounts) => update({ hide_amounts })} />

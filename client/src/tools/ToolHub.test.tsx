@@ -53,21 +53,28 @@ it("常用功能与普通分类同时展示，普通分类中被固定的工具�
     "/tools/ask", "/tools/cards", "/tools/bank", "/tools/report",
   ])
   for (const name of ["智能查账", "信用卡账单", "导入账单", "财务报告"]) {
-    expect(within(catalogEl).getByRole("link", { name }).getAttribute("data-pinned")).toBe("true")
+    const link = within(catalogEl).getByRole("link", { name })
+    expect(link.getAttribute("data-pinned")).toBe("true")
+    expect(link.querySelector('[data-pinned-indicator="true"]')).toBeTruthy()
   }
-  expect(within(catalogEl).getByRole("link", { name: "记账模板" }).getAttribute("data-pinned")).toBeNull()
+  const unpinnedLink = within(catalogEl).getByRole("link", { name: "记账模板" })
+  expect(unpinnedLink.getAttribute("data-pinned")).toBeNull()
+  expect(unpinnedLink.querySelector('[data-pinned-indicator="true"]')).toBeNull()
   expect(within(screen.getByRole("region", { name: "账目整理" })).getByRole("link", { name: "分类与标签" })).toBeTruthy()
   expect(within(screen.getByRole("region", { name: "快捷记账" })).getByRole("link", { name: "快捷指令 Webhook" })).toBeTruthy()
   expect(within(screen.getByRole("region", { name: "账本安全" })).getByRole("link", { name: "消息通知" })).toBeTruthy()
   const pinnedGrid = within(pinnedRegion).getAllByRole("link")[0].parentElement as HTMLElement
-  expect(pinnedGrid.classList.contains("grid-cols-4")).toBe(true)
-  expect(pinnedGrid.classList.contains("grid-cols-3")).toBe(false)
+  expect(pinnedGrid.classList.contains("grid-cols-2")).toBe(true)
+  expect(pinnedGrid.classList.contains("md:grid-cols-2")).toBe(true)
+  expect(pinnedGrid.classList.contains("lg:grid-cols-3")).toBe(true)
+  expect(pinnedGrid.classList.contains("xl:grid-cols-4")).toBe(true)
   const catalogSections = within(catalogEl).getAllByRole("region")
   expect(catalogSections.length).toBeGreaterThan(0)
   for (const section of catalogSections) {
     const grid = within(section).getAllByRole("link")[0].parentElement as HTMLElement
-    expect(grid.classList.contains("grid-cols-4")).toBe(true)
-    expect(grid.classList.contains("grid-cols-3")).toBe(false)
+    expect(grid.classList.contains("grid-cols-2")).toBe(true)
+    expect(grid.classList.contains("md:grid-cols-2")).toBe(true)
+    expect(grid.classList.contains("xl:grid-cols-4")).toBe(true)
   }
 })
 
@@ -155,9 +162,12 @@ it("关闭 AI 后编辑常用功能会保留隐藏的已固定 AI 工具，且�
   expect(iconBox.querySelector("svg")?.classList.contains("size-[23px]")).toBe(true)
 
   const grid = firstTile.parentElement as HTMLElement
-  expect(grid.classList.contains("grid-cols-4")).toBe(true)
-  expect(grid.classList.contains("gap-x-0.5")).toBe(true)
-  expect(grid.classList.contains("gap-y-2.5")).toBe(true)
+  expect(grid.classList.contains("grid-cols-2")).toBe(true)
+  expect(grid.classList.contains("gap-2.5")).toBe(true)
+  expect(grid.classList.contains("sm:grid-cols-3")).toBe(true)
+  expect(grid.classList.contains("md:grid-cols-2")).toBe(true)
+  expect(grid.classList.contains("lg:grid-cols-3")).toBe(true)
+  expect(grid.classList.contains("xl:grid-cols-4")).toBe(true)
 
   fireEvent.click(screen.getByRole("button", { name: "编辑" }))
   fireEvent.click(within(pinnedRegion).getByRole("button", { name: "从常用移除 信用卡账单" }))

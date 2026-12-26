@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react"
-import { useSearchParams } from "react-router-dom"
-import { Plus } from "lucide-react"
+import { Link, useLocation, useSearchParams } from "react-router-dom"
+import { Plus, ScanLine } from "lucide-react"
 import { BentoCard, BentoGrid, PageTopBar, SearchPillInput, StatTile } from "@/components/bento"
-import { Button, EmptyState, Skeleton, useDebouncedValue, useDelayedFlag } from "@/components/ui"
+import { Button, EmptyState, Skeleton, buttonVariants, useDebouncedValue, useDelayedFlag } from "@/components/ui"
 import { cn } from "@/core"
 import { useIsMobile } from "@/lib/useScrollFold"
-import { ToolOverflowMenu } from "@/tools/Shortcuts"
+import { toolOrigin } from "@/tools/context"
 import { tabs, useInventory, type EditorState } from "./api"
 import { InventoryEmptyState } from "./InventoryEmptyState"
 import { InventoryItemCard } from "./InventoryItemCard"
@@ -14,6 +14,7 @@ import { parseInventoryCreateIntent } from "./inventoryIntent"
 
 export function Inventory() {
   const isMobile = useIsMobile()
+  const origin = toolOrigin(useLocation())
   const [tab, setTab] = useState<keyof typeof tabs>("all")
   const [q, search] = useState("")
   const debouncedQ = useDebouncedValue(q, 200)
@@ -42,7 +43,10 @@ export function Inventory() {
     <>
       <PageTopBar title="物品">
         {!isMobile && <SearchPillInput placeholder="搜索名称或条码" value={q} onChange={search} />}
-        <ToolOverflowMenu items={["shopping"]} />
+        <Link to="/tools/shopping" state={origin} className={buttonVariants({ variant: "soft", className: "no-underline" })}>
+          <ScanLine size={15} aria-hidden />
+          小票识别
+        </Link>
         <Button variant="primary" onClick={() => open({ mode: "新增物品" })}>
           <Plus size={15} />
           新增物品
@@ -55,15 +59,16 @@ export function Inventory() {
       )}
       <div className="grid grid-cols-4 gap-3 max-md:grid-cols-2">
         <StatTile label="全部物品" value={counts?.all ?? "—"} dotColor="var(--ink)" active={tab === "all"} onClick={() => setTab("all")} className={tileClass("all")} />
-        <StatTile label="家庭药箱" value={counts?.medicine ?? "—"} active={tab === "medicine"} onClick={() => setTab("medicine")} className={tileClass("medicine")} />
+        <StatTile label="家庭药箱" value={counts?.medicine ?? "—"} dotColor="var(--tone-rose)" active={tab === "medicine"} onClick={() => setTab("medicine")} className={tileClass("medicine")} />
         <StatTile label="临期与过期" value={counts ? counts.expiring + counts.expired : "—"} dotColor="var(--warn)" active={tab === "expiring"} onClick={() => setTab("expiring")} className={tileClass("expiring")} />
         <StatTile label="待买清单" value={counts?.restock ?? "—"} dotColor="var(--accent)" active={tab === "restock"} onClick={() => setTab("restock")} className={tileClass("restock")} />
       </div>
       <BentoGrid className={cn("transition-opacity duration-150", dimGrid && "opacity-70")}>
         {showSkeleton ? (
           <>
-            <Skeleton className="col-span-6 h-[188px] rounded-[var(--radius-card)] max-md:col-span-12" />
-            <Skeleton className="col-span-6 h-[188px] rounded-[var(--radius-card)] max-md:col-span-12" />
+            <Skeleton className="col-span-12 h-[188px] rounded-[var(--radius-card)] lg:col-span-6 xl:col-span-4" />
+            <Skeleton className="col-span-12 h-[188px] rounded-[var(--radius-card)] lg:col-span-6 xl:col-span-4" />
+            <Skeleton className="col-span-12 h-[188px] rounded-[var(--radius-card)] lg:col-span-6 xl:col-span-4" />
           </>
         ) : !data ? (
           isLoading ? <div className="col-span-12 h-[188px]" aria-hidden /> : isError ? (

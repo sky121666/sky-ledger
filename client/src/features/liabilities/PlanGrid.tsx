@@ -8,8 +8,9 @@ export function PlanGrid({ open }: { open: OpenEditor }) {
   if (showSkeleton) {
     return (
       <>
-        <Skeleton className="col-span-6 h-[220px] rounded-[var(--radius-card)] max-md:col-span-12" />
-        <Skeleton className="col-span-6 h-[220px] rounded-[var(--radius-card)] max-md:col-span-12" />
+        <Skeleton className="col-span-12 h-[220px] rounded-[var(--radius-card)] lg:col-span-6 xl:col-span-4" />
+        <Skeleton className="col-span-12 h-[220px] rounded-[var(--radius-card)] lg:col-span-6 xl:col-span-4" />
+        <Skeleton className="col-span-12 h-[220px] rounded-[var(--radius-card)] lg:col-span-6 xl:col-span-4" />
       </>
     )
   }
@@ -36,8 +37,8 @@ export function PlanGrid({ open }: { open: OpenEditor }) {
     return (
       <BentoCard
         key={row.id}
-        span={6}
-        className="justify-between gap-4"
+        span="auto"
+        className="col-span-12 justify-between gap-4 lg:col-span-6 xl:col-span-4"
         title={
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-semibold text-[var(--ink)]">{row.name}</span>
