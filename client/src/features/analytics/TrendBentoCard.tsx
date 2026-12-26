@@ -3,7 +3,7 @@ import { useMemo, useState } from "react"
 import { todayISO } from "@/core"
 import type { AnalyticsOverview, TrendPoint } from "@/types/api"
 import { BentoCard, MoneyText, RoundedBarChart, SmoothAreaChart } from "@/components/bento"
-import { SegmentedControl } from "@/components/ui"
+import { Button, SegmentedControl } from "@/components/ui"
 import type { AnalyticsFlowType } from "./api"
 
 type ChartMode = "curve" | "bar"
@@ -14,9 +14,13 @@ const compactSeg = "p-0.5 [&>button]:min-h-7 [&>button]:px-2.5 [&>button]:text-x
 export function TrendBentoCard({
   rows,
   overview,
+  isError,
+  onRetry,
 }: {
   rows: TrendPoint[]
   overview?: AnalyticsOverview
+  isError?: boolean
+  onRetry?: () => void
 }) {
   const isMobile = useIsMobile()
   const [mode, setMode] = useState<ChartMode>("curve")
@@ -68,7 +72,12 @@ export function TrendBentoCard({
         />
       }
     >
-      {mode === "curve" ? (
+      {isError && !displayRows.length ? (
+        <div className="flex flex-col items-center justify-center gap-3 py-6 text-sm" style={{ height: chartHeight }}>
+          <p>收支趋势暂不可用</p>
+          <Button variant="secondary" size="sm" onClick={onRetry}>重试</Button>
+        </div>
+      ) : mode === "curve" ? (
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SegmentedControl

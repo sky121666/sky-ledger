@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { toast } from "sonner"
 import { AppContext, defaults, notify } from "@/core"
-import { HelpTip } from "@/components/ui"
+import { HelpTip, SegmentedControl } from "@/components/ui"
 import { BayerDitherBackdrop } from "./BayerDitherBackdrop"
 import { EntityIcon } from "./EntityIcon"
 import { MoneyText } from "./MoneyText"
@@ -71,4 +71,13 @@ it("EntityIcon 依据账户/语义 hint 赋予对应宝石色且无 hint 时回�
     el.style.getPropertyValue("--icon-tint"),
   )
   expect(tints).toEqual(["var(--tone-blue)", "var(--tone-emerald)", "var(--tone-rose)", "var(--tone-amber)"])
+})
+
+it("SegmentedControl 计数徽章使用语义变量底色", () => {
+  render(
+    <SegmentedControl<"a" | "b"> value="a" onChange={vi.fn()} items={{ a: "全部", b: "支出" }} counts={{ a: 3, b: 1 }} />,
+  )
+  const badge = screen.getByText("3")
+  expect(badge.className).toContain("bg-[var(--edge)]")
+  expect(badge.className).not.toContain("bg-black/5")
 })

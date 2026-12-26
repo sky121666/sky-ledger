@@ -32,6 +32,7 @@ export function QuickEntryDetails({
   renderAttachments?: (open: boolean) => ReactNode
 }) {
   const [expanded, setExpanded] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const [manualOpen, setManualOpen] = useState<boolean | null>(null)
   const hasExtra = tags.length > 0 || Boolean(excludeFromStats) || (attachmentCount ?? 0) > 0
   const extraOpen = manualOpen ?? hasExtra
@@ -120,16 +121,19 @@ export function QuickEntryDetails({
           <button
             type="button"
             aria-expanded={expanded}
-            onClick={() => setExpanded((value) => !value)}
+            onClick={() => {
+              setMounted(true)
+              setExpanded((value) => !value)
+            }}
             className="flex min-h-10 w-full items-center justify-between rounded-[var(--radius-chip)] bg-[var(--slot)] px-3 text-left text-[12.5px] font-medium text-[var(--muted)] outline-none motion-safe:transition-colors hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
             <span>{expanded ? "收起更多设置" : "更多设置"}</span>
             <span className="ml-3 min-w-0 truncate text-[11.5px] font-normal text-[var(--muted)]/80">{summary}</span>
             <ChevronDown size={15} className={cn("ml-2 shrink-0 motion-safe:transition-transform", expanded && "rotate-180")} />
           </button>
-          <div className="collapse-grid motion-reduce:transition-none" data-open={expanded}>
+          <div className="collapse-grid motion-reduce:transition-none" data-open={expanded} inert={!expanded} aria-hidden={!expanded}>
             <div className="collapse-grid-inner">
-              {expanded && <div className="mt-2 rounded-[var(--radius-slot)] bg-[var(--slot)]/65 p-2.5"><div className="grid gap-3">{dateRow}{extras}</div></div>}
+              {mounted && <div className="mt-2 rounded-[var(--radius-slot)] bg-[var(--slot)]/65 p-2.5"><div className="grid gap-3">{dateRow}{extras}</div></div>}
             </div>
           </div>
         </div>

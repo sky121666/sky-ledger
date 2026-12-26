@@ -69,7 +69,7 @@ export function Workspace(_props: { payments?: PendingPaymentsProps } = {}) {
               </Link>
             )}
             {dueCount > 0 && (
-              <Link className={statusPill} to="/tools/liabilities">
+              <Link className={statusPill} to="/liabilities">
                 <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-[var(--danger)]" />
                 待还 {dueCount}
               </Link>

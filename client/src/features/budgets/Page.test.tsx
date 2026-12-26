@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom"
 import { AppContext, client, defaults } from "@/core"
 import * as bridge from "@/platform/bridge"
 import { Budgets } from "./Page"
+import { BudgetAiPlanModal } from "./BudgetAiPlanModal"
 import { CategoryBudgetGrid } from "./CategoryBudgetGrid"
 import { MonthlyBudgetCard } from "./MonthlyBudgetCard"
 import { Inventory } from "@/features/inventory"
@@ -93,11 +94,40 @@ it("分类预算空态降级为次级按钮，虚线补位卡按平板 2 列与�
   expect(view.container.querySelector(".btn-primary-key")).toBeNull()
 
   view.rerender(wrap([makeCat(1), makeCat(2)]))
-  expect(screen.getByRole("button", { name: "添加分类预算" }).className).toContain("hidden lg:flex")
+  const filler = screen.getByRole("button", { name: "添加分类预算" })
+  expect(filler.className).toContain("hidden lg:flex")
+  expect(filler.className).toContain("rounded-[var(--radius-card)] sky-squircle")
 
   view.rerender(wrap([makeCat(1), makeCat(2), makeCat(3)]))
   expect(screen.getByRole("button", { name: "添加分类预算" }).className).toContain("hidden md:max-lg:flex")
 
   view.rerender(wrap([1, 2, 3, 4, 5, 6].map(makeCat)))
   expect(screen.queryByRole("button", { name: "添加分类预算" })).toBeNull()
+})
+
+it("AI 预算规划弹窗失败时禁用一键应用并支持重试，成功后复选框带无障碍属性且按钮位于 footer", async () => {
+  const api = vi.spyOn(bridge, "api")
+    .mockRejectedValueOnce(new Error("AI 服务暂不可用"))
+    .mockResolvedValueOnce({
+      source: "ai",
+      summary: "建议合理控制餐饮支出",
+      monthly_limit_cents: 300000,
+      categories: [{ category_id: 1, category_name: "餐饮", category_icon: "utensils", avg_spent_cents: 80000, limit_cents: 100000, reason: "近月均值" }],
+    })
+  render(
+    <QueryClientProvider client={client}>
+      <AppContext.Provider value={{ user: 1, prefs: defaults, update: vi.fn(), quick: vi.fn() }}>
+        <BudgetAiPlanModal month="2026-03" onClose={vi.fn()} />
+      </AppContext.Provider>
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText("AI 服务暂不可用")).toBeTruthy()
+  const applyBtn = screen.getByRole("button", { name: "一键应用" }) as HTMLButtonElement
+  expect(applyBtn.disabled).toBe(true)
+  fireEvent.click(screen.getByRole("button", { name: "重试" }))
+  const cb = await screen.findByRole("checkbox", { name: "选择餐饮" })
+  expect(cb.getAttribute("aria-checked")).toBe("true")
+  expect(cb.className).toContain("text-[var(--on)]")
+  expect(applyBtn.disabled).toBe(false)
+  expect(api).toHaveBeenCalledTimes(2)
 })

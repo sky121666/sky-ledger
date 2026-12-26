@@ -34,7 +34,7 @@ export function BayerDitherBackdrop({
       ctx.clearRect(0, 0, w, h)
       const rootStyle = getComputedStyle(document.documentElement)
       const dark = document.documentElement.dataset.dark === "true"
-      const accent = rootStyle.getPropertyValue("--accent").trim() || "#0d9488"
+      const accent = rootStyle.getPropertyValue("--accent").trim() || "#0f766e"
       const ink = rootStyle.getPropertyValue("--ink").trim() || "#0f172a"
       ctx.fillStyle = variant === "cover" ? accent : ink
       ctx.globalAlpha = variant === "cover" ? (dark ? 0.19 : 0.13) : dark ? 0.06 : 0.042
@@ -68,7 +68,7 @@ export function BayerDitherBackdrop({
     const theme = typeof MutationObserver !== "undefined" ? new MutationObserver(draw) : null
     theme?.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["data-dark", "data-theme", "data-accent"],
+      attributeFilter: ["data-dark", "data-theme", "data-accent", "style"],
     })
     return () => {
       resize?.disconnect()

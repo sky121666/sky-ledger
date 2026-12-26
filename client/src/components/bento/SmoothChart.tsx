@@ -149,7 +149,7 @@ function TrendChart({ rows = EMPTY_ROWS, height, emptyText, hideTooltip, selecte
 }
 
 export const SmoothAreaChart = memo(function SmoothAreaChart({
-  field = "expense_cents", height = 148, color = "var(--accent)", seriesLabel, autoDomain = false, ...props
+  field = "expense_cents", height = 148, color = "var(--chart-expense)", seriesLabel, autoDomain = false, ...props
 }: TrendProps & { field?: Field; color?: string; seriesLabel?: string; autoDomain?: boolean }) {
   const series = useMemo(() => [{ field, color, name: seriesLabel ?? FIELD_LABELS[field] }], [field, color, seriesLabel])
   return <TrendChart {...props} height={height} series={series} autoDomain={autoDomain} />

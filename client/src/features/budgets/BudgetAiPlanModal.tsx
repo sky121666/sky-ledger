@@ -34,10 +34,13 @@ export function BudgetAiPlanModal({ month, onClose }: { month: string; onClose: 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
     setLoading(true)
+    setPlan(null)
+    setRows([])
     setError("")
     requestBudgetPlan(month, strategy)
       .then((res) => {
@@ -59,7 +62,7 @@ export function BudgetAiPlanModal({ month, onClose }: { month: string; onClose: 
         if (active) setLoading(false)
       })
     return () => { active = false }
-  }, [month, strategy])
+  }, [month, strategy, attempt])
 
   async function onApply() {
     const monthlyCents = parseYuanToCents(monthlyText)
@@ -78,7 +81,16 @@ export function BudgetAiPlanModal({ month, onClose }: { month: string; onClose: 
   }
 
   return (
-    <ResponsiveModal title="AI 预算规划" onClose={onClose}>
+    <ResponsiveModal
+      title="AI 预算规划"
+      onClose={onClose}
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="soft" disabled={saving} onClick={onClose}>取消</Button>
+          <Button variant="primary" loading={saving} disabled={loading || saving || !plan} onClick={onApply}>一键应用</Button>
+        </div>
+      }
+    >
       <div className="space-y-3.5">
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex rounded-xl border border-[var(--edge)] bg-[var(--slot)] p-0.5">
@@ -113,14 +125,17 @@ export function BudgetAiPlanModal({ month, onClose }: { month: string; onClose: 
             <div className="h-10 animate-pulse rounded-xl bg-[var(--slot)]" />
             <div className="h-10 animate-pulse rounded-xl bg-[var(--slot)]" />
           </div>
+        ) : !plan ? (
+          <div role="alert" className="flex flex-col items-center gap-3 rounded-xl bg-[var(--danger-soft)] px-4 py-5 text-center">
+            <p className="m-0 text-[12.5px] font-medium text-[var(--danger)]">{error || "生成预算方案失败"}</p>
+            <Button variant="secondary" size="sm" onClick={() => setAttempt((n) => n + 1)}>重试</Button>
+          </div>
         ) : (
           <>
-            {plan && (
-              <p className="m-0 rounded-xl bg-[var(--slot)]/60 px-3 py-2 text-[12.5px] leading-relaxed text-[var(--ink)]">
-                {plan.summary}
-                {plan.message && <span className="ml-1.5 text-[var(--muted)]">· {plan.message}</span>}
-              </p>
-            )}
+            <p className="m-0 rounded-xl bg-[var(--slot)]/60 px-3 py-2 text-[12.5px] leading-relaxed text-[var(--ink)]">
+              {plan.summary}
+              {plan.message && <span className="ml-1.5 text-[var(--muted)]">· {plan.message}</span>}
+            </p>
 
             <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--edge)] bg-[var(--card)] px-3 py-2.5">
               <div className="text-[13px] font-semibold text-[var(--ink)]">{month} 月总预算</div>
@@ -143,12 +158,14 @@ export function BudgetAiPlanModal({ month, onClose }: { month: string; onClose: 
                   >
                     <button
                       type="button"
+                      role="checkbox"
+                      aria-checked={row.checked}
                       aria-label={`选择${row.category_name}`}
                       onClick={() => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, checked: !r.checked } : r)))}
                       className={
                         "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors " +
                         (row.checked
-                          ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                          ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on)]"
                           : "border-[var(--edge)] bg-[var(--slot)] text-transparent")
                       }
                     >
@@ -181,16 +198,11 @@ export function BudgetAiPlanModal({ month, onClose }: { month: string; onClose: 
           </>
         )}
 
-        {error && (
+        {plan && error && (
           <p role="alert" className="m-0 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">
             {error}
           </p>
         )}
-
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <Button variant="soft" disabled={saving} onClick={onClose}>取消</Button>
-          <Button variant="primary" loading={saving} disabled={loading || saving} onClick={onApply}>一键应用</Button>
-        </div>
       </div>
     </ResponsiveModal>
   )

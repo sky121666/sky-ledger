@@ -232,7 +232,7 @@
     animation: fade-out 60ms linear both !important;
   }
   .sky-popover-anim[data-state="closed"] { animation-duration: 40ms !important; }
-  .satin-card, .btn-keycap:active, .btn-primary-key:active {
+  .btn-keycap:active, .btn-primary-key:active {
     transform: none !important;
   }
   button:active {

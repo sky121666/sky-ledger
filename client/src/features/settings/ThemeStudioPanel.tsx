@@ -54,10 +54,15 @@ export function ThemeStudioPanel({ onClose }: { onClose: () => void }) {
     typeof document !== "undefined" ? document.documentElement.dataset.dark === "true" : prefs.color_mode === "dark"
 
   useEffect(() => {
-    if (typeof document !== "undefined") {
-      applyColorThemeVars(document.documentElement, draft, prefsRef.current.accent, isDark())
-    }
-  }, [draft])
+    if (typeof document === "undefined") return
+    const root = document.documentElement
+    const apply = () => applyColorThemeVars(root, draft, prefsRef.current.accent, root.dataset.dark === "true")
+    apply()
+    if (typeof MutationObserver === "undefined") return
+    const observer = new MutationObserver(apply)
+    observer.observe(root, { attributes: true, attributeFilter: ["data-dark"] })
+    return () => observer.disconnect()
+  }, [draft, prefs.color_mode])
 
   useEffect(() => () => {
     if (!savedRef.current && typeof document !== "undefined") {

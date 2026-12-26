@@ -99,7 +99,7 @@ export function SegmentedControl<T extends string>({
             <span>{label}</span>
           </span>
           {typeof counts?.[id] === "number" && (
-            <span className="relative z-[1] rounded-[var(--radius-chip)] bg-black/5 px-1.5 py-px text-[11px] font-semibold tabular-nums dark:bg-white/10">
+            <span className="relative z-[1] rounded-[var(--radius-chip)] bg-[var(--edge)] px-1.5 py-px text-[11px] font-semibold tabular-nums">
               {counts[id]}
             </span>
           )}

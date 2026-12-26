@@ -69,7 +69,8 @@ it("自定义日期和快捷区间写入 URL", async () => {
 it("非法日期、倒序和超过 366 天均不请求，闰年完整区间可用", () => {
   const api = vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
   mount(<Analytics />, "/analytics?period=custom&start=2024-02-31&end=2024-12-31")
-  screen.getByText("请选择有效的开始和结束日期")
+  const errAlert = screen.getByText("请选择有效的开始和结束日期")
+  expect(errAlert.parentElement?.className).toContain("md:flex-wrap")
   const setStart = (value: string) => fireEvent.change(screen.getByLabelText("开始日期"), { target: { value } })
   setStart("2025-01-01")
   screen.getByText("开始日期不能晚于结束日期")
@@ -151,15 +152,15 @@ it.each(["expense", "income"] as const)("未分类 %s 从榜单与趋势钻取�
   }
 })
 
-it.each(["categories", "overview"])("%s 失败时仅重试对应卡片", async endpoint => {
+it.each(["categories", "overview", "trend"])("%s 失败时仅重试对应卡片", async endpoint => {
   const api = vi.spyOn(bridge, "api").mockImplementation(async path => {
     if (path.startsWith("analytics/" + endpoint) && !path.endsWith("income")) throw Error("offline")
     return { items: [] }
   })
   mount(<Analytics />, "/analytics?month=2024-02")
-  const overview = endpoint === "overview"
-  await screen.findByText(overview ? "统计概览暂不可用" : "分类构成暂不可用")
-  expect(screen.queryByText(overview ? /储蓄率|^0 笔$/ : /暂无分类数据/)).toBeNull()
+  const title = endpoint === "overview" ? "统计概览暂不可用" : endpoint === "trend" ? "收支趋势暂不可用" : "分类构成暂不可用"
+  await screen.findByText(title)
+  expect(screen.queryByText(endpoint === "overview" ? /储蓄率|^0 笔$/ : endpoint === "trend" ? /暂无趋势数据/ : /暂无分类数据/)).toBeNull()
   api.mockClear()
   click("重试")
   expect(api).toHaveBeenCalledTimes(1)

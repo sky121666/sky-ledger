@@ -108,7 +108,7 @@ function AnalyticsOverview({
   return (
     <BentoGrid>
       <AnalyticsSummaryRow overview={data} isError={isError} onRetry={() => void refetch()} period={period} start={start} end={end} />
-      <TrendBentoCard rows={trendRows} overview={chartOverview} />
+      <TrendBentoCard rows={trendRows} overview={chartOverview} isError={trend.isError} onRetry={() => void trend.refetch()} />
       <CategoryDonutCard
         rows={categories.data?.items ?? []}
         isError={categories.isError}

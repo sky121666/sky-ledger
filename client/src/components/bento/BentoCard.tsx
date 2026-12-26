@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils"
 import { Button, Card, CardHeader, CardTitle, Tip } from "@/components/ui"
 
 export { BentoGrid, BentoSkeleton } from "./BentoSkeleton"
-export { SatinCard } from "./SatinCard"
 
 export function BentoCard({
   title,

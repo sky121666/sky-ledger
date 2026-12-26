@@ -2,11 +2,13 @@
 import { afterEach, expect, it, vi } from "vitest"
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { AppContext, defaultPreferences } from "@/core"
-import { clearColorThemeVars, THEME_PRESETS } from "@/lib/colorTheme"
+import { ACCENT_PRESETS, applyAccentVars, contrastRatio } from "@/lib/accentTheme"
+import { applyColorThemeVars, clearColorThemeVars, DEFAULT_THEME_PREVIEW, THEME_PRESETS } from "@/lib/colorTheme"
 import { ThemeStudioPanel } from "./ThemeStudioPanel"
 
 afterEach(() => {
   cleanup()
+  delete document.documentElement.dataset.dark
   clearColorThemeVars(document.documentElement)
   vi.unstubAllGlobals()
 })
@@ -60,4 +62,31 @@ it("恢复默认时清空 color_theme 并回到默认翡翠主题", () => {
   fireEvent.click(screen.getByRole("button", { name: "恢复默认" }))
   expect(update).toHaveBeenCalledWith({ color_theme: null, accent: "emerald" })
   expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it("预览监听 data-dark 切换并动态派生 --liquid-glass-bg 与 >=4.5:1 的 --on", async () => {
+  render(
+    <AppContext.Provider value={{ user: 1, prefs: { ...defaultPreferences, color_theme: THEME_PRESETS[0] }, update: vi.fn(), quick: vi.fn() }}>
+      <ThemeStudioPanel onClose={vi.fn()} />
+    </AppContext.Provider>,
+  )
+  const root = document.documentElement
+  expect(root.style.getPropertyValue("--liquid-glass-bg")).toBe("rgba(255, 255, 255, 0.72)")
+  root.dataset.dark = "true"
+  await waitFor(() => {
+    expect(root.style.getPropertyValue("--liquid-glass-bg")).not.toBe("rgba(255, 255, 255, 0.72)")
+  })
+  for (const dark of [false, true]) {
+    for (const preset of [DEFAULT_THEME_PREVIEW, ...THEME_PRESETS]) {
+      applyColorThemeVars(root, preset, preset.accent, dark)
+      const cr = contrastRatio(root.style.getPropertyValue("--accent"), root.style.getPropertyValue("--on"))
+      expect(cr).toBeGreaterThanOrEqual(4.5)
+    }
+    for (const preset of ACCENT_PRESETS) {
+      if (preset.mono) continue
+      applyAccentVars(root, preset.hex, dark)
+      const cr = contrastRatio(root.style.getPropertyValue("--accent"), root.style.getPropertyValue("--on"))
+      expect(cr).toBeGreaterThanOrEqual(4.5)
+    }
+  }
 })

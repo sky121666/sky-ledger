@@ -9,7 +9,7 @@ export interface AccentPreset {
 }
 
 export const ACCENT_PRESETS: readonly AccentPreset[] = [
-  { id: "emerald", value: "emerald", hex: "#0d9488", label: "翡翠" },
+  { id: "emerald", value: "emerald", hex: "#0f766e", label: "翡翠" },
   { id: "indigo", value: "indigo", hex: "#4f46e5", label: "靛蓝" },
   { id: "blue", value: "#2563eb", hex: "#2563eb", label: "钴蓝" },
   { id: "amber", value: "#d97706", hex: "#d97706", label: "琥珀" },
@@ -27,9 +27,9 @@ export function isValidAccent(value: unknown): value is AccentName {
 
 export function resolveAccentHex(accent: string): string | null {
   if (accent === "mono") return null
-  if (accent === "emerald") return "#0d9488"
+  if (accent === "emerald") return "#0f766e"
   if (accent === "indigo") return "#4f46e5"
-  return CUSTOM_HEX_RE.test(accent) ? accent : "#0d9488"
+  return CUSTOM_HEX_RE.test(accent) ? accent : "#0f766e"
 }
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -52,11 +52,29 @@ function mixHex(hex: string, target: string, ratio: number): string {
   return "#" + merged.map((v) => v.toString(16).padStart(2, "0")).join("")
 }
 
+const ON_DARK = "#0c0f14"
+const ON_LIGHT = "#ffffff"
+const ON_DARK_LUM = relativeLuminance(hexToRgb(ON_DARK))
+const ON_LIGHT_LUM = 1
+
+export function contrastRatio(hexA: string, hexB: string): number {
+  const la = relativeLuminance(hexToRgb(hexA))
+  const lb = relativeLuminance(hexToRgb(hexB))
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
+}
+
+export function pickOnColor(hex: string): "#0c0f14" | "#ffffff" {
+  const lum = relativeLuminance(hexToRgb(hex))
+  const lightCr = (ON_LIGHT_LUM + 0.05) / (lum + 0.05)
+  const darkCr = (lum + 0.05) / (ON_DARK_LUM + 0.05)
+  return darkCr > lightCr ? ON_DARK : ON_LIGHT
+}
+
 export function accentContrastLabel(accent: string): string {
   if (accent === "mono") return "单色对比"
   const hex = resolveAccentHex(accent)
   if (!hex) return "自动对比"
-  return relativeLuminance(hexToRgb(hex)) > 0.42 ? "深字适配" : "白字适配"
+  return pickOnColor(hex) === ON_DARK ? "深字适配" : "白字适配"
 }
 
 export function applyAccentVars(root: HTMLElement, accent: string, dark: boolean): void {
@@ -69,7 +87,7 @@ export function applyAccentVars(root: HTMLElement, accent: string, dark: boolean
   const resolved = dark && baseLum < 0.14 ? mixHex(accent, "#ffffff", 0.25) : accent
   const resolvedRgb = hexToRgb(resolved)
   const resolvedLum = relativeLuminance(resolvedRgb)
-  const on = resolvedLum > 0.42 ? "#0f172a" : "#ffffff"
+  const on = pickOnColor(resolved)
   const ink = dark
     ? (resolvedLum < 0.28 ? mixHex(resolved, "#ffffff", 0.38) : resolved)
     : (baseLum > 0.35 ? mixHex(accent, "#0f172a", 0.34) : accent)

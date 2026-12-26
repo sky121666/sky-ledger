@@ -119,7 +119,7 @@ export function CategoryBudgetGrid({
           onClick={onAdd}
           className={cn(
             fillerVisibility,
-            "col-span-4 md:max-lg:col-span-6 min-h-[172px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[20px] border border-dashed border-[var(--edge-strong)] bg-[var(--slot)]/35 p-5 text-[var(--muted)] transition-colors outline-none motion-safe:active:scale-[0.99] [@media(hover:hover)]:hover:border-[var(--accent)] [@media(hover:hover)]:hover:bg-[var(--slot)]/70 [@media(hover:hover)]:hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+            "col-span-4 md:max-lg:col-span-6 min-h-[172px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[var(--radius-card)] sky-squircle border border-dashed border-[var(--edge-strong)] bg-[var(--slot)]/35 p-5 text-[var(--muted)] transition-colors outline-none motion-safe:active:scale-[0.99] [@media(hover:hover)]:hover:border-[var(--accent)] [@media(hover:hover)]:hover:bg-[var(--slot)]/70 [@media(hover:hover)]:hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
           )}
         >
           <span className="grid size-9 place-items-center rounded-full bg-[var(--slot)]">

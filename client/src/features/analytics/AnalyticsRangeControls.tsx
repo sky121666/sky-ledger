@@ -80,7 +80,7 @@ export function AnalyticsCustomBar({ range, onRange }: {
 }) {
   const error = rangeError(range)
   return (
-    <div className="mb-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+    <div className="mb-3 flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center md:justify-between">
       <div className="grid min-w-0 grid-cols-2 gap-2 md:w-[320px]">
         {(["start", "end"] as const).map(key => {
           const formatted = validDate(range[key]) ? range[key] : ""

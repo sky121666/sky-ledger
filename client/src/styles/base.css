@@ -90,7 +90,7 @@
 }
 
 @supports (corner-shape: superellipse(1.25)) {
-  :where(.sky-squircle, [data-slot="card"], [data-slot="dialog-content"], [data-slot="drawer-content"], .satin-card, .sky-popover-anim) {
+  :where(.sky-squircle, [data-slot="card"], [data-slot="dialog-content"], [data-slot="drawer-content"], .sky-popover-anim) {
     corner-shape: superellipse(1.25);
   }
   .sky-segmented, .sky-segmented > .sky-nav-item, .sky-segmented .sliding-pill {

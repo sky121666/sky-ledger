@@ -52,7 +52,7 @@ export function CategoryTrendModal({ row, type, endMonth, onClose }: {
             <div><p className="text-xs text-[var(--muted)]">峰值月份</p>{peak.month}</div>
           </div>
           <SmoothAreaChart rows={rows} height={200} field={income ? "income_cents" : "expense_cents"}
-            color={income ? "var(--income)" : "var(--accent)"} />
+            color={income ? "var(--income)" : "var(--chart-expense)"} />
         </>
       )}
     </ResponsiveModal>

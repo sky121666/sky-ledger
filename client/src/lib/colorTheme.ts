@@ -1,5 +1,5 @@
 import type { ColorTheme } from "@/types/core"
-import { applyAccentVars } from "./accentTheme"
+import { applyAccentVars, pickOnColor } from "./accentTheme"
 
 export interface ThemePreset extends ColorTheme {
   subtitle: string
@@ -9,7 +9,7 @@ export const DEFAULT_THEME_PREVIEW: ColorTheme = {
   id: "default",
   name: "默认翡翠",
   surface_tint: "#94a3b8",
-  accent: "#0d9488",
+  accent: "#0f766e",
   income: "#12855f",
   expense: "#cf465c",
   warn: "#d97706",
@@ -89,7 +89,7 @@ const HEX6_RE = /^#[0-9a-f]{6}$/
 const ID_RE = /^[a-z0-9-]{1,32}$/
 
 const THEME_VAR_KEYS = [
-  "--bg", "--card", "--slot", "--slot-hover", "--glass", "--key-top", "--key-bot",
+  "--bg", "--card", "--slot", "--slot-hover", "--glass", "--liquid-glass-bg", "--key-top", "--key-bot",
   "--ink", "--ink-secondary", "--muted", "--edge", "--edge-strong",
   "--accent", "--accent-soft", "--accent-ink", "--on",
   "--income", "--income-soft", "--danger", "--danger-soft",
@@ -180,6 +180,7 @@ export function applyColorThemeVars(
   const slot = dark ? mix("#1c222e", tint, 0.12) : mix("#f4f5f7", tint, 0.05)
   const slotHover = dark ? mix("#252d3c", tint, 0.14) : mix("#ebedf1", tint, 0.08)
   const glass = rgba(dark ? bg : card, 0.86)
+  const liquidGlassBg = rgba(card, 0.72)
   const keyTop = dark ? mix("#1b212e", tint, 0.10) : card
   const keyBot = dark ? mix("#131822", tint, 0.10) : mix("#f4f5f7", tint, 0.04)
   const ink = dark ? mix("#f3f4f6", tint, 0.08) : mix("#0f172a", tint, 0.06)
@@ -189,7 +190,7 @@ export function applyColorThemeVars(
   const edgeStrong = dark ? rgba("#ffffff", 0.15) : rgba(ink, 0.12)
 
   const resolvedAccent = adaptSemantic(colorTheme.accent, dark, 0.16)
-  const on = luminance(resolvedAccent) > 0.42 ? "#0f172a" : "#ffffff"
+  const on = pickOnColor(resolvedAccent)
   const accentInk = dark
     ? (luminance(resolvedAccent) < 0.30 ? mix(resolvedAccent, "#ffffff", 0.36) : resolvedAccent)
     : (luminance(colorTheme.accent) > 0.36 ? mix(colorTheme.accent, "#0f172a", 0.32) : colorTheme.accent)
@@ -205,6 +206,7 @@ export function applyColorThemeVars(
     "--slot": slot,
     "--slot-hover": slotHover,
     "--glass": glass,
+    "--liquid-glass-bg": liquidGlassBg,
     "--key-top": keyTop,
     "--key-bot": keyBot,
     "--ink": ink,
