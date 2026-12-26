@@ -117,10 +117,16 @@ export function databaseLabel(driver?: AuthStatus["db_driver"]) {
   if (driver === "sqlite") return "SQLite"
 }
 
-function environment(status?: AuthStatus) {
+function publicEnvironment(status?: AuthStatus) {
   return {
     ...(databaseLabel(status?.db_driver) ? { db_driver: status?.db_driver } : {}),
     ...(typeof status?.encryption_enabled === "boolean" ? { encryption_enabled: status.encryption_enabled } : {}),
+  }
+}
+
+function environment(status?: AuthStatus) {
+  return {
+    ...publicEnvironment(status),
     ...(typeof status?.version === "string" ? { version: status.version } : {}),
     ...(typeof status?.schema_version === "number" ? { schema_version: status.schema_version } : {}),
     ...(typeof status?.jwt_secret_persistent === "boolean" ? { jwt_secret_persistent: status.jwt_secret_persistent } : {}),
@@ -137,7 +143,7 @@ export function clearLocalSession() {
   void syncWidgetBundle(null)
   void client.cancelQueries({ queryKey: ["status"] })
   client.setQueryData<AuthStatus>(["status"], prev => ({
-    initialized: prev?.initialized ?? true, authenticated: false, user: null, ...environment(prev),
+    initialized: prev?.initialized ?? true, authenticated: false, user: null, ...publicEnvironment(prev),
   }))
   client.removeQueries({ predicate: q => q.queryKey[0] !== "status" })
 }

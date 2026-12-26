@@ -78,11 +78,13 @@ it("Web 端点击检查更新请求 /api/v1/system/update?force=1 并显示升�
     (url) => {
       if (url.includes("system/update?force=1")) {
         return Response.json({
-          current: "2.2.0",
-          latest: "2.3.0",
+          current_version: "2.2.0",
+          latest_version: "2.3.0",
           has_update: true,
-          url: "https://github.com/sky121666/sky-ledger/releases/tag/v2.3.0",
-          notes: "新增预算分析与同步优化",
+          release_url: "https://github.com/sky121666/sky-ledger/releases/tag/v2.3.0",
+          release_notes: "新增预算分析与同步优化",
+          checked_at: "2026-12-27T00:00:00Z",
+          enabled: true,
         })
       }
       return Response.json({})
@@ -91,9 +93,52 @@ it("Web 端点击检查更新请求 /api/v1/system/update?force=1 并显示升�
   await screen.findByText("V11")
   fireEvent.click(screen.getByRole("button", { name: "检查更新" }))
   expect(await screen.findByText("发现新版本 v2.3.0")).toBeTruthy()
+  expect(screen.getByRole("link", { name: "查看发布页" }).getAttribute("href")).toBe(
+    "https://github.com/sky121666/sky-ledger/releases/tag/v2.3.0",
+  )
   expect(screen.getByText(/新增预算分析/)).toBeTruthy()
   expect(screen.getByText(/docker compose pull/)).toBeTruthy()
   expect(fetchMock.mock.calls.some(([u]) => String(u).includes("system/update?force=1"))).toBe(true)
+})
+
+it("服务端关闭更新检查或返回降级 error 时正确提示而非显示已是最新版本", async () => {
+  let payload: Record<string, unknown> = {
+    current_version: "2.2.0",
+    latest_version: "",
+    has_update: false,
+    release_url: "",
+    release_notes: "",
+    checked_at: "2026-12-27T00:00:00Z",
+    enabled: false,
+  }
+  renderCard(
+    {
+      initialized: true,
+      authenticated: true,
+      user: { id: 1, username: "sky", display_name: "Sky", created_at: "2026-01-01" },
+      version: "2.2.0",
+      schema_version: 11,
+    },
+    (url) => (url.includes("system/update?force=1") ? Response.json(payload) : Response.json({})),
+  )
+  await screen.findByText("V11")
+  fireEvent.click(screen.getByRole("button", { name: "检查更新" }))
+  expect(await screen.findByText("服务端已关闭自动更新检查")).toBeTruthy()
+  expect(screen.queryByText("已是最新版本")).toBeNull()
+
+  payload = {
+    current_version: "2.2.0",
+    latest_version: "",
+    has_update: false,
+    release_url: "",
+    release_notes: "",
+    checked_at: "2026-12-27T00:00:00Z",
+    enabled: true,
+    error: "无法连接到更新服务",
+  }
+  fireEvent.click(screen.getByRole("button", { name: "检查更新" }))
+  expect(await screen.findByText("无法连接到更新服务")).toBeTruthy()
+  expect(screen.queryByText("已是最新版本")).toBeNull()
 })
 
 it("Desktop 端点击检查更新调用 window.mygo Desktop.CheckUpdate", async () => {

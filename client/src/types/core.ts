@@ -66,6 +66,17 @@ export interface AuthSession {
   user: UserProfile
 }
 
+export interface SystemUpdateStatus {
+  current_version: string
+  latest_version: string
+  has_update: boolean
+  release_url: string
+  release_notes: string
+  checked_at: string
+  enabled: boolean
+  error?: string
+}
+
 export type AccountType = "cash" | "bank" | "credit" | "wallet" | "investment" | "loan" | "other"
 
 export interface NetWorthSummary {

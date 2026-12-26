@@ -15,7 +15,13 @@ vi.mock("react-dom/client", { spy: true })
 
 let root: dom.Root | undefined
 const owner: AuthStatus = {
-  initialized: true, authenticated: true, user: { id: 8, username: "test", display_name: "测试", created_at: "" },
+  initialized: true,
+  authenticated: true,
+  user: { id: 8, username: "test", display_name: "测试", created_at: "" },
+  version: "2.2.0",
+  schema_version: 11,
+  jwt_secret_persistent: true,
+  secure_transport: true,
 }
 const brand = { ...defaults, brand_title: "私人账本", brand_icon: "data:image/png;base64,ZmFrZQ==" }
 
@@ -77,6 +83,11 @@ it("网络失败回到登录、退出和过期均清除旧身份的标题、图�
   await screen.findByRole("button", { name: "登录" })
   checkPublicPage()
   expect(api).toHaveBeenCalledWith("auth/logout", "POST")
+  const cleared = client.getQueryData<AuthStatus>(["status"])
+  expect(cleared?.version).toBeUndefined()
+  expect(cleared?.schema_version).toBeUndefined()
+  expect(cleared?.jwt_secret_persistent).toBeUndefined()
+  expect(cleared?.secure_transport).toBeUndefined()
   act(() => { client.setQueryData(["status"], owner) })
   await checkPrivatePage()
   act(() => {

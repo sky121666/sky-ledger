@@ -60,56 +60,51 @@ export function Identity({
 
   return (
     <AuthTray split brandTitle={brandTitle}>
-      <div className="mb-6 flex flex-col items-center text-center lg:hidden">
-        <LedgerMark icon={defaultPreferences.brand_icon} />
-        <h1 className="mt-3.5 text-[22px] font-bold tracking-[-0.03em] text-[var(--ink)]">
-          {unconfigured ? `欢迎使用 ${brandTitle}` : brandTitle}
-        </h1>
-        {initialized === false && (
-          <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-            <Badge tone="accent">步骤 1/3 · 创建管理员</Badge>
-            {dbLabel && <Badge tone="neutral">{dbLabel}</Badge>}
-            {encryptionEnabled === false && <Badge tone="warn">未加密</Badge>}
-          </div>
-        )}
-        {unconfigured && (
-          <p className="m-0 mt-1.5 text-[13px] text-[var(--muted)]">
-            请先通过扫码配对登录，或填写自建服务器地址连接账本
-          </p>
-        )}
-        {connFailed && (
-          <>
+      <div className="mb-6">
+        <div className="flex flex-col items-center text-center lg:hidden">
+          <LedgerMark icon={defaultPreferences.brand_icon} />
+          <h1 className="mt-3.5 text-[22px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+            {unconfigured ? `欢迎使用 ${brandTitle}` : brandTitle}
+          </h1>
+          {initialized === false && (
+            <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+              <Badge tone="accent">步骤 1/3 · 创建管理员</Badge>
+              {dbLabel && <Badge tone="neutral">{dbLabel}</Badge>}
+              {encryptionEnabled === false && <Badge tone="warn">未加密</Badge>}
+            </div>
+          )}
+          {connFailed && (
             <Badge tone="warn" className="mt-2">
               服务未就绪
             </Badge>
-            <p role="alert" className="m-0 mt-1.5 text-[13px] text-[var(--muted)]">
-              {statusError || "暂时无法连接到账本服务"}
-            </p>
-          </>
-        )}
-      </div>
-
-      <div className="mb-6 hidden lg:block">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="m-0 text-[22px] font-bold tracking-[-0.03em] text-[var(--ink)]">
-            {initialized === false ? "创建账本" : unconfigured ? `欢迎使用 ${brandTitle}` : connFailed ? "服务未就绪" : "欢迎回来"}
-          </h1>
-          {initialized === false && (
-            <HelpTip label="数据存储与加密说明">
-              {initDesc}
-            </HelpTip>
           )}
-          {initialized === false && <Badge tone="accent">步骤 1/3</Badge>}
-          {initialized === false && dbLabel && <Badge tone="neutral">{dbLabel}</Badge>}
-          {initialized === false && encryptionEnabled === false && <Badge tone="warn">未加密</Badge>}
         </div>
+
+        <div className="hidden lg:block">
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="m-0 text-[22px] font-bold tracking-[-0.03em] text-[var(--ink)]">
+              {initialized === false ? "创建账本" : unconfigured ? `欢迎使用 ${brandTitle}` : connFailed ? "服务未就绪" : "欢迎回来"}
+            </h1>
+            {initialized === false && (
+              <HelpTip label="数据存储与加密说明">
+                {initDesc}
+              </HelpTip>
+            )}
+            {initialized === false && <Badge tone="accent">步骤 1/3</Badge>}
+            {initialized === false && dbLabel && <Badge tone="neutral">{dbLabel}</Badge>}
+            {initialized === false && encryptionEnabled === false && <Badge tone="warn">未加密</Badge>}
+          </div>
+        </div>
+
         {unconfigured && (
-          <p className="m-0 mt-1.5 text-[13px] text-[var(--muted)]">
+          <p className="m-0 mt-1.5 text-center text-[13px] text-[var(--muted)] lg:text-left">
             请先通过扫码配对登录，或填写自建服务器地址连接账本
           </p>
         )}
         {connFailed && (
-          <p role="alert" className="m-0 mt-1.5 text-[13px] text-[var(--muted)]">{statusError || "暂时无法连接到账本服务"}</p>
+          <p role="alert" className="m-0 mt-1.5 text-center text-[13px] text-[var(--muted)] lg:text-left">
+            {statusError || "暂时无法连接到账本服务"}
+          </p>
         )}
       </div>
 
