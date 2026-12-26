@@ -12,6 +12,11 @@ import { hub, isAiTool, searchTarget, searchTools, tools } from "./catalog"
 import { MAX_PINNED, mergeHiddenPinned, PinnedToolsSection, sameList, TOOL_GRID_CLASS } from "./PinnedToolsSection"
 import { SearchToolRow, ToolTile } from "./ToolTile"
 
+// 以下入口已有更直接的一级导航、上下文菜单或归位到设置页，功能中心网格不再重复展示（仍可通过搜索与深链访问）。
+export const HUB_HIDDEN_KEYS = new Set([
+  "liabilities", "splits", "shopping", "books", "devices", "remote", "notifications",
+])
+
 export function ToolHub() {
   const navigate = useNavigate()
   const isMobile = useIsMobile()
@@ -23,7 +28,9 @@ export function ToolHub() {
 
   const aiEnabled = prefs.ai_enabled !== false
   const searching = query.trim().length > 0
-  const matches = searchTools(query).filter((item) => aiEnabled || !isAiTool(item.key))
+  const matches = searchTools(query).filter((item) =>
+    (aiEnabled || !isAiTool(item.key)) && (searching || !HUB_HIDDEN_KEYS.has(item.key)),
+  )
   const groups = Array.from(new Set(matches.map((item) => item.group)))
 
   const rawPinned = (prefs.pinned_tools ?? defaultPreferences.pinned_tools).filter((key) =>

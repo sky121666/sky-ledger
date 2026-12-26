@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { Bot, ChevronRight, Cloud, Database, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react"
+import { Bell, BookOpen, Bot, ChevronRight, Cloud, CloudUpload, Database, MonitorSmartphone, ShieldCheck, SlidersHorizontal, Sparkles } from "lucide-react"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Badge, HelpTip, Switch } from "@/components/ui"
 import { run, useApiList, useApp } from "@/core"
@@ -8,6 +8,7 @@ import { api, mobile, unlock } from "@/platform/bridge"
 import { isBookMember } from "@/platform/bookSession"
 import type { AIProvider, AuthStatus } from "@/types/api"
 import type { SettingsSection } from "./AppearanceBentoCard"
+import { SettingsLinkRow } from "./SettingsLinkRow"
 import { providers } from "./api"
 import { getLocalSyncPresentation, useLocalSyncStatus } from "./localSyncApi"
 
@@ -103,6 +104,13 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
             </button>
           )
         })()}
+        {!member && (
+          <>
+            <SettingsLinkRow to="/tools/books" Icon={BookOpen} title="账本与成员" hint="切换账本、邀请与共享权限" />
+            <SettingsLinkRow to="/tools/devices" Icon={MonitorSmartphone} title="登录设备" hint="查看会话与远程退出" />
+            <SettingsLinkRow to="/tools/notifications" Icon={Bell} title="消息通知" hint="Bark、Telegram、Webhook 与邮件" />
+          </>
+        )}
       </BentoCard>
 
       <BentoCard
@@ -168,7 +176,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
         )}
       </BentoCard>
 
-      <BentoCard title="本地数据" span="auto" className="md:col-span-2 lg:col-span-1">
+      <BentoCard title="数据与备份" span="auto" className="md:col-span-2 lg:col-span-1">
         <button
           type="button"
           onClick={() => onOpen("backup")}
@@ -179,7 +187,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
               <Database size={16} strokeWidth={1.75} />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-[13.5px] font-medium text-[var(--ink)]">备份与恢复</span>
+              <span className="block truncate text-[13.5px] font-medium text-[var(--ink)]">本地备份与恢复</span>
               <span className="block truncate text-[12px] text-[var(--muted)]">导出、恢复、示例与清空</span>
             </span>
           </span>
@@ -188,6 +196,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
             <ChevronRight size={15} aria-hidden />
           </span>
         </button>
+        {!member && <SettingsLinkRow to="/tools/remote" Icon={CloudUpload} title="远程备份" hint="WebDAV 与 S3 自动云端备份" />}
       </BentoCard>
     </div>
   )

@@ -42,7 +42,7 @@ it("渲染全端统一主题工作台与三张摘要卡，不再包含旧分组 
   expect(screen.getByText("全端统一主题")).toBeTruthy()
   expect(screen.getByText("账号与安全")).toBeTruthy()
   expect(screen.getByText("AI 助手")).toBeTruthy()
-  expect(screen.getByText("本地数据")).toBeTruthy()
+  expect(screen.getByText("数据与备份")).toBeTruthy()
   expect(screen.queryByRole("tablist", { name: "设置分组" })).toBeNull()
   expect(screen.queryByText("背景色调")).toBeNull()
   expect(screen.queryByText("扩展模块")).toBeNull()

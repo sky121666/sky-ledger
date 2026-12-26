@@ -107,9 +107,9 @@ it("关闭 AI 总开关后隐藏 AI 入口与待确认，保留手填小票与�
     </QueryClientProvider></MemoryRouter>,
   )
   await screen.findByText("常用功能")
-  expect(screen.getByText("找到 20 项功能")).toBeTruthy()
+  expect(screen.getByText("找到 13 项功能")).toBeTruthy()
   expect(screen.queryByText("智能查账")).toBeNull()
-  expect(screen.getByText("小票商品识别")).toBeTruthy()
+  expect(screen.queryByText("小票商品识别")).toBeNull()
   expect(screen.queryByRole("button", { name: "AI 分析归类" })).toBeNull()
   expect(screen.queryByRole("button", { name: "批量小票后台识图" })).toBeNull()
   expect(screen.queryByText(/AI 待确认/)).toBeNull()
