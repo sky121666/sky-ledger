@@ -55,7 +55,10 @@ it("PC 桌面端释放 380px + 1fr 双栏工作台，默认总览，点账户原
   expect(view.container.querySelector(".lg\\:grid-cols-\\[380px_minmax\\(0\\,1fr\\)\\]")).toBeTruthy()
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(screen.getByRole("region", { name: "资产构成" })).toBeTruthy()
-  expect(within(screen.getByRole("complementary")).getByRole("button", { name: /净资产/ }).getAttribute("aria-current")).toBe("page")
+  const sidebar = within(screen.getByRole("complementary"))
+  expect(sidebar.getByRole("button", { name: /资产总览/ }).getAttribute("aria-current")).toBe("page")
+  expect(sidebar.queryByText("净资产")).toBeNull()
+  expect(sidebar.queryByText(/负债率/)).toBeNull()
 
   const creditBtn = list.getByRole("button", { name: /旅行卡/ })
   fireEvent.click(creditBtn)
@@ -70,7 +73,7 @@ it("PC 桌面端释放 380px + 1fr 双栏工作台，默认总览，点账户原
   expect(screen.getByRole("region", { name: "资产构成" })).toBeTruthy()
 })
 
-it("PC 桌面端账户深链直接展示右侧详情，点击净资产卡切回总览", async () => {
+it("PC 桌面端账户深链直接展示右侧详情，点击资产总览切回总览", async () => {
   mockDesktop(true)
   vi.spyOn(bridge, "api").mockImplementation(async path => path.startsWith("accounts?")
     ? { items: [bank, credit], net_worth: netWorth } : { items: [] })
@@ -80,7 +83,7 @@ it("PC 桌面端账户深链直接展示右侧详情，点击净资产卡切回�
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(screen.getByRole("button", { name: /旅行卡/ }).getAttribute("aria-current")).toBe("page")
 
-  fireEvent.click(screen.getByRole("button", { name: /净资产/ }))
+  fireEvent.click(screen.getByRole("button", { name: /资产总览/ }))
   expect(screen.getByRole("region", { name: "资产构成" })).toBeTruthy()
 })
 

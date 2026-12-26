@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ChevronRight } from "lucide-react"
+import { ChevronRight, PieChart } from "lucide-react"
 import { DebtRatio } from "./AccountOverviewCanvas"
 import { accountKindLabels, cn, useApp } from "@/core"
 import { EntityIcon, MoneyText } from "@/components/bento"
@@ -100,40 +100,54 @@ export function AccountSidebarList({
 
   return (
     <aside className="flex min-w-0 flex-col gap-3">
-      <button
-        type="button"
-        aria-current={mode === "overview" ? "page" : undefined}
-        onClick={onOverview}
-        className={cn(
-          "grid w-full cursor-pointer gap-2 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-4 text-left shadow-[var(--shadow-card)] transition-[background-color,border-color,box-shadow,scale] duration-150 hover:bg-[var(--slot)]/40 focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:outline-none motion-safe:active:scale-[0.995] sm:p-5",
-          mode === "overview" && "lg:border-[var(--accent)]/45 lg:ring-1 lg:ring-[var(--accent)]/15",
-        )}
-      >
-        <span className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--muted)]">
-          <span>净资产</span>
-          <span className="inline-flex items-center gap-1.5">
-            <DebtRatio netWorth={netWorth} />
-            <span
-              className={cn(
-                "inline-flex items-center gap-0.5 rounded-full bg-[var(--slot)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--ink-secondary)]",
-                mode === "overview" && "lg:hidden",
-              )}
-            >
-              总览
-              <ChevronRight aria-hidden size={13} strokeWidth={1.75} />
+      {mode ? (
+        <button
+          type="button"
+          aria-current={mode === "overview" ? "page" : undefined}
+          onClick={onOverview}
+          className={cn(
+            "flex w-full cursor-pointer items-center gap-3 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] px-4 py-3.5 text-left shadow-[var(--shadow-card)] transition-[background-color,border-color,box-shadow,scale] duration-150 focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:outline-none motion-safe:active:scale-[0.995]",
+            mode === "overview"
+              ? "border-[var(--accent)]/45 ring-1 ring-[var(--accent)]/20"
+              : "[@media(hover:hover)]:hover:bg-[var(--slot)]/50 active:bg-[var(--slot)]",
+          )}
+        >
+          <span className={cn("grid size-9 shrink-0 place-items-center rounded-[var(--radius-slot)] transition-colors", mode === "overview" ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--slot)] text-[var(--ink-secondary)]")}>
+            <PieChart aria-hidden size={17} strokeWidth={1.75} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold text-[var(--ink)]">资产总览</span>
+            <span className="mt-0.5 block truncate text-xs text-[var(--muted)]">全部资产与趋势</span>
+          </span>
+          {mode === "detail" && <ChevronRight aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-[var(--muted)]" />}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={onOverview}
+          className="grid w-full cursor-pointer gap-2 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-4 text-left shadow-[var(--shadow-card)] transition-[background-color,border-color,box-shadow,scale] duration-150 hover:bg-[var(--slot)]/40 focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:outline-none motion-safe:active:scale-[0.995] sm:p-5"
+        >
+          <span className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--muted)]">
+            <span>净资产</span>
+            <span className="inline-flex items-center gap-1.5">
+              <DebtRatio netWorth={netWorth} />
+              <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--slot)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--ink-secondary)]">
+                总览
+                <ChevronRight aria-hidden size={13} strokeWidth={1.75} />
+              </span>
             </span>
           </span>
-        </span>
-        <MoneyText value={netWorth?.net_assets_cents ?? 0} big className="wrap-anywhere text-[var(--ink)]" />
-        {(totalAssets > 0 || totalLiab > 0) && (
-          <span className="mt-1 grid grid-cols-2 gap-3 border-t border-[var(--edge)]/70 pt-2.5 text-xs text-[var(--muted)]">
-            <span>总资产 <MoneyText value={totalAssets} className="ml-1 font-semibold text-[var(--ink)]" /></span>
-            <span className="text-right">
-              总负债 <MoneyText value={totalLiab > 0 ? -totalLiab : 0} className={cn("ml-1 font-semibold", totalLiab > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")} />
+          <MoneyText value={netWorth?.net_assets_cents ?? 0} big className="wrap-anywhere text-[var(--ink)]" />
+          {(totalAssets > 0 || totalLiab > 0) && (
+            <span className="mt-1 grid grid-cols-2 gap-3 border-t border-[var(--edge)]/70 pt-2.5 text-xs text-[var(--muted)]">
+              <span>总资产 <MoneyText value={totalAssets} className="ml-1 font-semibold text-[var(--ink)]" /></span>
+              <span className="text-right">
+                总负债 <MoneyText value={totalLiab > 0 ? -totalLiab : 0} className={cn("ml-1 font-semibold", totalLiab > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")} />
+              </span>
             </span>
-          </span>
-        )}
-      </button>
+          )}
+        </button>
+      )}
       <div className="flex min-w-0 flex-col gap-4 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-4 shadow-[var(--shadow-card)] sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           {mixed ? (

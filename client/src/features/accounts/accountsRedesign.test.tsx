@@ -85,7 +85,7 @@ it("总览隐私模式遮蔽金额、负债率、分段和权重", () => {
 
 it("侧栏按资产与负债筛选，隐藏金额时清空额度条和负债率", () => {
   const toggle = vi.fn()
-  const sidebar = <AccountSidebarList mode="detail" onOverview={vi.fn()} netWorth={netWorth}
+  const sidebar = <AccountSidebarList onOverview={vi.fn()} netWorth={netWorth}
     accounts={accounts} onSelectAccount={vi.fn()} includeArchived={false} onIncludeArchivedChange={toggle} />
   const view = render(wrap(sidebar))
   const archived = screen.getByRole("switch", { name: "包含归档账户" })

@@ -26,10 +26,11 @@ export function CategoryBudgetGrid({
       <BentoCard span={12} title="分类预算">
         <EmptyState
           kind="first-use"
+          className="py-8"
           title="暂未设置分类预算"
-          description="为高频支出分类设定月度上限，随时掌握剩余额度"
+          description={<span className="text-balance">为高频支出分类设定月度上限，随时掌握剩余额度</span>}
           action={
-            <Button variant="primary" size="sm" onClick={onAdd}>
+            <Button variant="secondary" size="sm" onClick={onAdd}>
               添加分类预算
             </Button>
           }
@@ -37,6 +38,14 @@ export function CategoryBudgetGrid({
       </BentoCard>
     )
   }
+
+  const showTabletFiller = items.length % 2 !== 0
+  const showDesktopFiller = items.length % 3 !== 0
+  const fillerVisibility = showTabletFiller && showDesktopFiller
+    ? "hidden md:flex"
+    : showTabletFiller
+      ? "hidden md:max-lg:flex"
+      : "hidden lg:flex"
 
   return (
     <>
@@ -104,11 +113,14 @@ export function CategoryBudgetGrid({
           </BentoCard>
         )
       })}
-      {items.length > 0 && items.length % 3 !== 0 && (
+      {(showTabletFiller || showDesktopFiller) && (
         <button
           type="button"
           onClick={onAdd}
-          className="col-span-4 flex min-h-[172px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[20px] border border-dashed border-[var(--edge-strong)] bg-[var(--slot)]/35 p-5 text-[var(--muted)] transition-colors outline-none motion-safe:active:scale-[0.99] [@media(hover:hover)]:hover:border-[var(--accent)] [@media(hover:hover)]:hover:bg-[var(--slot)]/70 [@media(hover:hover)]:hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] max-lg:col-span-6 max-md:col-span-12"
+          className={cn(
+            fillerVisibility,
+            "col-span-4 md:max-lg:col-span-6 min-h-[172px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[20px] border border-dashed border-[var(--edge-strong)] bg-[var(--slot)]/35 p-5 text-[var(--muted)] transition-colors outline-none motion-safe:active:scale-[0.99] [@media(hover:hover)]:hover:border-[var(--accent)] [@media(hover:hover)]:hover:bg-[var(--slot)]/70 [@media(hover:hover)]:hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]",
+          )}
         >
           <span className="grid size-9 place-items-center rounded-full bg-[var(--slot)]">
             <Plus size={16} />

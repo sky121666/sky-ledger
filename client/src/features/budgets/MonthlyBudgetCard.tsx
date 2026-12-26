@@ -37,8 +37,8 @@ export function MonthlyBudgetCard({
           </Button>
         </div>
       ) : (
-        <div className="grid grid-cols-12 items-center gap-5 max-md:grid-cols-1 max-md:gap-4">
-          <div className="col-span-5 flex items-center gap-5 max-md:col-span-1 max-sm:gap-4">
+        <div className="grid grid-cols-12 items-center gap-4 max-lg:grid-cols-1">
+          <div className="col-span-5 flex items-center gap-4 max-lg:col-span-1">
             <ArcGauge
               size={140}
               strokeWidth={10}
@@ -65,13 +65,22 @@ export function MonthlyBudgetCard({
             </div>
           </div>
 
-          <div className="col-span-7 grid grid-cols-3 gap-2 sm:gap-2.5 max-md:col-span-1 [&>*]:min-w-0 max-sm:[&>*]:px-2.5 max-sm:grid-cols-2 [&_strong]:block [&_strong]:whitespace-normal [&_strong]:[overflow-wrap:anywhere]">
-            <StatTile label="已花" value={<MoneyText value={monthly.spent_cents} />} dotColor="var(--ink)" />
-            <StatTile label="总预算" value={<MoneyText value={limit} />} dotColor="var(--accent)" />
+          <div className="col-span-7 grid grid-cols-3 gap-2.5 max-lg:col-span-1 max-sm:gap-1.5 [&>*]:min-w-0 max-sm:[&>*]:px-2.5 max-sm:[&>*]:py-2 [&_strong]:block [&_strong]:whitespace-normal [&_strong]:[overflow-wrap:anywhere]">
             <StatTile
-              className="max-sm:col-span-2"
+              label="已花"
+              value={<MoneyText value={monthly.spent_cents} className="text-[18px] leading-snug font-bold max-sm:text-[14px]" />}
+              hint={`已用 ${monthly.usage_percent}%`}
+              dotColor="var(--ink)"
+            />
+            <StatTile
+              label="总预算"
+              value={<MoneyText value={limit} className="text-[18px] leading-snug font-bold max-sm:text-[14px]" />}
+              hint="本月限额"
+              dotColor="var(--accent)"
+            />
+            <StatTile
               label="日均可用"
-              value={<MoneyText value={monthly.daily_available_cents} />}
+              value={<MoneyText value={monthly.daily_available_cents} className="text-[18px] leading-snug font-bold max-sm:text-[14px]" />}
               hint={`剩 ${monthly.days_remaining} 天`}
             />
           </div>

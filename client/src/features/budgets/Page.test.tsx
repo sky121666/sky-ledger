@@ -6,7 +6,10 @@ import { MemoryRouter } from "react-router-dom"
 import { AppContext, client, defaults } from "@/core"
 import * as bridge from "@/platform/bridge"
 import { Budgets } from "./Page"
+import { CategoryBudgetGrid } from "./CategoryBudgetGrid"
+import { MonthlyBudgetCard } from "./MonthlyBudgetCard"
 import { Inventory } from "@/features/inventory"
+import type { BudgetSummary, CategoryBudget } from "@/types/api"
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
@@ -53,4 +56,49 @@ it("预算页和物品页在请求失败且无缓存时展示错误提示与重�
   const invCalls = api.mock.calls.length
   fireEvent.click(screen.getByRole("button", { name: "重试" }))
   expect(api.mock.calls.length).toBeGreaterThan(invCalls)
+})
+
+const sampleMonthly: BudgetSummary = {
+  id: 1, limit_cents: 500000, monthly_limit_cents: 500000,
+  spent_cents: 340000, remaining_cents: 160000, usage_percent: 68,
+  status: "normal", month_progress_percent: 50, days_remaining: 15, daily_available_cents: 10667,
+}
+
+const makeCat = (id: number): CategoryBudget => ({
+  id, category_id: id, category_name: `分类${id}`, category_icon: "utensils",
+  limit_cents: 100000, spent_cents: 40000, remaining_cents: 60000, usage_percent: 40, status: "normal",
+})
+
+it("总预算卡在 <1024px 改为单列，右侧 3 指标等重且手机端保持 3 列横排", () => {
+  const view = render(
+    <AppContext.Provider value={{ user: 1, prefs: defaults, update: vi.fn(), quick: vi.fn() }}>
+      <MonthlyBudgetCard monthly={sampleMonthly} onEdit={vi.fn()} />
+    </AppContext.Provider>,
+  )
+  expect(view.container.querySelector(".max-lg\\:grid-cols-1")).toBeTruthy()
+  expect(view.container.querySelector(".max-sm\\:grid-cols-2")).toBeNull()
+  expect(screen.getByText("已用 68%")).toBeTruthy()
+  expect(screen.getByText("本月限额")).toBeTruthy()
+  expect(screen.getByText("剩 15 天")).toBeTruthy()
+})
+
+it("分类预算空态降级为次级按钮，虚线补位卡按平板 2 列与桌面 3 列断点显隐", () => {
+  const wrap = (items: CategoryBudget[]) => (
+    <MemoryRouter>
+      <AppContext.Provider value={{ user: 1, prefs: defaults, update: vi.fn(), quick: vi.fn() }}>
+        <CategoryBudgetGrid month="2026-03" items={items} onEdit={vi.fn()} onAdd={vi.fn()} />
+      </AppContext.Provider>
+    </MemoryRouter>
+  )
+  const view = render(wrap([]))
+  expect(view.container.querySelector(".btn-primary-key")).toBeNull()
+
+  view.rerender(wrap([makeCat(1), makeCat(2)]))
+  expect(screen.getByRole("button", { name: "添加分类预算" }).className).toContain("hidden lg:flex")
+
+  view.rerender(wrap([makeCat(1), makeCat(2), makeCat(3)]))
+  expect(screen.getByRole("button", { name: "添加分类预算" }).className).toContain("hidden md:max-lg:flex")
+
+  view.rerender(wrap([1, 2, 3, 4, 5, 6].map(makeCat)))
+  expect(screen.queryByRole("button", { name: "添加分类预算" })).toBeNull()
 })
