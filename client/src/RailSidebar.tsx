@@ -94,41 +94,52 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
       <div className="mt-3 flex flex-col gap-1.5">
         <BookSwitcher rail collapsed={collapsed} />
         {collapsed ? (
-          <Tip label="快速记一笔" shortcut="N" side="right">
-            <Button variant="primary" size="icon" aria-label="记一笔" onClick={() => quick()} className="mx-auto h-10 w-10 rounded-[var(--radius-slot)]">
-              <Plus size={18} />
-            </Button>
-          </Tip>
+          <>
+            <Tip label="快速记一笔" shortcut="N" side="right">
+              <button
+                type="button"
+                aria-label="记一笔"
+                onClick={() => quick()}
+                className="mx-auto flex h-9 w-10 cursor-pointer items-center justify-center rounded-[var(--radius-slot)] border border-[var(--edge-strong)] bg-[var(--card)] text-[var(--accent-ink)] shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors hover:border-[var(--accent)]/45 hover:bg-[var(--accent-soft)]"
+              >
+                <Plus size={17} strokeWidth={2} />
+              </button>
+            </Tip>
+            {onOpenCommand && (
+              <Tip label="搜索与命令面板" shortcut="⌘K" side="right">
+                <Button variant="icon" size="icon-sm" aria-label="搜索与命令面板" onClick={onOpenCommand} className="mx-auto h-9 w-10 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)]">
+                  <Search size={16} />
+                </Button>
+              </Tip>
+            )}
+          </>
         ) : (
-          <Button variant="primary" size="md" onClick={() => quick()} className="w-full justify-between rounded-[var(--radius-slot)] px-3 text-[13px]">
-            <span className="inline-flex items-center gap-2">
-              <Plus size={16} />
-              <span>记一笔</span>
-            </span>
-            <kbd className="rounded-[5px] border border-white/20 bg-white/15 px-1.5 py-0.5 text-[10.5px] font-medium leading-none">N</kbd>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => quick()}
+              className="group flex h-9 min-w-0 flex-1 cursor-pointer items-center justify-between rounded-[var(--radius-slot)] border border-[var(--edge-strong)] bg-[var(--card)] px-2.5 text-[13px] font-medium text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.05)] transition-colors hover:border-[var(--accent)]/45 hover:bg-[var(--accent-soft)]/70"
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <Plus size={15} strokeWidth={2} className="shrink-0 text-[var(--accent-ink)] transition-transform duration-150 group-hover:scale-110" />
+                <span className="truncate">记一笔</span>
+              </span>
+              <kbd className="auth-kbd shrink-0">N</kbd>
+            </button>
+            {onOpenCommand && (
+              <Tip label="搜索与命令面板" shortcut="⌘K" side="bottom">
+                <button
+                  type="button"
+                  onClick={onOpenCommand}
+                  aria-label="搜索与命令面板"
+                  className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)] text-[var(--muted)] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-[var(--edge-strong)] hover:text-[var(--ink)]"
+                >
+                  <Search size={15} />
+                </button>
+              </Tip>
+            )}
+          </div>
         )}
-
-        {onOpenCommand && (collapsed ? (
-          <Tip label="搜索与命令面板" shortcut="⌘K" side="right">
-            <Button variant="icon" size="icon-sm" aria-label="搜索与命令面板" onClick={onOpenCommand} className="mx-auto h-9 w-10 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)]">
-              <Search size={16} />
-            </Button>
-          </Tip>
-        ) : (
-          <button
-            type="button"
-            onClick={onOpenCommand}
-            aria-label="搜索与命令面板"
-            className="flex h-9 w-full cursor-pointer items-center justify-between rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)] px-3 hover:border-[var(--edge-strong)] text-[12.5px] text-[var(--muted)] transition-colors hover:text-[var(--ink)]"
-          >
-            <span className="inline-flex items-center gap-2">
-              <Search size={14} />
-              <span>搜索或跳转…</span>
-            </span>
-            <kbd className="auth-kbd">⌘K</kbd>
-          </button>
-        ))}
       </div>
 
       <ThinScrollArea className="mt-3 min-h-0 flex-1 pb-3">
