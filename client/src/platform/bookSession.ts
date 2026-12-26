@@ -12,8 +12,15 @@ export type Book = {
 type Session = { id: number; member: boolean; nonce: string }
 const main: Book = { id: "main", name: "主账本", role: "owner", kind: "personal" }
 
+export function isMygoSameOrigin(): boolean {
+  if (typeof window === "undefined" || typeof location === "undefined") return false
+  return location.protocol === "mygo:" || (Boolean(window.mygo) && location.hostname.endsWith(".localhost"))
+}
+
+export const hasLocalCore = () => hasLocalLedger() || isMygoSameOrigin()
+
 export const mobile = Capacitor.isNativePlatform()
-export const desktop = isDesktop()
+export const desktop = isDesktop() || isMygoSameOrigin()
 export const native = desktop || mobile
 function stored(key: string) {
   try { return localStorage.getItem(key) } catch { return null }
@@ -22,9 +29,9 @@ function stored(key: string) {
 // 原生服务器与账本均固定到当前文档。其他标签页更换身份时绝不能让旧表单跟随新 Cookie。
 const origin = native ? stored("server") || "" : ""
 export const server = () => origin
-// 随机回环端口只用于请求，不参与会话、令牌或缓存键。
-export const apiOrigin = () => origin || (desktop ? desktopLocalApi() : "")
-export const serverReady = () => !native || Boolean(origin) || hasLocalLedger()
+// 随机回环端口只用于请求，不参与会话、令牌或缓存键；MyGo 同源零端口模式直接走相对路径。
+export const apiOrigin = () => origin || (desktop || isDesktop() ? desktopLocalApi() : "")
+export const serverReady = () => !native || Boolean(origin) || hasLocalCore()
 const sessionKey = "sky_book_session_v1:" + origin
 const selectionKey = (native ? "sky_book_native_v1:" : "sky_book_tab_v1:") + origin
 const selectionStore = () => native ? localStorage : sessionStorage

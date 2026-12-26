@@ -1,11 +1,11 @@
 import { Capacitor } from "@capacitor/core"
 import { syncNativeAppearance } from "./appearance"
+import { hasLocalCore, isMygoSameOrigin } from "./bookSession"
 import {
   api,
   connect,
   connectLocal,
   download,
-  hasLocalLedger,
   isOffline,
   onNetworkStateChange,
   onPairingUrl,
@@ -59,12 +59,16 @@ function capacitorPlatform(): string {
   return Capacitor.getPlatform?.() ?? "web"
 }
 
+function isDesktopRuntime(): boolean {
+  return isDesktop() || isMygoSameOrigin()
+}
+
 function isMobileRuntime(): boolean {
   return Boolean(Capacitor.isNativePlatform?.())
 }
 
 export function getPlatformKind(): PlatformKind {
-  if (isDesktop()) return "desktop"
+  if (isDesktopRuntime()) return "desktop"
   if (isMobileRuntime()) {
     const p = capacitorPlatform()
     if (p === "ios") return "ios"
@@ -74,12 +78,12 @@ export function getPlatformKind(): PlatformKind {
 }
 
 export function getPlatformCapabilities(): PlatformCapabilities {
-  const desktop = isDesktop()
+  const desktop = isDesktopRuntime()
   const mobile = isMobileRuntime()
   const android = mobile && capacitorPlatform() === "android"
   const native = desktop || mobile
   return {
-    localCore: hasLocalLedger(),
+    localCore: hasLocalCore(),
     biometricLock: mobile,
     widgetSync: native,
     quickShortcut: native,
@@ -97,10 +101,10 @@ export const platform: PlatformBridge = {
   get capabilities() {
     return getPlatformCapabilities()
   },
-  isDesktop,
+  isDesktop: isDesktopRuntime,
   isMobile: isMobileRuntime,
-  isNative: () => isDesktop() || isMobileRuntime(),
-  isLocalCoreMode: () => hasLocalLedger() && !server(),
+  isNative: () => isDesktopRuntime() || isMobileRuntime(),
+  isLocalCoreMode: () => hasLocalCore() && !server(),
   api,
   request,
   download,

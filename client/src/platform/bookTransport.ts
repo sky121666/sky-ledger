@@ -1,4 +1,4 @@
-import { apiOrigin, assertSession, currentBook, hasSessionMarker, isBookMember, native, principalId, sessionVersion } from "./bookSession"
+import { apiOrigin, assertSession, currentBook, hasSessionMarker, isBookMember, isMygoSameOrigin, native, principalId, server, sessionVersion } from "./bookSession"
 import { getAuthToken } from "./tokens"
 import { isLocalLoopback, networkUnavailable, shouldCacheGet } from "./offlineRoutes"
 import { isReplacingLedger, writeLedger } from "./syncGate"
@@ -55,17 +55,19 @@ export async function send(
     headers.set("X-Book-ID", currentBook().id)
     if (user > 0) headers.set("X-Expected-User", String(user))
   }
-  const token = native && !signIn && getAuthToken()
+  const mygoSameOrigin = isMygoSameOrigin()
+  const useBearer = native || mygoSameOrigin
+  const token = useBearer && !signIn && getAuthToken()
   if (token) headers.set("Authorization", "Bearer " + token)
-  const local = isLocalLoopback()
+  const local = isLocalLoopback() || (mygoSameOrigin && !server())
   let res: Response
   try {
-    // 外网断开不影响本机账本的回环请求。
+    // 外网断开不影响本机账本的回环或同源请求。
     if (method === "GET" && shouldCacheGet(path) && !local && networkUnavailable()) throw new TypeError("网络不可用")
     res = await fetch(apiOrigin() + "/api/v1/" + path, {
       method, headers, cache: "no-store",
       signal: options?.signal, redirect: options?.redirect,
-      credentials: native ? "omit" : "same-origin",
+      credentials: useBearer ? "omit" : "same-origin",
       body: data instanceof Blob ? data : JSON.stringify(data),
     })
   } catch (error) {

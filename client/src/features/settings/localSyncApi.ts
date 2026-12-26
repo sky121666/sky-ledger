@@ -1,7 +1,8 @@
 import { useContext } from "react"
 import { QueryClientContext, useQuery } from "@tanstack/react-query"
 import { client } from "@/core"
-import { api, hasLocalLedger, server } from "@/platform/bridge"
+import { api } from "@/platform/bridge"
+import { platform } from "@/platform/platformBridge"
 
 export type LocalSyncState = "unconfigured" | "synced" | "syncing" | "pending" | "conflict" | "error"
 
@@ -41,9 +42,21 @@ export interface LocalSyncRunResponse {
 }
 
 export const LOCAL_SYNC_QUERY_KEY = ["local-sync/status"] as const
+export const LOCAL_SYNC_FALLBACK_POLL_MS = 30_000
+export const LOCAL_SYNC_ACTIVE_POLL_MS = 5_000
 
 export function isDesktopLocalMode(): boolean {
-  return hasLocalLedger() && !server()
+  return platform.isLocalCoreMode()
+}
+
+export function hasLocalSyncPush(): boolean {
+  if (!isDesktopLocalMode() || typeof window === "undefined") return false
+  return typeof window.mygo?.on === "function" || typeof window.__mygo_events__?.on === "function"
+}
+
+export function resolveLocalSyncRefetchInterval(status?: LocalSyncStatus | null): number | false {
+  if (status?.state !== "syncing") return false
+  return hasLocalSyncPush() ? LOCAL_SYNC_FALLBACK_POLL_MS : LOCAL_SYNC_ACTIVE_POLL_MS
 }
 
 function isStatusShape(value: unknown): value is LocalSyncStatus {
@@ -87,7 +100,7 @@ export function useLocalSyncStatus() {
       enabled: Boolean(ctxClient) || isDesktopLocalMode(),
       retry: false,
       staleTime: 15_000,
-      refetchInterval: (query) => (query.state.data?.state === "syncing" ? 5_000 : false),
+      refetchInterval: (query) => resolveLocalSyncRefetchInterval(query.state.data),
     },
     ctxClient ?? client,
   )
