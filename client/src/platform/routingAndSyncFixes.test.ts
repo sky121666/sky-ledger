@@ -37,14 +37,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it("parseQuickUrl 兼容尾斜杠、查询参数与大小写，拒绝多余路径", () => {
+it("parseQuickUrl 兼容尾斜杠与大小写，拒绝查询参数、锚点与多余路径", () => {
   expect(parseQuickUrl("skyledger://quick-add")).toBe("quick")
   expect(parseQuickUrl("skyledger://quick-add/")).toBe("quick")
-  expect(parseQuickUrl("skyledger://quick-add/?source=widget")).toBe("quick")
-  expect(parseQuickUrl("skyledger://quick-add?source=widget")).toBe("quick")
+  expect(parseQuickUrl("skyledger://ai-quick-entry")).toBe("ai")
   expect(parseQuickUrl("skyledger://ai-quick-entry/")).toBe("ai")
-  expect(parseQuickUrl("SKYLEDGER://AI-QUICK-ENTRY?from=siri")).toBe("ai")
+  expect(parseQuickUrl("SKYLEDGER://AI-QUICK-ENTRY/")).toBe("ai")
+  expect(parseQuickUrl("skyledger://quick-add?amount_cents=123")).toBeNull()
+  expect(parseQuickUrl("skyledger://quick-add/?source=widget")).toBeNull()
+  expect(parseQuickUrl("skyledger://quick-add?")).toBeNull()
+  expect(parseQuickUrl("skyledger://quick-add#frag")).toBeNull()
   expect(parseQuickUrl("skyledger://quick-add/extra")).toBeNull()
+  expect(parseQuickUrl("skyledger://user@quick-add")).toBeNull()
   expect(parseQuickUrl("https://quick-add")).toBeNull()
   expect(parseQuickUrl("not a url")).toBeNull()
 })
