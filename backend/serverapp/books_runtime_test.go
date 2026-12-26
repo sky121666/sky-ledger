@@ -218,3 +218,46 @@ func TestBookHubConcurrentEvictionRace(t *testing.T) {
 		t.Fatalf("expected main present and activeLen<=2, hasMain=%v len=%d", hasMain, activeLen)
 	}
 }
+
+func TestBookHubEvictionWaitsForInFlightRequests(t *testing.T) {
+	hub, _ := newTestBookHub(t, true)
+	hub.SetPoolPolicy(2, 0) // main + 1 secondary book
+
+	b1 := "00000000000000000000000000000031"
+	b2 := "00000000000000000000000000000032"
+	provisionTestBook(t, hub, b1)
+	provisionTestBook(t, hub, b2)
+
+	ctx := context.Background()
+	d1, release1, err := hub.acquire(ctx, b1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Opening b2 exceeds maxActive=2 and evicts b1 into draining state,
+	// but d1 must stay usable until release1 is called.
+	d2, release2, err := hub.acquire(ctx, b2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release2()
+	if d2 == nil {
+		t.Fatal("expected non-nil d2")
+	}
+
+	var one int
+	if err := d1.RO.QueryRow("select 1").Scan(&one); err != nil || one != 1 {
+		t.Fatalf("in-flight b1 DB was closed prematurely: one=%d err=%v", one, err)
+	}
+
+	// Once the in-flight request finishes, draining completes and closes d1.
+	release1()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if err := d1.RO.QueryRow("select 1").Scan(&one); err != nil {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("expected drained b1 DB to close after in-flight release")
+}

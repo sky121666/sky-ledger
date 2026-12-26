@@ -190,23 +190,33 @@ func (s *desktopService) promptUpdateCheck() {
 	}
 }
 
+func (s *desktopService) window() *mygo.Window {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.win
+}
+
 func (s *desktopService) SetAppearance(mode string, dark bool, theme string) error {
 	state, src, err := normalizeAppearance(mode, dark, theme)
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	mygo.Theme.SetSource(src)
-	if s.dataDir != "" {
-		err = saveAppearance(s.dataDir, state)
+	dataDir := s.dataDir
+	win := s.win
+	s.mu.Unlock()
+
+	if dataDir != "" {
+		err = saveAppearance(dataDir, state)
 	}
-	if s.win != nil {
-		mygo.RunOnMain(func() {
-			err = errors.Join(err, s.win.SetBackgroundColor(state.background()))
-		})
-	}
-	return err
+	var bgErr error
+	mygo.RunOnMain(func() {
+		mygo.Theme.SetSource(src)
+		if win != nil {
+			bgErr = win.SetBackgroundColor(state.background())
+		}
+	})
+	return errors.Join(err, bgErr)
 }
 
 func (s *desktopService) summaryText() (text string) {
@@ -283,6 +293,15 @@ func parseQuickDeepLink(raw string) string {
 	return ""
 }
 
+func parseQuickDeepLinkFromArgs(args []string) string {
+	for _, arg := range args {
+		if mode := parseQuickDeepLink(strings.TrimSpace(arg)); mode != "" {
+			return mode
+		}
+	}
+	return ""
+}
+
 func (s *desktopService) setupTray(show, quick, aiQuick func()) {
 	s.summary = &mygo.MenuItem{Label: "今日支出 —", Disabled: true}
 	s.updateItem = &mygo.MenuItem{Label: "检查更新", Click: func(*mygo.MenuItem, *mygo.Window) { go s.promptUpdateCheck() }}
@@ -338,25 +357,32 @@ func run() error {
 	defer shutdown()
 	mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { shutdown() })
 	show := func() {
-		if win == nil {
+		w := svc.window()
+		if w == nil {
 			return
 		}
-		if win.IsMinimized() {
-			win.Restore()
+		if w.IsMinimized() {
+			w.Restore()
 		}
-		win.Show()
-		win.Focus()
+		w.Show()
+		w.Focus()
 	}
+	var openMu sync.Mutex
 	var pending string
 	var loaded bool
 	open := func(mode string) {
 		show()
+		openMu.Lock()
 		if !loaded {
 			pending = mode
+			openMu.Unlock()
 			return
 		}
-		if err := quickAddEvent.Emit(win, mode); err != nil {
-			log.Print(err)
+		openMu.Unlock()
+		if w := svc.window(); w != nil {
+			if err := quickAddEvent.Emit(w, mode); err != nil {
+				log.Print(err)
+			}
 		}
 	}
 	mygo.App.OnOpenURL(func(raw string) {
@@ -369,7 +395,13 @@ func run() error {
 			show()
 		}
 	})
-	mygo.App.OnSecondInstance(func([]string, string) { show() })
+	mygo.App.OnSecondInstance(func(args []string, _ string) {
+		if mode := parseQuickDeepLinkFromArgs(args); mode != "" {
+			open(mode)
+			return
+		}
+		show()
+	})
 	var startupErr error
 	mygo.App.WhenReady(func() {
 		var base string
@@ -397,10 +429,12 @@ func run() error {
 		svc.win, svc.dataDir = win, base
 		svc.mu.Unlock()
 		win.Page().OnDidFinishLoad(func() {
+			openMu.Lock()
 			loaded = true
-			if pending != "" {
-				mode := pending
-				pending = ""
+			mode := pending
+			pending = ""
+			openMu.Unlock()
+			if mode != "" {
 				open(mode)
 			}
 		})

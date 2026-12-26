@@ -161,7 +161,7 @@ func buildPushOp(ctx context.Context, store *db.DB, st *localSyncState, ch db.Sy
 		}
 		accID, ok := st.IDMap.remoteID("accounts", tx.AccountID)
 		if !ok {
-			return op, false, nil
+			return op, false, fmt.Errorf("缺少远端账户映射 accounts#%d", tx.AccountID)
 		}
 		if op.ClientKey == "" {
 			op.ClientKey = strings.TrimSpace(tx.ClientKey)
@@ -187,7 +187,7 @@ func buildPushOp(ctx context.Context, store *db.DB, st *localSyncState, ch db.Sy
 			if id, ok := st.IDMap.remoteID("accounts", *tx.ToAccountID); ok {
 				in.ToAccountID = &id
 			} else {
-				return op, false, nil
+				return op, false, fmt.Errorf("缺少远端转入账户映射 accounts#%d", *tx.ToAccountID)
 			}
 		}
 		if tx.CategoryID != nil && *tx.CategoryID > 0 {

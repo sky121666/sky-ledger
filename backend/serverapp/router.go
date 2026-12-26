@@ -108,12 +108,12 @@ func setupRouterWithLocalSync(d *db.DB, cfg config.Config, localSync *localSyncE
 	key := auth.Key(cfg.Secret)
 	books := NewBookHub(d, key, cfg.Mode != "test")
 	if localSync != nil {
-		localSync.storeForBook = books.open
+		localSync.storeForBook = books.acquire
 	}
 	loginLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookSuccessLim := auth.NewLimiter(60, time.Minute)
-	a := httpx.API{RouterGroup: r.Group("/api/v1", books.guard), DB: d, Scope: books.identity}
+	a := httpx.API{RouterGroup: r.Group("/api/v1", books.releaseMiddleware, books.guard), DB: d, Scope: books.identity}
 	identity.Register(a, key, loginLim)
 	books.register(a)
 	registerLocalSyncRoutes(r, books, localSync)

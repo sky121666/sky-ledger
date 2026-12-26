@@ -2,6 +2,7 @@ package serverapp
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 
 	"sky-ledger/internal/modules/budgets"
@@ -128,7 +129,7 @@ func applyRemoteCategoryRule(tx *db.Tx, st *localSyncState, ch sync.ChangeItem) 
 	}
 	catID, ok := st.IDMap.localID("categories", p.CategoryID)
 	if !ok {
-		return nil
+		return fmt.Errorf("拉取分类规则失败：缺少本地分类映射 categories#%d", p.CategoryID)
 	}
 	uid := strings.TrimSpace(ch.ClientKey)
 	if uid == "" {
@@ -330,7 +331,7 @@ func applyRemoteCardSettings(tx *db.Tx, st *localSyncState, ch sync.ChangeItem) 
 	}
 	accID, ok := st.IDMap.localID("accounts", p.AccountID)
 	if !ok {
-		return nil
+		return fmt.Errorf("拉取信用卡设置失败：缺少本地账户映射 accounts#%d", p.AccountID)
 	}
 	uid := strings.TrimSpace(ch.ClientKey)
 	if uid == "" {
@@ -419,7 +420,7 @@ func applyRemoteSharePlan(tx *db.Tx, st *localSyncState, ch sync.ChangeItem) err
 	}
 	txID, ok := st.IDMap.localID("transactions", p.TransactionID)
 	if !ok {
-		return nil
+		return fmt.Errorf("拉取分摊计划失败：缺少本地交易映射 transactions#%d", p.TransactionID)
 	}
 	uid := strings.TrimSpace(ch.ClientKey)
 	if uid == "" {

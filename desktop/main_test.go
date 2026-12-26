@@ -81,6 +81,19 @@ func TestParseQuickDeepLink(t *testing.T) {
 			t.Errorf("%q: got %q want %q", raw, got, want)
 		}
 	}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"sky-ledger.exe", "skyledger://quick-add"}, "quick"},
+		{[]string{"sky-ledger", "--flag", " skyledger://ai-quick-entry "}, "ai"},
+		{[]string{"sky-ledger", "https://example.com"}, ""},
+		{nil, ""},
+	} {
+		if got := parseQuickDeepLinkFromArgs(tc.args); got != tc.want {
+			t.Errorf("args %v: got %q want %q", tc.args, got, tc.want)
+		}
+	}
 }
 
 func TestAppearanceColor(t *testing.T) {

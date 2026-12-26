@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -53,11 +54,20 @@ type LocalSyncConfigRequest struct {
 }
 
 type entityIDMap struct {
-	Accounts     map[int64]int64 `json:"accounts,omitempty"`
-	Categories   map[int64]int64 `json:"categories,omitempty"`
-	Tags         map[int64]int64 `json:"tags,omitempty"`
-	Budgets      map[int64]int64 `json:"budgets,omitempty"`
-	Transactions map[int64]int64 `json:"transactions,omitempty"`
+	Accounts       map[int64]int64 `json:"accounts,omitempty"`
+	Categories     map[int64]int64 `json:"categories,omitempty"`
+	Tags           map[int64]int64 `json:"tags,omitempty"`
+	Budgets        map[int64]int64 `json:"budgets,omitempty"`
+	Transactions   map[int64]int64 `json:"transactions,omitempty"`
+	RecurringRules map[int64]int64 `json:"recurring_rules,omitempty"`
+	Templates      map[int64]int64 `json:"templates,omitempty"`
+	CategoryRules  map[int64]int64 `json:"category_rules,omitempty"`
+	SavingsGoals   map[int64]int64 `json:"savings_goals,omitempty"`
+	Liabilities    map[int64]int64 `json:"liabilities,omitempty"`
+	Lendings       map[int64]int64 `json:"lendings,omitempty"`
+	CardSettings   map[int64]int64 `json:"card_settings,omitempty"`
+	InventoryItems map[int64]int64 `json:"inventory_items,omitempty"`
+	SharePlans     map[int64]int64 `json:"share_plans,omitempty"`
 }
 
 func (m *entityIDMap) ensure() {
@@ -76,6 +86,33 @@ func (m *entityIDMap) ensure() {
 	if m.Transactions == nil {
 		m.Transactions = map[int64]int64{}
 	}
+	if m.RecurringRules == nil {
+		m.RecurringRules = map[int64]int64{}
+	}
+	if m.Templates == nil {
+		m.Templates = map[int64]int64{}
+	}
+	if m.CategoryRules == nil {
+		m.CategoryRules = map[int64]int64{}
+	}
+	if m.SavingsGoals == nil {
+		m.SavingsGoals = map[int64]int64{}
+	}
+	if m.Liabilities == nil {
+		m.Liabilities = map[int64]int64{}
+	}
+	if m.Lendings == nil {
+		m.Lendings = map[int64]int64{}
+	}
+	if m.CardSettings == nil {
+		m.CardSettings = map[int64]int64{}
+	}
+	if m.InventoryItems == nil {
+		m.InventoryItems = map[int64]int64{}
+	}
+	if m.SharePlans == nil {
+		m.SharePlans = map[int64]int64{}
+	}
 }
 
 func (m *entityIDMap) clear() {
@@ -84,15 +121,33 @@ func (m *entityIDMap) clear() {
 	m.Tags = map[int64]int64{}
 	m.Budgets = map[int64]int64{}
 	m.Transactions = map[int64]int64{}
+	m.RecurringRules = map[int64]int64{}
+	m.Templates = map[int64]int64{}
+	m.CategoryRules = map[int64]int64{}
+	m.SavingsGoals = map[int64]int64{}
+	m.Liabilities = map[int64]int64{}
+	m.Lendings = map[int64]int64{}
+	m.CardSettings = map[int64]int64{}
+	m.InventoryItems = map[int64]int64{}
+	m.SharePlans = map[int64]int64{}
 }
 
 func (m entityIDMap) clone() entityIDMap {
 	out := entityIDMap{
-		Accounts:     maps.Clone(m.Accounts),
-		Categories:   maps.Clone(m.Categories),
-		Tags:         maps.Clone(m.Tags),
-		Budgets:      maps.Clone(m.Budgets),
-		Transactions: maps.Clone(m.Transactions),
+		Accounts:       maps.Clone(m.Accounts),
+		Categories:     maps.Clone(m.Categories),
+		Tags:           maps.Clone(m.Tags),
+		Budgets:        maps.Clone(m.Budgets),
+		Transactions:   maps.Clone(m.Transactions),
+		RecurringRules: maps.Clone(m.RecurringRules),
+		Templates:      maps.Clone(m.Templates),
+		CategoryRules:  maps.Clone(m.CategoryRules),
+		SavingsGoals:   maps.Clone(m.SavingsGoals),
+		Liabilities:    maps.Clone(m.Liabilities),
+		Lendings:       maps.Clone(m.Lendings),
+		CardSettings:   maps.Clone(m.CardSettings),
+		InventoryItems: maps.Clone(m.InventoryItems),
+		SharePlans:     maps.Clone(m.SharePlans),
 	}
 	out.ensure()
 	return out
@@ -111,6 +166,24 @@ func (m *entityIDMap) table(entityType string) map[int64]int64 {
 		return m.Budgets
 	case "transactions":
 		return m.Transactions
+	case "recurring_rules":
+		return m.RecurringRules
+	case "templates":
+		return m.Templates
+	case "category_rules":
+		return m.CategoryRules
+	case "savings_goals":
+		return m.SavingsGoals
+	case "liabilities":
+		return m.Liabilities
+	case "lendings":
+		return m.Lendings
+	case "card_settings":
+		return m.CardSettings
+	case "inventory_items":
+		return m.InventoryItems
+	case "share_plans":
+		return m.SharePlans
 	default:
 		return nil
 	}
@@ -265,18 +338,22 @@ func decryptSyncToken(v *crypto.Vault, enc string) (string, error) {
 	return v.Decrypt(enc)
 }
 
-func (e *localSyncEngine) bookStore(ctx context.Context, bookID string) (*db.DB, error) {
-	if bookID == "" || bookID == "main" || e.storeForBook == nil {
-		return e.root, nil
+func (e *localSyncEngine) bookStore(ctx context.Context, bookID string) (*db.DB, func(), error) {
+	if bookID == "" || bookID == "main" {
+		return e.root, func() {}, nil
+	}
+	if e.storeForBook == nil {
+		return nil, nil, fmt.Errorf("未配置多账本存储解析器，无法访问账本 %s", bookID)
 	}
 	return e.storeForBook(ctx, bookID)
 }
 
 func (e *localSyncEngine) pendingCount(ctx context.Context, bookID string, lastPushedSeq int64) int64 {
-	store, err := e.bookStore(ctx, bookID)
+	store, release, err := e.bookStore(ctx, bookID)
 	if err != nil {
 		return 0
 	}
+	defer release()
 	var n int64
 	_ = store.RO.QueryRowContext(ctx, "select count(*) from sync_changes where seq>?", lastPushedSeq).Scan(&n)
 	return n

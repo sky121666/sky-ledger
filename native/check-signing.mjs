@@ -35,13 +35,24 @@ if (target !== "ios") {
     check(key, Boolean(process.env[key]))
   }
 }
+function sameFile(a, b) {
+  return a.dev === b.dev && a.ino === b.ino
+}
+
 if (target !== "android") {
   check("DEVELOPMENT_TEAM", Boolean(process.env.DEVELOPMENT_TEAM))
   const app = externalFile("IOS_APP_PROFILE_PATH")
   const widget = externalFile("IOS_WIDGET_PROFILE_PATH")
+  const share = externalFile("IOS_SHARE_PROFILE_PATH")
   check("IOS_APP_PROFILE_PATH", app)
   check("IOS_WIDGET_PROFILE_PATH", widget)
-  if (app && widget) check("主应用和扩展使用独立文件", app.dev !== widget.dev || app.ino !== widget.ino)
+  check("IOS_SHARE_PROFILE_PATH", share)
+  if (app && widget && share) {
+    check(
+      "主应用和扩展使用独立文件",
+      !sameFile(app, widget) && !sameFile(app, share) && !sameFile(widget, share),
+    )
+  }
   check("IOS_EXPORT_OPTIONS_PLIST", externalFile("IOS_EXPORT_OPTIONS_PLIST"))
 }
 console.log("仅检查手动签名输入是否具备，未验证签名、授权或发布资格。")

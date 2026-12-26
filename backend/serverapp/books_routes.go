@@ -207,9 +207,15 @@ func (h *BookHub) selectStore(c *httpx.C) error {
 	if _, err := h.selectBook(c); err != nil {
 		return err
 	}
-	store, err := h.open(c.Request.Context(), c.BookID)
+	store, release, err := h.acquire(c.Request.Context(), c.BookID)
 	if err == nil {
 		c.DB = store
+		if prev, ok := c.Get(bookReleaseKey); ok {
+			if prevFn, ok := prev.(func()); ok && prevFn != nil {
+				prevFn()
+			}
+		}
+		c.Set(bookReleaseKey, release)
 	}
 	return err
 }

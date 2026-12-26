@@ -31,6 +31,9 @@ type bookRuntime struct {
 	done       chan struct{}
 	lastAccess time.Time
 	accessSeq  uint64
+	inFlight   int
+	draining   bool
+	drained    chan struct{}
 }
 
 type bookOpening struct {
@@ -47,7 +50,7 @@ type BookHub struct {
 	stop      context.CancelFunc
 	wg        sync.WaitGroup
 	mu        sync.Mutex
-	active    map[string]bookRuntime
+	active    map[string]*bookRuntime
 	opening   map[string]*bookOpening
 	verified  map[string]bool
 	maxActive int
@@ -64,7 +67,7 @@ func NewBookHub(root *db.DB, key auth.Key, worker bool) *BookHub {
 		worker:    worker,
 		ctx:       ctx,
 		stop:      stop,
-		active:    map[string]bookRuntime{},
+		active:    map[string]*bookRuntime{},
 		opening:   map[string]*bookOpening{},
 		verified:  map[string]bool{},
 		maxActive: defaultMaxActiveBooks,
@@ -93,20 +96,17 @@ func (h *BookHub) nextSeq() uint64 {
 // SetPoolPolicy updates the active runtime cap (including "main", <=0 disables)
 // and idle TTL (<=0 disables), evicting excess or idle secondary books.
 func (h *BookHub) SetPoolPolicy(maxActive int, idleTTL time.Duration) {
-	var evicted []bookRuntime
+	var syncStop []*bookRuntime
 	h.mu.Lock()
 	if h.ctx.Err() == nil {
 		h.maxActive = maxActive
 		h.idleTTL = idleTTL
-		evicted = h.evictLocked("")
-		if len(evicted) > 0 {
-			h.wg.Add(1)
-		}
+		syncStop = h.scheduleStopLocked(h.evictLocked(""))
 	}
 	h.mu.Unlock()
-	if len(evicted) > 0 {
+	if len(syncStop) > 0 {
 		defer h.wg.Done()
-		for _, r := range evicted {
+		for _, r := range syncStop {
 			h.stopRuntime(r)
 		}
 	}
@@ -114,22 +114,22 @@ func (h *BookHub) SetPoolPolicy(maxActive int, idleTTL time.Duration) {
 
 // EvictIdle closes all non-main book runtimes that have exceeded idleTTL.
 func (h *BookHub) EvictIdle() int {
-	var evicted []bookRuntime
+	var evictedCount int
+	var syncStop []*bookRuntime
 	h.mu.Lock()
 	if h.ctx.Err() == nil && h.idleTTL > 0 {
-		evicted = h.evictIdleLocked("")
-		if len(evicted) > 0 {
-			h.wg.Add(1)
-		}
+		evicted := h.evictIdleLocked("")
+		evictedCount = len(evicted)
+		syncStop = h.scheduleStopLocked(evicted)
 	}
 	h.mu.Unlock()
-	if len(evicted) > 0 {
+	if len(syncStop) > 0 {
 		defer h.wg.Done()
-		for _, r := range evicted {
+		for _, r := range syncStop {
 			h.stopRuntime(r)
 		}
 	}
-	return len(evicted)
+	return evictedCount
 }
 
 func (h *BookHub) resume() {
@@ -164,9 +164,9 @@ func (h *BookHub) resume() {
 }
 
 // start is called before publication or with mu held.
-func (h *BookHub) start(id string, store *db.DB) {
+func (h *BookHub) start(id string, store *db.DB) *bookRuntime {
 	rtCtx, cancel := context.WithCancel(h.ctx)
-	r := bookRuntime{
+	r := &bookRuntime{
 		store:      store,
 		engine:     notifications.NewEngine(store, h.worker),
 		cancel:     cancel,
@@ -184,9 +184,48 @@ func (h *BookHub) start(id string, store *db.DB) {
 		})
 	}
 	h.active[id] = r
+	return r
 }
 
-func (h *BookHub) stopRuntime(r bookRuntime) {
+func (h *BookHub) makeReleaser(r *bookRuntime) func() {
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			h.mu.Lock()
+			r.inFlight--
+			if r.draining && r.inFlight == 0 && r.drained != nil {
+				close(r.drained)
+			}
+			h.mu.Unlock()
+		})
+	}
+}
+
+// scheduleStopLocked starts async draining stops for runtimes with in-flight
+// requests and returns idle runtimes to be stopped synchronously by the caller.
+func (h *BookHub) scheduleStopLocked(evicted []*bookRuntime) []*bookRuntime {
+	var syncStop []*bookRuntime
+	for _, r := range evicted {
+		if r.drained != nil {
+			h.wg.Add(1)
+			go func(rt *bookRuntime) {
+				defer h.wg.Done()
+				h.stopRuntime(rt)
+			}(r)
+		} else {
+			syncStop = append(syncStop, r)
+		}
+	}
+	if len(syncStop) > 0 {
+		h.wg.Add(1)
+	}
+	return syncStop
+}
+
+func (h *BookHub) stopRuntime(r *bookRuntime) {
+	if r.drained != nil {
+		<-r.drained
+	}
 	if r.cancel != nil {
 		r.cancel()
 	}
@@ -199,18 +238,26 @@ func (h *BookHub) stopRuntime(r bookRuntime) {
 	}
 }
 
+func (h *BookHub) markDrainingLocked(r *bookRuntime) {
+	r.draining = true
+	if r.inFlight > 0 && r.drained == nil {
+		r.drained = make(chan struct{})
+	}
+}
+
 // evictIdleLocked removes idle secondary runtimes while h.mu is held.
-func (h *BookHub) evictIdleLocked(keepID string) []bookRuntime {
+func (h *BookHub) evictIdleLocked(keepID string) []*bookRuntime {
 	if h.idleTTL <= 0 {
 		return nil
 	}
 	now := h.now()
-	var evicted []bookRuntime
+	var evicted []*bookRuntime
 	for id, r := range h.active {
-		if id == "main" || id == keepID {
+		if id == "main" || id == keepID || r.inFlight > 0 {
 			continue
 		}
 		if now.Sub(r.lastAccess) >= h.idleTTL {
+			h.markDrainingLocked(r)
 			evicted = append(evicted, r)
 			delete(h.active, id)
 		}
@@ -220,29 +267,38 @@ func (h *BookHub) evictIdleLocked(keepID string) []bookRuntime {
 
 // evictLocked removes idle runtimes first, then LRU secondary runtimes until
 // len(h.active) <= h.maxActive. The "main" runtime is never evicted.
-func (h *BookHub) evictLocked(keepID string) []bookRuntime {
+func (h *BookHub) evictLocked(keepID string) []*bookRuntime {
 	evicted := h.evictIdleLocked(keepID)
 	if h.maxActive <= 0 {
 		return evicted
 	}
 	for len(h.active) > h.maxActive {
 		var victimID string
-		var victim bookRuntime
-		found := false
-		for id, r := range h.active {
-			if id == "main" || id == keepID {
-				continue
+		var victim *bookRuntime
+		// Prefer evicting idle (inFlight == 0) runtimes first; only drain an
+		// active runtime if every secondary runtime currently has in-flight work.
+		for _, allowInFlight := range []bool{false, true} {
+			for id, r := range h.active {
+				if id == "main" || id == keepID {
+					continue
+				}
+				if !allowInFlight && r.inFlight > 0 {
+					continue
+				}
+				if victim == nil || r.lastAccess.Before(victim.lastAccess) ||
+					(r.lastAccess.Equal(victim.lastAccess) && r.accessSeq < victim.accessSeq) {
+					victimID = id
+					victim = r
+				}
 			}
-			if !found || r.lastAccess.Before(victim.lastAccess) ||
-				(r.lastAccess.Equal(victim.lastAccess) && r.accessSeq < victim.accessSeq) {
-				victimID = id
-				victim = r
-				found = true
+			if victim != nil {
+				break
 			}
 		}
-		if !found {
+		if victim == nil {
 			break
 		}
+		h.markDrainingLocked(victim)
 		evicted = append(evicted, victim)
 		delete(h.active, victimID)
 	}
@@ -252,8 +308,9 @@ func (h *BookHub) evictLocked(keepID string) []bookRuntime {
 func (h *BookHub) Close() {
 	h.mu.Lock()
 	h.stop()
-	remaining := make([]bookRuntime, 0, len(h.active))
+	remaining := make([]*bookRuntime, 0, len(h.active))
 	for id, r := range h.active {
+		h.markDrainingLocked(r)
 		remaining = append(remaining, r)
 		delete(h.active, id)
 	}
@@ -265,34 +322,44 @@ func (h *BookHub) Close() {
 }
 
 func (h *BookHub) open(ctx context.Context, id string) (*db.DB, error) {
+	store, release, err := h.acquire(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	release()
+	return store, nil
+}
+
+func (h *BookHub) acquire(ctx context.Context, id string) (*db.DB, func(), error) {
 	if id == "main" {
-		return h.root, nil
+		return h.root, func() {}, nil
 	}
 	for {
 		h.mu.Lock()
 		if err := h.ctx.Err(); err != nil {
 			h.mu.Unlock()
-			return nil, err
+			return nil, nil, err
 		}
-		if r, ok := h.active[id]; ok {
+		if r, ok := h.active[id]; ok && !r.draining {
+			r.inFlight++
 			r.lastAccess = h.now()
 			r.accessSeq = h.nextSeq()
-			h.active[id] = r
+			release := h.makeReleaser(r)
 			h.mu.Unlock()
-			return r.store, nil
+			return r.store, release, nil
 		}
 		if inflight, ok := h.opening[id]; ok {
 			h.mu.Unlock()
 			select {
 			case <-inflight.done:
 				if inflight.err != nil {
-					return nil, inflight.err
+					return nil, nil, inflight.err
 				}
 				continue
 			case <-ctx.Done():
-				return nil, ctx.Err()
+				return nil, nil, ctx.Err()
 			case <-h.ctx.Done():
-				return nil, h.ctx.Err()
+				return nil, nil, h.ctx.Err()
 			}
 		}
 		inflight := &bookOpening{done: make(chan struct{})}
@@ -327,39 +394,39 @@ func (h *BookHub) open(ctx context.Context, id string) (*db.DB, error) {
 			}
 		}
 
-		var evicted []bookRuntime
+		var syncStop []*bookRuntime
+		var release func()
 		h.mu.Lock()
 		delete(h.opening, id)
 		if err != nil {
 			inflight.err = err
 			close(inflight.done)
 			h.mu.Unlock()
-			return nil, err
+			return nil, nil, err
 		}
 		if h.ctx.Err() != nil {
 			inflight.err = h.ctx.Err()
 			close(inflight.done)
 			h.mu.Unlock()
 			_ = d.Close()
-			return nil, inflight.err
+			return nil, nil, inflight.err
 		}
 		h.verified[id] = true
-		h.start(id, d)
-		evicted = h.evictLocked(id)
-		if len(evicted) > 0 {
-			h.wg.Add(1)
-		}
+		r := h.start(id, d)
+		r.inFlight++
+		release = h.makeReleaser(r)
+		syncStop = h.scheduleStopLocked(h.evictLocked(id))
 		inflight.store = d
 		close(inflight.done)
 		h.mu.Unlock()
 
-		if len(evicted) > 0 {
+		if len(syncStop) > 0 {
 			defer h.wg.Done()
-			for _, r := range evicted {
-				h.stopRuntime(r)
+			for _, rt := range syncStop {
+				h.stopRuntime(rt)
 			}
 		}
-		return d, nil
+		return d, release, nil
 	}
 }
 

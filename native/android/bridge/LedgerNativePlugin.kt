@@ -9,6 +9,7 @@ import android.print.PrintManager
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.webkit.WebView
+import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import com.getcapacitor.*
@@ -89,7 +90,18 @@ class LedgerNativePlugin : Plugin() {
     }
 
     @PluginMethod fun authenticateBiometric(call: PluginCall) {
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        val status = BiometricManager.from(context).canAuthenticate(authenticators)
+        if (status != BiometricManager.BIOMETRIC_SUCCESS) {
+            call.resolve(JSObject().apply { put("authenticated", false) })
+            return
+        }
         activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) {
+                call.resolve(JSObject().apply { put("authenticated", false) })
+                return@runOnUiThread
+            }
             val prompt = BiometricPrompt(activity, ContextCompat.getMainExecutor(context),
                 object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -99,8 +111,11 @@ class LedgerNativePlugin : Plugin() {
                         call.resolve(JSObject().apply { put("authenticated", false) })
                     }
                 })
-            prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle("解锁 sky账本")
-                .setNegativeButtonText("取消").build())
+            prompt.authenticate(BiometricPrompt.PromptInfo.Builder()
+                .setTitle("解锁 sky账本")
+                .setAllowedAuthenticators(authenticators)
+                .setNegativeButtonText("取消")
+                .build())
         }
     }
 

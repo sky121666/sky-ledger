@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -41,14 +42,14 @@ func applyRemoteTransaction(tx *db.Tx, st *localSyncState, ch sync.ChangeItem, t
 	}
 	accID, ok := st.IDMap.localID("accounts", remote.AccountID)
 	if !ok {
-		return nil
+		return fmt.Errorf("拉取交易失败：缺少本地账户映射 accounts#%d", remote.AccountID)
 	}
 	var toAccID *int64
 	if remote.ToAccountID != nil && *remote.ToAccountID > 0 {
 		if id, ok := st.IDMap.localID("accounts", *remote.ToAccountID); ok {
 			toAccID = &id
 		} else {
-			return nil
+			return fmt.Errorf("拉取交易失败：缺少本地转入账户映射 accounts#%d", *remote.ToAccountID)
 		}
 	}
 	var catID *int64

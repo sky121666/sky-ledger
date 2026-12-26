@@ -22,7 +22,15 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-var errSyncResetRequired = errors.New("sync reset required")
+var (
+	errSyncResetRequired      = errors.New("sync reset required")
+	errSyncRedirectNotAllowed = errors.New("sync redirect not allowed")
+)
+
+const (
+	maxSyncResponseBytes = 8 << 20
+	maxPairResponseBytes = 1 << 20
+)
 
 type cloudHTTPError struct {
 	Status  int
@@ -44,6 +52,9 @@ func sanitizeSyncError(err error) string {
 	var httpErr *cloudHTTPError
 	if errors.As(err, &httpErr) {
 		return httpErr.Error()
+	}
+	if errors.Is(err, errSyncRedirectNotAllowed) {
+		return "云端服务器返回重定向，已拒绝自动跳转"
 	}
 	if errors.Is(err, context.Canceled) {
 		return "同步已取消"
@@ -99,7 +110,13 @@ func exchangePairingCode(ctx context.Context, client *http.Client, serverURL, co
 		return "", errs.BadRequest("无法连接远端服务器进行配对")
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxPairResponseBytes+1))
+	if err != nil {
+		return "", errs.BadRequest("读取远端配对响应失败")
+	}
+	if len(raw) > maxPairResponseBytes {
+		return "", errs.BadRequest("远端配对响应体过大")
+	}
 	if resp.StatusCode != http.StatusOK {
 		if resp.StatusCode == http.StatusUnauthorized {
 			return "", errs.Unauthorized("配对码无效或已过期")
@@ -204,7 +221,16 @@ func (e *localSyncEngine) doCloudJSON(ctx context.Context, st localSyncState, to
 		return err
 	}
 	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxSyncResponseBytes+1))
+	if err != nil {
+		return err
+	}
+	if len(raw) > maxSyncResponseBytes {
+		return errors.New("云端同步响应体超过 8MB 限制")
+	}
+	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
+		return errSyncRedirectNotAllowed
+	}
 	if resp.StatusCode >= 400 {
 		var env struct {
 			Error struct {

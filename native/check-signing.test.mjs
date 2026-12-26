@@ -34,10 +34,14 @@ test("iOS preflight requires separate app and extension inputs", (t) => {
   const file = fixtures(t)
   const env = {
     DEVELOPMENT_TEAM: "fixture-private", IOS_APP_PROFILE_PATH: file("app"),
-    IOS_WIDGET_PROFILE_PATH: file("widget"), IOS_EXPORT_OPTIONS_PLIST: file("options"),
+    IOS_WIDGET_PROFILE_PATH: file("widget"), IOS_SHARE_PROFILE_PATH: file("share"),
+    IOS_EXPORT_OPTIONS_PLIST: file("options"),
   }
   run("ios", env, 0)
+  run("ios", { ...env, IOS_SHARE_PROFILE_PATH: "" }, 1)
   run("ios", { ...env, IOS_WIDGET_PROFILE_PATH: env.IOS_APP_PROFILE_PATH }, 1)
+  run("ios", { ...env, IOS_SHARE_PROFILE_PATH: env.IOS_APP_PROFILE_PATH }, 1)
+  run("ios", { ...env, IOS_SHARE_PROFILE_PATH: env.IOS_WIDGET_PROFILE_PATH }, 1)
 })
 
 function fixtures(t) {

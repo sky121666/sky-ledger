@@ -2,6 +2,7 @@ package serverapp
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"sky-ledger/internal/modules/budgets"
 	"sky-ledger/internal/modules/inventory"
@@ -115,14 +116,14 @@ func buildExtendedPushOp(st *localSyncState, ch db.SyncChange, op modsync.PushOp
 		if id := patchID(p, "account_id"); id > 0 {
 			rid, ok := st.IDMap.remoteID("accounts", id)
 			if !ok {
-				return op, false, nil
+				return op, false, fmt.Errorf("缺少远端账户映射 accounts#%d", id)
 			}
 			_ = p.Set("account_id", rid)
 		}
 		if id := patchID(p, "to_account_id"); id > 0 {
 			rid, ok := st.IDMap.remoteID("accounts", id)
 			if !ok {
-				return op, false, nil
+				return op, false, fmt.Errorf("缺少远端转入账户映射 accounts#%d", id)
 			}
 			_ = p.Set("to_account_id", rid)
 		}
@@ -147,7 +148,7 @@ func buildExtendedPushOp(st *localSyncState, ch db.SyncChange, op modsync.PushOp
 		}
 		catID, ok := st.IDMap.remoteID("categories", r.CategoryID)
 		if !ok {
-			return op, false, nil
+			return op, false, fmt.Errorf("缺少远端分类映射 categories#%d", r.CategoryID)
 		}
 		enabled := r.Enabled
 		in := ledger.CategoryRuleSyncInput{
@@ -225,7 +226,7 @@ func buildExtendedPushOp(st *localSyncState, ch db.SyncChange, op modsync.PushOp
 		}
 		accID, ok := st.IDMap.remoteID("accounts", cs.AccountID)
 		if !ok {
-			return op, false, nil
+			return op, false, fmt.Errorf("缺少远端账户映射 accounts#%d", cs.AccountID)
 		}
 		cs.AccountID = accID
 		op.EntityID = accID
@@ -259,7 +260,7 @@ func buildExtendedPushOp(st *localSyncState, ch db.SyncChange, op modsync.PushOp
 		}
 		txID, ok := st.IDMap.remoteID("transactions", sp.TransactionID)
 		if !ok {
-			return op, false, nil
+			return op, false, fmt.Errorf("缺少远端交易映射 transactions#%d", sp.TransactionID)
 		}
 		in := ledger.SharePlanSyncInput{
 			TransactionID:    txID,

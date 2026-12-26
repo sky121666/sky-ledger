@@ -2,6 +2,7 @@ package serverapp
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
 	"sky-ledger/internal/modules/accounts"
@@ -87,6 +88,13 @@ func (e *localSyncEngine) pushLocalChanges(ctx context.Context, store *db.DB, st
 	return totalPushed, conflicts, nil
 }
 
+func (e *localSyncEngine) syncRemoteBaseMaps(ctx context.Context, store *db.DB, st *localSyncState, token string) error {
+	if err := e.syncRemoteAccountMap(ctx, store, st, token); err != nil {
+		return err
+	}
+	return e.syncRemoteCategoryMap(ctx, store, st, token)
+}
+
 func (e *localSyncEngine) syncRemoteCategoryMap(ctx context.Context, store *db.DB, st *localSyncState, token string) error {
 	var resp struct {
 		Items []catalog.Category `json:"items"`
@@ -148,12 +156,12 @@ func (e *localSyncEngine) sendPushBatch(ctx context.Context, store *db.DB, st *l
 	if resp.BookEpoch != "" {
 		st.BookEpoch = resp.BookEpoch
 	}
+	if len(resp.Results) != len(batch) {
+		return 0, nil, fmt.Errorf("云端推送结果数量不匹配：期望 %d，实际 %d", len(batch), len(resp.Results))
+	}
 	pushed := 0
 	var conflicts []LocalSyncConflict
 	for i, res := range resp.Results {
-		if i >= len(batch) {
-			break
-		}
 		ch := batch[i].ch
 		switch res.Status {
 		case "applied", "duplicate_ignored":
@@ -192,6 +200,14 @@ func (e *localSyncEngine) sendPushBatch(ctx context.Context, store *db.DB, st *l
 				txID = ch.EntityID
 			}
 			conflicts = append(conflicts, LocalSyncConflict{TransactionID: txID, Message: msg})
+		case "error":
+			msg := res.Message
+			if msg == "" {
+				msg = "云端处理失败"
+			}
+			return pushed, conflicts, fmt.Errorf("云端推送失败(%s#%d): %s", ch.EntityType, ch.EntityID, msg)
+		default:
+			return pushed, conflicts, fmt.Errorf("云端返回未知推送状态 %q (%s#%d)", res.Status, ch.EntityType, ch.EntityID)
 		}
 	}
 	return pushed, conflicts, nil

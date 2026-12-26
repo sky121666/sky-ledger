@@ -57,7 +57,7 @@ final class ShareViewController: UIViewController {
                 showError("未找到可识别的文字或链接")
                 return
             }
-            openHostApp(Self.aiQuickEntryURL)
+            _ = await openHostApp(Self.aiQuickEntryURL)
             extensionContext?.completeRequest(returningItems: nil, completionHandler: nil)
         } catch {
             showError("无法保存分享内容，请检查 App Group 配置")
@@ -118,19 +118,23 @@ final class ShareViewController: UIViewController {
         }
     }
 
-    private func openHostApp(_ url: URL) {
+    private func openHostApp(_ url: URL) async -> Bool {
         var responder: UIResponder? = self
         let openSelector = NSSelectorFromString("openURL:")
         while let current = responder {
             if let application = current as? UIApplication {
-                application.open(url, options: [:], completionHandler: nil)
-                return
+                return await withCheckedContinuation { continuation in
+                    application.open(url, options: [:]) { success in
+                        continuation.resume(returning: success)
+                    }
+                }
             }
             if current.responds(to: openSelector) {
                 _ = current.perform(openSelector, with: url)
-                return
+                return true
             }
             responder = current.next
         }
+        return false
     }
 }

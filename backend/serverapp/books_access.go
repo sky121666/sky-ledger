@@ -18,7 +18,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-const memberContextKey = "books.member"
+const (
+	memberContextKey = "books.member"
+	bookReleaseKey   = "books.release"
+)
 
 type memberAccess struct {
 	User identity.Profile
@@ -67,13 +70,24 @@ func memberAllowed(c *gin.Context, role string) bool {
 	return false
 }
 
+func (h *BookHub) releaseMiddleware(g *gin.Context) {
+	defer func() {
+		if v, ok := g.Get(bookReleaseKey); ok {
+			if release, ok := v.(func()); ok && release != nil {
+				release()
+			}
+		}
+	}()
+	g.Next()
+}
+
 // Only explicitly permitted paths proceed to the business handlers. In
 // particular, an invalid member bearer never falls back to an owner cookie.
 func (h *BookHub) guard(g *gin.Context) {
 	g.Header("Cache-Control", "no-store")
 	path := strings.TrimPrefix(g.FullPath(), "/api/v1/")
 	switch path {
-	case "health", "auth/init", "auth/login", "books/join":
+	case "health", "auth/init", "auth/login", "auth/pair", "books/join":
 		return
 	}
 	for _, k := range []string{"Authorization", "X-Book-ID", "X-Expected-User"} {

@@ -28,6 +28,7 @@ func applyRemoteChangePage(ctx context.Context, store *db.DB, st *localSyncState
 	if len(changes) == 0 {
 		return 0, nil
 	}
+	work := st.clone()
 	applied := 0
 	err := store.WithTx(ctx, func(tx *db.Tx) error {
 		touchedAccounts := map[int64]bool{}
@@ -35,18 +36,18 @@ func applyRemoteChangePage(ctx context.Context, store *db.DB, st *localSyncState
 			var err error
 			switch ch.EntityType {
 			case "accounts":
-				err = applyRemoteAccount(tx, st, ch, touchedAccounts)
+				err = applyRemoteAccount(tx, &work, ch, touchedAccounts)
 			case "categories":
-				err = applyRemoteCategory(tx, st, ch)
+				err = applyRemoteCategory(tx, &work, ch)
 			case "tags":
-				err = applyRemoteTag(tx, st, ch)
+				err = applyRemoteTag(tx, &work, ch)
 			case "budgets":
-				err = applyRemoteBudget(tx, st, ch)
+				err = applyRemoteBudget(tx, &work, ch)
 			case "transactions":
-				err = applyRemoteTransaction(tx, st, ch, touchedAccounts)
+				err = applyRemoteTransaction(tx, &work, ch, touchedAccounts)
 			default:
 				var handled bool
-				handled, err = applyRemoteExtendedChange(tx, st, ch)
+				handled, err = applyRemoteExtendedChange(tx, &work, ch)
 				if !handled {
 					continue
 				}
@@ -58,7 +59,11 @@ func applyRemoteChangePage(ctx context.Context, store *db.DB, st *localSyncState
 		}
 		return recalcAccountBalances(tx, touchedAccounts)
 	})
-	return applied, err
+	if err != nil {
+		return 0, err
+	}
+	*st = work
+	return applied, nil
 }
 
 func applyRemoteAccount(tx *db.Tx, st *localSyncState, ch sync.ChangeItem, touched map[int64]bool) error {

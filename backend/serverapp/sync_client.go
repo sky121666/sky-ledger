@@ -23,7 +23,7 @@ const (
 type localSyncEngine struct {
 	dataDir      string
 	root         *db.DB
-	storeForBook func(context.Context, string) (*db.DB, error)
+	storeForBook func(context.Context, string) (*db.DB, func(), error)
 	client       *http.Client
 	pollInterval time.Duration
 	debounce     time.Duration
@@ -39,7 +39,7 @@ type localSyncEngine struct {
 	syncing bool
 }
 
-func newLocalSyncEngine(dataDir string, root *db.DB, storeForBook func(context.Context, string) (*db.DB, error)) (*localSyncEngine, error) {
+func newLocalSyncEngine(dataDir string, root *db.DB, storeForBook func(context.Context, string) (*db.DB, func(), error)) (*localSyncEngine, error) {
 	st, err := loadLocalSyncState(dataDir)
 	if err != nil {
 		return nil, err
@@ -49,7 +49,12 @@ func newLocalSyncEngine(dataDir string, root *db.DB, storeForBook func(context.C
 		dataDir:      dataDir,
 		root:         root,
 		storeForBook: storeForBook,
-		client:       &http.Client{Timeout: 20 * time.Second},
+		client: &http.Client{
+			Timeout: 20 * time.Second,
+			CheckRedirect: func(*http.Request, []*http.Request) error {
+				return errSyncRedirectNotAllowed
+			},
+		},
 		pollInterval: defaultSyncPollInterval,
 		debounce:     defaultSyncDebounce,
 		ctx:          ctx,
@@ -242,10 +247,11 @@ func (e *localSyncEngine) Run(ctx context.Context) (LocalSyncRunResult, error) {
 	if err != nil {
 		return e.failRun(ctx, st, err)
 	}
-	store, err := e.bookStore(ctx, st.BookID)
+	store, release, err := e.bookStore(ctx, st.BookID)
 	if err != nil {
 		return e.failRun(ctx, st, err)
 	}
+	defer release()
 	if st.BookEpoch == "" {
 		remoteStatus, err := e.fetchCloudStatus(ctx, st, token)
 		if err != nil {
@@ -260,6 +266,9 @@ func (e *localSyncEngine) Run(ctx context.Context) (LocalSyncRunResult, error) {
 		st.LastPulledSeq = 0
 		st.IDMap.clear()
 		st.TxBaseVersions = map[int64]string{}
+		if mapErr := e.syncRemoteBaseMaps(ctx, store, &st, token); mapErr != nil {
+			return e.failRun(ctx, st, mapErr)
+		}
 		pulled, pullErr := e.pullRemoteChanges(ctx, store, &st, token)
 		if pullErr != nil {
 			return e.failRun(ctx, st, pullErr)
@@ -280,6 +289,9 @@ func (e *localSyncEngine) Run(ctx context.Context) (LocalSyncRunResult, error) {
 		st.LastPulledSeq = 0
 		st.IDMap.clear()
 		st.TxBaseVersions = map[int64]string{}
+		if mapErr := e.syncRemoteBaseMaps(ctx, store, &st, token); mapErr != nil {
+			return e.failRun(ctx, st, mapErr)
+		}
 		pulled, err = e.pullRemoteChanges(ctx, store, &st, token)
 	}
 	if err != nil {
