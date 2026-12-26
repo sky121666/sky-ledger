@@ -18,13 +18,14 @@ export interface QuickInputBarProps {
   disabled?: boolean
   ariaLabel?: string
   trailing?: ReactNode
+  recessed?: boolean
   className?: string
 }
 
 export function QuickInputBar({
   value, onChange, onSubmit, placeholder = "例如：午餐 28 元", submitLabel = "记一笔",
   modes, mode, onModeChange, predictions, phrases, onSelectPhrase, disabled,
-  ariaLabel = "一句话记账", trailing, className,
+  ariaLabel = "一句话记账", trailing, recessed, className,
 }: QuickInputBarProps) {
   const text = value.trim()
   const open = !!predictions?.length
@@ -44,7 +45,12 @@ export function QuickInputBar({
   return (
     <div className={cn("min-w-0 text-sm text-[var(--ink)] tabular-nums", className)}>
       <form
-        className="flex h-11 items-center gap-1.5 rounded-[14px] border border-[var(--edge)] bg-[var(--card)] pl-3 pr-1.5 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 focus-within:border-[var(--edge-strong)] focus-within:ring-2 focus-within:ring-[var(--accent)]/15"
+        className={cn(
+          "flex h-11 items-center gap-1.5 rounded-[12px] border border-[var(--edge)] pl-3 pr-1.5 transition-[border-color,box-shadow,background-color] duration-150 focus-within:border-[var(--edge-strong)] focus-within:bg-[var(--card)] focus-within:ring-2 focus-within:ring-[var(--accent)]/15",
+          recessed
+            ? "bg-[var(--card)] shadow-[var(--shadow-card)] lg:bg-[var(--bg)]/85 lg:shadow-none"
+            : "bg-[var(--card)] shadow-[var(--shadow-card)]",
+        )}
         onSubmit={(event) => {
           event.preventDefault()
           if (!disabled && text) onSubmit(text)

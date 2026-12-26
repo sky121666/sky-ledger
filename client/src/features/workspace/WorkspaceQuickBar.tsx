@@ -71,52 +71,47 @@ function Bar({ navigate, embedded, footer }: { navigate: (url: string) => void; 
     <section
       aria-label="快记操作台"
       className={embedded
-        ? "flex w-full min-w-0 flex-col gap-2.5 lg:rounded-[var(--radius-card)] lg:border lg:border-[var(--edge)] lg:bg-[var(--card)] lg:p-4 lg:shadow-[var(--shadow-card)]"
+        ? "flex w-full min-w-0 flex-col justify-between gap-3 lg:rounded-[var(--radius-card)] lg:border lg:border-[var(--edge)] lg:bg-[var(--card)] lg:p-4 lg:shadow-[var(--shadow-card)]"
         : "min-w-0"}
     >
-      {embedded && (
-        <div className="hidden items-center justify-between gap-2 lg:flex">
-          <span className="text-xs font-medium text-[var(--ink)]">快记操作台</span>
-          <span className="text-[11px] text-[var(--muted)]">
-            {!member && aiEnabled ? "自然语言 · 查账 · 贴图" : "自然语言记账"}
-          </span>
-        </div>
-      )}
-      <QuickInputBar
-        className={embedded ? "mb-0" : "mb-3"}
-        ariaLabel="快速记账输入"
-        placeholder="午餐 38"
-        submitLabel={label}
-        value={text}
-        onChange={setText}
-        predictions={predictSmartChips(intent, prefs.hide_amounts)}
-        onSubmit={trimmed => {
-          const url = intent && buildIntentUrl(intent)
-          if (intent?.kind === "ask" && !isBookMember() && aiEnabled) void ask(intent.question)
-          else if (url) navigate(url)
-          else quick(trimmed)
-          setText("")
-        }}
-        trailing={!member && aiEnabled && <>
-          <input ref={picker} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden"
-            onChange={event => {
-              const files = event.target.files
-              if (files?.length) void enqueueAiReceipts(user, files)
-              event.target.value = ""
-            }} />
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="批量小票后台识图"
-            className="size-8 rounded-[9px] text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] max-md:size-8"
-            title="拍小票 / 多图后台识图" onClick={() => picker.current?.click()}>
-            <Camera size={16} strokeWidth={1.75} />
-          </Button>
-        </>}
-      />
-      <WorkspaceTemplatesBar embedded={embedded} />
-      {!member && aiEnabled && answer && (
-        <AiQuickAnswerCard key={answer.id} question={answer.question} result={answer.result} error={answer.error}
-          onRetry={() => void ask(answer.question, answer.deep)} onDeep={() => void ask(answer.question, true)}
-          onClose={() => { serial.current++; setAnswer(undefined) }} />
-      )}
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <QuickInputBar
+          recessed={embedded}
+          className={embedded ? "mb-0" : "mb-3"}
+          ariaLabel="快速记账输入"
+          placeholder="午餐 38"
+          submitLabel={label}
+          value={text}
+          onChange={setText}
+          predictions={predictSmartChips(intent, prefs.hide_amounts)}
+          onSubmit={trimmed => {
+            const url = intent && buildIntentUrl(intent)
+            if (intent?.kind === "ask" && !isBookMember() && aiEnabled) void ask(intent.question)
+            else if (url) navigate(url)
+            else quick(trimmed)
+            setText("")
+          }}
+          trailing={!member && aiEnabled && <>
+            <input ref={picker} type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" className="hidden"
+              onChange={event => {
+                const files = event.target.files
+                if (files?.length) void enqueueAiReceipts(user, files)
+                event.target.value = ""
+              }} />
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="批量小票后台识图"
+              className="size-8 rounded-[9px] text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] max-md:size-8"
+              title="拍小票 / 多图后台识图" onClick={() => picker.current?.click()}>
+              <Camera size={16} strokeWidth={1.75} />
+            </Button>
+          </>}
+        />
+        <WorkspaceTemplatesBar embedded={embedded} />
+        {!member && aiEnabled && answer && (
+          <AiQuickAnswerCard key={answer.id} question={answer.question} result={answer.result} error={answer.error}
+            onRetry={() => void ask(answer.question, answer.deep)} onDeep={() => void ask(answer.question, true)}
+            onClose={() => { serial.current++; setAnswer(undefined) }} />
+        )}
+      </div>
       {footer}
     </section>
   )
