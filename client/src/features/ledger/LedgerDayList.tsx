@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { useWindowVirtualizer } from "@tanstack/react-virtual"
 import { Button, EmptyState, RowSkeletonList, useDelayedFlag } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
@@ -6,6 +7,7 @@ import type { Transaction } from "@/types/api"
 import type { LedgerFilters } from "./api"
 import { LEDGER_GRID_COLS, LEDGER_GRID_COLS_SELECT, LedgerRow } from "./LedgerRow"
 import { groupTransactionsByDate } from "./LedgerSummaryStrip"
+import { estimateLedgerRowSize, flattenLedgerGroups, type LedgerVirtualRow } from "./ledgerVirtualRows"
 
 export function LedgerDayList({
   items, isError, onRetry, disabled, isLoading, isFetching, filters, updateFilters, resetFilters,
@@ -27,8 +29,36 @@ export function LedgerDayList({
 }) {
   const { quick } = useApp()
   const groups = useMemo(() => groupTransactionsByDate(items ?? []), [items])
+  const rows = useMemo(() => flattenLedgerGroups(groups), [groups])
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds])
   const listRef = useRef<HTMLDivElement>(null)
+  const [scrollMargin, setScrollMargin] = useState(0)
   const [scrollDate, setScrollDate] = useState("")
+
+  useLayoutEffect(() => {
+    const updateMargin = () => setScrollMargin(listRef.current?.offsetTop ?? 0)
+    updateMargin()
+    if (typeof window === "undefined") return
+    window.addEventListener("resize", updateMargin, { passive: true })
+    return () => window.removeEventListener("resize", updateMargin)
+  }, [rows.length, selectionMode])
+
+  const hasViewport =
+    typeof window !== "undefined" &&
+    typeof ResizeObserver !== "undefined" &&
+    document.documentElement.clientHeight > 0
+
+  const virtualizer = useWindowVirtualizer({
+    count: rows.length,
+    estimateSize: (index) => estimateLedgerRowSize(rows[index]),
+    overscan: 8,
+    scrollMargin,
+    enabled: hasViewport && rows.length > 0,
+    getItemKey: (index) => rows[index]?.key ?? index,
+  })
+  const virtualItems = virtualizer.getVirtualItems()
+  const canVirtualize = hasViewport && rows.length > 0 && virtualItems.length > 0
+
   useEffect(() => {
     if (groups.length < 2 || typeof window === "undefined") {
       setScrollDate("")
@@ -40,16 +70,10 @@ export function LedgerDayList({
         setScrollDate("")
         return
       }
-      const root = listRef.current
-      if (!root) return
-      const sections = root.querySelectorAll<HTMLElement>("[data-day-label]")
-      let active = ""
-      for (const el of sections) {
-        const rect = el.getBoundingClientRect()
-        if (rect.top <= 130) active = el.dataset.dayLabel || ""
-        else break
-      }
-      if (!active && sections[0]) active = sections[0].dataset.dayLabel || ""
+      const visible = virtualizer.getVirtualItems()
+      const anchor = window.scrollY - scrollMargin + 130
+      const first = visible.find((item) => item.end > anchor) ?? visible[0]
+      const active = (first ? rows[first.index]?.label : "") || groups[0]?.label || ""
       setScrollDate(active)
       window.clearTimeout(timer)
       timer = window.setTimeout(() => setScrollDate(""), 850)
@@ -59,11 +83,37 @@ export function LedgerDayList({
       window.removeEventListener("scroll", onScroll)
       window.clearTimeout(timer)
     }
-  }, [groups.length])
+  }, [groups, rows, scrollMargin, virtualizer])
+
   const showSkeleton = useDelayedFlag(isLoading && !items)
   const dimList = useDelayedFlag(isFetching && !!items, 240, 300)
   const hasFilters = Boolean(filters.q || filters.type || filters.account_id || filters.category_id || filters.tag || filters.start || filters.end || filters.min_amount_cents || filters.max_amount_cents)
   const scopedByTime = Boolean(filters.month || filters.start || filters.end)
+
+  const renderRow = (row: LedgerVirtualRow) => {
+    if (row.kind === "header") {
+      return (
+        <div data-day-label={row.label} className={row.groupIndex > 0 ? "mt-5 md:mt-3" : undefined}>
+          <div className="mb-1 border-b border-[var(--edge)] px-3 py-1.5 text-[12px] font-medium tabular-nums text-[var(--muted)]">
+            {row.label}
+          </div>
+        </div>
+      )
+    }
+    const { tx, rowIndex } = row
+    return (
+      <div className={cn("py-0.5", rowIndex > 0 && "border-t border-[var(--edge)]/45")}>
+        <LedgerRow
+          item={tx}
+          checked={selectedSet.has(tx.id)}
+          selectionMode={selectionMode}
+          hideDate
+          onToggle={() => !disabled && onToggle(tx)}
+          onEdit={() => !disabled && onEdit(tx)}
+        />
+      </div>
+    )
+  }
 
   if (isError && !items?.length) {
     return <EmptyState kind="failed" title="交易明细加载失败" action={<Button size="sm" onClick={onRetry}>重试</Button>} />
@@ -112,20 +162,32 @@ export function LedgerDayList({
               <span aria-hidden />
             </div>
           )}
-          {groups.map((group, index) => (
-            <div key={group.date} data-day-label={group.label} className={index > 0 ? "mt-5 md:mt-3" : undefined}>
-              <div className="mb-1 border-b border-[var(--edge)] px-3 py-1.5 text-[12px] font-medium tabular-nums text-[var(--muted)]">
-                {group.label}
-              </div>
-              <div>
-                {group.items.map((t, rowIndex) => (
-                  <div key={t.id} className={cn("py-0.5", rowIndex > 0 && "border-t border-[var(--edge)]/45")}>
-                    <LedgerRow item={t} checked={selectedIds.includes(t.id)} selectionMode={selectionMode} hideDate onToggle={() => !disabled && onToggle(t)} onEdit={() => !disabled && onEdit(t)} />
+          {canVirtualize ? (
+            <div className="relative w-full" style={{ height: `${virtualizer.getTotalSize()}px` }}>
+              {virtualItems.map((item) => {
+                const row = rows[item.index]
+                if (!row) return null
+                return (
+                  <div
+                    key={item.key}
+                    data-index={item.index}
+                    ref={virtualizer.measureElement}
+                    className="flow-root w-full"
+                    style={{
+                      position: "absolute",
+                      top: 0,
+                      left: 0,
+                      transform: `translateY(${item.start - virtualizer.options.scrollMargin}px)`,
+                    }}
+                  >
+                    {renderRow(row)}
                   </div>
-                ))}
-              </div>
+                )
+              })}
             </div>
-          ))}
+          ) : (
+            rows.map((row) => <div key={row.key}>{renderRow(row)}</div>)
+          )}
         </div>
       )}
     </>
