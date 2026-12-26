@@ -1,11 +1,31 @@
-import { Check, Paperclip } from "lucide-react"
+import { CalendarRange, Check, HandCoins, Paperclip } from "lucide-react"
 import { EntityIcon, MoneyText } from "@/components/bento"
 import { Badge } from "@/components/ui"
 import { cn, formatMoney, txTypeLabels } from "@/lib/utils"
 import { useApp } from "@/core"
-import { TransactionMenu } from "@/tools/Shortcuts"
+import { TransactionMenu, type MenuToolLink } from "@/tools/Shortcuts"
 import { transactionTools } from "@/tools/context"
 import type { Transaction } from "@/types/api"
+
+function liabilityLinks(t: Transaction): MenuToolLink[] {
+  if (!(t.id > 0) || t._pending || t.refund_of_id || !(t.amount_cents > 0)) return []
+  const note = t.remark?.trim() || t.category_name || ""
+  const out: MenuToolLink[] = []
+  if (t.type === "expense") {
+    const qs = new URLSearchParams({ intent: "plan", total_cents: String(t.amount_cents) })
+    if (note) { qs.set("name", note); qs.set("note", `${t.occurred_on} 明细转入`) }
+    out.push({ label: "转为分期", path: `/tools/liabilities?${qs}`, Icon: CalendarRange })
+  }
+  const lqs = new URLSearchParams({
+    tab: "lendings",
+    intent: "lending",
+    direction: t.type === "income" ? "borrowed" : "lent",
+    amount_cents: String(t.amount_cents),
+  })
+  if (note) lqs.set("note", note)
+  out.push({ label: "记为借条", path: `/tools/liabilities?${lqs}`, Icon: HandCoins })
+  return out
+}
 
 export const LEDGER_GRID_COLS =
   "md:grid md:grid-cols-[2rem_minmax(0,1fr)_6.5rem_8rem_7rem_1.75rem] lg:grid-cols-[2rem_minmax(0,1fr)_7.5rem_10rem_7rem_1.75rem] md:items-center md:gap-x-3"
@@ -34,7 +54,7 @@ export function LedgerRow({
   const accountText = isTransfer ? `${t.account_name} → ${t.to_account_name}` : t.account_name
   const showBox = checked || selectionMode
   const hidden = useApp().prefs.hide_amounts
-  const links = transactionTools(t)
+  const links = [...transactionTools(t), ...liabilityLinks(t)]
   const entry = [t.occurred_on, t.remark || t.category_name, accountText, txTypeLabels[t.type], !hidden && formatMoney(t.amount_cents), t.id > 0 ? `编号 ${t.id}` : "待同步"].filter(Boolean).join(" ")
 
   const states = [

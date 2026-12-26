@@ -44,7 +44,7 @@ const TOOLS_GROUP = {
   title: "资产与工具",
   items: [
     { path: "/inventory", label: "物品", Icon: Package },
-    { path: "/tools/liabilities", label: "分期与借条", Icon: CalendarRange },
+    { path: "/tools/liabilities", label: "分期借贷", Icon: CalendarRange },
     { path: "/tools", label: "功能中心", Icon: Compass },
   ],
 } as const

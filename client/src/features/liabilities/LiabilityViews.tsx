@@ -101,7 +101,7 @@ export function LiabilitiesTool() {
   return (
     <>
       <LiabilityIntent kind={plans ? "plan" : "lending"} setEditor={setEditor} />
-      <PageTopBar title="分期与借条">
+      <PageTopBar title="分期借贷">
         {plans && <Link className={linkStyle} to="/tools/cards">信用卡账单</Link>}
         <Button variant="primary" onClick={() => open()}>
           <Plus size={15} strokeWidth={1.75} />

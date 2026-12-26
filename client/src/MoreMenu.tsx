@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils"
 
 const budget = { path: "/budgets", label: "预算", Icon: Target, tone: "emerald" as CategoryTone }
 const inventory = { path: "/inventory", label: "物品药箱", Icon: Package, tone: "amber" as CategoryTone }
-const liabilities = { path: "/tools/liabilities", label: "分期与借条", Icon: CalendarRange, tone: "rose" as CategoryTone }
+const liabilities = { path: "/tools/liabilities", label: "分期借贷", Icon: CalendarRange, tone: "rose" as CategoryTone }
 const report = { path: "/tools/report", label: "财务报告", Icon: FileChartPie, tone: "blue" as CategoryTone }
 const tools = { path: "/tools", label: "功能中心", Icon: Compass }
 const settings = { path: "/settings", label: "设置外观", Icon: Settings }

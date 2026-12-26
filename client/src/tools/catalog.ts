@@ -16,7 +16,7 @@ export const catalog = [
   { key: "webhooks", feature: "settings", slot: "WebhooksTool", group: "快捷记账", label: "快捷指令 Webhook", hint: "iOS 快捷指令、背面轻点与外部记账令牌", aliases: "webhook token 令牌 快捷指令 背面轻点 自动化 API", Icon: KeyRound },
 
   { key: "cards", group: "借贷往来", label: "信用卡账单", hint: "查看账期、最低还款和到期日", aliases: "信用卡还款 已出账 未出账 欠款", Icon: CreditCard },
-  { key: "liabilities", feature: "liabilities", slot: "LiabilitiesTool", group: "借贷往来", label: "分期与借条", hint: "管理消费分期还款与借出借入往来", aliases: "分期计划 分期付款 账单分期 白条 花呗 还款 往来借条 借钱 借款 借出 借入 应收 应付 借条 负债", Icon: CalendarRange },
+  { key: "liabilities", feature: "liabilities", slot: "LiabilitiesTool", group: "借贷往来", label: "分期借贷", hint: "统一管理消费分期、借入借款与借出应收", aliases: "分期计划 分期付款 账单分期 白条 花呗 还款 往来借条 分期与借条 借钱 借款 借出 借入 应收 应付 借条 负债", Icon: CalendarRange },
   { key: "sharing", group: "借贷往来", label: "报销与 AA 分摊", hint: "记录垫付、应收款和回款进度", aliases: "多人 分账 共同消费 AA制", Icon: Users },
 
   { key: "goals", feature: "plans", slot: "GoalsTool", group: "资产储蓄", label: "储蓄目标", hint: "设定存钱目标，记录存入与达成进度", aliases: "存钱 攒钱 目标进度 储蓄计划", Icon: PiggyBank },

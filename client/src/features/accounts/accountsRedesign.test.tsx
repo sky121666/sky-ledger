@@ -133,7 +133,7 @@ it("储蓄卡优先记账，信用卡欠款优先还款，走势与流水共用�
   }
   const view = render(wrap(<AccountDetailPanel account={bank} {...props} />))
   await screen.findByText("暂无余额流水")
-  expect(fetchLogs).toHaveBeenCalledTimes(1)
+  expect(fetchLogs.mock.calls.filter(([url]) => String(url).includes("/logs"))).toHaveLength(1)
   const primary = () => view.container.querySelector<HTMLButtonElement>(".btn-primary-key")
   expect(primary()).toBeNull()
   fireEvent.click(screen.getByText("转账"))

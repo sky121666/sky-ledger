@@ -25,7 +25,7 @@ it.each([390, 1024])("宽度 %i 的主导航按屏幕大小展示常用入口", 
   expect(quick).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole("button", { name: "更多" }))
   const drawer = within(await screen.findByRole("dialog", { name: "更多" }))
-  for (const name of [/^预算/, /^物品药箱/, /^分期与借条/, /^财务报告/, /^功能中心/, "设置外观"]) {
+  for (const name of [/^预算/, /^物品药箱/, /^分期借贷/, /^财务报告/, /^功能中心/, "设置外观"]) {
     expect(drawer.getByRole("link", { name })).toBeTruthy()
   }
 })
@@ -49,7 +49,7 @@ it("侧栏主导航包含常用页面、资产与工具直达入口及设置外�
   mount("/", <Navigation dark={false} />, true)
   const nav = within(screen.getByRole("navigation", { name: "主导航" }))
   expect(nav.getAllByRole("link")).toHaveLength(9)
-  for (const name of [...primaryLinks, "物品", "分期与借条", "功能中心", "设置外观"]) {
+  for (const name of [...primaryLinks, "物品", "分期借贷", "功能中心", "设置外观"]) {
     expect(nav.getByRole("link", { name })).toBeTruthy()
   }
   expect(nav.queryByRole("link", { name: "财务报告" })).toBeNull()

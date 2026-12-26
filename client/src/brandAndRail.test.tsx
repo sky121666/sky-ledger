@@ -93,7 +93,7 @@ it("账户树独立于九项侧栏导航，支持分组折叠、扩展工具直�
   const nav = within(screen.getByRole("navigation", { name: "主导航" }))
   expect(nav.getAllByRole("link")).toHaveLength(9)
   expect(nav.getByRole("link", { name: "物品" }).getAttribute("href")).toBe("/inventory")
-  expect(nav.getByRole("link", { name: "分期与借条" }).getAttribute("href")).toBe("/tools/liabilities")
+  expect(nav.getByRole("link", { name: "分期借贷" }).getAttribute("href")).toBe("/tools/liabilities")
   expect(nav.getByRole("link", { name: "功能中心" }).getAttribute("href")).toBe("/tools")
   const tree = within(screen.getByRole("region", { name: "我的账户" }))
   const overview = tree.getByRole("button", { name: /账户概览/ })
@@ -127,22 +127,22 @@ it("账户树独立于九项侧栏导航，支持分组折叠、扩展工具直�
   setPrefs({ rail_collapsed: true })
   expect(screen.queryByRole("region", { name: "我的账户" })).toBeNull()
   expect(nav.getAllByRole("link")).toHaveLength(9)
-  for (const [name, href] of [["功能中心", "/tools"], ["物品", "/inventory"], ["分期与借条", "/tools/liabilities"]]) {
+  for (const [name, href] of [["功能中心", "/tools"], ["物品", "/inventory"], ["分期借贷", "/tools/liabilities"]]) {
     expect(nav.getByRole("link", { name }).getAttribute("href")).toBe(href)
   }
 })
 
-it("侧栏在 /tools/liabilities 下仅高亮分期与借条，成员隐藏所有者扩展工具", () => {
+it("侧栏在 /tools/liabilities 下仅高亮分期借贷，成员隐藏所有者扩展工具", () => {
   renderRail([bank], "/tools/liabilities")
   const nav = within(screen.getByRole("navigation", { name: "主导航" }))
-  expect(nav.getByRole("link", { name: "分期与借条" }).getAttribute("aria-current")).toBe("page")
+  expect(nav.getByRole("link", { name: "分期借贷" }).getAttribute("aria-current")).toBe("page")
   expect(nav.getByRole("link", { name: "功能中心" }).getAttribute("aria-current")).toBeNull()
   cleanup()
   vi.spyOn(bookSession, "isBookMember").mockReturnValue(true)
   renderRail([bank], "/")
   const memberNav = within(screen.getByRole("navigation", { name: "主导航" }))
   expect(memberNav.getAllByRole("link")).toHaveLength(6)
-  for (const name of ["功能中心", "物品", "分期与借条"]) expect(memberNav.queryByRole("link", { name })).toBeNull()
+  for (const name of ["功能中心", "物品", "分期借贷"]) expect(memberNav.queryByRole("link", { name })).toBeNull()
 })
 
 it("账户树过滤归档账户，前六项同类时给另一组保留一个位置", () => {
@@ -182,7 +182,7 @@ it("手机主导航保留五格顺序，中央记一笔直接打开编辑器", (
   expect(nav.querySelectorAll("a, button")).toHaveLength(5)
   fireEvent.click(screen.getByRole("button", { name: "更多" }))
   const drawer = within(screen.getByRole("dialog", { name: "更多" }))
-  for (const label of ["预算", "物品药箱", "分期与借条", "财务报告", "功能中心", "设置外观"]) {
+  for (const label of ["预算", "物品药箱", "分期借贷", "财务报告", "功能中心", "设置外观"]) {
     expect(drawer.getByRole("link", { name: new RegExp(label) })).toBeTruthy()
   }
   for (const [mode, name] of Object.entries({ light: "浅色", dark: "深色", system: "系统" })) {

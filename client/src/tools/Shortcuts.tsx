@@ -100,10 +100,12 @@ function ShortcutRow({ links, account }: { links: ToolEntry[]; account?: number 
   )
 }
 
-function ToolMenuItems({ links }: { links: ToolEntry[] }) {
+export type MenuToolLink = { path: string; Icon: ToolEntry["Icon"]; label: string }
+
+function ToolMenuItems({ links }: { links: MenuToolLink[] }) {
   const origin = toolOrigin(useLocation())
-  return links.map(({ key, path, Icon, label }) => (
-    <DropdownMenuItem key={key} asChild className="max-md:min-h-11">
+  return links.map(({ path, Icon, label }) => (
+    <DropdownMenuItem key={path} asChild className="max-md:min-h-11">
       <Link to={path} state={origin} className="no-underline">
         <Icon size={15} aria-hidden className="opacity-75" />{label}
       </Link>
@@ -122,7 +124,7 @@ export function LedgerMenuItems() {
   )
 }
 
-export function TransactionMenu({ id, links }: { id: number; links: ToolEntry[] }) {
+export function TransactionMenu({ id, links }: { id: number; links: MenuToolLink[] }) {
   if (!links.length) return null
   return (
     <DropdownMenu modal={false}>

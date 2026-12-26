@@ -5,6 +5,7 @@ import { EntityIcon, MoneyText } from "@/components/bento"
 import { Badge, Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, EmptyState, buttonVariants, useConfirm } from "@/components/ui"
 import { deleteAccount, isLiabilityType, toAccountUpdatePayload, updateAccount } from "./api"
 import { AccountBalanceChart } from "./AccountBalanceChart"
+import { AccountLinkedPlans } from "./AccountLinkedPlans"
 import { AccountLogs } from "./AccountLogs"
 import { Link, useLocation } from "react-router-dom"
 import { accountTools, toolOrigin } from "@/tools/context"
@@ -148,6 +149,7 @@ export function AccountDetailPanel({
         )}
         {account.note && <p className="mt-2 truncate text-[12.5px] text-[var(--muted)]">{account.note}</p>}
 
+        <AccountLinkedPlans account={account} />
         <div className="mt-6 border-t border-[var(--edge)] pt-5">
           <AccountBalanceChart account={account} />
         </div>
