@@ -8,6 +8,7 @@ tz="Asia/Shanghai"
 pg_db="ledger"
 pg_user="ledger"
 require_https="false"
+trusted_proxies="127.0.0.1/32,::1/128"
 force=0
 interactive=1
 prepare_postgres=0
@@ -23,6 +24,7 @@ usage() {
   --pg-db NAME              PostgreSQL 数据库名（默认 ledger）
   --pg-user NAME            PostgreSQL 用户名（默认 ledger）
   --require-https           强制启用 HTTPS（仅放行本机 /api/v1/health）
+  --trusted-proxies CIDRS   允许传递 X-Forwarded-Proto 的反代网段（默认 127.0.0.1/32,::1/128）
   --force                   允许覆盖已存在的目标文件
   -y, --non-interactive     非交互模式，直接按参数生成
 EOF
@@ -38,6 +40,7 @@ while [ "$#" -gt 0 ]; do
     --pg-db) [ "$#" -ge 2 ] || { echo "参数 --pg-db 缺少值" >&2; exit 2; }; pg_db=$2; shift 2 ;;
     --pg-user) [ "$#" -ge 2 ] || { echo "参数 --pg-user 缺少值" >&2; exit 2; }; pg_user=$2; shift 2 ;;
     --require-https) require_https="true"; shift ;;
+    --trusted-proxies) [ "$#" -ge 2 ] || { echo "参数 --trusted-proxies 缺少值" >&2; exit 2; }; trusted_proxies=$2; shift 2 ;;
     --force) force=1; shift ;;
     -y|--non-interactive) interactive=0; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -108,6 +111,16 @@ if [ "$interactive" -eq 1 ] && [ -z "$driver" ]; then
     printf '时区 [%s]: ' "$tz"
     read -r input_tz || true
     [ -n "${input_tz:-}" ] && tz=$input_tz
+    printf '是否通过反向代理 / HTTPS 对外访问并强制 HTTPS？ [y/N]: '
+    read -r input_https || true
+    case "${input_https:-}" in
+      y|Y|yes|YES)
+        require_https="true"
+        printf '反向代理可信网段 LEDGER_TRUSTED_PROXIES [%s]（如 Docker 网桥可加 172.16.0.0/12）: ' "$trusted_proxies"
+        read -r input_proxies || true
+        [ -n "${input_proxies:-}" ] && trusted_proxies=$input_proxies
+        ;;
+    esac
   else
     driver="postgres"
   fi
@@ -145,7 +158,7 @@ LEDGER_DB_PATH=/data/ledger.db
 LEDGER_WEB_DIST=/app/web
 LEDGER_JWT_SECRET=${jwt_secret}
 LEDGER_ENCRYPTION_KEY=${enc_key}
-LEDGER_TRUSTED_PROXIES=127.0.0.1/32,::1/128
+LEDGER_TRUSTED_PROXIES=${trusted_proxies}
 LEDGER_POSTGRES_HOST=postgres
 LEDGER_POSTGRES_PORT=5432
 LEDGER_POSTGRES_DB=${pg_db}
@@ -169,10 +182,14 @@ mv "$tmp_file" "$env_file"
 trap - EXIT HUP INT TERM
 
 echo "已生成配置文件：${env_file}（权限 0600，模式：${driver}）"
+compose_env_flag=""
+if [ "$env_file" != ".env" ]; then
+  compose_env_flag="--env-file \"${env_file}\" "
+fi
 if [ "$driver" = "postgres" ]; then
-  echo "下一步：docker compose up -d --build"
+  echo "下一步：docker compose ${compose_env_flag}up -d --build"
 else
-  echo "下一步：docker compose -f docker-compose.sqlite.yml up -d --build"
+  echo "下一步：docker compose ${compose_env_flag}-f docker-compose.sqlite.yml up -d --build"
   echo "迁移前请先备份并停服，按部署指南执行 --prepare-postgres 和数据迁移。"
 fi
 echo "启动后打开 http://localhost:${port} 完成 3 步 Web 安装向导。"

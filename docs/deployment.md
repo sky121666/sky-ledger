@@ -15,7 +15,9 @@ docker compose up -d --build
 - **健康检查**：内置 `HEALTHCHECK` 通过 `wget -Y off` 显式绕过容器代理环境变量探测 `127.0.0.1:${LEDGER_PORT}/api/v1/health`，防止代理配置导致误报不健康。
 - **跨设备连接**：Web 直接打开 `http://<服务器内网IP>:8088`；桌面端或手机端填写同一地址即可连接。
 
-Compose 使用 PostgreSQL 18 镜像。启动时会在事务级咨询锁内执行待应用的 PostgreSQL 迁移（`schema_migrations`）。V6 新增 `duplicate_ignore_rules` 表，V7 新增 `import_batches` 表，V8 新增登录会话、账本目录、家庭成员与业务扩展表。V9 在每个账本内创建独立的 `ledger_import_meta` 单行元数据表。升级时需建表并插入首行，运行时应用角色需要 `SELECT` 和 `UPDATE`。已有部署请先按[升级步骤](#升级步骤)备份并核对版本。
+Compose 使用 PostgreSQL 18 镜像。启动时会在事务级咨询锁内执行待应用的 PostgreSQL 迁移（`schema_migrations`）。V6 新增 `duplicate_ignore_rules` 表，V7 新增 `import_batches` 表，V8 新增登录会话、账本目录、家庭成员与业务扩展表，V9 在每个账本内创建独立的 `ledger_import_meta` 单行元数据表，V10 新增增量云同步变更日志与全局 UID（`sync_changelog_and_uids`），V11 将增量同步扩展至完整扩展业务域（`sync_extended_domains`）。升级时需建表并插入元数据，运行时应用角色需要 `SELECT` 和 `UPDATE`。已有部署请先按[升级步骤](#升级步骤)备份并核对版本。
+
+如希望跳过本地编译，可在 `docker-compose.yml` 中取消 `image: ghcr.io/sky121666/sky-ledger:latest` 注释并注释 `build: .`，直接拉取官方多架构镜像（`linux/amd64` / `linux/arm64`）。
 
 ### 多账本与数据库权限
 
@@ -35,6 +37,30 @@ docker compose -f docker-compose.sqlite.yml up -d --build
 主库默认位于 `sky-ledger-data:/data/ledger.db`。每个子账本存放在 `<主库文件绝对路径>.books/<id>.db`，例如 `/data/ledger.db.books/<id>.db`。目录名保留主库的 `.db` 后缀。持久化整个父目录，并确保应用用户可写。主库改名或迁移时须同步改名或搬迁对应的 `.books` 目录。已有子库缺失时，服务不会自动重建。
 
 完整备份时先停服，再复制主库、整个 `.books` 目录和每个库现存的 `-wal`、`-shm` 文件。还原时使用同一时间点的整套文件，并检查 UID `10001` 的读写权限。只复制主库会留下账本目录记录，却丢失子账本的业务数据。
+
+### 单二进制 + systemd 部署（无 Docker）
+
+在 Linux 服务器上可直接运行编译后的单二进制 `server` 托管前端静态目录与 SQLite 数据库：
+
+```sh
+# 1. 构建前端与后端单二进制
+pnpm --dir client install --frozen-lockfile && pnpm --dir client build
+(cd backend && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../dist/server ./cmd/server)
+
+# 2. 部署到 /srv/sky-ledger 并以非 root 用户运行
+sudo useradd -r -s /usr/sbin/nologin ledger
+sudo mkdir -p /srv/sky-ledger/data /srv/sky-ledger/web
+sudo cp dist/server /srv/sky-ledger/server
+sudo cp -R client/dist/. /srv/sky-ledger/web/
+./scripts/setup.sh -y --driver sqlite --env-file /srv/sky-ledger/.env
+sudo chown -R ledger:ledger /srv/sky-ledger
+sudo cp deploy/skyledger.service /etc/systemd/system/skyledger.service
+sudo systemctl daemon-reload && sudo systemctl enable --now skyledger
+```
+
+### 1Panel / NAS 一键编排部署
+
+1Panel、群晖、绿联、飞牛等 NAS 设备可直接使用 [deploy/docker-compose.1panel.yml](../deploy/docker-compose.1panel.yml)，直接拉取 GHCR 预构建镜像 + PostgreSQL 18，无需在设备上现场编译 Node/Go。在编排环境变量中填入三个由 `openssl rand -hex 32` 生成的密钥（`LEDGER_POSTGRES_PASSWORD`、`LEDGER_JWT_SECRET`、`LEDGER_ENCRYPTION_KEY`）即可启动；若通过 1Panel OpenResty 反代开启 HTTPS，请把反代网段加入 `LEDGER_TRUSTED_PROXIES` 并将 `LEDGER_REQUIRE_HTTPS` 设为 `true`。
 
 ## 3. SQLite 迁移到 PostgreSQL
 
@@ -66,7 +92,7 @@ docker compose run --rm \
 | 方案 | 配置方式 | Cookie `Secure` 行为 |
 | :--- | :--- | :--- |
 | **原生 TLS** | 将证书与私钥挂载进容器，并设置 `LEDGER_TLS_CERT_FILE`、`LEDGER_TLS_KEY_FILE` | 检测到 `r.TLS != nil` 自动启用 `Secure`；容器健康检查自动切换 `https://` |
-| **反向代理终止 TLS** | 在 Nginx / Caddy / Traefik 配置 HTTPS 并反代到 `http://127.0.0.1:8088`，透传 `X-Forwarded-Proto: https` | 来自受信代理的 `X-Forwarded-Proto: https` 自动启用 `Secure` |
+| **反向代理终止 TLS** | 在 Nginx / Caddy / Traefik 配置 HTTPS 并反代到 `http://127.0.0.1:8088`，透传 `X-Forwarded-Proto: https`（可直接参考 [deploy/nginx.conf](../deploy/nginx.conf) 与 [deploy/Caddyfile](../deploy/Caddyfile)） | 来自受信代理的 `X-Forwarded-Proto: https` 自动启用 `Secure` |
 
 > HTTP 仅适用于可信内网；公网部署请务必通过受信任证书启用 HTTPS，并固定 `LEDGER_JWT_SECRET`。
 
@@ -133,12 +159,15 @@ docker compose run --rm \
 ### 升级步骤
 
 1. 在每台设备上同步所有账本并处理冲突，再暂停写入。保留升级前的应用版本和完整数据库备份。PostgreSQL 按上文生成并校验归档。SQLite 停服后按第 2 节备份主库、`.books` 目录和各库的附属文件。停服前还可从「设置 → 数据与备份」或 `GET /api/v1/backup/export` 逐本导出 JSON。
-2. 拉取新版本后重新构建并替换容器。以下命令适用于默认 PostgreSQL 部署，SQLite 使用第 2 节的 Compose 文件。
+2. 拉取新版本并替换容器。以下命令适用于默认 PostgreSQL 部署，SQLite 使用第 2 节的 Compose 文件：
    ```sh
-   docker compose up -d --build
+   # 方式 A：使用 GHCR 预构建镜像（推荐）
+   docker compose pull && docker compose up -d
+   # 方式 B：从本地源码重新构建
+   # git pull && docker compose up -d --build
    curl --noproxy "*" -fsS http://127.0.0.1:8088/api/v1/health
    ```
-3. 确认 `GET /api/v1/health` 返回 `status: "ok"` 和 `schema_version: 9`。从 V7 或更早版本升级后，旧登录令牌缺少服务端会话，请在各设备重新登录。到「功能中心 → 登录设备」核对会话。健康检查只反映主库，需逐本核对账户余额和交易笔数。从 V6 或更早版本升级时会创建 `import_batches`，保留已有订单去重记录，不追溯生成旧批次。
+3. 确认 `GET /api/v1/health` 返回 `status: "ok"` 和 `schema_version: 11`。从 V7 或更早版本升级后，旧登录令牌缺少服务端会话，请在各设备重新登录。到「功能中心 → 登录设备」核对会话。健康检查只反映主库，需逐本核对账户余额和交易笔数。从 V6 或更早版本升级时会创建 `import_batches`，保留已有订单去重记录，不追溯生成旧批次。
 4. **同时升级前后端**。合并疑似重复交易须传 `base_updated_at`（疑似重复项）和 `original_updated_at`（原交易），撤销导入批次须传批次详情中的 `undo_token`。版本或令牌缺失、失效时返回 `409`，需刷新并重新确认。
    批量修改与删除缺少 `base_versions` 会返回 `400`。直接删除有关联退款的原支出返回 `409`，须在线确认处理方式。新版客户端确认同步冲突时只提交已核对的版本，旧版的 `force: true` 仍会跳过版本检查。直接用 PUT 重新启用周期规则会跳过截至当天的到期项，需要补记时请先预览并勾选日期。
 5. 升级至 V9 后重新预检 CSV、银行对账与订单恢复，撤销前重新获取批次详情。清空、恢复备份或从 SQLite 迁移到 PostgreSQL也会使受影响账本的原预检和撤销令牌失效。微信和支付宝收支缺少有效交易单号时，需补全单号或手工记账。标准 CSV 不受此限制。旧版导入调用仍可直接提交，新版确认后原预检令牌失效，响应丢失时请先核对批次历史再操作。

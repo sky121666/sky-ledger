@@ -249,3 +249,24 @@ func TestFormatReleaseNotes(t *testing.T) {
 		t.Errorf("rune count = %d, want %d", len([]rune(got)), maxReleaseNotesRunes+1)
 	}
 }
+
+func TestCheckUpdateEnvOverride(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"tag_name": "v2.5.0",
+			"html_url": "https://mirror.example/releases/v2.5.0",
+			"body":     "mirror release",
+		})
+	}))
+	defer srv.Close()
+
+	t.Setenv("LEDGER_RELEASE_API_URL", srv.URL)
+	info, err := checkUpdate(context.Background(), "", currentVersion, srv.Client())
+	if err != nil {
+		t.Fatalf("checkUpdate with LEDGER_RELEASE_API_URL error: %v", err)
+	}
+	if !info.HasUpdate || info.Latest != "v2.5.0" || info.URL != "https://mirror.example/releases/v2.5.0" {
+		t.Fatalf("unexpected UpdateInfo: %+v", info)
+	}
+}

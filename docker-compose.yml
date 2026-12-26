@@ -5,7 +5,7 @@ x-postgres-config: &postgres-config
   LEDGER_POSTGRES_PORT: ${LEDGER_POSTGRES_PORT:-5432}
   LEDGER_POSTGRES_DB: ${LEDGER_POSTGRES_DB:-ledger}
   LEDGER_POSTGRES_USER: ${LEDGER_POSTGRES_USER:-ledger}
-  LEDGER_POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:-}
+  LEDGER_POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:?请先运行 ./scripts/setup.sh 生成 .env}
   LEDGER_POSTGRES_SSLMODE: ${LEDGER_POSTGRES_SSLMODE:-disable}
 
 services:
@@ -14,7 +14,7 @@ services:
     environment:
       POSTGRES_DB: ${LEDGER_POSTGRES_DB:-ledger}
       POSTGRES_USER: ${LEDGER_POSTGRES_USER:-ledger}
-      POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:-}
+      POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:?请先运行 ./scripts/setup.sh 生成 .env}
     volumes:
       # PostgreSQL 18 stores its cluster below /var/lib/postgresql.
       - sky-ledger-postgres-data:/var/lib/postgresql
@@ -25,6 +25,8 @@ services:
       retries: 12
     restart: unless-stopped
   ledger:
+    # 可取消下方注释改用 GHCR 预构建镜像（并注释 build: .），跳过本机编译：
+    # image: ghcr.io/sky121666/sky-ledger:latest
     build: .
     depends_on:
       postgres:

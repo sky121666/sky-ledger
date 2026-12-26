@@ -1,0 +1,60 @@
+# sky账本 1Panel / NAS 一键编排模板（预构建 GHCR 镜像 + PostgreSQL 18）
+# 使用说明：
+# 1. 在 1Panel「容器 -> 编排」或 NAS Docker Compose 中直接粘贴本文件。
+# 2. 务必将下方标记为「必填」的三个随机密钥替换为 `openssl rand -hex 32` 生成的值。
+# 3. 如使用 1Panel OpenResty / Nginx 反代并开启 HTTPS，请把 LEDGER_REQUIRE_HTTPS 改为 true，
+#    并将反代网段（如 1Panel 默认网桥 172.16.0.0/12）加入 LEDGER_TRUSTED_PROXIES。
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      POSTGRES_DB: ${LEDGER_POSTGRES_DB:-ledger}
+      POSTGRES_USER: ${LEDGER_POSTGRES_USER:-ledger}
+      # 必填：数据库密码（建议使用 openssl rand -hex 32）
+      POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:?请设置 LEDGER_POSTGRES_PASSWORD}
+    volumes:
+      # PostgreSQL 18 数据目录位于 /var/lib/postgresql
+      - ./pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  ledger:
+    image: ghcr.io/sky121666/sky-ledger:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      # 宿主机监听端口，可在 1Panel 反代中指向 127.0.0.1:8088
+      - "${LEDGER_HOST_PORT:-8088}:8080"
+    volumes:
+      # 应用数据目录（容器内 UID 10001 自动持有权限）
+      - ./data:/data
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      LEDGER_MODE: release
+      LEDGER_DB_DRIVER: postgres
+      LEDGER_POSTGRES_HOST: postgres
+      LEDGER_POSTGRES_PORT: 5432
+      LEDGER_POSTGRES_DB: ${LEDGER_POSTGRES_DB:-ledger}
+      LEDGER_POSTGRES_USER: ${LEDGER_POSTGRES_USER:-ledger}
+      # 必填：与上方 POSTGRES_PASSWORD 保持一致
+      LEDGER_POSTGRES_PASSWORD: ${LEDGER_POSTGRES_PASSWORD:?请设置 LEDGER_POSTGRES_PASSWORD}
+      LEDGER_POSTGRES_SSLMODE: disable
+      # 必填：固定 64 位十六进制会话密钥（openssl rand -hex 32）
+      LEDGER_JWT_SECRET: ${LEDGER_JWT_SECRET:?请设置 LEDGER_JWT_SECRET}
+      # 必填：固定 64 位十六进制静态加密密钥（openssl rand -hex 32），妥善备份
+      LEDGER_ENCRYPTION_KEY: ${LEDGER_ENCRYPTION_KEY:?请设置 LEDGER_ENCRYPTION_KEY}
+      # 生产启动强校验（校验强密钥与非占位数据库密码）
+      LEDGER_REQUIRE_PRODUCTION_SECURITY: ${LEDGER_REQUIRE_PRODUCTION_SECURITY:-true}
+      # 公网 HTTPS 反代部署时建议设为 true
+      LEDGER_REQUIRE_HTTPS: ${LEDGER_REQUIRE_HTTPS:-false}
+      # 反代可信来源 CIDR（如 1Panel OpenResty 容器可添加 172.16.0.0/12）
+      LEDGER_TRUSTED_PROXIES: ${LEDGER_TRUSTED_PROXIES:-127.0.0.1/32,::1/128,172.16.0.0/12}
+      LEDGER_CORS_ORIGINS: ${LEDGER_CORS_ORIGINS:-mygo://localhost,http://mygo.localhost,https://mygo.localhost,tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*}

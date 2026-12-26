@@ -1,0 +1,38 @@
+# sky账本 单二进制 + SQLite systemd 服务单元模板
+# 安装示例：
+#   sudo useradd -r -s /usr/sbin/nologin ledger
+#   sudo mkdir -p /srv/sky-ledger/data /srv/sky-ledger/web
+#   sudo chown -R ledger:ledger /srv/sky-ledger
+#   sudo cp deploy/skyledger.service /etc/systemd/system/skyledger.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now skyledger
+
+[Unit]
+Description=sky账本 Personal Ledger Server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ledger
+Group=ledger
+WorkingDirectory=/srv/sky-ledger
+EnvironmentFile=/srv/sky-ledger/.env
+Environment=LEDGER_PORT=8088
+Environment=LEDGER_MODE=release
+Environment=LEDGER_DB_DRIVER=sqlite
+Environment=LEDGER_DB_PATH=/srv/sky-ledger/data/ledger.db
+Environment=LEDGER_WEB_DIST=/srv/sky-ledger/web
+Environment=TZ=Asia/Shanghai
+ExecStart=/srv/sky-ledger/server
+Restart=on-failure
+RestartSec=5s
+
+# 基础最小权限加固
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/sky-ledger/data
+
+[Install]
+WantedBy=multi-user.target

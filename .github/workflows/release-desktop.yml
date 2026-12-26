@@ -33,6 +33,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .node-version
+      - name: Verify version and tag consistency
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test scripts/verify-version.test.mjs
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            node scripts/verify-version.mjs --tag "${GITHUB_REF_NAME}"
+          else
+            node scripts/verify-version.mjs
+          fi
       - run: npm install -g pnpm@12.29.0
       - run: pnpm --dir client install --frozen-lockfile
       - run: pnpm --dir client build

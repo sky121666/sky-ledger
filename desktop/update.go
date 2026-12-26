@@ -8,14 +8,16 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 )
 
+var currentVersion = "2.2.0"
+
 const (
-	currentVersion        = "2.2.0"
 	defaultReleaseAPIURL  = "https://api.github.com/repos/sky121666/sky-ledger/releases/latest"
 	defaultReleasePageURL = "https://github.com/sky121666/sky-ledger/releases/latest"
 	updateCheckTimeout    = 5 * time.Second
@@ -233,6 +235,16 @@ func formatReleaseNotes(notes string) string {
 	return string(runes[:maxReleaseNotesRunes]) + "…"
 }
 
+func resolveReleaseAPIURL(endpoint string) string {
+	if trimmed := strings.TrimSpace(endpoint); trimmed != "" {
+		return trimmed
+	}
+	if envURL := strings.TrimSpace(os.Getenv("LEDGER_RELEASE_API_URL")); envURL != "" {
+		return envURL
+	}
+	return defaultReleaseAPIURL
+}
+
 func checkUpdate(ctx context.Context, endpoint, current string, client *http.Client) (UpdateInfo, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -242,9 +254,7 @@ func checkUpdate(ctx context.Context, endpoint, current string, client *http.Cli
 	if client == nil {
 		client = &http.Client{Timeout: updateCheckTimeout}
 	}
-	if strings.TrimSpace(endpoint) == "" {
-		endpoint = defaultReleaseAPIURL
-	}
+	endpoint = resolveReleaseAPIURL(endpoint)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return UpdateInfo{}, fmt.Errorf("build release check request: %w", err)

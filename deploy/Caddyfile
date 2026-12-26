@@ -1,0 +1,20 @@
+# sky账本 Caddy 自动 HTTPS 反向代理模板
+# 使用前请将 ledger.example.com 替换为你的域名；
+# 若 Caddy 运行在独立 Docker 容器中，请将 Caddy 容器网段加入 .env 的 LEDGER_TRUSTED_PROXIES。
+
+ledger.example.com {
+    encode zstd gzip
+
+    request_body {
+        max_size 128MB
+    }
+
+    # 交易附件禁止缓存
+    @attachments path /api/v1/attachments*
+    header @attachments Cache-Control "private, no-store"
+
+    # Caddy 自动透传 X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host 及所有自定义业务头
+    reverse_proxy 127.0.0.1:8088 {
+        flush_interval -1
+    }
+}

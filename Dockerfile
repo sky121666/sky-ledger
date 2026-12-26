@@ -9,16 +9,24 @@ COPY client/src ./src
 RUN pnpm build
 
 FROM golang:1.27.5-alpine3.25 AS backend
+ARG APP_VERSION=2.2.0
+ARG APP_COMMIT=dev
 WORKDIR /build/backend
 COPY backend/go.mod backend/go.sum ./
 RUN go mod download
 COPY backend/cmd ./cmd
 COPY backend/internal ./internal
 COPY backend/serverapp ./serverapp
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /build/server ./cmd/server \
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X sky-ledger/internal/platform/buildinfo.Version=${APP_VERSION} -X sky-ledger/internal/platform/buildinfo.Commit=${APP_COMMIT}" -o /build/server ./cmd/server \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /build/migrate-db ./cmd/migrate-db
 
 FROM alpine:3.25.0
+ARG APP_VERSION=2.2.0
+ARG APP_COMMIT=dev
+LABEL org.opencontainers.image.title="sky账本" \
+      org.opencontainers.image.source="https://github.com/sky121666/sky-ledger" \
+      org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${APP_COMMIT}"
 RUN apk add --no-cache ca-certificates tzdata su-exec \
     && addgroup -g 10001 ledger && adduser -D -H -u 10001 -G ledger ledger
 WORKDIR /app

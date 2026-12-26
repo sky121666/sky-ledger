@@ -1,6 +1,6 @@
 # sky账本 V2
 
-`v2.0.0` · 单二进制 Go `1.27.5` 同时托管 `/api/v1` 与 React `19` 前端（Tailwind CSS v4 + Radix UI + `Stone` / `Zinc` Bento 设计基线）。数据库支持 PostgreSQL 18（Docker 默认）与 SQLite（零配置单机模式）。一套前端覆盖 Web、macOS / Windows（纯 Go MyGo）以及 iOS / Android（Capacitor 9 + WidgetKit / AppWidget 原生桌面小组件）。全链路金额一律使用整数分 `*_cents`。
+`v2.2.0` · 单二进制 Go `1.27.5` 同时托管 `/api/v1` 与 React `19` 前端（Tailwind CSS v4 + Radix UI + `Stone` / `Zinc` Bento 设计基线）。数据库支持 PostgreSQL 18（Docker 默认）与 SQLite（零配置单机模式）。一套前端覆盖 Web、macOS / Windows / iOS / Android（纯 Go MyGo `v1.0.0-beta.16` 零端口同源离线架构 + 本地优先增量云同步）以及 Capacitor 9 + WidgetKit / AppWidget 原生桌面小组件。全链路金额一律使用整数分 `*_cents`。
 
 ## 核心能力
 
@@ -25,7 +25,7 @@
 
 **导入时的 AI 分类**仅处理微信、支付宝预检中可入账且未分类的收支。允许向默认服务商发送账单内容并确认分析范围后，可分批获取建议，逐项采纳后重新预检。服务商接收收支类型、分类白名单、临时行号及过滤后的描述。描述仍可能包含个人信息。
 
-**升级到数据库 V9** 前，请在各设备同步并处理冲突，再备份完整数据库。SQLite 要一起保存主库和同名 `.books` 目录，PostgreSQL 要包含所有账本 schema。同步升级前后端。从 V7 或更早版本升级时，各设备需重新登录。V9 升级、迁移或恢复后须重新预检导入、对账和批次操作。合并疑似重复交易和撤销导入批次仍须校验双方版本和撤销令牌。JSON 备份版本仍为 `1`，每份只含当前账本。导出文件超过 128 MiB 时，请按[部署指南](docs/deployment.md#6-备份恢复与升级)备份完整数据库。仅不含 V8 扩展表的旧备份可缺少 `book_id`，且只能恢复到主账本。备份中缺少的批次和扩展表会清空。详见[升级步骤](docs/deployment.md#升级步骤)。
+**升级到当前数据库 V11** 前，请在各设备同步并处理冲突，再备份完整数据库。SQLite 要一起保存主库和同名 `.books` 目录，PostgreSQL 要包含所有账本 schema。同步升级前后端。从 V7 或更早版本升级时，各设备需重新登录。从 V9 之前升级、迁移或恢复后须重新预检导入、对账和批次操作。合并疑似重复交易和撤销导入批次仍须校验双方版本和撤销令牌。JSON 备份版本仍为 `1`，每份只含当前账本。导出文件超过 128 MiB 时，请按[部署指南](docs/deployment.md#6-备份恢复与升级)备份完整数据库。仅不含 V8 扩展表的旧备份可缺少 `book_id`，且只能恢复到主账本。备份中缺少的批次和扩展表会清空。详见[升级步骤](docs/deployment.md#升级步骤)与[更新日志](CHANGELOG.md)。
 
 ## 功能中心
 
@@ -54,7 +54,7 @@ docker compose up -d --build
 curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 ```
 
-`scripts/setup.sh` 会交互选择 PostgreSQL 18 / SQLite，自动生成随机 `LEDGER_JWT_SECRET`、`LEDGER_ENCRYPTION_KEY`、`LEDGER_POSTGRES_PASSWORD`，并以 `0600` 权限写入 `.env`。打开 `http://localhost:8088` 按 3 步 Web 向导完成管理员与账本初始化。PostgreSQL 数据卷为 `sky-ledger-postgres-data`，定时归档默认写入宿主机 `./backups`。SQLite 使用 `sky-ledger-data` 持久化 `/data`。入口脚本以 UID `10001` 运行。升级前请先备份数据，不要执行 `docker compose down -v`。TLS 与运维细节见 [部署与运维指南](docs/deployment.md)。
+`scripts/setup.sh` 会交互选择 PostgreSQL 18 / SQLite 及可选 HTTPS 反代参数，自动生成随机 `LEDGER_JWT_SECRET`、`LEDGER_ENCRYPTION_KEY`、`LEDGER_POSTGRES_PASSWORD`，并以 `0600` 权限写入 `.env`。打开 `http://localhost:8088` 按 3 步 Web 向导完成管理员与账本初始化。PostgreSQL 数据卷为 `sky-ledger-postgres-data`，定时归档默认写入宿主机 `./backups`。SQLite 使用 `sky-ledger-data` 持久化 `/data`。入口脚本以 UID `10001` 运行。如需使用 GHCR 预构建镜像、1Panel / NAS 一键编排、Nginx / Caddy 反代或无 Docker 单二进制 systemd 部署，请见 [部署模板目录](deploy/README.md) 与 [部署与运维指南](docs/deployment.md)。升级前请先备份数据，不要执行 `docker compose down -v`。
 
 ## 环境变量
 
@@ -84,9 +84,9 @@ curl --noproxy "*" -fsS http://localhost:8088/api/v1/health
 
 前端 `client/src/platform/bridge.ts` 已内置 MyGo `ledger:quick-add` 事件与移动端 `skyledger://quick-add`、`skyledger://ai-quick-entry` 深链监听，以及离线暂存补传与小组件快照同步逻辑。跨设备访问时填写手机或电脑可达的服务端地址（公网环境请使用 HTTPS）。
 
-### macOS / Windows（纯 Go MyGo）
+### macOS / Windows / 移动端（纯 Go MyGo `v1.0.0-beta.16`）
 
-桌面端使用 MyGo `v0.11.1`，可选择本机账本或连接远程服务器。本机模式内置 SQLite，断网也能记账，无需另启服务。API 仅监听 `127.0.0.1` 的随机端口。数据库与密钥保存在应用用户数据目录下的 `local-ledger/`，备份时请在退出后一起保存。AES-256-GCM 用于保护 AI 服务和通知渠道的密钥。远程模式使用所填服务器上的账本，两种模式的数据各自独立。
+桌面端与 MyGo 移动端采用 `MyGo v1.0.0-beta.16` **零端口同源架构**（`mygo://localhost`），通过原生协议多路复用直接调度内嵌 Go 业务核，不再监听 `127.0.0.1` 随机端口。支持**本地优先（Local-First）离线 SQLite 账本 + 可选增量云同步**，断网也能完整记账，随时可绑定自建服务器双向同步变更；也支持直接切换为直连远程服务器模式。本地数据库与密钥保存在应用用户数据目录下的 `local-ledger/`，备份时请在退出后一起保存，敏感凭据使用 AES-256-GCM 静态加密。
 
 准备 Go `1.27.5`、Node `26.15.0` 和 pnpm `12.29.0`。Windows 需要 WebView2，macOS 打包需要 Xcode 命令行工具。
 
@@ -118,8 +118,11 @@ pnpm --dir client exec cap open android
 
 ## 文档索引
 
+- [更新日志（Changelog）](CHANGELOG.md)
+- [部署模板索引（Nginx / Caddy / 1Panel / systemd）](deploy/README.md)
 - [部署、TLS 与数据运维指南](docs/deployment.md)
 - [SQLite → PostgreSQL 迁移说明](docs/deployment.md#3-sqlite-迁移到-postgresql)
+- [skyledger CLI 与内置 MCP Server 指南](docs/cli-mcp.md)
 - [AI、快捷记账 Webhook 与多通道通知指南](docs/integrations.md)
 - [API 契约（唯一字段事实源）](contracts/api-contract.md)
 - [iOS 原生桥接与小组件接入](native/ios/README.md)
