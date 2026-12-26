@@ -57,6 +57,7 @@ export function AuthCardForm({ initialized }: { initialized: boolean }) {
     const trimmedUser = username.trim()
     if (!trimmedUser) return fail("请输入用户名", userRef.current)
     if (!initialized && password.length < 6) return fail("密码至少 6 位", pwdRef.current)
+    if (new TextEncoder().encode(password).length > 72) return fail("密码长度不能超过 72 字节（约 24 个汉字）", pwdRef.current)
     if (!initialized && password !== confirmPassword) return fail("两次输入的密码不一致", confirmRef.current)
     setBusy(true)
     try {

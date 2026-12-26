@@ -1,7 +1,18 @@
+import { readFileSync } from "node:fs"
 import { defineConfig } from "vite"
 import react from "@vitejs/plugin-react"
 import tailwind from "@tailwindcss/vite"
 import { fileURLToPath } from "node:url"
+
+function readAppVersion(): string {
+  try {
+    const raw = readFileSync(new URL("../VERSION", import.meta.url), "utf8").trim()
+    if (raw) return raw
+  } catch { /* fallback to default version */ }
+  return "2.2.0"
+}
+
+const appVersion = readAppVersion()
 
 const CHART_PKGS = ["d3-"]
 const UI_PKGS = [
@@ -46,6 +57,10 @@ function chunkNameForModule(id: string): string | null {
 
 export default defineConfig({
   base: "./",
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   plugins: [react(), tailwind()],
   build: {

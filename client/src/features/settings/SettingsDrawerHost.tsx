@@ -5,6 +5,7 @@ import { useApp } from "@/core"
 import { WidgetLayoutList } from "@/features/widgetLayout"
 import { useIsRailViewport } from "@/lib/useScrollFold"
 import type { BrandMode, NavMode } from "@/types/api"
+import { AboutUpdateCard } from "./AboutUpdateCard"
 import { AccountSecurityCard } from "./AccountSecurityCard"
 import { AiAutomationCard } from "./AiAutomationCard"
 import { AiProviderCard } from "./AiProviderCard"
@@ -23,6 +24,7 @@ const SECTION_TITLES: Record<SettingsSection, string> = {
   backup: "本地备份与重置",
   account: "账号与密码",
   server: "服务连接与加密",
+  about: "关于与更新",
 }
 
 export function SettingsDrawerHost({ section, onClose }: { section: SettingsSection | null; onClose: () => void }) {
@@ -100,6 +102,7 @@ export function SettingsDrawerHost({ section, onClose }: { section: SettingsSect
         {effective === "backup" && <DataBackupCard />}
         {effective === "account" && <AccountSecurityCard section="account" />}
         {effective === "server" && <AccountSecurityCard section="server" />}
+        {effective === "about" && <AboutUpdateCard />}
       </div>
     </InspectorDrawer>
   )

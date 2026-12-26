@@ -5,9 +5,9 @@ import { onPairingUrl } from "@/platform/bridge"
 import { hasBarcodeScanner, parsePairingLink, submitPairingLogin } from "./pairing"
 import { QrScannerModal } from "./QrScannerModal"
 
-export function PairingLoginBox() {
+export function PairingLoginBox({ defaultOpen = false, primary = false }: { defaultOpen?: boolean; primary?: boolean } = {}) {
   const inputId = useId()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(defaultOpen)
   const [scannerOpen, setScannerOpen] = useState(false)
   const [link, setLink] = useState("")
   const [busy, setBusy] = useState(false)
@@ -62,16 +62,17 @@ export function PairingLoginBox() {
   }
 
   return (
-    <div className="mt-4 border-t border-[var(--edge)] pt-3">
+    <div className={primary ? "grid gap-2" : "mt-4 border-t border-[var(--edge)] pt-3"}>
       <Button
         className="w-full"
         aria-expanded={open}
-        variant="ghost"
+        variant={primary ? "primary" : "ghost"}
+        size={primary ? "lg" : undefined}
         disabled={busy}
         onClick={toggle}
       >
         <QrCode size={16} strokeWidth={1.75} aria-hidden />
-        {open ? "收起二维码配对" : "使用配对码登录"}
+        {open ? "收起二维码配对" : (primary ? "扫码配对登录" : "使用配对码登录")}
       </Button>
       {open && (
         <form className="mt-2 grid gap-3" onSubmit={handleSubmit}>

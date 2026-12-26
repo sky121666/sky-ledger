@@ -4,6 +4,7 @@ import { HashRouter, useMatch } from "react-router-dom"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { AppContext, client, useApiData } from "@/core"
 import { setActiveSyncUser } from "@/platform/bridge"
+import { initSafeAreaInsets } from "@/platform/platformBridge"
 import { listenPendingPayments, removePendingPayment, type PendingPayment } from "@/platform/nativePayments"
 import { ensureSnapshotOverlay } from "@/platform/syncQueue"
 import { PullToRefresh } from "@/components/bento"
@@ -88,6 +89,7 @@ function Shell({ user, verified, shortcut }: ShellProps) {
 }
 
 if (typeof document !== "undefined") document.addEventListener("touchstart", () => {}, { passive: true })
+initSafeAreaInsets()
 if (typeof window !== "undefined") {
   window.addEventListener("vite:preloadError", (event) => {
     event.preventDefault()

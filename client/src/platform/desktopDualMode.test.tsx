@@ -75,7 +75,7 @@ it("远程服务器优先，有未完成草稿时阻止切换回本机", async (
   expect(session.apiOrigin()).toBe(remote)
   const { ConnectionForm } = await import("@/features/identity/LockCard")
   render(<><ConnectionForm /><div data-slot="dialog-content" /></>)
-  expect(screen.getByText("远程服务器")).toBeTruthy()
+  expect(screen.getByText("直连自建服务器")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "切换回本机独立账本" }))
   expect((await screen.findByRole("alert")).textContent).toContain("请先完成账本草稿")
   expect(localStorage.getItem("server")).toBe(remote)
@@ -161,4 +161,19 @@ it.each([["ios", "LedgerWidget"], ["android", "LedgerAndroid"]])("%s 同步外�
     vi.doUnmock("@capacitor/core")
     vi.resetModules()
   }
+})
+
+it("MyGo 零端口同源模式下显示本机徽章并支持从远程切换回本机独立账本", async () => {
+  vi.resetModules()
+  localStorage.setItem("server", remote)
+  const reload = vi.fn()
+  vi.stubGlobal("location", { protocol: "mygo:", hostname: "localhost", host: "localhost", origin: "mygo://localhost", href: "mygo://localhost/", reload })
+  vi.stubGlobal("mygo", { platform: "darwin", call: vi.fn(async () => undefined), on: vi.fn(() => () => undefined) })
+  vi.stubGlobal("__SKY_LOCAL_API__", "")
+  const { ConnectionForm } = await import("@/features/identity/LockCard")
+  render(<ConnectionForm />)
+  expect(screen.getByText("直连自建服务器")).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "切换回本机独立账本" }))
+  await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce())
+  expect(localStorage.getItem("server")).toBeNull()
 })

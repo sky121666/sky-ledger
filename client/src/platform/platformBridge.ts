@@ -15,7 +15,7 @@ import {
   syncWidgetBundle,
   unlock,
 } from "./bridge"
-import { isDesktop } from "./desktopBridge"
+import { isDesktop, mygoPlatform } from "./desktopBridge"
 import { saveDownload, saveExport } from "./fileExport"
 
 export type PlatformKind = "desktop" | "ios" | "android" | "web"
@@ -59,15 +59,22 @@ function capacitorPlatform(): string {
   return Capacitor.getPlatform?.() ?? "web"
 }
 
+function isMygoMobile(): boolean {
+  const p = mygoPlatform()
+  return p === "ios" || p === "android"
+}
+
 function isDesktopRuntime(): boolean {
-  return isDesktop() || isMygoSameOrigin()
+  return (isDesktop() || isMygoSameOrigin()) && !isMygoMobile()
 }
 
 function isMobileRuntime(): boolean {
-  return Boolean(Capacitor.isNativePlatform?.())
+  return Boolean(Capacitor.isNativePlatform?.()) || isMygoMobile()
 }
 
 export function getPlatformKind(): PlatformKind {
+  const mp = mygoPlatform()
+  if (mp === "ios" || mp === "android") return mp
   if (isDesktopRuntime()) return "desktop"
   if (isMobileRuntime()) {
     const p = capacitorPlatform()
@@ -80,7 +87,7 @@ export function getPlatformKind(): PlatformKind {
 export function getPlatformCapabilities(): PlatformCapabilities {
   const desktop = isDesktopRuntime()
   const mobile = isMobileRuntime()
-  const android = mobile && capacitorPlatform() === "android"
+  const android = (Boolean(Capacitor.isNativePlatform?.()) && capacitorPlatform() === "android") || mygoPlatform() === "android"
   const native = desktop || mobile
   return {
     localCore: hasLocalCore(),
@@ -91,6 +98,30 @@ export function getPlatformCapabilities(): PlatformCapabilities {
     nativeSaveFile: mobile,
     titlebarOverlay: desktop,
     customKeypadDefault: mobile,
+  }
+}
+
+type SafeAreaInsets = { top?: number; right?: number; bottom?: number; left?: number }
+
+export function initSafeAreaInsets(): () => void {
+  if (typeof window === "undefined" || typeof document === "undefined") return () => undefined
+  if (!isMygoMobile() || typeof window.mygo?.call !== "function") return () => undefined
+  const apply = () => {
+    void window.mygo?.call("Mobile.SafeArea").then((res) => {
+      const insets = (res ?? {}) as SafeAreaInsets
+      const root = document.documentElement.style
+      for (const side of ["top", "right", "bottom", "left"] as const) {
+        const val = Number(insets[side] ?? 0)
+        if (Number.isFinite(val)) root.setProperty(`--safe-area-inset-${side}`, `${Math.max(0, Math.round(val))}px`)
+      }
+    }).catch(() => undefined)
+  }
+  apply()
+  window.addEventListener("resize", apply)
+  window.addEventListener("orientationchange", apply)
+  return () => {
+    window.removeEventListener("resize", apply)
+    window.removeEventListener("orientationchange", apply)
   }
 }
 

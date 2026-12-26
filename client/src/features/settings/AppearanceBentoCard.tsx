@@ -8,7 +8,7 @@ import type { ColorMode, ColorTheme } from "@/types/api"
 import { ThemePresetGrid } from "./ThemePresetGrid"
 import { ThemePreviewStrip } from "./ThemePreviewStrip"
 
-export type SettingsSection = "theme" | "brand" | "layout" | "ai-provider" | "ai-auto" | "backup" | "account" | "server"
+export type SettingsSection = "theme" | "brand" | "layout" | "ai-provider" | "ai-auto" | "backup" | "account" | "server" | "about"
 
 const MODE_OPTIONS: Array<{ value: ColorMode; label: string; chipClass: string }> = [
   { value: "light", label: "浅色", chipClass: "bg-[#f5f6f8] border-slate-900/20" },

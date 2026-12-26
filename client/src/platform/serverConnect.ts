@@ -1,6 +1,12 @@
 import { requestAndroidLan } from "./android"
 
-type ServerInfo = { origin: string; version?: string; db_driver?: string; initialized?: boolean }
+export type ServerInfo = {
+  origin: string
+  version?: string
+  schema_version?: number
+  db_driver?: string
+  initialized?: boolean
+}
 
 export function normalizeServerUrl(raw: string): string {
   const value = raw.trim()
@@ -67,6 +73,7 @@ export async function probeServer(raw: string, externalSignal?: AbortSignal): Pr
     if (json?.status !== "ok") throw Error("服务器健康检查未通过，请检查服务状态")
     const info: ServerInfo = { origin }
     if (typeof json.version === "string") info.version = json.version
+    if (typeof json.schema_version === "number") info.schema_version = json.schema_version
     if (typeof json.db_driver === "string") info.db_driver = json.db_driver
     if (typeof json.initialized === "boolean") info.initialized = json.initialized
     return info

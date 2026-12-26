@@ -4,12 +4,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { TipProvider } from "@/components/ui"
 import { client, defaults, monthISO } from "@/core"
 import { setOfflineState } from "@/platform/bridge"
+import { AuthCardForm } from "./AuthCard"
 import { SetupStarterStep } from "./SetupStarterStep"
 import { SetupWizard } from "./SetupWizard"
+import { readSetupStep, writeSetupStep } from "./api"
 
 afterEach(() => {
   cleanup()
   client.clear()
+  localStorage.clear()
   sessionStorage.clear()
   setOfflineState(false)
   vi.restoreAllMocks()
@@ -122,4 +125,42 @@ it("无法持久化重试标识时不提交开户，保留输入和退出入口"
   expect(fetch).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole("button", { name: "先跳过" }))
   expect(skip).toHaveBeenCalledOnce()
+})
+
+it("建账步骤持久化在 localStorage，清空 sessionStorage 后仍保留，且完成页含部署自检", () => {
+  writeSetupStep("starter")
+  sessionStorage.clear()
+  expect(readSetupStep()).toBe("starter")
+  writeSetupStep(null)
+  expect(readSetupStep()).toBeNull()
+
+  render(
+    <TipProvider>
+      <SetupWizard
+        step="done"
+        dbDriver="postgres"
+        encryptionEnabled={false}
+        jwtSecretPersistent={false}
+        secureTransport={false}
+        onFinish={vi.fn()}
+        onStepChange={vi.fn()}
+      />
+    </TipProvider>,
+  )
+  expect(screen.getByText("部署自检")).toBeTruthy()
+  expect(screen.getByText(/未持久化/)).toBeTruthy()
+  expect(screen.getByText(/LEDGER_ENCRYPTION_KEY/)).toBeTruthy()
+})
+
+it("密码超过 72 字节时在前端直接给出明确提示", async () => {
+  const fetch = vi.fn()
+  vi.stubGlobal("fetch", fetch)
+  render(<AuthCardForm initialized={false} />)
+  const longPwd = "密".repeat(25)
+  fireEvent.change(screen.getByLabelText("用户名"), { target: { value: "admin" } })
+  fireEvent.change(screen.getByLabelText("密码"), { target: { value: longPwd } })
+  fireEvent.change(screen.getByLabelText("确认密码"), { target: { value: longPwd } })
+  fireEvent.click(screen.getByRole("button", { name: "创建账本" }))
+  expect((await screen.findByRole("alert")).textContent).toContain("72 字节")
+  expect(fetch).not.toHaveBeenCalled()
 })

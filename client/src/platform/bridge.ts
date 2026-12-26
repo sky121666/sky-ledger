@@ -6,7 +6,7 @@ import { buildScope, deleteSnapshot, getSnapshot, putSnapshot, snapshotGeneratio
 import { OfflineCacheMiss, shouldCacheGet } from "./offlineRoutes"
 import { normalizeServerUrl } from "./serverConnect"
 import {
-  assertSession, forgetPrincipal, isBookMember, isMygoSameOrigin, legacyPrefix, mobile, native, principalId, server,
+  assertSession, forgetPrincipal, hasLocalCore, isBookMember, isMygoSameOrigin, legacyPrefix, mobile, native, principalId, server,
   sessionCurrent, sessionVersion, verifyPrincipal,
 } from "./bookSession"
 import { authenticating, send, written } from "./bookTransport"
@@ -18,7 +18,7 @@ import {
 
 export { normalizeServerUrl, probeServer } from "./serverConnect"
 export { isQuickUrl, onPairingUrl, onQuick, parsePairingUrl, parseQuickUrl } from "./quickEntryBridge"
-export { hasLocalLedger, mobile, native, server, getAuthToken, setAuthToken }
+export { hasLocalCore, hasLocalLedger, mobile, native, server, getAuthToken, setAuthToken }
 export { getActiveSyncUser, isOffline, onNetworkStateChange, setActiveSyncUser, setOfflineState, setSnapshotOverlay }
 
 export const unlock = async () => (await plugin.authenticateBiometric()).authenticated
@@ -40,7 +40,7 @@ export async function connect(value: string) {
 }
 
 export async function connectLocal() {
-  if (!hasLocalLedger()) throw Error("本机独立账本不可用")
+  if (!hasLocalCore()) throw Error("本机独立账本不可用")
   return switchServer("")
 }
 

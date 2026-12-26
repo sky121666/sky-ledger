@@ -55,6 +55,10 @@ export interface AuthStatus {
   user: UserProfile | null
   db_driver?: "sqlite" | "postgres"
   encryption_enabled?: boolean
+  version?: string
+  schema_version?: number
+  jwt_secret_persistent?: boolean
+  secure_transport?: boolean
 }
 
 export interface AuthSession {

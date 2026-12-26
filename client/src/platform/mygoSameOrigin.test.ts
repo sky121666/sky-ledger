@@ -126,4 +126,24 @@ describe("MyGo 零端口同源模式", () => {
     expect(init.credentials).toBe("omit")
     expect(new Headers(init.headers).get("Authorization")).toBe("Bearer remote-token")
   })
+
+  it("MyGo 零端口模式下 connectLocal 可清掉远程 server，probeServer 解析 schema_version", async () => {
+    stubLocation("mygo://localhost/")
+    localStorage.setItem("server", "https://remote.example.com")
+    vi.stubGlobal("mygo", { platform: "darwin", call: vi.fn(async () => undefined), on: vi.fn(() => () => undefined) })
+    vi.stubGlobal("__SKY_LOCAL_API__", "")
+
+    vi.resetModules()
+    const bridge = await import("./bridge")
+    expect(bridge.hasLocalCore()).toBe(true)
+    await bridge.connectLocal()
+    expect(localStorage.getItem("server")).toBeNull()
+
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      status: "ok", version: "2.2.0", schema_version: 11, db_driver: "postgres", initialized: true,
+    })))
+    const info = await bridge.probeServer("https://remote.example.com")
+    expect(info.schema_version).toBe(11)
+    expect(info.version).toBe("2.2.0")
+  })
 })

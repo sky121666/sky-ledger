@@ -10,12 +10,16 @@ export function SetupWizard({
   step,
   dbDriver,
   encryptionEnabled,
+  jwtSecretPersistent,
+  secureTransport,
   onStepChange,
   onFinish,
 }: {
   step: "starter" | "done"
   dbDriver?: "sqlite" | "postgres"
   encryptionEnabled?: boolean
+  jwtSecretPersistent?: boolean
+  secureTransport?: boolean
   onStepChange: (next: "starter" | "done") => void
   onFinish: (hashPath?: string) => void
 }) {
@@ -23,6 +27,10 @@ export function SetupWizard({
   const [summary, setSummary] = useState<string[]>([])
   const [needsAccount, setNeedsAccount] = useState(() => step === "done" && readNeedsAccount())
   const activeIndex = step === "starter" ? 2 : 3
+  const isHttps =
+    typeof secureTransport === "boolean"
+      ? secureTransport
+      : typeof location !== "undefined" && (location.protocol === "https:" || location.protocol === "mygo:")
 
   function complete(lines: string[], needsFirstAccount = false) {
     setNeedsAccount(needsFirstAccount)
@@ -88,6 +96,33 @@ export function SetupWizard({
                 <div key={line} className="pl-6">{line}</div>
               ))}
             </div>
+            <details className="rounded-xl border border-[var(--edge)] bg-[var(--slot)]/35 px-3.5 py-2.5 text-[12px] text-[var(--ink-secondary)]">
+              <summary className="cursor-pointer select-none font-medium text-[var(--ink)]">
+                部署自检
+              </summary>
+              <dl className="m-0 mt-2 grid gap-1.5 border-t border-[var(--edge)] pt-2">
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--muted)]">数据库</dt>
+                  <dd className="m-0 font-medium">{databaseLabel(dbDriver) ?? "未知"}</dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--muted)]">静态加密</dt>
+                  <dd className="m-0 font-medium">
+                    {typeof encryptionEnabled === "boolean" ? (encryptionEnabled ? "已开启" : "未开启（建议配置 LEDGER_ENCRYPTION_KEY）") : "未知"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--muted)]">JWT 密钥持久化</dt>
+                  <dd className="m-0 font-medium">
+                    {typeof jwtSecretPersistent === "boolean" ? (jwtSecretPersistent ? "已持久化" : "未持久化（重启后需重新登录）") : "未知"}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-[var(--muted)]">HTTPS 传输</dt>
+                  <dd className="m-0 font-medium">{isHttps ? "安全传输" : "非 HTTPS（生产建议启用）"}</dd>
+                </div>
+              </dl>
+            </details>
             <div className="grid gap-2">
               {needsAccount ? (
                 <Button variant="primary" size="lg" onClick={() => onStepChange("starter")}>

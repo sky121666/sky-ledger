@@ -9,9 +9,31 @@ declare global {
   }
 }
 
+export type MygoPlatform = "ios" | "android" | "darwin" | "windows" | "linux" | ""
+
+export interface DesktopUpdateInfo {
+  current: string
+  latest: string
+  has_update: boolean
+  url: string
+  notes: string
+}
+
+const MYGO_PLATFORMS = new Set<MygoPlatform>(["ios", "android", "darwin", "windows", "linux"])
+
+export function mygoPlatform(): MygoPlatform {
+  if (typeof window === "undefined") return ""
+  const raw = window.mygo?.platform?.trim().toLowerCase() ?? ""
+  return MYGO_PLATFORMS.has(raw as MygoPlatform) ? (raw as MygoPlatform) : ""
+}
+
 export const isDesktop = () => typeof window !== "undefined" && Boolean(window.mygo)
 export const desktopLocalApi = () => (typeof window !== "undefined" && window.__SKY_LOCAL_API__?.trim()) || ""
 export const hasLocalLedger = () => isDesktop() && Boolean(desktopLocalApi())
+
+export async function checkDesktopUpdate(): Promise<DesktopUpdateInfo> {
+  return (await window.mygo!.call("Desktop.CheckUpdate")) as DesktopUpdateInfo
+}
 
 export async function syncDesktopAppearance(
   mode: "system" | "light" | "dark", dark: boolean, theme: "stone" | "zinc",

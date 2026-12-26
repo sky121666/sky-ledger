@@ -122,7 +122,17 @@ export function App({ Shell }: { Shell: ComponentType<ShellProps> }) {
       <Suspense fallback={fallback}><MemberHome user={data.user.id} verified={!isPlaceholderData} /></Suspense>
     )
     if (data?.authenticated && data.user && setupStep) {
-      return <SetupWizard step={setupStep} dbDriver={data.db_driver} encryptionEnabled={data.encryption_enabled} onStepChange={writeSetupStep} onFinish={(h) => { writeSetupStep(null); if (h) location.hash = h; void client.invalidateQueries() }} />
+      return (
+        <SetupWizard
+          step={setupStep}
+          dbDriver={data.db_driver}
+          encryptionEnabled={data.encryption_enabled}
+          jwtSecretPersistent={data.jwt_secret_persistent}
+          secureTransport={data.secure_transport}
+          onStepChange={writeSetupStep}
+          onFinish={(h) => { writeSetupStep(null); if (h) location.hash = h; void client.invalidateQueries() }}
+        />
+      )
     }
     if (data?.authenticated && data.user) return <Shell key={data.user.id} user={data.user.id} verified={!isPlaceholderData} shortcut={shortcut} />
     return <Identity initialized={data?.initialized} dbDriver={data?.db_driver} encryptionEnabled={data?.encryption_enabled} statusError={error instanceof Error ? error.message : undefined} />

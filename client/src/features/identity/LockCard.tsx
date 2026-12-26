@@ -3,7 +3,7 @@ import { Check, CircleAlert, Fingerprint, Link2, ShieldCheck } from "lucide-reac
 import { Badge, Button, Input } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import { native } from "@/platform/bridge"
-import { getSavedServer, hasLocalLedger, normalizeServerUrl, probeServer, readBrandTitle, readLastUsername, saveLocalServer, saveServer } from "./api"
+import { getSavedServer, hasLocalCore, normalizeServerUrl, probeServer, readBrandTitle, readLastUsername, saveLocalServer, saveServer } from "./api"
 
 export function ConnectionForm({ className }: { className?: string } = {}) {
   const inputId = useId()
@@ -15,7 +15,7 @@ export function ConnectionForm({ className }: { className?: string } = {}) {
   const probeRef = useRef<AbortController | null>(null)
   useEffect(() => () => probeRef.current?.abort(), [])
   if (!native) return null
-  const localAvailable = hasLocalLedger()
+  const localAvailable = hasLocalCore()
   const remote = Boolean(getSavedServer())
 
   async function switchLocal() {
@@ -61,9 +61,16 @@ export function ConnectionForm({ className }: { className?: string } = {}) {
       onSubmit={handleSubmit}
     >
       {localAvailable && (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] font-medium text-[var(--muted)]">
-          数据连接
-          {remote ? <Badge tone="neutral">远程服务器</Badge> : <Badge tone="accent">本机独立账本 · 离线可用</Badge>}
+        <div className="grid gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] font-medium text-[var(--muted)]">
+            数据连接
+            {remote ? <Badge tone="neutral">直连自建服务器</Badge> : <Badge tone="accent">本机独立账本 · 离线可用</Badge>}
+          </div>
+          <p className="m-0 text-[11.5px] text-[var(--muted)]">
+            {remote
+              ? "当前直连自建服务器；如需完全离线记账并按需同步，可切换回本机独立账本。"
+              : "当前使用本机独立账本（离线可用）；也可在下方填写地址直连自建服务器。"}
+          </p>
         </div>
       )}
       <div className="grid min-w-0 gap-1.5">

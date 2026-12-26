@@ -17,36 +17,62 @@ import { clearSyncMemory, withLedgerReplacement } from "@/platform/syncQueue"
 import { isPrimaryBook, principalId, sessionVersion, assertSession } from "@/platform/bookSession"
 import { clearProgress } from "./setupProgress"
 
-export { hasLocalLedger, normalizeServerUrl, probeServer } from "@/platform/bridge"
+export { hasLocalCore, hasLocalLedger, normalizeServerUrl, probeServer } from "@/platform/bridge"
 export { readLastUsername, writeLastUsername }
 
-const SETUP_STEP_KEY = "sky_setup_step" + server()
-const NEEDS_ACCOUNT_KEY = "sky_setup_needs_account" + server()
+const SETUP_STEP_KEY = "sky_setup_step:" + server()
+const NEEDS_ACCOUNT_KEY = "sky_setup_needs_account:" + server()
+const LEGACY_SETUP_STEP_KEY = "sky_setup_step" + server()
+const LEGACY_NEEDS_ACCOUNT_KEY = "sky_setup_needs_account" + server()
 export type SetupStep = "starter" | "done" | null
 
+function readStorage(key: string, legacyKey: string): string | null {
+  try {
+    if (typeof localStorage !== "undefined") {
+      const v = localStorage.getItem(key)
+      if (v !== null) return v
+    }
+  } catch { /* ignore storage errors */ }
+  try {
+    if (typeof sessionStorage !== "undefined") return sessionStorage.getItem(legacyKey)
+  } catch { /* ignore storage errors */ }
+  return null
+}
+
 export function readSetupStep(): SetupStep {
-  if (!isPrimaryBook() || typeof sessionStorage === "undefined") return null
-  const v = sessionStorage.getItem(SETUP_STEP_KEY)
+  if (!isPrimaryBook()) return null
+  const v = readStorage(SETUP_STEP_KEY, LEGACY_SETUP_STEP_KEY)
   return v === "starter" || v === "done" ? v : null
 }
 
 export function writeSetupStep(step: SetupStep): void {
-  if (typeof sessionStorage === "undefined") return
   if (step === null) clearProgress()
-  if (step !== "done") sessionStorage.removeItem(NEEDS_ACCOUNT_KEY)
-  if (step) sessionStorage.setItem(SETUP_STEP_KEY, step)
-  else sessionStorage.removeItem(SETUP_STEP_KEY)
+  try {
+    if (typeof localStorage !== "undefined") {
+      if (step !== "done") localStorage.removeItem(NEEDS_ACCOUNT_KEY)
+      if (step) localStorage.setItem(SETUP_STEP_KEY, step)
+      else localStorage.removeItem(SETUP_STEP_KEY)
+    }
+  } catch { /* ignore storage errors */ }
+  try {
+    if (typeof sessionStorage !== "undefined") {
+      sessionStorage.removeItem(LEGACY_SETUP_STEP_KEY)
+      if (step !== "done") sessionStorage.removeItem(LEGACY_NEEDS_ACCOUNT_KEY)
+    }
+  } catch { /* ignore storage errors */ }
   if (typeof window !== "undefined") window.dispatchEvent(new Event("sky-setup-step"))
 }
 
 export function readNeedsAccount(): boolean {
-  return typeof sessionStorage !== "undefined" && sessionStorage.getItem(NEEDS_ACCOUNT_KEY) === "1"
+  return readStorage(NEEDS_ACCOUNT_KEY, LEGACY_NEEDS_ACCOUNT_KEY) === "1"
 }
 
 export function writeNeedsAccount(value: boolean) {
   try {
-    if (value) sessionStorage.setItem(NEEDS_ACCOUNT_KEY, "1")
-    else sessionStorage.removeItem(NEEDS_ACCOUNT_KEY)
+    if (typeof localStorage !== "undefined") {
+      if (value) localStorage.setItem(NEEDS_ACCOUNT_KEY, "1")
+      else localStorage.removeItem(NEEDS_ACCOUNT_KEY)
+    }
   } catch {
     // The optional completion hint must never block skipping setup.
   }
@@ -95,6 +121,10 @@ function environment(status?: AuthStatus) {
   return {
     ...(databaseLabel(status?.db_driver) ? { db_driver: status?.db_driver } : {}),
     ...(typeof status?.encryption_enabled === "boolean" ? { encryption_enabled: status.encryption_enabled } : {}),
+    ...(typeof status?.version === "string" ? { version: status.version } : {}),
+    ...(typeof status?.schema_version === "number" ? { schema_version: status.schema_version } : {}),
+    ...(typeof status?.jwt_secret_persistent === "boolean" ? { jwt_secret_persistent: status.jwt_secret_persistent } : {}),
+    ...(typeof status?.secure_transport === "boolean" ? { secure_transport: status.secure_transport } : {}),
   }
 }
 
