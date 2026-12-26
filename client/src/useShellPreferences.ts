@@ -87,7 +87,7 @@ export function useShellPreferences(
   }, [user])
 
   useLayoutEffect(() => {
-    applyThemeDom({ mode: prefs.color_mode, theme: prefs.theme, accent: prefs.accent, dark, title: prefs.brand_title, icon: prefs.brand_icon })
+    applyThemeDom({ mode: prefs.color_mode, theme: prefs.theme, accent: prefs.accent, colorTheme: prefs.color_theme, dark, title: prefs.brand_title, icon: prefs.brand_icon })
   }, [prefs.color_mode, prefs.theme, prefs.accent, prefs.brand_title, prefs.brand_icon, dark])
   useEffect(() => (verified ? prefetchPrimaryRoutes(client, monthISO()) : undefined), [verified])
 

@@ -106,16 +106,23 @@ export function ArcGauge({
   const d = `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`
   const arcLen = Math.PI * r
   const dashOffset = arcLen * (1 - safePct / 100)
-  let paceTick: { x1: number; y1: number; x2: number; y2: number } | null = null
+  const progressTheta = Math.PI * (1 - safePct / 100)
+  const tipX = cx + r * Math.cos(progressTheta)
+  const tipY = cy - r * Math.sin(progressTheta)
+  const pointerR1 = Math.max(2, r - strokeWidth / 2 - 2.5)
+  const pointerR2 = Math.max(1, r - strokeWidth / 2 - 8.5)
+  const pointer = {
+    x1: cx + pointerR1 * Math.cos(progressTheta),
+    y1: cy - pointerR1 * Math.sin(progressTheta),
+    x2: cx + pointerR2 * Math.cos(progressTheta),
+    y2: cy - pointerR2 * Math.sin(progressTheta),
+  }
+  let pacePos: { x: number; y: number } | null = null
   if (typeof pacePercent === "number" && Number.isFinite(pacePercent)) {
     const theta = Math.PI * (1 - Math.min(100, Math.max(0, pacePercent)) / 100)
-    const r1 = Math.max(2, r - strokeWidth / 2 - 2)
-    const r2 = Math.max(1, r - strokeWidth / 2 - 5.5)
-    paceTick = {
-      x1: cx + r1 * Math.cos(theta),
-      y1: cy - r1 * Math.sin(theta),
-      x2: cx + r2 * Math.cos(theta),
-      y2: cy - r2 * Math.sin(theta),
+    pacePos = {
+      x: cx + r * Math.cos(theta),
+      y: cy - r * Math.sin(theta),
     }
   }
   return (
@@ -132,16 +139,30 @@ export function ArcGauge({
           strokeDashoffset={dashOffset}
           className="motion-safe:transition-[stroke-dashoffset,stroke] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
         />
-        {paceTick && (
-          <line x1={paceTick.x1} y1={paceTick.y1} x2={paceTick.x2} y2={paceTick.y2}
-            stroke="var(--muted)" strokeOpacity={0.65} strokeWidth={1.75} strokeLinecap="round" />
-        )}
+        <line
+          x1={pointer.x1}
+          y1={pointer.y1}
+          x2={pointer.x2}
+          y2={pointer.y2}
+          stroke={TONE_COLOR[tone]}
+          strokeOpacity={0.85}
+          strokeWidth={2}
+          strokeLinecap="round"
+        />
+        <circle
+          cx={tipX}
+          cy={tipY}
+          r={strokeWidth * 0.34}
+          fill="var(--card)"
+          stroke={TONE_COLOR[tone]}
+          strokeWidth={2}
+        />
       </svg>
-      {paceTick && paceTitle && (
+      {pacePos && paceTitle && (
         <span
           title={paceTitle}
           className="pointer-events-auto absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{ left: paceTick.x2, top: paceTick.y2 }}
+          style={{ left: pacePos.x, top: pacePos.y }}
         />
       )}
       {(label !== undefined || sub !== undefined) && (

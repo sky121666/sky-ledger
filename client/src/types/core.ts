@@ -3,6 +3,16 @@ export * from "./ledger"
 export type ThemeName = "stone" | "zinc"
 export type ColorMode = "light" | "dark" | "system"
 export type AccentName = "emerald" | "indigo" | "mono" | `#${string}`
+export interface ColorTheme {
+  id: string
+  name: string
+  surface_tint: string
+  accent: string
+  income: string
+  expense: string
+  warn: string
+  chart: string
+}
 export type BrandMode = "both" | "icon" | "text"
 export type NavMode = "top" | "rail"
 export type InventoryCardStyle = "ambient" | "thumb" | "cover"
@@ -14,6 +24,7 @@ export interface Preferences {
   theme: ThemeName
   color_mode: ColorMode
   accent: AccentName
+  color_theme?: ColorTheme | null
   brand_mode: BrandMode
   brand_title: string
   brand_icon: string

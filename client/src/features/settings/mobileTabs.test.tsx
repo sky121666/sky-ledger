@@ -48,14 +48,22 @@ it("渲染全端统一主题工作台与三张摘要卡，不再包含旧分组 
   expect(screen.queryByText("扩展模块")).toBeNull()
 })
 
-it("支持预设主色点与自定义 6 位 HEX 实时更新", () => {
+it("支持切换精选颜色主题并打开主题工坊进行自定义配色", async () => {
   const { update } = renderSettings()
-  fireEvent.click(screen.getByRole("button", { name: "主色：钴蓝" }))
-  expect(update).toHaveBeenCalledWith({ accent: "#2563eb" })
+  fireEvent.click(screen.getByRole("button", { name: "主题：北境钴蓝" }))
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({
+    accent: "#2563eb",
+    color_theme: expect.objectContaining({ id: "nordic-cobalt", name: "北境钴蓝" }),
+  }))
 
-  const hexInput = screen.getByLabelText("自定义主色 HEX")
-  fireEvent.change(hexInput, { target: { value: "7c3aed" } })
-  expect(update).toHaveBeenCalledWith({ accent: "#7c3aed" })
+  fireEvent.click(screen.getByRole("button", { name: /主题工坊/ }))
+  expect(await screen.findByRole("dialog", { name: "主题工坊" })).toBeTruthy()
+  fireEvent.change(screen.getByLabelText("主强调色 HEX"), { target: { value: "7c3aed" } })
+  fireEvent.click(screen.getByRole("button", { name: "保存并应用主题" }))
+  expect(update).toHaveBeenLastCalledWith(expect.objectContaining({
+    accent: "#7c3aed",
+    color_theme: expect.objectContaining({ accent: "#7c3aed" }),
+  }))
 })
 
 it("点击一级摘要行在二级抽屉打开对应配置，不再平铺长表单", async () => {

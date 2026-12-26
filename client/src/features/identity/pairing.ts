@@ -92,6 +92,7 @@ function writeDomTheme(p: Preferences) {
   applyThemeDom({
     theme: p.theme,
     accent: p.accent,
+    colorTheme: p.color_theme,
     mode: p.color_mode,
     dark: p.color_mode === "system" ? sysDark : p.color_mode === "dark",
     title: p.brand_title,

@@ -17,7 +17,7 @@ const LEGACY_TOOL_REDIRECTS: Record<string, string> = {
 }
 
 const VALID_SECTIONS = new Set<SettingsSection>([
-  "brand", "layout", "ai-provider", "ai-auto", "backup", "account", "server",
+  "theme", "brand", "layout", "ai-provider", "ai-auto", "backup", "account", "server",
 ])
 
 function resolveSection(params: URLSearchParams, aiEnabled: boolean): SettingsSection | null {

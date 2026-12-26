@@ -1,4 +1,5 @@
 import { isValidAccent } from "./accentTheme"
+import { isValidColorTheme } from "./colorTheme"
 import { defaultPreferences } from "./utils"
 import { bookScope, hasSessionMarker, isBookMember, principalId, server, sessionCurrent } from "@/platform/bookSession"
 import type { AuthStatus, Preferences } from "@/types/api"
@@ -23,6 +24,7 @@ function preferences(value: Preferences): Preferences | undefined {
   const {
     theme,
     accent,
+    color_theme,
     color_mode,
     brand_mode,
     brand_title,
@@ -56,9 +58,12 @@ function preferences(value: Preferences): Preferences | undefined {
     new Set(pinned_tools).size !== pinned_tools.length ||
     typeof ai_enabled !== "boolean" || typeof ai_auto_classify !== "boolean" || typeof ai_auto_create_category !== "boolean" || typeof ai_auto_create_rules !== "boolean"
   ) return
+  const safeColorTheme = color_theme == null ? undefined : (isValidColorTheme(color_theme) ? color_theme : undefined)
+  if (color_theme != null && !safeColorTheme) return
   return {
     theme,
     accent,
+    ...(safeColorTheme ? { color_theme: safeColorTheme } : {}),
     color_mode,
     brand_mode,
     brand_title,

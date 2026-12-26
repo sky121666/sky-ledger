@@ -112,13 +112,15 @@ export function CategoryDonutCard({
         </div>
       )}
       {dimension === "tags" ? (
-        <TagAnalyticsCard embedded period={period} monthValue={monthValue} start={start} end={end} flowType={flowType} />
+        <div className={isMobile ? undefined : "h-[320px] overflow-y-auto pr-1"}>
+          <TagAnalyticsCard embedded period={period} monthValue={monthValue} start={start} end={end} flowType={flowType} />
+        </div>
       ) : (
-        <div className={isMobile ? undefined : "flex flex-wrap items-center justify-center gap-4"}>
+        <div className={isMobile ? undefined : "flex h-[320px] items-center gap-5"}>
           {positiveCount > 0 && (
             <div className={isMobile
               ? "mb-3 flex items-center gap-3.5 rounded-[var(--radius-slot)] bg-[var(--slot)]/45 p-3"
-              : "shrink-0"}>
+              : "shrink-0 self-center"}>
               <RoundedDonutChart
                 rows={rows}
                 size={isMobile ? 136 : 164}
@@ -147,14 +149,28 @@ export function CategoryDonutCard({
               )}
             </div>
           )}
-          <div className={isMobile ? "min-w-0" : "min-w-0 flex-[1_1_250px]"}>
+          <div className={isMobile ? "min-w-0" : "relative h-full min-w-0 flex-1"}>
             {isError && !rows.length ? (
-              <div className="flex flex-col items-center gap-3 py-6 text-sm">
+              <div className="flex h-full flex-col items-center justify-center gap-3 py-6 text-sm">
                 <p>分类构成暂不可用</p>
                 <Button variant="secondary" size="sm" onClick={onRetry}>重试</Button>
               </div>
             ) : (
-              <RankList rows={rows} activeIndex={hoverIdx} onHoverIndex={setHoverIdx} onSelectRow={drillToLedger} onInspectRow={setTrendRow} />
+              <>
+                <div
+                  className={isMobile
+                    ? undefined
+                    : "h-full overflow-y-auto pr-1.5 pb-4 [scrollbar-gutter:stable]"}
+                >
+                  <RankList rows={rows} activeIndex={hoverIdx} onHoverIndex={setHoverIdx} onSelectRow={drillToLedger} onInspectRow={setTrendRow} />
+                </div>
+                {!isMobile && rows.length > 5 && (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-7 bg-gradient-to-t from-[var(--card)] via-[var(--card)]/70 to-transparent"
+                  />
+                )}
+              </>
             )}
           </div>
         </div>

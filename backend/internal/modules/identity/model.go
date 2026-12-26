@@ -18,11 +18,23 @@ type Profile struct {
 	CreatedAt   string `json:"created_at"`
 }
 
+type ColorTheme struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	SurfaceTint string `json:"surface_tint"`
+	Accent      string `json:"accent"`
+	Income      string `json:"income"`
+	Expense     string `json:"expense"`
+	Warn        string `json:"warn"`
+	Chart       string `json:"chart"`
+}
+
 type Preferences struct {
-	Theme              string   `json:"theme"`
-	ColorMode          string   `json:"color_mode"`
-	Accent             string   `json:"accent"`
-	BrandMode          string   `json:"brand_mode"`
+	Theme              string      `json:"theme"`
+	ColorMode          string      `json:"color_mode"`
+	Accent             string      `json:"accent"`
+	ColorTheme         *ColorTheme `json:"color_theme,omitempty"`
+	BrandMode          string      `json:"brand_mode"`
 	BrandTitle         string   `json:"brand_title"`
 	BrandIcon          string   `json:"brand_icon"`
 	NavMode            string   `json:"nav_mode"`
@@ -115,10 +127,7 @@ func validateBrandIcon(s string) error {
 	return nil
 }
 
-func validAccent(s string) bool {
-	if httpx.In(s, "emerald indigo mono") {
-		return true
-	}
+func validHex6(s string) bool {
 	if len(s) != 7 || s[0] != '#' {
 		return false
 	}
@@ -131,9 +140,41 @@ func validAccent(s string) bool {
 	return true
 }
 
+func validAccent(s string) bool {
+	return httpx.In(s, "emerald indigo mono") || validHex6(s)
+}
+
+func validateColorTheme(ct *ColorTheme) error {
+	if ct == nil {
+		return nil
+	}
+	if len(ct.ID) == 0 || len(ct.ID) > 32 {
+		return errs.Invalid()
+	}
+	for i := 0; i < len(ct.ID); i++ {
+		ch := ct.ID[i]
+		if !((ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-') {
+			return errs.Invalid()
+		}
+	}
+	name := strings.TrimSpace(ct.Name)
+	if name == "" || utf8.RuneCountInString(name) > 24 {
+		return errs.Invalid()
+	}
+	for _, hex := range []string{ct.SurfaceTint, ct.Accent, ct.Income, ct.Expense, ct.Warn, ct.Chart} {
+		if !validHex6(hex) {
+			return errs.Invalid()
+		}
+	}
+	return nil
+}
+
 func Validate(p Preferences) error {
 	if !httpx.In(p.Theme, "zinc stone") || !httpx.In(p.ColorMode, "dark light system") || !validAccent(p.Accent) || !httpx.In(p.BrandMode, "both icon text") || !httpx.In(p.NavMode, "top rail") || strings.TrimSpace(p.BrandTitle) == "" || utf8.RuneCountInString(p.BrandTitle) > 24 || p.HideAmounts == nil || p.BentoWidgets == nil {
 		return errs.Invalid()
+	}
+	if err := validateColorTheme(p.ColorTheme); err != nil {
+		return err
 	}
 	if err := validateBrandIcon(p.BrandIcon); err != nil {
 		return err

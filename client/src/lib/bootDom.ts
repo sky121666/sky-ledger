@@ -2,8 +2,8 @@ import type { QueryClient } from "@tanstack/react-query"
 import { api } from "@/platform/bridge"
 import { syncNativeAppearance } from "@/platform/appearance"
 import { isBookMember, sessionCurrent, sessionVersion } from "@/platform/bookSession"
-import type { Preferences } from "@/types/api"
-import { applyAccentVars } from "./accentTheme"
+import type { ColorTheme, Preferences } from "@/types/api"
+import { applyColorThemeVars } from "./colorTheme"
 
 let switchRaf = 0
 let defaultFaviconHref = ""
@@ -13,7 +13,7 @@ const defaultFavicon = "data:image/svg+xml," + encodeURIComponent(
   '<path d="M10.25 5.75v12.5M10.25 12h8.25" stroke="#fff" stroke-width="1.5"/><circle cx="14.4" cy="8.9" r="1.05" fill="#34d399"/></svg>',
 )
 
-export function applyThemeDom(opts: { mode?: Preferences["color_mode"]; theme?: string; accent?: string; dark: boolean; title?: string; icon?: string }): void {
+export function applyThemeDom(opts: { mode?: Preferences["color_mode"]; theme?: string; accent?: string; colorTheme?: ColorTheme | null; dark: boolean; title?: string; icon?: string }): void {
   if (typeof document === "undefined") return
   const root = document.documentElement
   const nextTheme = opts.theme ?? root.dataset.theme ?? "stone"
@@ -40,7 +40,7 @@ export function applyThemeDom(opts: { mode?: Preferences["color_mode"]; theme?: 
   } else if (!root.style.colorScheme) {
     root.style.colorScheme = scheme
   }
-  applyAccentVars(root, nextAccent, opts.dark)
+  applyColorThemeVars(root, opts.colorTheme, nextAccent, opts.dark)
   void syncNativeAppearance({ mode: opts.mode, dark: opts.dark, theme: nextTheme })
   if (opts.title) document.title = opts.title
   if (opts.icon !== undefined) {

@@ -12,8 +12,10 @@ import type { SettingsSection } from "./AppearanceBentoCard"
 import { BrandIconPicker } from "./BrandIconPicker"
 import { DataBackupCard } from "./DataBackupCard"
 import { InventoryStyleCard } from "./InventoryStyleCard"
+import { ThemeStudioPanel } from "./ThemeStudioPanel"
 
 const SECTION_TITLES: Record<SettingsSection, string> = {
+  theme: "主题工坊",
   brand: "品牌与图标",
   layout: "卡片与导航布局",
   "ai-provider": "模型服务",
@@ -40,6 +42,7 @@ export function SettingsDrawerHost({ section, onClose }: { section: SettingsSect
       onClose={onClose}
     >
       <div className="flex flex-col gap-4">
+        {effective === "theme" && <ThemeStudioPanel onClose={onClose} />}
         {effective === "brand" && (
           <div className="flex flex-col gap-4">
             <Field label="品牌名称">
