@@ -69,7 +69,7 @@ it("WorkspaceOverview 保持纯粹月度 KPI，不重复绘制 7 日波浪图", 
   expect(container.querySelector("svg path[fill='none']")).toBeNull()
 })
 
-it("首页待处理入口整合进快记操作台卡片底部，消除独立通栏灰条", async () => {
+it("首页快记卡片不重复渲染待处理提醒栏，统一收口到全局通知铃铛", async () => {
   const month = monthISO()
   client.setQueryData([`widgets/bundle?month=${month}`], {
     month, month_balance_cents: 10000, month_income_cents: 20000, month_expense_cents: 10000,
@@ -86,10 +86,8 @@ it("首页待处理入口整合进快记操作台卡片底部，消除独立通�
       onDismiss: vi.fn(),
     }} />,
   ))
-  const quickCard = screen.getByRole("region", { name: "快记操作台" })
-  const tasksRegion = await screen.findByRole("region", { name: "待处理" })
-  expect(quickCard.contains(tasksRegion)).toBe(true)
-  expect(tasksRegion.className).toContain("lg:border-t")
+  expect(screen.getByRole("region", { name: "快记操作台" })).toBeTruthy()
+  expect(screen.queryByRole("region", { name: "待处理" })).toBeNull()
 })
 
 it("ArcGauge 仅保留纯净进度弧，不堆叠多余圆点与斜杠，同时保留月进度 title", () => {

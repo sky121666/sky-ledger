@@ -72,7 +72,7 @@ it("首页从摘要进入真实编辑器并带版本更新原记录，支付通�
   expect(location.hash).toBe("#/?category_id=9")
   expect(remove).not.toHaveBeenCalled()
   expect(screen.queryByRole("button", { name: "确认记账" })).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: "待处理提醒 1 项" }))
+  fireEvent.click(await screen.findByRole("button", { name: /通知中心/ }))
   fireEvent.click(await screen.findByRole("button", { name: "确认记账" }))
   expect(screen.getByDisplayValue("6.80")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "关闭" }))

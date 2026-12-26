@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { ConfirmProvider, TipProvider } from "./components/ui"
 import { AppContext, client, defaults, monthISO, todayISO } from "./core"
-import { closeNotificationCenter } from "./features/aiInbox"
+import { closeNotificationCenter, NotificationBellButton } from "./features/aiInbox"
 import { Workspace } from "./features/workspace"
 import { NotificationCenterDrawer } from "./NotificationCenterDrawer"
 import * as bridge from "./platform/bridge"
@@ -71,6 +71,7 @@ function mount(opts: {
       <AppContext.Provider value={{ user: 7, prefs, update: vi.fn(), quick: vi.fn() }}>
         <MemoryRouter>
           <ConfirmProvider><TipProvider>
+            <NotificationBellButton />
             <Workspace payments={{ items: opts.payments ?? [], onConfirm, onDismiss }} />
             <NotificationCenterDrawer payments={{ items: opts.payments ?? [], onConfirm, onDismiss }} />
           </TipProvider></ConfirmProvider>
@@ -126,8 +127,9 @@ it("统一计数，点击紧凑入口在通知抽屉内处理支付通知、疑�
   const resolve = vi.spyOn(sync, "resolveOutboxConflict").mockResolvedValue(undefined)
   const second = { ...payment, hash: "lunch", merchant: "餐馆" }
   const { api, onConfirm, onDismiss } = mount({ payments: [payment, second], duplicate: true, outbox: [pending, conflict] })
-  const entry = await screen.findByRole("button", { name: "待处理提醒 4 项" })
-  expect(screen.getAllByRole("region", { name: "待处理" })).toHaveLength(1)
+  const entry = screen.getByRole("button", { name: "通知中心" })
+  await waitFor(() => expect(entry.textContent).toBe("4"))
+  expect(screen.queryByRole("region", { name: "待处理" })).toBeNull()
   expect(screen.queryByRole("button", { name: "确认记账" })).toBeNull()
   fireEvent.click(entry)
   const drawer = await screen.findByRole("dialog", { name: "通知与提醒" })
@@ -138,7 +140,7 @@ it("统一计数，点击紧凑入口在通知抽屉内处理支付通知、疑�
   fireEvent.click(within(drawer).getByRole("button", { name: "保留两笔" }))
   expect(api).toHaveBeenCalledWith("transactions/65/resolve-duplicate", "POST", { action: "keep" })
   await waitFor(() => expect(within(drawer).queryByRole("region", { name: "疑似重复" })).toBeNull())
-  expect(await screen.findByRole("button", { name: "待处理提醒 3 项", hidden: true })).toBeTruthy()
+  await waitFor(() => expect(entry.textContent).toBe("3"))
   fireEvent.click(within(drawer).getByRole("button", { name: "放弃本地修改" }))
   expect(resolve).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole("button", { name: "确认放弃" }))
@@ -146,7 +148,8 @@ it("统一计数，点击紧凑入口在通知抽屉内处理支付通知、疑�
 })
 it("隐藏金额时遮盖今日、预算、重复项、冲突双方和支付商户", async () => {
   mount({ hidden: true, payments: [payment], duplicate: true, outbox: [conflict] })
-  const entry = await screen.findByRole("button", { name: "待处理提醒 3 项" })
+  const entry = screen.getByRole("button", { name: "通知中心" })
+  await waitFor(() => expect(entry.textContent).toBe("3"))
   const overview = screen.getByRole("region", { name: "今日概览" })
   expect(within(overview).getAllByText("••••")).toHaveLength(4)
   expect(overview.textContent).not.toMatch(/¥|较上月|%|658\.00|342\.00|1,000\.00|12\.34/)
@@ -171,11 +174,13 @@ it("切换到其他月份，查看最近交易并关闭后仍停在选择的月�
   expect(screen.queryByText("连续 3 天")).toBeNull()
   expect(screen.queryByRole("link", { name: /今天花费/ })).toBeNull()
 })
-it("处理最后一项后整个入口消失", async () => {
+it("处理最后一项后通知铃铛未读清零", async () => {
   mount({ duplicate: true })
-  fireEvent.click(await screen.findByRole("button", { name: "待处理提醒 1 项" }))
+  const entry = screen.getByRole("button", { name: "通知中心" })
+  await waitFor(() => expect(entry.textContent).toBe("1"))
+  fireEvent.click(entry)
   fireEvent.click(await screen.findByRole("button", { name: "保留两笔" }))
-  await waitFor(() => expect(screen.queryByRole("region", { name: "待处理" })).toBeNull())
+  await waitFor(() => expect(entry.textContent).toBe(""))
 })
 it("切月时保留旧卡片但立即隐藏今日入口，响应后展示所选月份的剩余预算", async () => {
   let release!: () => void

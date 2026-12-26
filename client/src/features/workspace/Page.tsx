@@ -13,7 +13,6 @@ import { AccountsCard, ReminderCard, NetWorthCard } from "./SecondaryBentoCards"
 import { SavingsGoalsCard } from "./SavingsGoalsCard"
 import { WorkspaceOverview } from "./WorkspaceOverview"
 import { WorkspaceQuickBar } from "./WorkspaceQuickBar"
-import { WorkspaceTasks } from "./WorkspaceTasks"
 
 export { Layout }
 
@@ -36,7 +35,7 @@ function renderWidget(id: Exclude<WidgetId, "inventory_alerts" | "liabilities_du
   }
 }
 
-export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
+export function Workspace(_props: { payments?: PendingPaymentsProps } = {}) {
   const { prefs } = useApp()
   const [layoutOpen, setLayoutOpen] = useState(false)
   const currentYm = monthISO()
@@ -81,18 +80,7 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
       {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
       <div className={data ? "mb-3 grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-stretch lg:gap-4" : "mb-3"}>
         <div className={data ? "min-w-0 lg:order-2 lg:col-span-5 lg:flex" : "min-w-0"}>
-          <WorkspaceQuickBar
-            embedded={Boolean(data)}
-            footer={
-              <WorkspaceTasks
-                embedded={Boolean(data)}
-                payments={payments}
-                month={ym}
-                current={ym === currentYm}
-                expiringCount={expiringCount}
-              />
-            }
-          />
+          <WorkspaceQuickBar embedded={Boolean(data)} />
         </div>
         {data && (
           <div className={`min-w-0 lg:order-1 lg:col-span-7 lg:flex ${transition}`} inert={switching}>
