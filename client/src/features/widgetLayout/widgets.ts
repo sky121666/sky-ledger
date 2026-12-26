@@ -9,7 +9,7 @@ export const WIDGET_TITLES: Record<WidgetId, string> = {
   savings_goals: "储蓄目标",
   accounts: "账户余额",
   inventory_alerts: "物品提醒",
-  liabilities_due: "近期待还",
+  liabilities_due: "分期借贷",
 }
 
 export const ALL_WIDGET_IDS = Object.keys(WIDGET_TITLES) as WidgetId[]

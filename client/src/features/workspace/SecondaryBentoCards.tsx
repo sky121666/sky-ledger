@@ -1,9 +1,10 @@
 import { Link } from "react-router-dom"
-import { CalendarClock, ChevronRight, Package } from "lucide-react"
+import { ChevronRight, Package } from "lucide-react"
 import { Badge, CardTitle, Tip } from "@/components/ui"
 import { WIDGET_TITLES } from "@/features/widgetLayout"
 import { getWidgetHref } from "./api"
 import { BentoCard, EntityIcon, MoneyText } from "@/components/bento"
+import { LiabilitiesWidgetCard } from "./LiabilitiesWidgetCard"
 import type { WidgetsBundle } from "@/types/api"
 
 export function NetWorthCard({ data }: { data: WidgetsBundle }) {
@@ -81,16 +82,15 @@ export function ReminderCard({ id, span, data }: {
   span: number
   data: WidgetsBundle
 }) {
+  if (id === "liabilities_due") return <LiabilitiesWidgetCard span={span} data={data} />
   const href = getWidgetHref(id, data.month)
   const a = data.alerts
-  const isInv = id === "inventory_alerts"
-  const Icon = isInv ? Package : CalendarClock
-  const hasUrgent = isInv ? Boolean((a?.expired_count ?? 0) > 0) : Boolean((a?.upcoming_bills_count ?? 0) > 0)
-  const badges = isInv ? [
+  const hasUrgent = Boolean((a?.expired_count ?? 0) > 0)
+  const badges = [
     (a?.expired_count ?? 0) > 0 && { label: `过期 ${a!.expired_count}`, tone: "danger" as const },
     (a?.expiring_soon_count ?? 0) > 0 && { label: `临期 ${a!.expiring_soon_count}`, tone: "warn" as const },
     (a?.restock_count ?? 0) > 0 && { label: `待买 ${a!.restock_count}`, tone: "neutral" as const },
-  ].filter(Boolean) as Array<{ label: string; tone: "danger" | "warn" | "neutral" }> : []
+  ].filter(Boolean) as Array<{ label: string; tone: "danger" | "warn" | "neutral" }>
 
   return (
     <BentoCard span={span} className="flex-row items-center gap-3 self-start py-3 max-md:py-2.5">
@@ -100,20 +100,13 @@ export function ReminderCard({ id, span, data }: {
           hasUrgent ? "bg-[var(--danger-soft)] text-[var(--danger)]" : "bg-[var(--slot)] text-[var(--muted)]"
         }`}
       >
-        <Icon size={16} strokeWidth={1.75} />
+        <Package size={16} strokeWidth={1.75} />
       </span>
       <CardTitle className="shrink-0 text-[13.5px]">{WIDGET_TITLES[id]}</CardTitle>
       <Link to={href} className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5 py-1 text-right text-xs tabular-nums text-[var(--muted)] no-underline hover:text-[var(--ink)]">
-        {isInv ? (
-          badges.length ? badges.map((b) => (
-            <Badge key={b.label} tone={b.tone} className="px-2 py-0.5 text-[11px] font-medium">{b.label}</Badge>
-          )) : <span>暂无提醒</span>
-        ) : (
-          <span className="inline-flex items-center gap-1.5">
-            <span>待还 {a?.upcoming_bills_count ?? 0} 笔</span>
-            <MoneyText value={a?.upcoming_bills_cents ?? 0} className={`text-[13px] font-semibold ${(a?.upcoming_bills_cents ?? 0) > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
-          </span>
-        )}
+        {badges.length ? badges.map((b) => (
+          <Badge key={b.label} tone={b.tone} className="px-2 py-0.5 text-[11px] font-medium">{b.label}</Badge>
+        )) : <span>暂无提醒</span>}
       </Link>
       <Tip label="查看详情">
         <Link to={href} aria-label="展开"
