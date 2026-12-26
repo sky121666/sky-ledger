@@ -7,6 +7,7 @@ import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMe
 import { useApp } from "@/core"
 import { hapticTap } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
+import { isBookMember } from "@/platform/bookSession"
 
 const budget = { path: "/budgets", label: "预算", Icon: Target, tone: "emerald" as CategoryTone }
 const inventory = { path: "/inventory", label: "物品药箱", Icon: Package, tone: "amber" as CategoryTone }
@@ -15,7 +16,7 @@ const report = { path: "/tools/report", label: "月度报告", Icon: FileChartPi
 const tools = { path: "/tools", label: "功能中心", Icon: Compass }
 const settings = { path: "/settings", label: "设置外观", Icon: Settings }
 const gridItems = [budget, inventory, liabilities, report]
-const desktopSpecials = [inventory, liabilities, report, budget]
+const desktopSpecials = [inventory, liabilities, report]
 const desktopOthers = [tools]
 const modeLabels = { light: "浅色", dark: "深色", system: "跟随系统" } as const
 
@@ -23,11 +24,19 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
   const { pathname } = useLocation()
   const { prefs, update } = useApp()
   const [open, setOpen] = useState(false)
+  const member = isBookMember()
   const close = () => setOpen(false)
   const tapLink = () => { hapticTap("light"); close() }
   const matches = ({ path }: { path: string }) => pathname === path || pathname.startsWith(path + "/")
-  const active = (isMobile ? [...gridItems, ...desktopOthers] : [inventory, tools]).some(matches)
+  const visibleGridItems = member ? [budget] : gridItems
+  const visibleDesktopSpecials = member ? [] : desktopSpecials
+  const visibleDesktopOthers = member ? [] : desktopOthers
+  const active = (isMobile
+    ? [...visibleGridItems, ...(member ? [] : [tools]), settings]
+    : [...visibleDesktopSpecials, ...visibleDesktopOthers]
+  ).some(matches)
   const ModeIcon = dark ? Moon : Sun
+  if (!isMobile && !visibleDesktopSpecials.length && !visibleDesktopOthers.length) return null
   const trigger = (
     <Button variant="icon" size="icon-sm" aria-label="更多"
       {...(isMobile && { "aria-haspopup": "dialog", "aria-expanded": open, onClick: () => { hapticTap("light"); setOpen(true) } })}
@@ -41,7 +50,7 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        {desktopSpecials.map(({ path, label, Icon }) => (
+        {visibleDesktopSpecials.map(({ path, label, Icon }) => (
           <DropdownMenuItem key={path} asChild>
             <Link to={path} className={cn("no-underline", matches({ path }) && "bg-[var(--slot)] text-[var(--accent-ink)]")}>
               <Icon size={15} strokeWidth={1.75} />{label}
@@ -49,7 +58,7 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
           </DropdownMenuItem>
         ))}
         <div role="separator" className="my-1 h-px bg-[var(--edge)]" />
-        {desktopOthers.map(({ path, label, Icon }) => (
+        {visibleDesktopOthers.map(({ path, label, Icon }) => (
           <DropdownMenuItem key={path} asChild>
             <Link to={path} className={cn("no-underline", matches({ path }) && "bg-[var(--slot)] text-[var(--accent-ink)]")}>
               <Icon size={15} strokeWidth={1.75} />{label}
@@ -67,7 +76,7 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
       {trigger}
       <InspectorDrawer title="更多" open={open} onClose={close}>
         <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-2 shadow-[var(--shadow-card)]">
-          {gridItems.map(({ path, label, Icon, tone }) => {
+          {visibleGridItems.map(({ path, label, Icon, tone }) => {
             const current = matches({ path })
             return (
               <Link key={path} to={path} onClick={tapLink}
@@ -86,14 +95,16 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
         </div>
 
         <div className="mt-3 divide-y divide-[var(--edge)]/70 overflow-hidden rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]">
-          <Link to={tools.path} onClick={tapLink} className={rowCls}>
-            <Compass size={18} strokeWidth={1.75} className="shrink-0 text-[var(--ink-secondary)]" />
-            <span>{tools.label}</span>
-            <span className="ml-auto flex shrink-0 items-center gap-1 text-[12.5px] font-normal text-[var(--muted)]">
-              全部工具
-              <ChevronRight size={15} strokeWidth={1.75} />
-            </span>
-          </Link>
+          {!member && (
+            <Link to={tools.path} onClick={tapLink} className={rowCls}>
+              <Compass size={18} strokeWidth={1.75} className="shrink-0 text-[var(--ink-secondary)]" />
+              <span>{tools.label}</span>
+              <span className="ml-auto flex shrink-0 items-center gap-1 text-[12.5px] font-normal text-[var(--muted)]">
+                全部工具
+                <ChevronRight size={15} strokeWidth={1.75} />
+              </span>
+            </Link>
+          )}
           <Link to={settings.path} onClick={tapLink} className={rowCls}>
             <Settings size={18} strokeWidth={1.75} className="shrink-0 text-[var(--ink-secondary)]" />
             <span>{settings.label}</span>

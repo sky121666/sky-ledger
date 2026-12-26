@@ -129,3 +129,19 @@ it("关闭 AI 总开关后隐藏 AI 入口与待确认，保留手填小票与�
   expect(screen.queryByRole("button", { name: /AI 一句话 \/ 小票识别/ })).toBeNull()
   expect(screen.queryByLabelText("上传小票")).toBeNull()
 })
+
+it("通过 /settings?focus=ai 进入设置页时滚动、聚焦并高亮 AI 总开关", () => {
+  const scrollIntoView = vi.fn()
+  HTMLElement.prototype.scrollIntoView = scrollIntoView
+  render(
+    <MemoryRouter initialEntries={["/settings?focus=ai"]}><QueryClientProvider client={client}>
+      <AppContext.Provider value={{ prefs: { ...defaults, ai_enabled: false }, user: 1, update: vi.fn(), quick: vi.fn() }}>
+        <Settings />
+      </AppContext.Provider>
+    </QueryClientProvider></MemoryRouter>,
+  )
+  const toggle = screen.getByRole("switch", { name: "启用 AI 功能" })
+  expect(document.activeElement).toBe(toggle)
+  expect(scrollIntoView).toHaveBeenCalledTimes(1)
+  expect(toggle.closest('[data-ai-focus="true"]')).toBeTruthy()
+})

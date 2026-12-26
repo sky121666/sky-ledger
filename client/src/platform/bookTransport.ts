@@ -1,6 +1,6 @@
-import { apiOrigin, assertSession, currentBook, hasSessionMarker, isBookMember, native, principalId, server, sessionVersion } from "./bookSession"
+import { apiOrigin, assertSession, currentBook, hasSessionMarker, isBookMember, native, principalId, sessionVersion } from "./bookSession"
 import { getAuthToken } from "./tokens"
-import { networkUnavailable, shouldCacheGet } from "./offlineRoutes"
+import { isLocalLoopback, networkUnavailable, shouldCacheGet } from "./offlineRoutes"
 import { isReplacingLedger, writeLedger } from "./syncGate"
 
 export const authenticating = (path: string) => ["auth/login", "auth/init", "books/join"].includes(path)
@@ -57,10 +57,10 @@ export async function send(
   }
   const token = native && !signIn && getAuthToken()
   if (token) headers.set("Authorization", "Bearer " + token)
+  const local = isLocalLoopback()
   let res: Response
   try {
     // 外网断开不影响本机账本的回环请求。
-    const local = !server() && Boolean(apiOrigin())
     if (method === "GET" && shouldCacheGet(path) && !local && networkUnavailable()) throw new TypeError("网络不可用")
     res = await fetch(apiOrigin() + "/api/v1/" + path, {
       method, headers, cache: "no-store",
@@ -70,7 +70,7 @@ export async function send(
     })
   } catch (error) {
     assertSession(version)
-    if (error instanceof TypeError) offline(true)
+    if (error instanceof TypeError && !local) offline(true)
     throw error
   }
   assertSession(version)

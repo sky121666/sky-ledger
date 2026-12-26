@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from "react"
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react"
 import { Navigate, Route, Routes } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { SessionBoundary } from "./SessionBoundary"
 import { useWidgetSession } from "./useWidgetSync"
-import { serverReady, sessionCurrent } from "@/platform/bookSession"
+import { principalId, serverReady, sessionCurrent } from "@/platform/bookSession"
 import { client, notify, run } from "@/core"
 import { api, mobile, onPairingUrl, onQuick, unlock } from "@/platform/bridge"
 import { useDelayedFlag } from "@/components/ui"
@@ -20,7 +20,8 @@ const Ledger = lazy(() => loadLedger["./features/ledger/Page.tsx"]().then(page =
 const Accounts = lazy(() => import("@/features/accounts").then(m => ({ default: m.Accounts })))
 const Analytics = lazy(() => import("@/features/analytics").then(m => ({ default: m.Analytics })))
 const Budgets = lazy(() => import("@/features/budgets").then(m => ({ default: m.Budgets })))
-const Inventory = lazy(() => import("@/features/inventory").then(m => ({ default: m.Inventory })))
+const loadInventory = import.meta.glob<typeof import("@/features/inventory").Inventory>("./features/inventory/Page.tsx", { query: "?route", import: "Inventory" })
+const Inventory = lazy(() => loadInventory["./features/inventory/Page.tsx"]().then(page => ({ default: page })))
 const Liabilities = lazy(() => import("@/features/liabilities").then(m => ({ default: m.Liabilities })))
 const loadSettings = import.meta.glob<typeof import("@/features/settings").Settings>("./features/settings/Page.tsx", { query: "?route", import: "Settings" })
 const Settings = lazy(() => loadSettings["./features/settings/Page.tsx"]().then(page => ({ default: page })))
@@ -55,20 +56,39 @@ export function App({ Shell }: { Shell: ComponentType<ShellProps> }) {
   const [locked, setLocked] = useState(mobile && localStorage.bio === "on")
   const [setupStep, setSetupStep] = useState(readSetupStep)
   const [shortcut, setShortcut] = useState<Shortcut>()
+  const authRef = useRef<boolean | undefined>(undefined)
   useEffect(() => onQuick(mode => {
     if (sessionCurrent() && !isBookMember()) setShortcut({ mode, consume: () => setShortcut(undefined) })
   }), [])
   useEffect(() => onPairingUrl(() => {
-    if (!sessionCurrent()) return false
+    const loggedIn = authRef.current ?? Boolean(principalId())
+    if (!sessionCurrent() || !loggedIn) return false
     notify("当前已登录；如需配对其他账号，请先退出当前账号")
     return true
   }), [])
+  useEffect(() => {
+    if (!mobile) return
+    let hidden = false
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") {
+        if (localStorage.bio === "on") hidden = true
+        return
+      }
+      if (hidden && document.visibilityState === "visible") {
+        hidden = false
+        if (localStorage.bio === "on") setLocked(true)
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => document.removeEventListener("visibilitychange", onVisibility)
+  }, [])
   const { data, error, isLoading, isPlaceholderData } = useQuery<AuthStatus>({
     queryKey: ["status"],
     placeholderData: () => (serverReady() ? readBootAuth() : undefined),
     queryFn: () => api("auth/status") as Promise<AuthStatus>,
     enabled: !locked && serverReady(),
   })
+  authRef.current = data?.authenticated
   const showLoading = useDelayedFlag(isLoading && !data, 240, 360)
   useWidgetSession(locked, isLoading, data)
   useEffect(() => {

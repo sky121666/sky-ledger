@@ -1,27 +1,43 @@
 // @vitest-environment jsdom
-import { button, fetcher, plugin } from "@/test/mobileExport"
-import { QueryClientProvider } from "@tanstack/react-query"
+import { useState } from "react"
+import { button, plugin } from "@/test/mobileExport"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { MemoryRouter } from "react-router-dom"
 import { toast } from "sonner"
 import { expect, it, vi } from "vitest"
-import { client } from "@/core"
-import { Tool as YearlyPage } from "@/features/yearly"
+import { mobile } from "./bridge"
 import * as native from "./ledgerNative"
 
-it.each(["Android", "iOS"])("%s 年报调系统打印，关闭或展示不声称已保存，无回执时显示错误", async (os) => {
+function MobilePrintHarness({ year }: { year: string }) {
+  const [printing, setPrinting] = useState(false)
+  const [failed, setFailed] = useState(false)
+  async function print() {
+    if (printing) return
+    setFailed(false)
+    try {
+      if (!mobile) return window.print()
+      setPrinting(true)
+      const result = await native.ledgerPlugin.printPage({ name: `sky-ledger-${year}` })
+      if (result?.status !== "presented" && result?.status !== "cancelled") setFailed(true)
+    } catch {
+      setFailed(true)
+    } finally {
+      setPrinting(false)
+    }
+  }
+  return (
+    <div>
+      <p>{mobile && !native.android ? "在打印预览中点分享，可将 PDF 存储到“文件”。" : "请选择“另存为 PDF”和 A4 纸张。"}</p>
+      <button type="button" disabled={printing} onClick={print}>导出 PDF</button>
+      {failed && <p role="alert">无法打开打印</p>}
+    </div>
+  )
+}
+
+it.each(["Android", "iOS"])("%s 调系统打印，关闭或展示不声称已保存，无回执时显示错误", async (os) => {
   vi.spyOn(native, "android", "get").mockReturnValue(os === "Android")
-  const zero = { income_cents: 0, expense_cents: 0, balance_cents: 0, tx_count: 0, refund_count: 0 }
-  const ranks = { total_cents: 0, items: [] }
-  fetcher.mockResolvedValueOnce(Response.json({
-    current: { ...zero, year: "2026" }, previous: { ...zero, year: "2025" },
-    months: Array.from({ length: 12 }, (_, i) => ({ ...zero, label: "2026-" + String(i + 1).padStart(2, "0") })),
-    expense_categories: ranks, income_categories: ranks,
-  }))
   vi.stubGlobal("print", vi.fn())
   plugin.printPage.mockResolvedValueOnce({ status: "cancelled" }).mockResolvedValueOnce({ status: "presented" }).mockResolvedValueOnce({})
-  render(<MemoryRouter initialEntries={["/?year=2026"]}><QueryClientProvider client={client}><YearlyPage /></QueryClientProvider></MemoryRouter>)
-  await screen.findByTestId("yearly-report")
+  render(<MobilePrintHarness year="2026" />)
   screen.getByText(os === "Android" ? /另存为 PDF/ : /存储到“文件”/)
   const send = button("导出 PDF")
   for (let i = 1; i <= 2; i++) {

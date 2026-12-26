@@ -66,12 +66,13 @@ export function saveTransactionOfflineAware(args: { user: number; editId?: numbe
 
 export async function deleteTransactionOfflineAware(user: number, id: number, baseUpdatedAt?: string, prevTx?: Transaction): Promise<string> {
   return writeLedger(async () => {
+    const gen = syncStore.sessionGen
     if (id < 0 || (!isLocalLoopback() && isOffline()) || syncStore.itemsCache.some((i) => i.transaction_id === id)) return enqueueOutboxDelete(user, id, baseUpdatedAt, prevTx)
     try {
       await api(`transactions/${id}`, "DELETE", undefined, undefined, baseUpdatedAt ? { "If-Unmodified-Since": baseUpdatedAt } : undefined)
       return "已删除"
     } catch (err) {
-      if (!(err instanceof TypeError) || !isOffline()) throw err
+      if (!(err instanceof TypeError) || gen !== syncStore.sessionGen || !isOffline()) throw err
       return enqueueOutboxDelete(user, id, baseUpdatedAt, prevTx)
     }
   })

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import { Navigate, useSearchParams } from "react-router-dom"
 import { PageTopBar } from "@/components/bento"
 import { useApp } from "@/core"
@@ -37,7 +38,31 @@ function resolveSection(params: URLSearchParams, aiEnabled: boolean): SettingsSe
 export function Settings() {
   const aiEnabled = useApp().prefs.ai_enabled !== false
   const [params, setParams] = useSearchParams()
+  const summaryRef = useRef<HTMLDivElement>(null)
   const tab = params.get("tab") ?? ""
+  const focus = params.get("focus") ?? ""
+  const rawSection = params.get("section") ?? ""
+  const focusAi = focus === "ai" || (!aiEnabled && (rawSection === "ai-provider" || rawSection === "ai-auto" || tab === "ai"))
+
+  useEffect(() => {
+    if (!focusAi) return
+    const toggle = summaryRef.current?.querySelector<HTMLElement>('[aria-label="启用 AI 功能"]')
+    if (!toggle) return
+    const card = toggle.closest<HTMLElement>('[data-slot="card"]') ?? toggle
+    card.scrollIntoView?.({ behavior: "smooth", block: "center" })
+    toggle.focus?.()
+    card.setAttribute("data-ai-focus", "true")
+    card.classList.add("ring-2", "ring-[var(--accent)]", "ring-offset-2")
+    const timer = window.setTimeout(() => {
+      card.removeAttribute("data-ai-focus")
+      card.classList.remove("ring-2", "ring-[var(--accent)]", "ring-offset-2")
+    }, 2400)
+    return () => {
+      window.clearTimeout(timer)
+      card.removeAttribute("data-ai-focus")
+      card.classList.remove("ring-2", "ring-[var(--accent)]", "ring-offset-2")
+    }
+  }, [focusAi])
 
   if (Object.hasOwn(LEGACY_TOOL_REDIRECTS, tab)) {
     return <Navigate to={LEGACY_TOOL_REDIRECTS[tab]} replace />
@@ -66,7 +91,7 @@ export function Settings() {
         <div className="min-w-0 lg:col-span-7">
           <AppearanceBentoCard onOpen={openSection} />
         </div>
-        <div className="min-w-0 lg:col-span-5">
+        <div ref={summaryRef} className="min-w-0 lg:col-span-5">
           <SettingsSummaryColumn onOpen={openSection} />
         </div>
       </div>

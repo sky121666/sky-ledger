@@ -3,9 +3,16 @@ import { isDesktop, onDesktopQuick } from "./desktopBridge"
 import { mobile } from "./bookSession"
 
 export function parseQuickUrl(url: string): "quick" | "ai" | null {
-  if (url === "skyledger://quick-add") return "quick"
-  if (url === "skyledger://ai-quick-entry") return "ai"
-  return null
+  try {
+    const parsed = new URL(url.trim())
+    if (parsed.protocol !== "skyledger:" || (parsed.pathname !== "" && parsed.pathname !== "/")) return null
+    const host = parsed.host.toLowerCase()
+    if (host === "quick-add") return "quick"
+    if (host === "ai-quick-entry") return "ai"
+    return null
+  } catch {
+    return null
+  }
 }
 
 export function isQuickUrl(url: string) {

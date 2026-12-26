@@ -67,7 +67,7 @@ export function ToolPage() {
       <EmptyState
         title="AI 功能已关闭"
         description="开启 AI 功能后即可使用智能查账。"
-        action={<Link to="/settings?section=ai-provider" className={buttonVariants({ variant: "primary" })}>前往 AI 设置</Link>}
+        action={<Link to="/settings?focus=ai" className={buttonVariants({ variant: "primary" })}>前往 AI 设置</Link>}
       />
     )
   }

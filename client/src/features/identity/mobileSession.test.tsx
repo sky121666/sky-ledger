@@ -43,7 +43,7 @@ it("同一快捷入口在未登录时再次主动打开，登录后仅响应本�
   fireEvent.click(await screen.findByText("关闭普通快记"))
   await logout()
   openUrl(quick)
-  openUrl(ai + "?amount_cents=1")
+  openUrl(ai + "/extra")
   expect(screen.queryByText("关闭普通快记")).toBeNull()
   await login()
   fireEvent.click(await screen.findByText("关闭普通快记"))

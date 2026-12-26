@@ -52,8 +52,12 @@ export interface DeltaPullResult {
 
 const ENTITY_DOMAIN_MAP: Record<string, string> = {
   accounts: "accounts", categories: "categories", tags: "tags", transactions: "transactions",
-  budgets: "budgets", recurring: "recurring", templates: "templates", rules: "rules",
-  goals: "goals", liabilities: "liabilities", inventory: "inventory", sharing: "sharing",
+  budgets: "budgets", recurring: "recurring", recurring_rules: "recurring",
+  templates: "templates", rules: "rules", category_rules: "rules",
+  goals: "goals", savings_goals: "goals",
+  liabilities: "liabilities", lendings: "liabilities", card_settings: "liabilities",
+  inventory: "inventory", inventory_items: "inventory",
+  sharing: "sharing", share_plans: "sharing",
 }
 
 let inFlight: { scope: string; version: number; promise: Promise<DeltaPullResult> } | null = null
