@@ -120,4 +120,22 @@ func TestMatchLocalAccountFundingSource(t *testing.T) {
 	if id == nil || *id != 2 || name != "支付宝" {
 		t.Fatalf("want 支付宝(2), got %v %q", id, name)
 	}
+
+	subWallets := append(singleCredit,
+		accOption{ID: 5, Name: "余额宝", Type: "wallet"},
+		accOption{ID: 6, Name: "微信零钱", Type: "wallet"},
+		accOption{ID: 7, Name: "零钱通", Type: "investment"},
+		accOption{ID: 8, Name: "花呗", Type: "credit"},
+	)
+	for text, wantID := range map[string]int64{
+		"支付宝余额宝买了咖啡 16": 5,
+		"微信零钱通付了打车 28":  7,
+		"支付宝花呗买书 45":    8,
+		"微信零钱买了早饭 12":   6,
+	} {
+		gotID, gotName := matchLocalAccount(text, subWallets)
+		if gotID == nil || *gotID != wantID {
+			t.Fatalf("%q: want %d, got %v %q", text, wantID, gotID, gotName)
+		}
+	}
 }

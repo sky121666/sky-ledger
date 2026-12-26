@@ -78,7 +78,8 @@ func primaryPayMethod(raw string) string {
 }
 
 func isCreditMethod(pm string) bool {
-	return strings.Contains(pm, "信用卡") || strings.Contains(pm, "花呗") || strings.Contains(pm, "白条")
+	return strings.Contains(pm, "信用卡") || strings.Contains(pm, "花呗") || strings.Contains(pm, "信用购") ||
+		strings.Contains(pm, "白条") || strings.Contains(pm, "分付") || strings.Contains(pm, "月付")
 }
 
 func isWealthName(name string) bool {
@@ -108,17 +109,46 @@ func hasOtherTail(s, tail string) bool {
 
 func walletPredicate(source, pm string) func(billAcc) bool {
 	switch {
-	case strings.Contains(pm, "花呗"), strings.Contains(pm, "白条"):
+	case strings.Contains(pm, "花呗") || strings.Contains(pm, "信用购"):
 		return func(a billAcc) bool {
-			return a.Type == "credit" && ((strings.Contains(pm, "花呗") && strings.Contains(a.Name, "花呗")) || (strings.Contains(pm, "白条") && strings.Contains(a.Name, "白条")))
+			return a.Type == "credit" && (strings.Contains(a.Name, "花呗") || strings.Contains(a.Name, "信用购"))
+		}
+	case strings.Contains(pm, "分付"):
+		return func(a billAcc) bool {
+			return a.Type == "credit" && strings.Contains(a.Name, "分付")
+		}
+	case strings.Contains(pm, "白条"):
+		return func(a billAcc) bool {
+			return a.Type == "credit" && strings.Contains(a.Name, "白条")
+		}
+	case strings.Contains(pm, "抖音月付"):
+		return func(a billAcc) bool {
+			return a.Type == "credit" && strings.Contains(a.Name, "抖音月付")
+		}
+	case strings.Contains(pm, "美团月付"):
+		return func(a billAcc) bool {
+			return a.Type == "credit" && strings.Contains(a.Name, "美团月付")
+		}
+	case strings.Contains(pm, "余额宝"):
+		return func(a billAcc) bool {
+			return (a.Type == "wallet" || a.Type == "investment") && strings.Contains(a.Name, "余额宝")
+		}
+	case strings.Contains(pm, "零钱通"):
+		return func(a billAcc) bool {
+			return (a.Type == "wallet" || a.Type == "investment") && strings.Contains(a.Name, "零钱通")
+		}
+	case strings.Contains(pm, "小金库"):
+		return func(a billAcc) bool {
+			return (a.Type == "wallet" || a.Type == "investment") && strings.Contains(a.Name, "小金库")
 		}
 	case strings.Contains(pm, "零钱"):
 		return func(a billAcc) bool {
-			return a.Type == "wallet" && (strings.Contains(a.Name, "微信") || strings.Contains(a.Name, "零钱"))
+			return a.Type == "wallet" && !strings.Contains(a.Name, "零钱通") &&
+				(strings.Contains(a.Name, "微信") || strings.Contains(a.Name, "零钱"))
 		}
-	case strings.Contains(pm, "余额宝"), strings.Contains(pm, "账户余额"), source == "alipay" && pm == "余额":
+	case strings.Contains(pm, "账户余额"), source == "alipay" && (pm == "余额" || pm == "支付宝余额"):
 		return func(a billAcc) bool {
-			return a.Type == "wallet" && (strings.Contains(a.Name, "支付宝") || strings.Contains(a.Name, "余额宝"))
+			return a.Type == "wallet" && !strings.Contains(a.Name, "余额宝") && strings.Contains(a.Name, "支付宝")
 		}
 	}
 	return nil

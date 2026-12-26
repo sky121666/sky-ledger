@@ -127,14 +127,28 @@ func matchAccountByType(s string, accs []accOption, accType string) (*int64, str
 	return nil, "", len(typed) > 1
 }
 
+var specificSubWalletKeywords = []string{"余额宝", "零钱通", "小金库", "花呗", "信用购", "分付", "白条", "抖音月付", "美团月付"}
+
 func matchLocalAccount(s string, accs []accOption) (*int64, string) {
-	// 1. Exact match on non-wallet accounts (credit / bank / cash) always wins over relay wallets.
+	// 1. Specific sub-wallets & consumer credit instruments (余额宝/零钱通/花呗/分付/白条/月付) must never be conflated with 支付宝/微信零钱.
+	for _, kw := range specificSubWalletKeywords {
+		if !strings.Contains(s, kw) {
+			continue
+		}
+		for i := range accs {
+			if strings.Contains(accs[i].Name, kw) {
+				return &accs[i].ID, accs[i].Name
+			}
+		}
+		return nil, ""
+	}
+	// 2. Exact match on non-wallet accounts (credit / bank / cash) always wins over relay wallets.
 	for i := range accs {
 		if accs[i].Type != "wallet" && strings.Contains(s, accs[i].Name) {
 			return &accs[i].ID, accs[i].Name
 		}
 	}
-	// 2. Explicit underlying funding-source keywords outrank Alipay/WeChat relay channels.
+	// 3. Explicit underlying funding-source keywords outrank Alipay/WeChat relay channels.
 	if has(s, "信用卡 贷记卡 刷卡") {
 		if id, name, decided := matchAccountByType(s, accs, "credit"); decided {
 			return id, name
@@ -152,8 +166,11 @@ func matchLocalAccount(s string, accs []accOption) (*int64, string) {
 			return id, name
 		}
 	}
-	// 3. Fall back to wallet / relay accounts (e.g. 支付宝, 微信零钱) when no underlying card was mentioned.
+	// 4. Fall back to base wallet accounts (支付宝余额 / 微信零钱), excluding 余额宝 / 零钱通.
 	for i := range accs {
+		if strings.Contains(accs[i].Name, "余额宝") || strings.Contains(accs[i].Name, "零钱通") {
+			continue
+		}
 		if strings.Contains(s, accs[i].Name) {
 			return &accs[i].ID, accs[i].Name
 		}

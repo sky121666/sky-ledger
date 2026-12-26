@@ -10,6 +10,16 @@ const ACCOUNT_TYPE_OPTIONS = (Object.entries(accountKindLabels) as Array<[Accoun
   ([value, label]) => ({ value, label }),
 )
 
+const QUICK_PRESETS: Array<{ label: string; name: string; type: AccountType; icon: string }> = [
+  { label: "支付宝余额", name: "支付宝", type: "wallet", icon: "wallet" },
+  { label: "余额宝", name: "余额宝", type: "wallet", icon: "piggy-bank" },
+  { label: "微信零钱", name: "微信零钱", type: "wallet", icon: "wallet" },
+  { label: "零钱通", name: "零钱通", type: "wallet", icon: "piggy-bank" },
+  { label: "花呗", name: "花呗", type: "credit", icon: "credit-card" },
+  { label: "储蓄卡", name: "", type: "bank", icon: "landmark" },
+  { label: "信用卡", name: "", type: "credit", icon: "credit-card" },
+]
+
 function parsePreview(raw: string): string | undefined {
   if (!hasArithmeticOp(raw)) return undefined
   try {
@@ -91,6 +101,17 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
       }
     >
       <form id={formId} className="grid gap-3.5" onSubmit={handleSubmit}>
+        {!isEdit && (
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_PRESETS.map((p) => (
+              <button key={p.label} type="button"
+                onClick={() => { setType(p.type); setIcon(p.icon); if (p.name) setName(p.name) }}
+                className="h-7 cursor-pointer rounded-[var(--radius-chip)] border border-[var(--edge)] bg-[var(--slot)]/60 px-2.5 text-[11.5px] font-medium text-[var(--ink-secondary)] transition-colors hover:border-[var(--edge-strong)] hover:text-[var(--ink)]">
+                {p.label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="grid min-w-0 gap-1.5">
           <label htmlFor={`${formId}-name`} className="text-[12.5px] font-medium text-[var(--muted)]">名称</label>
           <div className="flex items-center gap-2">
@@ -115,10 +136,13 @@ export function AccountFormModal({ account, onClose }: { account?: Account; onCl
             {parsePreview(limitRaw) && <span className="text-[12px] font-medium tabular-nums text-[var(--accent-ink)]">{parsePreview(limitRaw)}</span>}
           </Field>
         )}
-        <MoreFields initiallyOpen={Boolean(account?.note?.trim())} summary={note.trim() ? "含备注" : "备注"}>
+        <MoreFields initiallyOpen={Boolean(account?.note?.trim())} summary={note.trim() ? "含备注" : type === "bank" || type === "credit" ? "尾号 / 备注" : "备注"}>
           <Field label="备注">
             <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="可选" />
           </Field>
+          {(type === "bank" || type === "credit") && (
+            <span className="-mt-1.5 text-[11.5px] text-[var(--muted)]">填写 4 位尾号（如 尾号1234），导入支付宝 / 微信账单时自动匹配到卡</span>
+          )}
         </MoreFields>
         {error && <p className="m-0 text-[12.5px] font-medium text-[var(--danger)]">{error}</p>}
       </form>
