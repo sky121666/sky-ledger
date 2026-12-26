@@ -48,7 +48,7 @@ export function AccountsCard({ data }: { data: WidgetsBundle }) {
     return (
       <Link
         to="/accounts"
-        className="inline-flex h-11 items-center justify-center rounded-[var(--radius-slot)] bg-[var(--slot)] text-[13.5px] font-medium text-[var(--ink)] no-underline motion-safe:transition-colors hover:bg-[var(--slot-hover)]"
+        className="inline-flex h-11 items-center justify-center rounded-[var(--radius-slot)] border border-dashed border-[var(--edge-strong)] bg-transparent text-[13.5px] font-medium text-[var(--muted)] no-underline motion-safe:transition-colors hover:border-[var(--accent)]/50 hover:bg-[var(--accent-soft)]/40 hover:text-[var(--ink)]"
       >
         添加账户
       </Link>

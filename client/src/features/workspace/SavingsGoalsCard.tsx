@@ -10,7 +10,10 @@ export function SavingsGoalsCard({ data }: { data: WidgetsBundle }) {
   const href = getWidgetHref("savings_goals", data.month)
   if (!goals?.length) {
     return (
-      <Link to={href} className="rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 text-center text-sm text-[var(--ink-secondary)] hover:bg-[var(--slot-hover)]">
+      <Link
+        to={href}
+        className="inline-flex h-11 items-center justify-center rounded-[var(--radius-slot)] border border-dashed border-[var(--edge-strong)] bg-transparent px-3 text-center text-sm font-medium text-[var(--muted)] no-underline motion-safe:transition-colors hover:border-[var(--accent)]/50 hover:bg-[var(--accent-soft)]/40 hover:text-[var(--ink)]"
+      >
         添加储蓄目标
       </Link>
     )

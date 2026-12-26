@@ -175,18 +175,18 @@ export function applyColorThemeVars(
   }
 
   const tint = colorTheme.surface_tint
-  const bg = dark ? mix("#0b0e13", tint, 0.09) : mix("#f7f7f8", tint, 0.14)
-  const card = dark ? mix("#141821", tint, 0.10) : mix("#ffffff", tint, 0.04)
-  const slot = dark ? mix("#1c222e", tint, 0.12) : mix("#eef0f4", tint, 0.16)
-  const slotHover = dark ? mix("#252d3c", tint, 0.14) : mix("#e2e6ee", tint, 0.20)
+  const bg = dark ? mix("#0b0e13", tint, 0.09) : mix("#f7f8fa", tint, 0.05)
+  const card = dark ? mix("#141821", tint, 0.10) : "#ffffff"
+  const slot = dark ? mix("#1c222e", tint, 0.12) : mix("#f4f5f7", tint, 0.05)
+  const slotHover = dark ? mix("#252d3c", tint, 0.14) : mix("#ebedf1", tint, 0.08)
   const glass = rgba(dark ? bg : card, 0.86)
   const keyTop = dark ? mix("#1b212e", tint, 0.10) : card
-  const keyBot = dark ? mix("#131822", tint, 0.10) : mix("#f3f4f7", tint, 0.10)
-  const ink = dark ? mix("#f3f4f6", tint, 0.08) : mix("#111827", tint, 0.14)
-  const inkSecondary = dark ? mix("#cbd5e1", tint, 0.10) : mix("#334155", tint, 0.16)
-  const muted = dark ? mix("#8b95a7", tint, 0.12) : mix("#64748b", tint, 0.14)
-  const edge = dark ? rgba("#ffffff", 0.08) : rgba(ink, 0.08)
-  const edgeStrong = dark ? rgba("#ffffff", 0.15) : rgba(ink, 0.15)
+  const keyBot = dark ? mix("#131822", tint, 0.10) : mix("#f4f5f7", tint, 0.04)
+  const ink = dark ? mix("#f3f4f6", tint, 0.08) : mix("#0f172a", tint, 0.06)
+  const inkSecondary = dark ? mix("#cbd5e1", tint, 0.10) : mix("#334155", tint, 0.08)
+  const muted = dark ? mix("#8b95a7", tint, 0.12) : mix("#64748b", tint, 0.08)
+  const edge = dark ? rgba("#ffffff", 0.08) : rgba(ink, 0.065)
+  const edgeStrong = dark ? rgba("#ffffff", 0.15) : rgba(ink, 0.12)
 
   const resolvedAccent = adaptSemantic(colorTheme.accent, dark, 0.16)
   const on = luminance(resolvedAccent) > 0.42 ? "#0f172a" : "#ffffff"
