@@ -78,17 +78,17 @@ function mockData() {
 it("归类携带版本和预览令牌，纳管保留整数分，药箱延后后刷新", async () => {
   const api = mockData()
   render(tree())
-  fireEvent.click(await screen.findByText("一键归类"))
+  fireEvent.click(await screen.findByRole("button", { name: "一键归类" }))
   await waitFor(() => expect(screen.queryByText("1 笔流水可归类")).toBeNull())
   expect(api).toHaveBeenCalledWith("rules/apply", "POST", {
     confirm: true, items: [{ id: 5, base_updated_at: "v1", preview_token: "token" }],
   })
-  fireEvent.click(await screen.findByText("纳管订阅"))
+  fireEvent.click(await screen.findByRole("button", { name: "纳管订阅" }))
   await waitFor(() => expect(screen.queryByText("可能的订阅")).toBeNull())
   expect(api).toHaveBeenCalledWith("budgets/plans/subscriptions", "POST", {
     ...candidate, client_key: expect.stringMatching(/^ai-sub-/), reminder_days: 3, status: "active",
   })
-  fireEvent.click(await screen.findByText("延后 24h"))
+  fireEvent.click(await screen.findByRole("button", { name: "延后 24h" }))
   await waitFor(() => expect(screen.queryByText("药品即将到期")).toBeNull())
   expect(api).toHaveBeenCalledWith("inventory/items/9/snooze", "POST", { hours: 24 })
 })
