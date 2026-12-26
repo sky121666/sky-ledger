@@ -156,6 +156,7 @@ export interface WidgetsBundle {
   savings_rate_bps: number
   budget: BudgetSummary
   sparkline_7d: TrendPoint[]
+  month_trend?: TrendPoint[]
   top_categories: CategoryRank[]
   recent_transactions: WidgetRecentTransaction[]
   net_worth: NetWorthSummary

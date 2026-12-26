@@ -55,7 +55,7 @@ it("SmoothAreaChart 与 RoundedBarChart 全零数据时不渲染小数刻度，�
   expect(container.querySelectorAll(".sky-chart-grid-horizontal line")).toHaveLength(2)
 })
 
-it("HeroSparkline 动态相对区间留 15% 上下呼吸余量，全相等时居中平线", () => {
+it("WorkspaceOverview 保持纯粹月度 KPI，不重复绘制 7 日波浪图", () => {
   const baseBundle = {
     month: "2026-12", month_balance_cents: 2200000, month_income_cents: 2500000, month_expense_cents: 300000,
     today_expense_cents: 0, tx_count: 5, updated_at: "2026-12-10T00:00:00Z",
@@ -65,23 +65,8 @@ it("HeroSparkline 动态相对区间留 15% 上下呼吸余量，全相等时居
       { date: "2026-12-06", income_cents: 1200000, expense_cents: 0 },
     ],
   } as WidgetsBundle
-  const { container, rerender } = render(wrap(<WorkspaceOverview data={baseBundle} current />))
-  const strokePath = container.querySelector("svg path[fill='none']")?.getAttribute("d") ?? ""
-  const ys = Array.from(strokePath.matchAll(/[MLC](?:[\d.]+,[\d.]+,)*[\d.]+,([\d.]+)/g), (m) => Number(m[1]))
-  expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(25)
-  expect(Math.min(...ys)).toBeGreaterThan(10)
-  expect(Math.max(...ys)).toBeLessThan(60)
-
-  const flatBundle = {
-    ...baseBundle,
-    sparkline_7d: [
-      { date: "2026-12-04", income_cents: 0, expense_cents: 0 },
-      { date: "2026-12-05", income_cents: 0, expense_cents: 0 },
-    ],
-  } as WidgetsBundle
-  rerender(wrap(<WorkspaceOverview data={flatBundle} current />))
-  const dotY = Number(container.querySelector("svg circle")?.getAttribute("cy"))
-  expect(dotY).toBeCloseTo(35, 1)
+  const { container } = render(wrap(<WorkspaceOverview data={baseBundle} current />))
+  expect(container.querySelector("svg path[fill='none']")).toBeNull()
 })
 
 it("首页待处理入口整合进快记操作台卡片底部，消除独立通栏灰条", async () => {

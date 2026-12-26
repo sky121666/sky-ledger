@@ -135,6 +135,9 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
   "sparkline_7d": [
     { "date": "2026-12-13", "expense_cents": 12000, "income_cents": 0 }
   ],
+  "month_trend": [
+    { "date": "2026-12-01", "expense_cents": 12000, "income_cents": 0 }
+  ],
   "top_categories": [
     { "category_id": 1, "name": "居住", "icon": "home", "amount_cents": 408640, "percent": 58.1 }
   ],

@@ -67,6 +67,18 @@ func snapshot(c *httpx.C, v string) (bundle, error) {
 	for _, r := range trend {
 		out.Sparkline = append(out.Sparkline, point{r.Label, r.Flow})
 	}
+	monthDays := month.AddDate(0, 1, -1).Day()
+	if v == c.Today()[:7] {
+		monthDays = c.Now.Day()
+	}
+	monthSeries, e := analytics.Trend(c.Q, month, monthDays, false)
+	if e != nil {
+		return bundle{}, e
+	}
+	out.MonthTrend = make([]point, 0, len(monthSeries))
+	for _, r := range monthSeries {
+		out.MonthTrend = append(out.MonthTrend, point{r.Label, r.Flow})
+	}
 	for _, r := range cats.Items {
 		out.TopCategories = append(out.TopCategories, category{r.CategoryID, r.Name, r.Icon, r.AmountCents, r.Percent})
 	}

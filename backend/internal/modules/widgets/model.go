@@ -82,6 +82,7 @@ type bundle struct {
 	SavingsRateBps        int64          `json:"savings_rate_bps"`
 	Budget                budget         `json:"budget"`
 	Sparkline             []point        `json:"sparkline_7d"`
+	MonthTrend            []point        `json:"month_trend"`
 	TopCategories         []category     `json:"top_categories"`
 	RecentTransactions    []recent       `json:"recent_transactions"`
 	NetWorth              accounts.Worth `json:"net_worth"`

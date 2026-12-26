@@ -1,5 +1,7 @@
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { donutPaths, trendLayout, type Field, type Series } from "./chartMath"
+import { ChartTooltipBox } from "./ChartTooltipBox"
+import { useChartDrag, type ChartRange } from "./useChartDrag"
 import { useApp } from "@/core"
 import { categoryTint, donutData, monoOpacity } from "./chartPalette"
 import { formatMoney } from "@/lib/utils"
@@ -24,28 +26,6 @@ export function useBoxWidth<T extends Element = HTMLDivElement>() {
   return [ref, width] as const
 }
 
-function ChartTooltipBox({ payload, label, position, bottom }: {
-  payload: { name: string; value: number }[]
-  label?: string
-  position: number
-  bottom: boolean
-}) {
-  const hidden = useApp().prefs.hide_amounts
-  const offset = Math.min(1, Math.max(0, position)) * 100
-  return (
-    <div role="tooltip" className="pointer-events-none absolute z-10 w-max max-h-full max-w-full overflow-hidden rounded-[var(--radius-slot)] bg-[var(--card)] px-3 py-2 text-[12px] shadow-[var(--shadow-pop)]"
-      style={{ left: `${offset}%`, transform: `translateX(-${offset}%)`, [bottom ? "bottom" : "top"]: 0 }}>
-      {label && <div className="mb-1 font-medium text-[var(--muted)] tabular-nums">{label}</div>}
-      {payload.map((entry, idx) => (
-        <div key={idx} className="flex items-center justify-between gap-3 font-semibold text-[var(--ink)] tabular-nums">
-          {entry.name && entry.name !== "v" && <span className="font-normal text-[var(--muted)]">{entry.name}</span>}
-          <span>{hidden ? "••••" : formatMoney(entry.value)}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 const EMPTY_ROWS: TrendPoint[] = []
 const EMPTY_CATS: CategoryRank[] = []
 const FIELD_LABELS = { expense_cents: "支出", income_cents: "收入", balance_cents: "结余" } as const
@@ -55,10 +35,13 @@ type TrendProps = {
   rows?: TrendPoint[]
   height?: number
   emptyText?: string
+  hideTooltip?: boolean
+  selectedRange?: ChartRange | null
   onHoverPoint?: (point: TrendPoint | null) => void
+  onSelectRange?: (range: ChartRange | null) => void
 }
 
-function TrendChart({ rows = EMPTY_ROWS, height, emptyText, onHoverPoint, series, autoDomain }: TrendProps & {
+function TrendChart({ rows = EMPTY_ROWS, height, emptyText, hideTooltip, selectedRange, onHoverPoint, onSelectRange, series, autoDomain }: TrendProps & {
   height: number
   series: Series[]
   autoDomain?: boolean
@@ -75,6 +58,7 @@ function TrendChart({ rows = EMPTY_ROWS, height, emptyText, onHoverPoint, series
   const color = series[0].color
   const active = rows[hover] !== undefined
   const focal = active ? hover : Math.max(0, rows.length - 1)
+  const range = selectedRange && rows[selectedRange[0]] && rows[selectedRange[1]] ? selectedRange : null
   function select(index: number) {
     if (last.current === index) return
     last.current = index
@@ -84,12 +68,10 @@ function TrendChart({ rows = EMPTY_ROWS, height, emptyText, onHoverPoint, series
   useLayoutEffect(() => {
     if (hover >= rows.length) select(-1)
   }, [rows, hover])
-  function track(event: React.PointerEvent<HTMLDivElement>) {
-    const rect = event.currentTarget.getBoundingClientRect()
-    const px = (event.clientX - rect.left) * width / (rect.width || width)
-    const py = (event.clientY - rect.top) * height / (rect.height || height)
-    select(px >= left && px <= right && py >= 8 && py <= bottom ? plot.indexAt(px) : -1)
-  }
+  const { dragging, handlers } = useChartDrag({
+    left, right, bottom, width, height, indexAt: plot.indexAt,
+    selectedRange: range, onHoverIndex: select, onSelectRange,
+  })
   if (!rows.length) return <div ref={boxRef} className="flex items-center justify-center text-[13px] text-[var(--muted)]" style={{ height }}>暂无趋势数据</div>
   if (allZero) {
     return (
@@ -109,8 +91,7 @@ function TrendChart({ rows = EMPTY_ROWS, height, emptyText, onHoverPoint, series
     )
   }
   return (
-    <div ref={boxRef} className="sky-chart relative w-full touch-pan-y" style={{ height }}
-      onPointerDown={track} onPointerMove={track} onPointerLeave={() => select(-1)} onPointerCancel={() => select(-1)}>
+    <div ref={boxRef} className={`sky-chart relative w-full select-none touch-pan-y ${onSelectRange ? (dragging ? "cursor-grabbing" : "cursor-crosshair") : ""}`} style={{ height }} {...handlers}>
       <svg className="sky-chart-surface" width="100%" height={height} viewBox={`0 0 ${width} ${height}`}
         role="img" aria-label={series.map(s => s.name).join("、") + "趋势"} fontSize={11} fill="var(--muted)">
         <g className="sky-chart-grid-horizontal">
@@ -122,6 +103,13 @@ function TrendChart({ rows = EMPTY_ROWS, height, emptyText, onHoverPoint, series
           ))}
         </g>
         {plot.dates.map(t => <text key={t.x} x={t.x} y={height - 12} textAnchor="middle">{t.label}</text>)}
+        {range && (
+          <g>
+            <rect x={x(range[0])} y={8} width={Math.max(2, x(range[1]) - x(range[0]))} height={bottom - 8} rx={4} fill={color} fillOpacity={0.12} />
+            <line x1={x(range[0])} x2={x(range[0])} y1={8} y2={bottom} stroke={color} strokeOpacity={0.45} strokeDasharray="3 3" />
+            <line x1={x(range[1])} x2={x(range[1])} y1={8} y2={bottom} stroke={color} strokeOpacity={0.45} strokeDasharray="3 3" />
+          </g>
+        )}
         {active && !curve && <rect x={x(hover) - plot.stride / 2} y={8} width={plot.stride} height={bottom - 8} rx={8} fill="var(--slot)" />}
         {curve ? (
           <>
@@ -139,15 +127,21 @@ function TrendChart({ rows = EMPTY_ROWS, height, emptyText, onHoverPoint, series
           <line key={i} className="sky-chart-reference-line" x1={left} x2={right} y1={m.y} y2={m.y}
             stroke={m.color} strokeOpacity={0.55} strokeDasharray="5 4" />
         ))}
-        {active && <line x1={x(hover)} x2={x(hover)} y1={8} y2={bottom} stroke="var(--edge-strong)" strokeDasharray="3 4" />}
-        {curve && rows.length >= 1 && (
+        {active && !range && <line x1={x(hover)} x2={x(hover)} y1={8} y2={bottom} stroke="var(--edge-strong)" strokeDasharray="3 4" />}
+        {curve && range ? (
+          <g>
+            {range.map((idx) => (
+              <circle key={idx} cx={x(idx)} cy={y(values[0][idx])} r={3.8} fill="var(--card)" stroke={color} strokeWidth={2.25} />
+            ))}
+          </g>
+        ) : curve && rows.length >= 1 && (
           <g>
             <circle cx={x(focal)} cy={y(values[0][focal])} r={active ? 8 : 6.5} fill={color} fillOpacity={0.2} />
             <circle cx={x(focal)} cy={y(values[0][focal])} r={active ? 4.2 : 3.2} fill="var(--card)" stroke={color} strokeWidth={2.25} />
           </g>
         )}
       </svg>
-      {active && <ChartTooltipBox label={plot.labels[hover]} position={x(hover) / width}
+      {active && !hideTooltip && !range && <ChartTooltipBox label={plot.labels[hover]} position={x(hover) / width}
         bottom={y(Math.max(...values.map(v => v[hover]))) < height / 2}
         payload={series.map((s, j) => ({ name: s.name, value: values[j][hover] }))} />}
     </div>

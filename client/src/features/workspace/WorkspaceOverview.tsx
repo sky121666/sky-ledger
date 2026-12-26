@@ -1,8 +1,7 @@
-import { area, curveMonotoneX, line } from "d3-shape"
-import { useId, useMemo, useState } from "react"
+import { useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowLeftRight, ChevronRight } from "lucide-react"
-import { MoneyText, useBoxWidth } from "@/components/bento"
+import { MoneyText } from "@/components/bento"
 import { todayISO, useApp } from "@/core"
 import type { WidgetsBundle } from "@/types/api"
 
@@ -18,18 +17,6 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
   const comparison = change !== null && (
     <span className="text-[11px] text-[var(--muted)] tabular-nums">较上月 {change > 0 ? "+" : ""}{change.toFixed(1)}%</span>
   )
-  const sparkRows = data.sparkline_7d ?? []
-  const showSpark = !hidden && sparkRows.length >= 2
-  const sparkValues = useMemo(() => {
-    if (heroMode === "expense") return sparkRows.map((p) => Number(p.expense_cents ?? 0))
-    const out = new Array<number>(sparkRows.length)
-    let running = data.month_balance_cents
-    for (let i = sparkRows.length - 1; i >= 0; i--) {
-      out[i] = running
-      running -= Number(sparkRows[i].income_cents ?? 0) - Number(sparkRows[i].expense_cents ?? 0)
-    }
-    return out
-  }, [heroMode, sparkRows, data.month_balance_cents])
 
   return (
     <section aria-label={current ? "今日概览" : "月度概览"}
@@ -49,14 +36,13 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
         </div>
         <MoneyText big
           value={heroMode === "balance" ? data.month_balance_cents : data.month_expense_cents > 0 ? -data.month_expense_cents : data.month_expense_cents}
-          className={`mt-1.5 text-[clamp(32px,3.8vw,44px)] leading-[1.1] tracking-[-0.025em] wrap-anywhere ${
+          className={`mt-2 text-[clamp(32px,3.8vw,44px)] leading-[1.1] tracking-[-0.025em] wrap-anywhere ${
             heroMode === "expense"
               ? (data.month_expense_cents > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
               : (data.month_balance_cents < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
           }`} />
-        {showSpark && <HeroSparkline values={sparkValues} />}
       </div>
-      <div className={`${showSpark ? "mt-2.5" : "mt-4"} border-t border-[var(--edge)]/70 pt-3.5 grid gap-x-3 gap-y-3 sm:gap-x-4 ${current ? "grid-cols-3" : "grid-cols-2"}`}>
+      <div className={`mt-4 border-t border-[var(--edge)]/70 pt-3.5 grid gap-x-3 gap-y-3 sm:gap-x-4 ${current ? "grid-cols-3" : "grid-cols-2"}`}>
         <div className={cell}>
           收入
           <MoneyText
@@ -78,52 +64,6 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
         {current && <TodayLink data={data} />}
       </div>
     </section>
-  )
-}
-
-function HeroSparkline({ values }: { values: number[] }) {
-  const gid = useId()
-  const [boxRef, width] = useBoxWidth()
-  const height = 68
-  const layout = useMemo(() => {
-    const min = Math.min(...values)
-    const max = Math.max(...values)
-    const span = max - min
-    const pad = span > 0 ? span * 0.15 : 1
-    const low = min - pad
-    const high = max + pad
-    const right = Math.max(12, width - 10)
-    const base = Math.max(12, height - 3)
-    const top = 8
-    const bottom = Math.max(top + 2, height - 6)
-    const x = (i: number) => 2 + (right - 2) * i / Math.max(1, values.length - 1)
-    const y = (v: number) => top + (bottom - top) * (high - v) / (high - low)
-    const pos = (_: number, i: number) => x(i)
-    const last = Math.max(0, values.length - 1)
-    return {
-      fill: area<number>().curve(curveMonotoneX).x(pos).y0(base).y1(y)(values) ?? "",
-      stroke: line<number>().curve(curveMonotoneX).x(pos).y(y)(values) ?? "",
-      endX: x(last),
-      endY: y(values[last] ?? 0),
-      base,
-      right,
-    }
-  }, [values, width])
-  return (
-    <div ref={boxRef} className="mt-2 w-full" style={{ height }} aria-hidden="true">
-      <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
-        <defs>
-          <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--muted)" stopOpacity={0.12} />
-            <stop offset="100%" stopColor="var(--muted)" stopOpacity={0} />
-          </linearGradient>
-        </defs>
-        <line x1={2} x2={layout.right} y1={layout.base} y2={layout.base} stroke="var(--edge)" strokeDasharray="3 4" />
-        <path d={layout.fill} fill={`url(#${gid})`} />
-        <path d={layout.stroke} fill="none" stroke="var(--muted)" strokeWidth={1.75} strokeLinecap="round" />
-        <circle cx={layout.endX} cy={layout.endY} r={2.75} fill="var(--muted)" stroke="var(--card)" strokeWidth={1.5} />
-      </svg>
-    </div>
   )
 }
 

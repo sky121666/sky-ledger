@@ -140,6 +140,7 @@ export function applyBundleOverlay(path: string, base: WidgetsBundle, items: Out
     tx_count: Math.max(0, base.tx_count + month.count),
     today_expense_cents: (base.today_expense_cents ?? 0) + todayDelta,
     sparkline_7d: sparkline,
+    month_trend: base.month_trend ? overlayTrend(base.month_trend, changes) : undefined,
     budget: base.budget && monthlyBudget(base.budget, expense),
     net_worth: balances.net_worth,
     accounts_preview: preview.map((a) => ({ ...a, balance_cents: byId.get(a.id) ?? a.balance_cents })),
