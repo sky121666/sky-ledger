@@ -54,10 +54,11 @@ const compact = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFra
 type TrendProps = {
   rows?: TrendPoint[]
   height?: number
+  emptyText?: string
   onHoverPoint?: (point: TrendPoint | null) => void
 }
 
-function TrendChart({ rows = EMPTY_ROWS, height, onHoverPoint, series, autoDomain }: TrendProps & {
+function TrendChart({ rows = EMPTY_ROWS, height, emptyText, onHoverPoint, series, autoDomain }: TrendProps & {
   height: number
   series: Series[]
   autoDomain?: boolean
@@ -69,6 +70,8 @@ function TrendChart({ rows = EMPTY_ROWS, height, onHoverPoint, series, autoDomai
   const last = useRef(-1)
   const plot = useMemo(() => trendLayout(rows, series, width, height, autoDomain), [rows, series, width, height, autoDomain])
   const { x, y, left, right, bottom, curve, values } = plot
+  const allZero = rows.length > 0 && values.every(vs => vs.every(v => v === 0))
+  const zeroHint = emptyText ?? (series.length === 1 ? `暂无${series[0].name}记录` : "暂无收支记录")
   const color = series[0].color
   const active = rows[hover] !== undefined
   const focal = active ? hover : Math.max(0, rows.length - 1)
@@ -88,6 +91,23 @@ function TrendChart({ rows = EMPTY_ROWS, height, onHoverPoint, series, autoDomai
     select(px >= left && px <= right && py >= 8 && py <= bottom ? plot.indexAt(px) : -1)
   }
   if (!rows.length) return <div ref={boxRef} className="flex items-center justify-center text-[13px] text-[var(--muted)]" style={{ height }}>暂无趋势数据</div>
+  if (allZero) {
+    return (
+      <div ref={boxRef} className="sky-chart relative w-full" style={{ height }}>
+        <svg className="sky-chart-surface" width="100%" height={height} viewBox={`0 0 ${width} ${height}`}
+          role="img" aria-label={series.map(s => s.name).join("、") + "趋势"} fontSize={11} fill="var(--muted)">
+          <g className="sky-chart-grid-horizontal">
+            <g transform={`translate(0 ${bottom})`}>
+              <line x1={left} x2={right} strokeDasharray="3 4" stroke="var(--edge)" />
+              <text x={left - 6} y={4} textAnchor="end">{hidden ? "••••" : "0"}</text>
+            </g>
+          </g>
+          {plot.dates.map(t => <text key={t.x} x={t.x} y={height - 12} textAnchor="middle">{t.label}</text>)}
+          <text x={(left + right) / 2} y={(8 + bottom) / 2} textAnchor="middle" fontSize={12.5} opacity={0.78}>{zeroHint}</text>
+        </svg>
+      </div>
+    )
+  }
   return (
     <div ref={boxRef} className="sky-chart relative w-full touch-pan-y" style={{ height }}
       onPointerDown={track} onPointerMove={track} onPointerLeave={() => select(-1)} onPointerCancel={() => select(-1)}>

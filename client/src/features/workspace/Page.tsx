@@ -82,7 +82,18 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
       {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
       <div className={data ? "mb-3 grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-stretch lg:gap-4" : "mb-3"}>
         <div className={data ? "min-w-0 lg:order-2 lg:col-span-5 lg:flex" : "min-w-0"}>
-          <WorkspaceQuickBar embedded={Boolean(data)} />
+          <WorkspaceQuickBar
+            embedded={Boolean(data)}
+            footer={
+              <WorkspaceTasks
+                embedded={Boolean(data)}
+                payments={payments}
+                month={ym}
+                current={ym === currentYm}
+                expiringCount={expiringCount}
+              />
+            }
+          />
         </div>
         {data && (
           <div className={`min-w-0 lg:order-1 lg:col-span-7 lg:flex ${transition}`} inert={switching}>
@@ -90,8 +101,6 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
           </div>
         )}
       </div>
-      <WorkspaceTasks payments={payments} month={ym} current={ym === currentYm}
-        expiringCount={expiringCount} />
       {!data && isLoading && showSkeleton ? (
         <BentoSkeleton />
       ) : isLoading && !data ? (

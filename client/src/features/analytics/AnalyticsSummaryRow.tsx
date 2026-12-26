@@ -58,7 +58,7 @@ export function AnalyticsSummaryRow({ overview, period, isError, onRetry }: {
         {comparison}
       </div>
     ) : (
-      <BentoCard key={title} className="md:col-span-6 lg:col-span-4" title={title} action={isExpense && warning}>
+      <BentoCard key={title} span="auto" title={title} action={isExpense && warning}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <MoneyText value={displayValue} signed={posIncome} big className={colorClass} />
           {comparison}
@@ -67,23 +67,29 @@ export function AnalyticsSummaryRow({ overview, period, isError, onRetry }: {
     )
   })
 
-  return (
-    <>
-      <BentoCard className="md:col-span-12 lg:col-span-4" title="本期结余"
-        action={<span className={caption}>{overview?.tx_count ?? 0} 笔</span>}>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <MoneyText value={overview?.balance_cents} big className={(overview?.balance_cents ?? 0) < 0 ? "text-[var(--danger)]" : undefined} />
-          <span className={caption}>
-            储蓄率{" "}
-            <span className={savings < 0 ? "font-semibold text-[var(--danger)]" : "font-semibold text-[var(--ink)]"}>
-              {hidden ? "••••" : `${savings.toFixed(1)}%`}
-            </span>
+  const balanceCard = (
+    <BentoCard span={isMobile ? 12 : "auto"} title="本期结余"
+      action={<span className={caption}>{overview?.tx_count ?? 0} 笔</span>}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <MoneyText value={overview?.balance_cents} big className={(overview?.balance_cents ?? 0) < 0 ? "text-[var(--danger)]" : undefined} />
+        <span className={caption}>
+          储蓄率{" "}
+          <span className={savings < 0 ? "font-semibold text-[var(--danger)]" : "font-semibold text-[var(--ink)]"}>
+            {hidden ? "••••" : `${savings.toFixed(1)}%`}
           </span>
-          {isMobile && warning}
-        </div>
-        {isMobile && <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--edge)] pt-3">{detail}</div>}
-      </BentoCard>
-      {!isMobile && detail}
-    </>
+        </span>
+        {isMobile && warning}
+      </div>
+      {isMobile && <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[var(--edge)] pt-3">{detail}</div>}
+    </BentoCard>
+  )
+
+  if (isMobile) return balanceCard
+
+  return (
+    <div className="col-span-12 grid grid-cols-1 gap-4 md:grid-cols-3">
+      {balanceCard}
+      {detail}
+    </div>
   )
 }

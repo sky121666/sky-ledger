@@ -109,14 +109,6 @@ export function ArcGauge({
   const progressTheta = Math.PI * (1 - safePct / 100)
   const tipX = cx + r * Math.cos(progressTheta)
   const tipY = cy - r * Math.sin(progressTheta)
-  const pointerR1 = Math.max(2, r - strokeWidth / 2 - 2.5)
-  const pointerR2 = Math.max(1, r - strokeWidth / 2 - 8.5)
-  const pointer = {
-    x1: cx + pointerR1 * Math.cos(progressTheta),
-    y1: cy - pointerR1 * Math.sin(progressTheta),
-    x2: cx + pointerR2 * Math.cos(progressTheta),
-    y2: cy - pointerR2 * Math.sin(progressTheta),
-  }
   let pacePos: { x: number; y: number } | null = null
   let paceTick: { x1: number; y1: number; x2: number; y2: number } | null = null
   if (typeof pacePercent === "number" && Number.isFinite(pacePercent)) {
@@ -155,25 +147,15 @@ export function ArcGauge({
             x2={paceTick.x2}
             y2={paceTick.y2}
             stroke="var(--ink)"
-            strokeOpacity={0.45}
-            strokeWidth={1.75}
+            strokeOpacity={0.35}
+            strokeWidth={1.5}
             strokeLinecap="round"
           />
         )}
-        <line
-          x1={pointer.x1}
-          y1={pointer.y1}
-          x2={pointer.x2}
-          y2={pointer.y2}
-          stroke={TONE_COLOR[tone]}
-          strokeOpacity={0.85}
-          strokeWidth={2}
-          strokeLinecap="round"
-        />
         <circle
           cx={tipX}
           cy={tipY}
-          r={strokeWidth * 0.34}
+          r={strokeWidth * 0.36}
           fill="var(--card)"
           stroke={TONE_COLOR[tone]}
           strokeWidth={2}

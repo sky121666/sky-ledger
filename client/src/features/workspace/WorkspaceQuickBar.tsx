@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Camera } from "lucide-react"
 import { useInRouterContext, useNavigate } from "react-router-dom"
 import { QuickInputBar } from "@/components/blocks"
@@ -8,18 +8,18 @@ import { todayISO, useApp } from "@/core"
 import { AiQuickAnswerCard, askLedgerQuick, type QuickAskResult, buildIntentUrl, enqueueAiReceipts, parseSmartIntent, predictSmartChips } from "@/features/aiInbox"
 import { isBookMember } from "@/platform/bookSession"
 
-export function WorkspaceQuickBar({ embedded = false }: { embedded?: boolean } = {}) {
+export function WorkspaceQuickBar({ embedded = false, footer }: { embedded?: boolean; footer?: ReactNode } = {}) {
   return useInRouterContext()
-    ? <RoutedBar embedded={embedded} />
-    : <Bar embedded={embedded} navigate={url => { window.location.hash = "#" + url }} />
+    ? <RoutedBar embedded={embedded} footer={footer} />
+    : <Bar embedded={embedded} footer={footer} navigate={url => { window.location.hash = "#" + url }} />
 }
 
-function RoutedBar({ embedded }: { embedded: boolean }) {
+function RoutedBar({ embedded, footer }: { embedded: boolean; footer?: ReactNode }) {
   const navigate = useNavigate()
-  return <Bar embedded={embedded} navigate={navigate} />
+  return <Bar embedded={embedded} footer={footer} navigate={navigate} />
 }
 
-function Bar({ navigate, embedded }: { navigate: (url: string) => void; embedded: boolean }) {
+function Bar({ navigate, embedded, footer }: { navigate: (url: string) => void; embedded: boolean; footer?: ReactNode }) {
   const { quick, prefs, user } = useApp()
   const [text, setText] = useState("")
   const picker = useRef<HTMLInputElement>(null)
@@ -117,6 +117,7 @@ function Bar({ navigate, embedded }: { navigate: (url: string) => void; embedded
           onRetry={() => void ask(answer.question, answer.deep)} onDeep={() => void ask(answer.question, true)}
           onClose={() => { serial.current++; setAnswer(undefined) }} />
       )}
+      {footer}
     </section>
   )
 }

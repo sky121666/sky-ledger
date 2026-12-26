@@ -1,8 +1,8 @@
+import { area, curveMonotoneX, line } from "d3-shape"
 import { useId, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { ArrowLeftRight, ChevronRight } from "lucide-react"
 import { MoneyText, useBoxWidth } from "@/components/bento"
-import { heroSparkLayout } from "@/components/bento/chartMath"
 import { todayISO, useApp } from "@/core"
 import type { WidgetsBundle } from "@/types/api"
 
@@ -85,7 +85,30 @@ function HeroSparkline({ values }: { values: number[] }) {
   const gid = useId()
   const [boxRef, width] = useBoxWidth()
   const height = 68
-  const layout = useMemo(() => heroSparkLayout(values, width, height), [values, width])
+  const layout = useMemo(() => {
+    const min = Math.min(...values)
+    const max = Math.max(...values)
+    const span = max - min
+    const pad = span > 0 ? span * 0.15 : 1
+    const low = min - pad
+    const high = max + pad
+    const right = Math.max(12, width - 10)
+    const base = Math.max(12, height - 3)
+    const top = 8
+    const bottom = Math.max(top + 2, height - 6)
+    const x = (i: number) => 2 + (right - 2) * i / Math.max(1, values.length - 1)
+    const y = (v: number) => top + (bottom - top) * (high - v) / (high - low)
+    const pos = (_: number, i: number) => x(i)
+    const last = Math.max(0, values.length - 1)
+    return {
+      fill: area<number>().curve(curveMonotoneX).x(pos).y0(base).y1(y)(values) ?? "",
+      stroke: line<number>().curve(curveMonotoneX).x(pos).y(y)(values) ?? "",
+      endX: x(last),
+      endY: y(values[last] ?? 0),
+      base,
+      right,
+    }
+  }, [values, width])
   return (
     <div ref={boxRef} className="mt-2 w-full" style={{ height }} aria-hidden="true">
       <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} aria-hidden="true">

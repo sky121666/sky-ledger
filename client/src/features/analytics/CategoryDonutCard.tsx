@@ -133,7 +133,7 @@ export function CategoryDonutCard({
               {isMobile && (
                 <div className="min-w-0 flex-1 text-xs text-[var(--muted)]">
                   {other && <p>其他 · 共 {tail.length} 项</p>}
-                  <p>{other ? `${other.tx_count} 笔` : hoverRow ? `当前选中 · ${hoverRow.tx_count} 笔` : `共 ${positiveCount} 个分类 · 点环图切换`}</p>
+                  <p>{other ? `${other.tx_count} 笔` : hoverRow ? `当前选中 · ${hoverRow.tx_count} 笔` : "轻点扇区查看占比"}</p>
                   <MoneyText
                     value={displayAmount}
                     signed={flowType === "income" && rawAmount > 0}
@@ -149,7 +149,7 @@ export function CategoryDonutCard({
               )}
             </div>
           )}
-          <div className={isMobile ? "min-w-0" : "relative h-full min-w-0 flex-1"}>
+          <div className={isMobile ? "min-w-0" : "relative flex h-full min-w-0 flex-1 flex-col"}>
             {isError && !rows.length ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 py-6 text-sm">
                 <p>分类构成暂不可用</p>
@@ -157,10 +157,16 @@ export function CategoryDonutCard({
               </div>
             ) : (
               <>
+                {!isMobile && rows.length > 0 && (
+                  <div className="mb-1.5 flex items-center justify-between px-1 text-[11.5px] tabular-nums text-[var(--muted)]">
+                    <span>共 {rows.length} 项</span>
+                    {rows.length > 5 && <span>可滚动查看</span>}
+                  </div>
+                )}
                 <div
                   className={isMobile
                     ? undefined
-                    : "h-full overflow-y-auto pr-1.5 pb-4 [scrollbar-gutter:stable]"}
+                    : "min-h-0 flex-1 overflow-y-auto pr-1.5 pb-4 [scrollbar-gutter:stable]"}
                 >
                   <RankList rows={rows} activeIndex={hoverIdx} onHoverIndex={setHoverIdx} onSelectRow={drillToLedger} onInspectRow={setTrendRow} />
                 </div>

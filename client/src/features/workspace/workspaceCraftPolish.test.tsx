@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
+import { cleanup, render, screen } from "@testing-library/react"
+import { MemoryRouter } from "react-router-dom"
+import { QueryClientProvider } from "@tanstack/react-query"
+import { ArcGauge, RoundedBarChart, SmoothAreaChart } from "@/components/bento"
+import { TipProvider } from "@/components/ui"
+import { AppContext, client, defaults, monthISO, todayISO } from "@/core"
+import { AnalyticsSummaryRow } from "@/features/analytics/AnalyticsSummaryRow"
+import { CategoryDonutCard } from "@/features/analytics/CategoryDonutCard"
+import * as bridge from "@/platform/bridge"
+import * as sync from "@/platform/syncQueue"
+import type { WidgetsBundle } from "@/types/api"
+import { Workspace } from "./Page"
+import { WorkspaceOverview } from "./WorkspaceOverview"
+
+function wrap(children: ReactNode) {
+  return (
+    <QueryClientProvider client={client}>
+      <AppContext.Provider value={{ user: 1, prefs: defaults, update: vi.fn(), quick: vi.fn() }}>
+        <MemoryRouter><TipProvider>{children}</TipProvider></MemoryRouter>
+      </AppContext.Provider>
+    </QueryClientProvider>
+  )
+}
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+})
+
+afterEach(() => {
+  cleanup()
+  client.clear()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it("SmoothAreaChart 与 RoundedBarChart 全零数据时不渲染小数刻度，显示零基线与温和提示", () => {
+  const zeroRows = [
+    { date: "2026-12-01", expense_cents: 0, income_cents: 0 },
+    { date: "2026-12-02", expense_cents: 0, income_cents: 0 },
+    { date: "2026-12-03", expense_cents: 0, income_cents: 0 },
+  ]
+  const { container } = render(wrap(
+    <>
+      <SmoothAreaChart rows={zeroRows} field="expense_cents" emptyText="近 7 日暂无支出记录" />
+      <RoundedBarChart rows={zeroRows} />
+    </>,
+  ))
+  expect(container.textContent).not.toMatch(/0\.01|0\.02|0\.03/)
+  expect(screen.getByText("近 7 日暂无支出记录")).toBeTruthy()
+  expect(screen.getByText("暂无收支记录")).toBeTruthy()
+  expect(container.querySelectorAll(".sky-chart-grid-horizontal line")).toHaveLength(2)
+})
+
+it("HeroSparkline 动态相对区间留 15% 上下呼吸余量，全相等时居中平线", () => {
+  const baseBundle = {
+    month: "2026-12", month_balance_cents: 2200000, month_income_cents: 2500000, month_expense_cents: 300000,
+    today_expense_cents: 0, tx_count: 5, updated_at: "2026-12-10T00:00:00Z",
+    sparkline_7d: [
+      { date: "2026-12-04", income_cents: 0, expense_cents: 0 },
+      { date: "2026-12-05", income_cents: 0, expense_cents: 400000 },
+      { date: "2026-12-06", income_cents: 1200000, expense_cents: 0 },
+    ],
+  } as WidgetsBundle
+  const { container, rerender } = render(wrap(<WorkspaceOverview data={baseBundle} current />))
+  const strokePath = container.querySelector("svg path[fill='none']")?.getAttribute("d") ?? ""
+  const ys = Array.from(strokePath.matchAll(/[MLC](?:[\d.]+,[\d.]+,)*[\d.]+,([\d.]+)/g), (m) => Number(m[1]))
+  expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(25)
+  expect(Math.min(...ys)).toBeGreaterThan(10)
+  expect(Math.max(...ys)).toBeLessThan(60)
+
+  const flatBundle = {
+    ...baseBundle,
+    sparkline_7d: [
+      { date: "2026-12-04", income_cents: 0, expense_cents: 0 },
+      { date: "2026-12-05", income_cents: 0, expense_cents: 0 },
+    ],
+  } as WidgetsBundle
+  rerender(wrap(<WorkspaceOverview data={flatBundle} current />))
+  const dotY = Number(container.querySelector("svg circle")?.getAttribute("cy"))
+  expect(dotY).toBeCloseTo(35, 1)
+})
+
+it("首页待处理入口整合进快记操作台卡片底部，消除独立通栏灰条", async () => {
+  const month = monthISO()
+  client.setQueryData([`widgets/bundle?month=${month}`], {
+    month, month_balance_cents: 10000, month_income_cents: 20000, month_expense_cents: 10000,
+    today_expense_cents: 0, tx_count: 1, sparkline_7d: [], recent_transactions: [], updated_at: "2026-12-10T00:00:00Z",
+  })
+  vi.spyOn(bridge, "api").mockResolvedValue({ items: [] })
+  vi.spyOn(sync, "useSyncStatus").mockReturnValue({
+    syncing: false, pendingCount: 0, conflictCount: 0, offline: false, items: [],
+  })
+  render(wrap(
+    <Workspace payments={{
+      items: [{ hash: "p1", merchant: "咖啡", amount_cents: 1800, source: "wechat", created_at: todayISO() }],
+      onConfirm: vi.fn(),
+      onDismiss: vi.fn(),
+    }} />,
+  ))
+  const quickCard = screen.getByRole("region", { name: "快记操作台" })
+  const tasksRegion = await screen.findByRole("region", { name: "待处理" })
+  expect(quickCard.contains(tasksRegion)).toBe(true)
+  expect(tasksRegion.className).toContain("lg:border-t")
+})
+
+it("ArcGauge 仅保留进度弧、端点白芯圆点与柔和月进度刻度线", () => {
+  const { container } = render(
+    <ArcGauge percent={68} pacePercent={61} paceTitle="月进度 61%" strokeWidth={10} label="68%" sub="已用" />,
+  )
+  expect(container.querySelectorAll("svg line")).toHaveLength(1)
+  const dot = container.querySelector("svg circle")
+  expect(Number(dot?.getAttribute("r"))).toBeCloseTo(3.6, 2)
+  expect(screen.getByTitle("月进度 61%")).toBeTruthy()
+})
+
+it("统计页摘要行平板 3 卡等宽，分类构成桌面显计数且手机不重复文案", () => {
+  const rows = Array.from({ length: 8 }, (_, i) => ({
+    category_id: i + 1, name: `分类${i + 1}`, icon: "tag", amount_cents: 1000, percent: 12.5, tx_count: 1,
+  }))
+  const { container, rerender } = render(wrap(
+    <>
+      <AnalyticsSummaryRow period="month" overview={{
+        period: "month", value: "2026-12", income_cents: 50000, expense_cents: 20000,
+        prev_income_cents: 40000, prev_expense_cents: 18000, balance_cents: 30000, savings_rate_bps: 6000, tx_count: 8,
+      }} />
+      <CategoryDonutCard period="month" monthValue="2026-12" flowType="expense" rows={rows} totalCents={8000} onFlowTypeChange={vi.fn()} />
+    </>,
+  ))
+  expect(container.querySelector(".md\\:grid-cols-3")).not.toBeNull()
+  expect(screen.getByText("共 8 项")).toBeTruthy()
+
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  rerender(wrap(
+    <CategoryDonutCard period="month" monthValue="2026-12" flowType="expense" rows={rows} totalCents={8000} onFlowTypeChange={vi.fn()} />,
+  ))
+  expect(screen.getByText("8 项")).toBeTruthy()
+  expect(screen.queryByText(/共 8 个分类/)).toBeNull()
+})
