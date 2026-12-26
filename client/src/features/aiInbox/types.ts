@@ -69,6 +69,6 @@ export type ProactiveDigestItem = {
 } & (
   | { kind: "rules"; count: number }
   | { kind: "subscription"; candidate: SubCandidate }
-  | { kind: "expiring"; id: number }
+  | { kind: "expiring"; id: number; imageUrl?: string }
   | { kind: "price_rise" | "large" | "over_budget"; href: string }
 )

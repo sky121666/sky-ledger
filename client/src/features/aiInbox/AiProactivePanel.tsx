@@ -14,6 +14,7 @@ import {
 import { Link } from "react-router-dom"
 import { MoneyText } from "@/components/bento"
 import { notify, useApp } from "@/core"
+import { useItemImage } from "@/features/inventory"
 import type { useProactiveDigest } from "./proactiveDigest"
 
 type ProactiveItem = ReturnType<typeof useProactiveDigest>["items"][number]
@@ -54,12 +55,31 @@ function actionIcon(item: ProactiveItem) {
   return Check
 }
 
+function ItemThumb({ item }: { item: ProactiveItem }) {
+  const imgSrc = useItemImage(
+    item.kind === "expiring" ? item.id : undefined,
+    item.kind === "expiring" ? item.imageUrl : undefined,
+  )
+  const { Icon, badge } = itemVisual(item)
+  if (imgSrc) {
+    return (
+      <span className="size-8 shrink-0 overflow-hidden rounded-[9px] bg-[var(--slot)] ring-1 ring-black/8">
+        <img src={imgSrc} alt={item.sub} loading="lazy" className="h-full w-full object-cover" />
+      </span>
+    )
+  }
+  return (
+    <span className={`grid size-8 shrink-0 place-items-center rounded-[9px] ${badge}`} aria-hidden="true">
+      <Icon size={15} strokeWidth={1.75} />
+    </span>
+  )
+}
+
 export function AiProactivePanel({ digest, month, onNavigate }: Props) {
   const hidden = useApp().prefs.hide_amounts
   return (
     <section aria-label="AI 整理建议" className="flex min-w-0 flex-col gap-2 text-[13px]">
       {digest.items.map((item) => {
-        const { Icon, badge } = itemVisual(item)
         const ActionIcon = actionIcon(item)
         const isDanger = item.kind === "over_budget" || item.title.includes("已过期")
         return (
@@ -67,9 +87,7 @@ export function AiProactivePanel({ digest, month, onNavigate }: Props) {
             key={item.key}
             className="group flex items-center gap-2.5 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--card)] px-3 py-2.5 transition-colors hover:border-[var(--edge-strong)]"
           >
-            <span className={`grid size-8 shrink-0 place-items-center rounded-[9px] ${badge}`} aria-hidden="true">
-              <Icon size={15} strokeWidth={1.75} />
-            </span>
+            <ItemThumb item={item} />
 
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline gap-1.5">

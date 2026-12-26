@@ -134,6 +134,7 @@ export function useProactiveDigest({ user, month, enabled, expiringHintCount }: 
     if (!expired && row.urgency_status !== "expiring_soon") continue
     if (add({
       key: `inv:${row.id}:${row.earliest_expiry}`, kind: "expiring", id: row.id,
+      imageUrl: row.image_url || undefined,
       title: (row.is_medicine ? "药品" : "物品") + (expired ? "已过期" : "即将到期"),
       sub: `${row.name} · ${row.earliest_expiry}`, actionLabel: "延后 24h",
     }) && ++expiring === 3) break
