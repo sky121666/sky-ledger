@@ -1,11 +1,12 @@
 import type { CSSProperties, ReactNode } from "react"
-import { Capacitor } from "@capacitor/core"
 import * as Dialog from "@radix-ui/react-dialog"
 import { Drawer } from "vaul"
 import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "./button"
-import { useIsMobile, useModalViewport } from "./use-modal-viewport"
+import { isIOSRuntime, useIsMobile, useModalViewport } from "./use-modal-viewport"
+
+export { useIsMobile }
 
 export function ResponsiveModal({
   open = true,
@@ -27,7 +28,7 @@ export function ResponsiveModal({
   iosSafeArea?: boolean
 }) {
   const isMobile = useIsMobile()
-  const iosFooter = isMobile && !!footer && Capacitor.getPlatform?.() === "ios"
+  const iosFooter = isMobile && !!footer && isIOSRuntime()
   const { contentRef, bodyRef, visualViewport } = useModalViewport(isMobile, open, iosFooter, iosSafeArea)
 
   if (isMobile) {
@@ -47,7 +48,7 @@ export function ResponsiveModal({
       // 只由可见视口管理高度和底边，避免 Vaul 在收起键盘后留下固定高度。
       <Drawer.Root shouldScaleBackground={false} open={open} repositionInputs={false} onOpenChange={(next) => !next && onClose()}>
         <Drawer.Portal>
-          <Drawer.Overlay className="sky-fade-anim fixed inset-0 z-40 bg-black/36"
+          <Drawer.Overlay className="fixed inset-0 z-40 bg-black/36"
             style={visualViewport?.coverBackdrop ? { backgroundColor: "color-mix(in srgb, var(--bg), black 36%)" } : undefined} />
           <Drawer.Content
             ref={contentRef}
@@ -60,7 +61,7 @@ export function ResponsiveModal({
             }}
             style={drawerStyle}
             className={cn(
-              "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] w-full flex-col rounded-t-[var(--radius-modal)] border-t border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-pop)] outline-none",
+              "fixed left-0 right-0 bottom-0 z-50 flex max-h-[92dvh] w-full max-w-none flex-col overflow-x-clip rounded-t-[var(--radius-modal)] border-t border-[var(--edge)] bg-[var(--card)] shadow-[-1px_0_0_var(--card),1px_0_0_var(--card),var(--shadow-pop)] outline-none",
               "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-24! after:bg-[var(--card)]!",
               !footer && "pb-[calc(18px+var(--safe-bottom))]",
             )}

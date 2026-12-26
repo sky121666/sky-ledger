@@ -1,4 +1,13 @@
 import { useEffect, useRef, useState } from "react"
+import { Capacitor } from "@capacitor/core"
+
+export function isIOSRuntime(): boolean {
+  if (Capacitor.getPlatform?.() === "ios") return true
+  if (typeof window === "undefined") return false
+  const mygoPlatform = (window as { mygo?: { platform?: string } }).mygo?.platform
+  if (mygoPlatform === "ios") return true
+  return window.location?.protocol === "mygo:" && /iPhone|iPad|iPod/i.test(navigator.userAgent)
+}
 
 export function useIsMobile() {
   const [mobile, setMobile] = useState(() =>

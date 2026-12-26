@@ -41,10 +41,10 @@ it("各操作数只能输入一个小数点，空段自动补零", () => {
   expect(input.value).toBe("0.5+0.25")
 })
 
-it("加减号不能起始或连续输入", () => {
+it("加减号不能起始，末尾连续点击可切换运算符", () => {
   const input = open()
   press("插入减号", "插入加号", "2", "插入加号", "插入减号", "1", "插入减号", "插入加号")
-  expect(input.value).toBe("2+1-")
+  expect(input.value).toBe("2-1+")
 })
 
 it.each([

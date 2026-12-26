@@ -77,7 +77,7 @@ export function AccountChips({
           <span className="sr-only">{label} · {accounts.find((item) => item.id === selectedId)?.name || "请选择"}</span>
         </span>
       )}
-      <div className="flex gap-1.5 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible md:pb-0">
+      <div data-vaul-no-drag className="flex gap-1.5 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible md:pb-0">
         {accounts.map((acc) => {
           const active = selectedId === acc.id
           return (

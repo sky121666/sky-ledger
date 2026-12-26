@@ -1,4 +1,4 @@
-import { useMemo } from "react"
+import { useMemo, useRef } from "react"
 import { formatMoney, useApp } from "@/core"
 import { evalAmountExpression, hasAmountOperator } from "./amountExpr"
 import { MobileExpressionControls } from "./MobileExpressionControls"
@@ -19,6 +19,7 @@ export function AmountFocalInput({
   onActivateKeypad?: () => void
 }) {
   const { prefs } = useApp()
+  const inputRef = useRef<HTMLInputElement>(null)
   const preview = useMemo(() => {
     if (!hasAmountOperator(value)) return null
     try {
@@ -30,7 +31,13 @@ export function AmountFocalInput({
 
   return (
     <div
-      onClick={customKeypad ? () => onActivateKeypad?.() : undefined}
+      onClick={customKeypad ? () => {
+        onActivateKeypad?.()
+        const input = inputRef.current
+        if (input && document.activeElement !== input) {
+          input.focus({ preventScroll: true })
+        }
+      } : undefined}
       className="min-w-0 rounded-[var(--radius-card)] bg-[var(--slot)]/55 px-3.5 py-2.5 ring-1 ring-transparent focus-within:bg-[var(--slot)]/85 focus-within:ring-[var(--edge-strong)] data-[keypad-active=true]:bg-[var(--slot)]/85 data-[keypad-active=true]:ring-[var(--edge-strong)] data-[highlighted=true]:bg-[var(--accent-soft)] motion-safe:transition-colors"
       data-highlighted={highlighted}
       data-keypad-active={customKeypad && keypadActive ? "true" : undefined}
@@ -38,6 +45,7 @@ export function AmountFocalInput({
       <div className="flex items-baseline gap-1.5">
         <span className="text-[24px] font-medium text-[var(--muted)]">¥</span>
         <input
+          ref={inputRef}
           inputMode={customKeypad ? "none" : "decimal"}
           enterKeyHint="done"
           data-amount-input="true"

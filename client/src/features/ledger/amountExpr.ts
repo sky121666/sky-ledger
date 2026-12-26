@@ -30,8 +30,14 @@ export function applyAmountKey(value: string, key: AmountKey): string {
 
   const operand = trailingOperand(value)
   if (key === "+" || key === "＋" || key === "-" || key === "−") {
-    if (!operand) return value
     const op = key === "+" || key === "＋" ? "+" : "-"
+    if (!operand) {
+      const trimmed = value.trimEnd()
+      if (trimmed.length > 1 && OP_PATTERN.test(trimmed.slice(-1))) {
+        return trimmed.slice(0, -1) + op
+      }
+      return value
+    }
     const base = value.endsWith(".") ? value.slice(0, -1) : value
     return base + op
   }

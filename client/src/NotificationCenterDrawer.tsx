@@ -2,15 +2,17 @@ import { Suspense, useEffect, useState } from "react"
 import { Link } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { ArrowUpRight, Bell, BellRing, CheckCheck } from "lucide-react"
+import { Capacitor } from "@capacitor/core"
 import { InspectorDrawer } from "@/components/blocks"
 import { SyncConflictList } from "@/components/bento"
-import { Switch } from "@/components/ui"
+import { Switch, useIsMobile } from "@/components/ui"
 import { monthISO, notify, useApp } from "@/core"
 import {
   AiInboxPanel,
   AiProactivePanel,
   closeNotificationCenter,
   dispatchHighPriorityNotifications,
+  isDesktopNotifySupported,
   readDesktopNotifyEnabled,
   removeAiInboxItem,
   setNotificationUnreadCount,
@@ -32,8 +34,18 @@ import { api } from "@/platform/bridge"
 import { useSyncStatus } from "@/platform/syncQueue"
 import type { WidgetsBundle } from "@/types/api"
 
+function isMobileWebViewRuntime(): boolean {
+  if (Capacitor.isNativePlatform?.()) return true
+  if (typeof window === "undefined") return false
+  const mygoPlatform = (window as { mygo?: { platform?: string } }).mygo?.platform
+  if (mygoPlatform === "ios" || mygoPlatform === "android") return true
+  return Boolean(window.matchMedia?.("(pointer: coarse)").matches)
+}
+
 export function NotificationCenterDrawer({ payments }: { payments?: PendingPaymentsProps }) {
   const open = useNotificationCenterOpen()
+  const isMobile = useIsMobile()
+  const showDesktopNotify = isDesktopNotifySupported() && !isMobile && !isMobileWebViewRuntime()
   const { user, prefs } = useApp()
   const aiEnabled = prefs.ai_enabled !== false
   const ym = monthISO()
@@ -129,27 +141,31 @@ export function NotificationCenterDrawer({ payments }: { payments?: PendingPayme
         onClose={closeNotificationCenter}
       >
         <div className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-2 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)]/50 px-3 py-2">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-[var(--ink)]">
-              <BellRing size={14} strokeWidth={1.75} className="text-[var(--muted)]" aria-hidden />
-              <span>桌面提醒</span>
-              <Switch
-                aria-label="系统桌面提醒"
-                checked={desktopEnabled}
-                onCheckedChange={(next) => void handleDesktopToggle(next)}
-              />
-            </label>
-            {!member && (
-              <Link
-                to="/tools/notifications"
-                onClick={closeNotificationCenter}
-                className="inline-flex items-center gap-0.5 text-[12px] font-medium text-[var(--muted)] no-underline transition-colors hover:text-[var(--ink)]"
-              >
-                推送渠道
-                <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden />
-              </Link>
-            )}
-          </div>
+          {(showDesktopNotify || !member) && (
+            <div className="flex items-center justify-between gap-2 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)]/50 px-3 py-2">
+              {showDesktopNotify && (
+                <label className="inline-flex cursor-pointer items-center gap-2 text-[12.5px] font-medium text-[var(--ink)]">
+                  <BellRing size={14} strokeWidth={1.75} className="text-[var(--muted)]" aria-hidden />
+                  <span>桌面提醒</span>
+                  <Switch
+                    aria-label="系统桌面提醒"
+                    checked={desktopEnabled}
+                    onCheckedChange={(next) => void handleDesktopToggle(next)}
+                  />
+                </label>
+              )}
+              {!member && (
+                <Link
+                  to="/tools/notifications"
+                  onClick={closeNotificationCenter}
+                  className="ml-auto inline-flex items-center gap-0.5 text-[12px] font-medium text-[var(--muted)] no-underline transition-colors hover:text-[var(--ink)]"
+                >
+                  推送渠道
+                  <ArrowUpRight size={13} strokeWidth={1.75} aria-hidden />
+                </Link>
+              )}
+            </div>
+          )}
 
           {sections.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-2 py-12 text-center text-[var(--muted)]">

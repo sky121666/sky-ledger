@@ -1,8 +1,9 @@
 import { useRef, useState } from "react"
-import { evalMoneyCents, invalidateDomainQueries, notify, useApp } from "@/core"
+import { invalidateDomainQueries, notify, useApp } from "@/core"
 import { uploadTransactionFiles } from "@/features/files"
 import { hapticTap } from "@/lib/haptics"
 import type { Transaction } from "@/types/api"
+import { evalAmountExpression } from "./amountExpr"
 import { submitQuickEntry, type QuickMode } from "./api"
 import { buildQuickMeta } from "./QuickEntryRefundBanner"
 import type { useQuickReview } from "./QuickEntryReview"
@@ -42,7 +43,7 @@ export function useQuickSubmit({
     if (editing && editing.id > 0 && !editing.updated_at?.trim()) return setFormError("缺少交易版本，请刷新明细后重试")
     let amountCents: number
     try {
-      amountCents = evalMoneyCents(amountRaw)
+      amountCents = evalAmountExpression(amountRaw).cents
     } catch (err) {
       return setFormError(err instanceof Error ? err.message : "金额无效")
     }

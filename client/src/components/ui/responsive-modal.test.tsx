@@ -145,3 +145,19 @@ it("桌面弹窗底栏位于滚动正文外，保存可提交正文中的表单"
   fireEvent.click(save)
   expect(submit).toHaveBeenCalledOnce()
 })
+
+it("移动端抽屉移除遮罩动画冲突并具备满宽防边缘溢漏样式，MyGo iOS 启用 iOS 底栏视口处理", async () => {
+  vi.stubGlobal("mygo", { platform: "ios" })
+  const { amount, drawer, resize } = mount("web", true)
+  const overlay = document.querySelector("[data-vaul-overlay]")
+  expect(overlay?.className).not.toContain("sky-fade-anim")
+  expect(drawer.className).toContain("left-0")
+  expect(drawer.className).toContain("right-0")
+  expect(drawer.className).toContain("max-w-none")
+  expect(drawer.className).toContain("overflow-x-clip")
+
+  act(() => amount.focus())
+  resize(498, 142)
+  await waitFor(() => expect(drawer.style.bottom).toBe("376px"))
+  expect(drawer.style.maxHeight).toContain("safe-area-inset-top")
+})

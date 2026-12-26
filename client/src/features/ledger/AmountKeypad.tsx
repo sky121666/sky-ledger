@@ -2,7 +2,7 @@ import { useEffect, useState, type SyntheticEvent } from "react"
 import { ChevronDown, Delete, Loader2, Plus, Trash2 } from "lucide-react"
 import { hapticTap } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
-import { applyAmountKey, hasAmountOperator, type AmountKey } from "./amountExpr"
+import { applyAmountKey, evalAmountExpression, hasAmountOperator, type AmountKey } from "./amountExpr"
 
 const KEYS: AmountKey[] = [
   "7", "8", "9", "⌫",
@@ -40,6 +40,15 @@ export function AmountKeypad({
   function press(key: AmountKey) {
     hapticTap(key === "=" ? "medium" : "light")
     try {
+      if (key === "=") {
+        const result = evalAmountExpression(value)
+        if (result.cents <= 0) {
+          setError("金额必须大于零")
+          return
+        }
+        if (result.formatted !== value) onChange(result.formatted)
+        return
+      }
       const next = applyAmountKey(value, key)
       if (next !== value) onChange(next)
     } catch (err) {
@@ -48,7 +57,7 @@ export function AmountKeypad({
   }
 
   return (
-    <div role="group" aria-label="数字键盘" className="grid gap-1.5 select-none">
+    <div role="group" aria-label="数字键盘" data-vaul-no-drag className="grid gap-1.5 select-none">
       {error && (
         <p role="alert" className="m-0 rounded-[var(--radius-slot)] bg-[var(--danger-soft)] px-2.5 py-1 text-xs font-medium text-[var(--danger)]">
           {error}
