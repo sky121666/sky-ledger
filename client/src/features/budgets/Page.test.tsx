@@ -77,7 +77,6 @@ it("总预算卡在 <1024px 改为单列，右侧 3 指标等重且手机端保�
   )
   expect(view.container.querySelector(".max-lg\\:grid-cols-1")).toBeTruthy()
   expect(view.container.querySelector(".max-sm\\:grid-cols-2")).toBeNull()
-  expect(screen.getByText("已用 68%")).toBeTruthy()
   expect(screen.getByText("本月限额")).toBeTruthy()
   expect(screen.getByText("剩 15 天")).toBeTruthy()
 })

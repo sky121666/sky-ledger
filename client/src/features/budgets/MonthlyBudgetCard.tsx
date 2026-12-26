@@ -3,8 +3,8 @@ import type { BudgetSummary } from "@/types/api"
 import { ArcGauge, BentoCard, budgetStatusMeta, MoneyText, StatTile } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
 
-const toneOf = (status: BudgetSummary["status"]): "accent" | "danger" =>
-  status === "over" ? "danger" : "accent"
+const toneOf = (status: BudgetSummary["status"]): "accent" | "warn" | "danger" =>
+  status === "over" ? "danger" : status === "near" ? "warn" : "accent"
 
 export function MonthlyBudgetCard({
   monthly,
@@ -69,14 +69,11 @@ export function MonthlyBudgetCard({
             <StatTile
               label="已花"
               value={<MoneyText value={monthly.spent_cents} className="text-[18px] leading-snug font-bold max-sm:text-[14px]" />}
-              hint={`已用 ${monthly.usage_percent}%`}
-              dotColor="var(--ink)"
             />
             <StatTile
               label="总预算"
               value={<MoneyText value={limit} className="text-[18px] leading-snug font-bold max-sm:text-[14px]" />}
               hint="本月限额"
-              dotColor="var(--accent)"
             />
             <StatTile
               label="日均可用"

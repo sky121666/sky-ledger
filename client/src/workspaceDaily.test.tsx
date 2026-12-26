@@ -191,7 +191,7 @@ it("切月时保留旧卡片但立即隐藏今日入口，响应后展示所选�
   fireEvent.click(screen.getByRole("button", { name: `${year} 年 ${Number(current)} 月` }))
   fireEvent.click(await screen.findByRole("button", { name: `${Number(target)} 月` }))
   expect(screen.queryByRole("link", { name: /今天花费/ })).toBeNull()
-  expect(screen.getByText("总预算").closest("[inert]")).toBeTruthy()
+  expect(screen.getByText(/已花/).closest("[inert]")).toBeTruthy()
   expect(screen.getByTitle("月进度 60%")).toBeTruthy()
   release()
   expect(await screen.findByText("剩余可用")).toBeTruthy()
