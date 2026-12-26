@@ -130,32 +130,24 @@
     animation: panel-enter 220ms var(--spring-panel) both;
   }
   .sky-dock-mini-top {
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--liquid-glass-bg);
+    -webkit-backdrop-filter: var(--liquid-glass-filter);
+    backdrop-filter: var(--liquid-glass-filter);
+    box-shadow: var(--liquid-glass-edge);
+    color: var(--ink-secondary);
+  }
+  .sky-dock-mini-quick {
     width: 40px;
     height: 40px;
     border: 0;
     border-radius: 999px;
-    background-image: var(--liquid-glass-sheen);
-    background-color: var(--liquid-glass-bg);
-    -webkit-backdrop-filter: var(--liquid-glass-filter);
-    backdrop-filter: var(--liquid-glass-filter);
-    box-shadow: var(--liquid-glass-edge);
-    color: var(--ink);
-  }
-  .sky-dock-mini-quick {
-    width: 42px;
-    height: 42px;
-    border: 0;
-    border-radius: 999px;
-    background-image: radial-gradient(110% 90% at 28% 12%, rgb(255 255 255 / 32%) 0%, transparent 56%);
-    background-color: color-mix(in srgb, var(--accent) 88%, transparent);
-    -webkit-backdrop-filter: blur(12px) saturate(160%);
-    backdrop-filter: blur(12px) saturate(160%);
+    background: var(--accent);
     color: var(--on);
-    box-shadow:
-      inset 0 1.5px 1px rgb(255 255 255 / 42%),
-      inset 0 -1px 1px rgb(0 0 0 / 16%),
-      0 8px 20px -4px color-mix(in srgb, var(--accent) 44%, transparent),
-      0 2px 6px rgb(15 23 42 / 12%);
+    box-shadow: 0 4px 14px -2px rgb(15 23 42 / 18%);
   }
   .sky-nav-group.sky-main-nav::before {
     content: "";
@@ -164,8 +156,7 @@
     border-radius: inherit;
     z-index: 0;
     pointer-events: none;
-    background-image: var(--liquid-glass-sheen);
-    background-color: var(--liquid-glass-bg);
+    background: var(--liquid-glass-bg);
     -webkit-backdrop-filter: var(--liquid-glass-filter);
     backdrop-filter: var(--liquid-glass-filter);
     box-shadow: var(--liquid-glass-edge);
@@ -188,31 +179,26 @@
     font-size: 10px;
     font-weight: 500;
     line-height: 1.15;
-    color: color-mix(in srgb, var(--ink) 74%, transparent);
+    color: var(--muted);
   }
   .sky-nav-group.sky-main-nav .sky-mobile-quick {
     align-self: center;
     justify-self: center;
-    width: 38px;
-    height: 38px;
-    min-width: 38px;
-    min-height: 38px;
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
     padding: 0;
     border-radius: 999px;
     border: 0;
-    background-image: radial-gradient(110% 90% at 28% 12%, rgb(255 255 255 / 32%) 0%, transparent 56%);
-    background-color: color-mix(in srgb, var(--accent) 90%, transparent);
+    background: var(--accent);
     color: var(--on);
-    box-shadow:
-      inset 0 1.5px 1px rgb(255 255 255 / 42%),
-      inset 0 -1px 1px rgb(0 0 0 / 16%),
-      0 6px 14px -3px color-mix(in srgb, var(--accent) 42%, transparent);
+    box-shadow: 0 2px 6px rgb(15 23 42 / 12%);
   }
   @media (prefers-reduced-transparency: reduce) {
     .sky-nav-group.sky-main-nav::before,
     .sky-dock-mini-top {
-      background-image: none;
-      background-color: var(--card);
+      background: var(--card);
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
     }
