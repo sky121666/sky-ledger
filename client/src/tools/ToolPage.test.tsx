@@ -138,8 +138,6 @@ it.each([
   ["plans?tab=subscriptions", "recurring?tab=subscriptions"],
   ["subscriptions", "recurring?tab=subscriptions"],
   ["trash", "history?tab=trash"],
-  ["installments?intent=plan", "liabilities?intent=plan"],
-  ["lendings?intent=lending", "liabilities?intent=lending&tab=lendings"],
   ["insights", "report"],
   ["assets?account=5", "fx?account=5"],
   ["assets?view=portfolio&account=5", "portfolio?account=5"],
@@ -157,6 +155,9 @@ it("旧工具 /tools/files 重定向到明细页", () => {
 it.each([
   ["cashflow?month=2026-03", "/analytics?month=2026-03"],
   ["yearly?year=2025", "/analytics?period=year"],
+  ["liabilities", "/liabilities"],
+  ["installments?intent=plan", "/liabilities?intent=plan"],
+  ["lendings?intent=lending", "/liabilities?intent=lending&tab=lendings"],
   ["calendar?month=2026-03&period=year", "/ledger?month=2026-03"],
   ["networth", "/accounts?overview=1"],
   ["tags", "/analytics?view=tags"],

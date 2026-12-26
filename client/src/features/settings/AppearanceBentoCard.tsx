@@ -13,7 +13,7 @@ export type SettingsSection = "theme" | "brand" | "layout" | "ai-provider" | "ai
 const MODE_OPTIONS: Array<{ value: ColorMode; label: string; chipClass: string }> = [
   { value: "light", label: "浅色", chipClass: "bg-[#f5f6f8] border-slate-900/20" },
   { value: "dark", label: "深色", chipClass: "bg-[#121620] border-white/25" },
-  { value: "system", label: "跟随系统", chipClass: "bg-[linear-gradient(135deg,#f5f6f8_50%,#121620_50%)] border-slate-400/40" },
+  { value: "system", label: "跟随系统", chipClass: "bg-[linear-gradient(90deg,#f5f6f8_50%,#121620_50%)] border-slate-400/40" },
 ]
 
 const BRAND_MODE_LABELS = { both: "图文", icon: "仅图", text: "仅字" } as const

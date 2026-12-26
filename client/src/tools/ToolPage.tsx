@@ -31,11 +31,11 @@ function legacyRedirect(key: string, search: string): string | null {
   if (key === "plans") {
     return tab === "subscriptions" ? "/tools/recurring?tab=subscriptions" : "/tools/goals"
   }
-  if (key === "installments") return search ? `/tools/liabilities${search}` : "/tools/liabilities"
+  if (key === "liabilities" || key === "installments") return search ? `/liabilities${search}` : "/liabilities"
   if (key === "lendings") {
     const next = new URLSearchParams(p)
     next.set("tab", "lendings")
-    return `/tools/liabilities?${next}`
+    return `/liabilities?${next}`
   }
   if (key === "trash") return "/tools/history?tab=trash"
   if (key === "files") return "/ledger"

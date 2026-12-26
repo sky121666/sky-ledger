@@ -65,7 +65,7 @@ export function searchTools(query: string) {
 export function searchTarget(entry: ToolEntry, query: string) {
   const normalized = query.normalize("NFKC").trim()
   if (entry.key === "recurring" && /订阅|会员|续费/.test(normalized)) return `${entry.path}?tab=subscriptions`
-  if (entry.key === "liabilities" && /借|应收|应付/.test(normalized)) return `${entry.path}?tab=lendings`
+  if (entry.key === "liabilities") return /借|应收|应付/.test(normalized) ? "/liabilities?tab=lendings" : "/liabilities"
   if (entry.key === "history" && /回收|删除|误删|找回|恢复/.test(normalized)) return `${entry.path}?tab=trash`
   return entry.path
 }

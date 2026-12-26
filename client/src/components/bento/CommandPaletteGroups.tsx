@@ -15,7 +15,7 @@ const NAV_ITEMS = [
 ] as const
 
 const SEARCH_ITEMS = [
-  ["/settings?tab=home", "首页布局", LayoutGrid],
+  ["/settings?section=layout", "首页布局", LayoutGrid],
   ["/inventory", "物品药箱", Package],
 ] as const
 

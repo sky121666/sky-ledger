@@ -87,11 +87,20 @@ export function LiabilitiesTool() {
   const [params, setParams] = useSearchParams()
   const { state } = useLocation()
   const [editor, setEditor] = useState<Editor>()
-  const tab: Tab = params.get("tab") === "lendings" || params.get("intent") === "lending" ? "lendings" : "plans"
+  const paramTab = params.get("tab")
+  const paramIntent = params.get("intent")
+  const [tab, setTabState] = useState<Tab>(() =>
+    paramTab === "lendings" || paramIntent === "lending" ? "lendings" : "plans",
+  )
+  useEffect(() => {
+    if (paramTab === "lendings" || paramIntent === "lending") setTabState("lendings")
+    else if (paramTab === "plans" || paramIntent === "plan") setTabState("plans")
+  }, [paramTab, paramIntent])
   const plans = tab === "plans"
   const open = (row?: Entry, pay = false) => setEditor({ row, pay })
   function setTab(nextTab: Tab) {
     setEditor(undefined)
+    setTabState(nextTab)
     const next = new URLSearchParams(params)
     if (nextTab === "lendings") next.set("tab", "lendings")
     else next.delete("tab")

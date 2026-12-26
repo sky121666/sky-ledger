@@ -30,7 +30,7 @@ export function LedgerTopMenu({
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={onOpenCsv}>
           <FileSpreadsheet size={15} className="opacity-75" />
-          <span>导入 / 导出 CSV</span>
+          <span>导入微信 / 支付宝 / CSV</span>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => {
           void exportLedgerCsv(queryFilters).then((status) => notifyExport(status, "流水 CSV"))
