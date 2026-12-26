@@ -89,7 +89,7 @@ func parseQuickAll(c *httpx.C, b quick, usedProvider *int64) (string, Draft, []D
 	if err != nil {
 		return fallback("无法读取账本分类")
 	}
-	accs, err := db.Select[accOption](c.Q, "select id,name from accounts where is_archived=0 order by id")
+	accs, err := db.Select[accOption](c.Q, "select id,name,type from accounts where is_archived=0 order by id")
 	if err != nil {
 		return fallback("无法读取账本账户")
 	}

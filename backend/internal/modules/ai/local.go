@@ -111,7 +111,48 @@ func matchLocalCategory(s, typ string, cats []catOption) (*int64, string) {
 	return matchedID, matchedName
 }
 
-func matchLocalAccount(s string, accs []choice) (*int64, string) {
+func matchAccountByType(s string, accs []accOption, accType string) (*int64, string, bool) {
+	var typed []accOption
+	for i := range accs {
+		if accs[i].Type == accType {
+			if strings.Contains(s, accs[i].Name) {
+				return &accs[i].ID, accs[i].Name, true
+			}
+			typed = append(typed, accs[i])
+		}
+	}
+	if len(typed) == 1 {
+		return &typed[0].ID, typed[0].Name, true
+	}
+	return nil, "", len(typed) > 1
+}
+
+func matchLocalAccount(s string, accs []accOption) (*int64, string) {
+	// 1. Exact match on non-wallet accounts (credit / bank / cash) always wins over relay wallets.
+	for i := range accs {
+		if accs[i].Type != "wallet" && strings.Contains(s, accs[i].Name) {
+			return &accs[i].ID, accs[i].Name
+		}
+	}
+	// 2. Explicit underlying funding-source keywords outrank Alipay/WeChat relay channels.
+	if has(s, "信用卡 贷记卡 刷卡") {
+		if id, name, decided := matchAccountByType(s, accs, "credit"); decided {
+			return id, name
+		}
+		return nil, ""
+	}
+	if has(s, "储蓄卡 借记卡 银行卡 工资卡") {
+		if id, name, decided := matchAccountByType(s, accs, "bank"); decided {
+			return id, name
+		}
+		return nil, ""
+	}
+	if has(s, "现金 现钞") {
+		if id, name, decided := matchAccountByType(s, accs, "cash"); decided {
+			return id, name
+		}
+	}
+	// 3. Fall back to wallet / relay accounts (e.g. 支付宝, 微信零钱) when no underlying card was mentioned.
 	for i := range accs {
 		if strings.Contains(s, accs[i].Name) {
 			return &accs[i].ID, accs[i].Name
@@ -129,7 +170,7 @@ func Local(c *httpx.C, s string) (Draft, error) {
 		return draft, e
 	}
 	draft.SuggestedCategoryID, draft.SuggestedCategoryName = matchLocalCategory(s, typ, cats)
-	acc, e := db.Select[choice](c.Q, "select id,name from accounts where is_archived=0 order by length(name) desc")
+	acc, e := db.Select[accOption](c.Q, "select id,name,type from accounts where is_archived=0 order by length(name) desc")
 	if e != nil {
 		return draft, e
 	}

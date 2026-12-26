@@ -92,15 +92,15 @@ async function paste(input: HTMLElement) {
   expect(screen.getByText("1 KB")).toBeTruthy()
 }
 
-it("粘贴截图后可仅凭图片识别，回填并提交全部字段及去重标签", async () => {
+it("粘贴截图后可仅凭图片识别，自动回填并提交全部字段及去重标签", async () => {
   const { input, body, close } = await setup()
   await paste(input)
   fireEvent.click(screen.getByText("识别"))
   expect(await screen.findByText("AI 视觉")).toBeTruthy()
   expect(body("quick-entry")).toEqual({ text: "", image_base64: "cG5n", mime_type: "image/png" })
   expect(screen.getByText("奖金 · 银行卡 · 2026-06-01")).toBeTruthy()
-  expect(screen.getByText("#奖励")).toBeTruthy()
-  fireEvent.click(screen.getByText("回填"))
+  expect(screen.getAllByText("#奖励").length).toBeGreaterThanOrEqual(1)
+  expect(screen.getByText("已回填")).toBeTruthy()
   fireEvent.click(screen.getByText("保存"))
   await waitFor(() => expect(close).toHaveBeenCalledOnce())
   expect(body("transactions")).toMatchObject({
@@ -129,7 +129,7 @@ it("拖入小票后遵守隐藏金额偏好，支持手动查看，移除图片�
   expect(screen.getByText("早餐12元")).toBeTruthy()
   expect(document.body.textContent).toContain("31.89")
   fireEvent.click(screen.getByText("移除"))
-  expect(screen.queryByText("回填")).toBeNull()
+  expect(screen.queryByText("已回填")).toBeNull()
   expect(screen.queryByAltText("小票预览")).toBeNull()
 })
 
@@ -137,10 +137,10 @@ it("保存并继续后重置 AI 小票图片与识别状态", async () => {
   const { input, close } = await setup()
   await paste(input)
   fireEvent.click(screen.getByText("识别"))
-  fireEvent.click(await screen.findByText("回填"))
+  await screen.findByText("已回填")
   fireEvent.click(screen.getByText("保存并继续"))
   await waitFor(() => expect(screen.queryByAltText("小票预览")).toBeNull())
-  expect(screen.queryByText("回填")).toBeNull()
+  expect(screen.queryByText("已回填")).toBeNull()
   expect(close).not.toHaveBeenCalled()
 })
 
@@ -150,7 +150,7 @@ it("选择图片后零金额响应显示诊断与配置入口", async () => {
   await screen.findByAltText("小票预览")
   fireEvent.click(screen.getByText("识别"))
   expect((await screen.findByRole("alert")).textContent).toContain("请设置视觉模型")
-  expect(screen.queryByText("回填")).toBeNull()
+  expect(screen.queryByText("已回填")).toBeNull()
   const link = screen.getByText("前往配置")
   expect(link.getAttribute("href")).toBe("/settings?tab=ai")
   fireEvent.click(link)
@@ -167,7 +167,7 @@ it("转账回填推荐转出账户后，转入账户保持不同", async () => {
   })
   await paste(input)
   fireEvent.click(screen.getByText("识别"))
-  fireEvent.click(await screen.findByText("回填"))
+  await screen.findByText("已回填")
   fireEvent.click(screen.getByText("保存"))
   await waitFor(() => expect(close).toHaveBeenCalledOnce())
   expect(body("transactions")).toMatchObject({ type: "transfer", account_id: 7, to_account_id: 1, category_id: null })

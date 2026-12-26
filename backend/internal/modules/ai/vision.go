@@ -26,8 +26,6 @@ const (
 	maxImagePixels       = 16_000_000
 )
 
-type accOption = choice
-
 func stripBase64Space(s string, max int) (string, bool) {
 	capHint := len(s)
 	if capHint > max {
@@ -114,8 +112,12 @@ func buildQuickPrompt(today, text string, hasImage bool, cats []catOption, accs 
 		prompt += "若输入包含单笔账单，输出单个 JSON 对象；若明确包含多笔独立账单（如早饭、打车、咖啡等多项），输出 {\"drafts\":[...]} 数组，共享的日期或支付方式自动补全到每一笔。"
 	}
 	return prompt + `每笔字段：type（消费 expense、入账 income、转账 transfer），amount_cents（整数分）或 amount_yuan（纯十进制元，最多两位小数），金额未知填 0。
-occurred_on（交易日期 YYYY-MM-DD），remark（简短商户与核心商品摘要，如山姆会员店 · 牛肉卷）。
-category_id 从同类型分类白名单选，转账填 null。account_id 根据微信、支付宝或银行卡尾号等支付方式从未归档账户白名单匹配，无法匹配填 null。
+occurred_on（交易日期 YYYY-MM-DD），remark（简短商户/平台与核心商品摘要，如美团 · 咖啡）。
+category_id 从同类型分类白名单选，转账填 null。
+account_id 匹配规则（重要）：
+1. 美团、饿了么、淘宝、京东、拼多多、抖音等属于消费平台/商户，只写入 remark，不是扣款账户。
+2. 支付宝、微信支付、云闪付、Apple Pay 常作中转支付通道：仅当明确使用余额/零钱/余额宝/零钱通，或整句未提及任何信用卡/储蓄卡/银行卡/花呗/白条时，才匹配对应 wallet 钱包账户。
+3. 若同时提到支付通道和底层扣款方式（如「在支付宝用信用卡支付」「微信绑定的招行卡」），必须优先匹配底层真实扣款账户（credit/bank 类型）；若仅说「信用卡」且白名单里仅有唯一一张 credit 账户，则直接匹配该账户；若有多个同类型卡且无法确定哪张，填 null，切勿误填支付宝或微信。
 tags 为最多 3 个简短标签的数组，优先使用常用标签。
 ` + string(options) + "。输入：" + text
 }
@@ -150,6 +152,24 @@ func parseYuanToCents(raw json.RawMessage) (int64, bool) {
 func matchOption(options []choice, id *int64, name string) (*int64, string) {
 	name = strings.TrimSpace(name)
 	var match *choice
+	for i := range options {
+		o := &options[i]
+		if id != nil && o.ID == *id {
+			return &o.ID, o.Name
+		}
+		if name != "" && o.Name == name {
+			match = o
+		}
+	}
+	if match != nil {
+		return &match.ID, match.Name
+	}
+	return nil, ""
+}
+
+func matchAccountOption(options []accOption, id *int64, name string) (*int64, string) {
+	name = strings.TrimSpace(name)
+	var match *accOption
 	for i := range options {
 		o := &options[i]
 		if id != nil && o.ID == *id {

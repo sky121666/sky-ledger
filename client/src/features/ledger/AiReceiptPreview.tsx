@@ -101,8 +101,8 @@ export function AiReceiptPreview({
               {Array.from(new Set(draft.suggested_tags)).map((tag) => <span key={tag}>#{tag}</span>)}
             </div>
           </div>
-          <Button variant="accent" size="sm" disabled={disabled} onClick={() => onApply(draft)}>
-            <Check size={13} />回填
+          <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onApply(draft)} className="shrink-0 text-[12px] text-[var(--accent-ink)]">
+            <Check size={13} />已回填
           </Button>
         </div>
       )}

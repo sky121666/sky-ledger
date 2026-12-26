@@ -89,12 +89,35 @@ func TestParseYuanToCents(t *testing.T) {
 
 func TestParseReceiptWhitelist(t *testing.T) {
 	cats := []catOption{{ID: 1, Type: "income", Name: "工资"}}
-	accs := []accOption{{ID: 2, Name: "现金"}, {ID: 3, Name: "微信"}}
+	accs := []accOption{{ID: 2, Name: "现金", Type: "cash"}, {ID: 3, Name: "微信", Type: "wallet"}}
 	d := Draft{Type: "income", SuggestedCategoryID: &cats[0].ID, SuggestedCategoryName: "工资"}
 	for _, typ := range []string{"expense", "transfer"} {
 		raw := `{"type":"` + typ + `","amount_yuan":0.29,"occurred_on":"2026-02-30","category_id":1,"account_id":2,"account_name":"微信","tags":["1234567890123456789012345","1","2","3","4","5","6"]}`
 		if !applyAIDraft(raw, &d, cats, accs, "2026-12-21", true) || d.AmountCents != 29 || d.OccurredOn != "2026-12-21" || d.SuggestedCategoryID != nil || d.SuggestedAccountName != "现金" || len(d.SuggestedTags) != 3 || d.SuggestedTags[0] != "1" || d.SuggestedTags[1] != "2" || d.SuggestedTags[2] != "3" {
 			t.Fatal(d)
 		}
+	}
+}
+
+func TestMatchLocalAccountFundingSource(t *testing.T) {
+	singleCredit := []accOption{
+		{ID: 1, Name: "招行储蓄卡", Type: "bank"},
+		{ID: 2, Name: "支付宝", Type: "wallet"},
+		{ID: 3, Name: "招行信用卡", Type: "credit"},
+	}
+	id, name := matchLocalAccount("买了一杯咖啡，用的美团，在支付宝支付，支付方式的信用卡，花了16", singleCredit)
+	if id == nil || *id != 3 || name != "招行信用卡" {
+		t.Fatalf("want 招行信用卡(3), got %v %q", id, name)
+	}
+
+	multiCredit := append(singleCredit, accOption{ID: 4, Name: "浦发信用卡", Type: "credit"})
+	id, name = matchLocalAccount("美团点咖啡，支付宝选的信用卡付了16", multiCredit)
+	if id != nil || name != "" {
+		t.Fatalf("ambiguous credit card should stay empty instead of falling back to Alipay, got %v %q", id, name)
+	}
+
+	id, name = matchLocalAccount("支付宝余额买咖啡16", singleCredit)
+	if id == nil || *id != 2 || name != "支付宝" {
+		t.Fatalf("want 支付宝(2), got %v %q", id, name)
 	}
 }

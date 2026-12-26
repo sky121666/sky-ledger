@@ -47,6 +47,12 @@ type choice struct {
 	Name string `json:"name"`
 }
 
+type accOption struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+	Type string `json:"type"`
+}
+
 type quick struct {
 	Text        string `json:"text"`
 	ImageBase64 string `json:"image_base64"`

@@ -29,7 +29,7 @@ func LocalMulti(c *httpx.C, s string) ([]Draft, error) {
 	if err != nil {
 		return nil, err
 	}
-	accs, err := db.Select[choice](c.Q, "select id,name from accounts where is_archived=0 order by length(name) desc")
+	accs, err := db.Select[accOption](c.Q, "select id,name,type from accounts where is_archived=0 order by length(name) desc")
 	if err != nil {
 		return nil, err
 	}
@@ -139,7 +139,7 @@ func buildAIDraftItem(v aiDraftPayload, base *Draft, cats []catOption, accs []ac
 	if id, name := matchOption(eligible, v.CategoryID, v.CategoryName); id != nil || base == nil || v.Type != out.Type || v.Type == "transfer" {
 		out.SuggestedCategoryID, out.SuggestedCategoryName = id, name
 	}
-	if id, name := matchOption(accs, v.AccountID, v.AccountName); id != nil {
+	if id, name := matchAccountOption(accs, v.AccountID, v.AccountName); id != nil {
 		out.SuggestedAccountID, out.SuggestedAccountName = id, name
 	}
 	out.SuggestedTags = nil

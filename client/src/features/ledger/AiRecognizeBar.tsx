@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Camera } from "lucide-react"
 import { AiProviderSettingsDialog } from "./AiProviderSettingsDialog"
 import { AiReceiptPreview } from "./AiReceiptPreview"
@@ -40,7 +40,36 @@ export function AiRecognizeBar({
   const [compressing, setCompressing] = useState(false)
   const locked = busy || compressing
   const fileRef = useRef<HTMLInputElement>(null)
+  const autoRan = useRef("")
   const markEdited = usePendingSharePrefill(open, initialText, text, setText)
+
+  const runRecognize = async (queryText: string, queryFile: CompressedReceipt | null) => {
+    if (locked) return
+    if (!queryText.trim() && !queryFile) {
+      notify("请输入一句话或选择小票图片")
+      return
+    }
+    setBusy(true)
+    setConfirmSend(false)
+    setResult(null)
+    try {
+      const parsed = await recognizeQuickEntry(queryText, queryFile)
+      const next = parsed.draft || parsed.message ? parsed : { ...parsed, message: "未识别到金额，请补充文字或换一张清晰图片" }
+      setResult(next)
+      if (next.draft && (!next.drafts || next.drafts.length <= 1)) onApply(next.draft)
+    } catch {
+      notify("未能识别，已保留手填内容")
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  useEffect(() => {
+    const trimmed = initialText.trim()
+    if (!open || !trimmed || autoRan.current === trimmed) return
+    autoRan.current = trimmed
+    void runRecognize(trimmed, null)
+  }, [open, initialText])
 
   const selectImage = async (image?: File) => {
     if (!image || locked) return
@@ -70,24 +99,7 @@ export function AiRecognizeBar({
     }
   }
 
-  const handleRecognize = async () => {
-    if (locked) return
-    if (!text.trim() && !file) {
-      notify("请输入一句话或选择小票图片")
-      return
-    }
-    setBusy(true)
-    setConfirmSend(false)
-    setResult(null)
-    try {
-      const parsed = await recognizeQuickEntry(text, file)
-      setResult(parsed.draft || parsed.message ? parsed : { ...parsed, message: "未识别到金额，请补充文字或换一张清晰图片" })
-    } catch {
-      notify("未能识别，已保留手填内容")
-    } finally {
-      setBusy(false)
-    }
-  }
+  const handleRecognize = () => runRecognize(text, file)
 
   return (
     <div
