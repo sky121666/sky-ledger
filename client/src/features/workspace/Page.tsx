@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom"
 import { useState, type ReactNode } from "react"
 import { BentoCard, BentoGrid, BentoSkeleton, WorkspaceSyncNotice } from "@/components/bento"
-import { Button, EmptyState, ResponsiveModal, MonthPicker, SegmentedControl, useDelayedFlag } from "@/components/ui"
+import { Button, EmptyState, ResponsiveModal, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import type { PendingPaymentsProps } from "@/features/ledger"
 import { WidgetLayoutList, WIDGET_TITLES } from "@/features/widgetLayout"
@@ -17,14 +17,14 @@ import { WorkspaceTasks } from "./WorkspaceTasks"
 
 export { Layout }
 
-function renderWidget(id: Exclude<WidgetId, "inventory_alerts" | "liabilities_due">, data: WidgetsBundle, switching: boolean, spendingMode: "amount" | "percent"): ReactNode {
+function renderWidget(id: Exclude<WidgetId, "inventory_alerts" | "liabilities_due">, data: WidgetsBundle, switching: boolean): ReactNode {
   switch (id) {
     case "monthly_flow":
       return <MonthlyFlowCard data={data} />
     case "budget":
       return <BudgetCard data={data} switching={switching} />
     case "spending":
-      return <SpendingCard data={data} mode={spendingMode} />
+      return <SpendingCard data={data} />
     case "recent":
       return <RecentCard data={data} />
     case "net_worth":
@@ -41,7 +41,6 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
   const [layoutOpen, setLayoutOpen] = useState(false)
   const currentYm = monthISO()
   const [ym, setYm] = useState(currentYm)
-  const [spendingMode, setSpendingMode] = useState<"amount" | "percent">("amount")
   const query = useWorkspaceBundle(ym)
   const { refetch } = query
   const data = query.data
@@ -124,16 +123,8 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
                   href={getWidgetHref(id, data.month)}
                   span={span}
                   className={span === 5 || span === 7 ? "md:max-lg:col-span-6" : undefined}
-                  action={id === "spending" && (
-                    <SegmentedControl
-                      value={spendingMode}
-                      onChange={setSpendingMode}
-                      items={{ amount: "金额", percent: "占比" }}
-                      className="p-0.5 [&>button]:min-h-7 [&>button]:px-2.5 [&>button]:text-xs"
-                    />
-                  )}
                 >
-                  {renderWidget(id, data, switching, spendingMode)}
+                  {renderWidget(id, data, switching)}
                 </BentoCard>
               )
             })}

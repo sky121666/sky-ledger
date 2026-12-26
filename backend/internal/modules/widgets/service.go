@@ -67,7 +67,7 @@ func snapshot(c *httpx.C, v string) (bundle, error) {
 	for _, r := range trend {
 		out.Sparkline = append(out.Sparkline, point{r.Label, r.Flow})
 	}
-	for _, r := range cats.Items[:min(5, len(cats.Items))] {
+	for _, r := range cats.Items {
 		out.TopCategories = append(out.TopCategories, category{r.CategoryID, r.Name, r.Icon, r.AmountCents, r.Percent})
 	}
 	return out, nil

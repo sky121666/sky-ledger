@@ -8,7 +8,7 @@ import {
 } from "@/components/bento"
 import { monoOpacity } from "@/components/bento/chartPalette"
 import { BarList, formatBlockMoney, LedgerItemRow } from "@/components/blocks"
-import { Badge, EmptyState } from "@/components/ui"
+import { Badge, EmptyState, ThinScrollArea } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { RecentTransactionDetail } from "@/features/transactions"
 import type { Transaction, TrendPoint, WidgetsBundle } from "@/types/api"
@@ -124,10 +124,10 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
   )
 }
 
-export function SpendingCard({ data, mode }: { data: WidgetsBundle; mode: "amount" | "percent" }) {
+export function SpendingCard({ data }: { data: WidgetsBundle }) {
   const nav = useNavigate()
   const { prefs } = useApp()
-  const items = (data.top_categories ?? []).slice(0, 5).map((row, index) => ({
+  const items = (data.top_categories ?? []).map((row, index) => ({
     id: String(row.category_id ?? ""),
     label: row.name,
     icon: <EntityIcon name={row.icon} size="sm" />,
@@ -138,18 +138,20 @@ export function SpendingCard({ data, mode }: { data: WidgetsBundle; mode: "amoun
       : `color-mix(in srgb, var(--accent) ${Math.round(monoOpacity(index) * 100)}%, transparent)`,
   }))
   return (
-    <BarList
-      embedded
-      mode={mode}
-      items={items}
-      emptyText="暂无分类数据"
-      hidden={prefs.hide_amounts}
-      onSelect={({ id }) => {
-        const qs = new URLSearchParams({ month: data.month })
-        if (id) qs.set("category_id", id)
-        nav(`/ledger?${qs}`)
-      }}
-    />
+    <ThinScrollArea className="max-h-[292px] pr-1">
+      <BarList
+        embedded
+        mode="amount"
+        items={items}
+        emptyText="暂无分类数据"
+        hidden={prefs.hide_amounts}
+        onSelect={({ id }) => {
+          const qs = new URLSearchParams({ month: data.month })
+          if (id) qs.set("category_id", id)
+          nav(`/ledger?${qs}`)
+        }}
+      />
+    </ThinScrollArea>
   )
 }
 
