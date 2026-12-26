@@ -51,6 +51,8 @@ func (k Key) Valid(c *gin.Context, ro db.Query) error {
 		if !ok {
 			return invalid
 		}
+	} else if t := strings.TrimSpace(c.GetHeader("X-Sky-Token")); t != "" {
+		s = t
 	}
 	claims := new(jwt.RegisteredClaims)
 	t, e := jwt.ParseWithClaims(s, claims, func(*jwt.Token) (any, error) { return []byte(k), nil },

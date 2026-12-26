@@ -6,7 +6,7 @@ import { buildScope, deleteSnapshot, getSnapshot, putSnapshot, snapshotGeneratio
 import { OfflineCacheMiss, shouldCacheGet } from "./offlineRoutes"
 import { normalizeServerUrl } from "./serverConnect"
 import {
-  assertSession, forgetPrincipal, isBookMember, legacyPrefix, mobile, native, principalId, server,
+  assertSession, forgetPrincipal, isBookMember, isMygoSameOrigin, legacyPrefix, mobile, native, principalId, server,
   sessionCurrent, sessionVersion, verifyPrincipal,
 } from "./bookSession"
 import { authenticating, send, written } from "./bookTransport"
@@ -137,7 +137,7 @@ export async function api(path: string, method = "GET", data?: unknown, key?: st
     if (authenticating(path)) {
       if (path === "books/join" && !json?.book) throw Error("未收到家庭账本信息")
       verifyPrincipal(json?.user?.id, json.book, true)
-      if (native) setAuthToken(json.token)
+      if (native || isMygoSameOrigin()) setAuthToken(json.token)
       setActiveSyncUser(json.user.id)
       if (!isBookMember()) {
         const status = { authenticated: true, initialized: true, user: json.user }

@@ -4,7 +4,6 @@ import (
 	"context"
 	_ "embed"
 	"errors"
-	"fmt"
 	"io/fs"
 	"log"
 	"path/filepath"
@@ -116,6 +115,7 @@ func run() error {
 			rt, startupErr = serverapp.OpenLocal(serverapp.LocalOptions{
 				DataDir:        filepath.Join(base, "local-ledger"),
 				SharedGroupDir: resolveSharedGroupDir(mobile),
+				Origins:        []string{"mygo://localhost", "https://mygo.localhost", "http://mygo.localhost", "ledger://localhost", "https://ledger.localhost"},
 				DeviceName:     resolveDeviceName(),
 				Platform:       runtime.GOOS,
 				OnEvent:        lifecycle.ForwardLocalEvent,
@@ -131,11 +131,15 @@ func run() error {
 			lifecycle.Attach(rt)
 			fsys := frontendFS
 			if fsys == nil {
+				fsys = embeddedFrontendFS()
+			}
+			if fsys == nil {
 				fsys = resolveFrontendFS()
 			}
 			startupErr = protocol.Handle("mygo", newSameOriginMux(rt.Handler(), fsys))
 		}
 		if startupErr != nil {
+			log.Printf("startup failed: %v", startupErr)
 			shutdown()
 			mygo.App.Quit()
 			return
@@ -145,13 +149,14 @@ func run() error {
 		opts := mygo.WindowOptions{
 			Title: "sky账本", URL: "/", Width: 1180, Height: 800, MinWidth: 360, MinHeight: 520,
 			StateKey: "main", BackgroundColor: appearance.background(), AutoHideMenuBar: true,
-			Page: mygo.PageOptions{PreloadScript: fmt.Sprintf("window.__SKY_LOCAL_API__=%q;", localAPIOrigin)},
+			Page: mygo.PageOptions{PreloadScript: `window.__SKY_LOCAL_API__="";`},
 		}
 		opts.Page.Session = pageSession
 		if runtime.GOOS == "darwin" {
 			opts.TitleBarStyle = mygo.TitleBarHiddenInset
 		}
 		win = mygo.NewWindow(opts)
+		win.Show()
 		svc.mu.Lock()
 		svc.win, svc.dataDir = win, base
 		svc.mu.Unlock()
@@ -173,9 +178,11 @@ func run() error {
 		})
 		quick := func() { open("quick") }
 		aiQuick := func() { open("ai") }
-		svc.setupTray(show, quick, aiQuick)
-		if err := mygo.GlobalShortcut.Register("CmdOrCtrl+Shift+L", quick); err != nil {
-			log.Print("shortcut: ", err)
+		if runtime.GOOS != "ios" && runtime.GOOS != "android" {
+			svc.setupTray(show, quick, aiQuick)
+			if err := mygo.GlobalShortcut.Register("CmdOrCtrl+Shift+L", quick); err != nil {
+				log.Print("shortcut: ", err)
+			}
 		}
 		if readyHook != nil {
 			go readyHook(svc, win, rt, show, open)

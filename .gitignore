@@ -20,6 +20,9 @@ client/coverage/
 client/ios/
 client/android/
 desktop/dist/
+desktop/.mygo/
+desktop/webdist/*
+!desktop/webdist/.gitkeep
 desktop/mygo_frontend*/
 desktop/mygo.ts
 backend/server

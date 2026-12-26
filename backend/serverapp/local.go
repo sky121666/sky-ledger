@@ -114,7 +114,14 @@ func localSecret(dir, name string) (string, error) {
 			return "", err
 		}
 		if err = os.Link(f.Name(), path); err != nil && !errors.Is(err, os.ErrExist) {
-			return "", err
+			if !errors.Is(err, os.ErrPermission) {
+				return "", err
+			}
+			if _, statErr := os.Stat(path); errors.Is(statErr, os.ErrNotExist) {
+				if err = os.Rename(f.Name(), path); err != nil {
+					return "", err
+				}
+			}
 		}
 		data, err = os.ReadFile(path)
 		if err != nil {

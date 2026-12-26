@@ -36,6 +36,13 @@ const (
 	lifecycleTimeout   = 10 * time.Second
 )
 
+func localAPIOriginForOS(goos string) string {
+	if goos == "android" {
+		return "https://ledger.localhost"
+	}
+	return "ledger://localhost"
+}
+
 var ledgerEvent = mygo.NewEvent[LedgerEvent]("ledger:event")
 
 type runtimeLifecycle interface {
@@ -157,15 +164,56 @@ func registerLifecycleHooks(ctrl *lifecycleController) func() {
 
 // newSameOriginMux mounts /api/ on the embedded local runtime handler and serves
 // all remaining paths from the static frontend filesystem over mygo://localhost.
+func staticContentType(path string) string {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".js", ".mjs":
+		return "text/javascript; charset=utf-8"
+	case ".css":
+		return "text/css; charset=utf-8"
+	case ".html":
+		return "text/html; charset=utf-8"
+	case ".svg":
+		return "image/svg+xml"
+	case ".json", ".webmanifest":
+		return "application/json; charset=utf-8"
+	case ".png":
+		return "image/png"
+	case ".woff2":
+		return "font/woff2"
+	default:
+		return ""
+	}
+}
+
+func canonicalizeHeaders(h http.Header) {
+	for k, vals := range h {
+		ck := http.CanonicalHeaderKey(k)
+		if ck != k {
+			delete(h, k)
+			h[ck] = append(h[ck], vals...)
+		}
+	}
+}
+
 func newSameOriginMux(apiHandler http.Handler, frontendFS fs.FS) http.Handler {
 	mux := http.NewServeMux()
 	if apiHandler != nil {
-		mux.Handle("/api/", apiHandler)
+		mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+			canonicalizeHeaders(r.Header)
+			apiHandler.ServeHTTP(w, r)
+		})
 	} else {
 		mux.Handle("/api/", http.NotFoundHandler())
 	}
 	if frontendFS != nil {
-		mux.Handle("/", protocol.FileServer(frontendFS))
+		fsHandler := protocol.FileServer(frontendFS)
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Access-Control-Allow-Origin", "*")
+			if ct := staticContentType(r.URL.Path); ct != "" {
+				w.Header().Set("Content-Type", ct)
+			}
+			fsHandler.ServeHTTP(w, r)
+		})
 	} else {
 		mux.Handle("/", http.NotFoundHandler())
 	}

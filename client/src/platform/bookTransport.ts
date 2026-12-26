@@ -58,7 +58,10 @@ export async function send(
   const mygoSameOrigin = isMygoSameOrigin()
   const useBearer = native || mygoSameOrigin
   const token = useBearer && !signIn && getAuthToken()
-  if (token) headers.set("Authorization", "Bearer " + token)
+  if (token) {
+    headers.set("Authorization", "Bearer " + token)
+    if (mygoSameOrigin) headers.set("X-Sky-Token", token)
+  }
   const local = isLocalLoopback() || (mygoSameOrigin && !server())
   let res: Response
   try {

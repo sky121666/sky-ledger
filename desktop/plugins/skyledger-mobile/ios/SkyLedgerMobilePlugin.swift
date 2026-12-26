@@ -5,6 +5,25 @@ import WidgetKit
 
 final class SkyLedgerMobilePlugin: MyGoPlugin {
     private static let defaultAppGroupID = "group.com.skyapp.skyledger"
+    private static var fallbackWindow: UIWindow?
+
+    init() {
+        DispatchQueue.main.async { Self.ensureWindowAttached() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { Self.ensureWindowAttached() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { Self.ensureWindowAttached() }
+    }
+
+    private static func ensureWindowAttached() {
+        guard Host.shared.window == nil,
+              let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else {
+            return
+        }
+        let w = UIWindow(windowScene: scene)
+        w.rootViewController = Host.shared.root
+        w.makeKeyAndVisible()
+        Host.shared.window = w
+        fallbackWindow = w
+    }
 
     func call(_ method: String, _ args: [String: Any], _ reply: @escaping PluginReply) {
         switch method {
@@ -32,6 +51,7 @@ final class SkyLedgerMobilePlugin: MyGoPlugin {
 
         case "safeArea":
             DispatchQueue.main.async {
+                Self.ensureWindowAttached()
                 let insets = PluginHost.window?.safeAreaInsets ?? .zero
                 reply(.success([
                     "top": Int(ceil(insets.top)),

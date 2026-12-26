@@ -239,3 +239,35 @@ func TestNoInitInDesktopNonTestFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestCanonicalizeHeadersAndStaticContentType(t *testing.T) {
+	h := http.Header{
+		"authorization":   []string{"Bearer tok"},
+		"x-sky-token":     []string{"tok"},
+		"x-book-id":       []string{"main"},
+		"x-expected-user": []string{"1"},
+	}
+	canonicalizeHeaders(h)
+	if got := h.Get("Authorization"); got != "Bearer tok" {
+		t.Fatalf("Authorization = %q, want Bearer tok", got)
+	}
+	if got := h.Get("X-Sky-Token"); got != "tok" {
+		t.Fatalf("X-Sky-Token = %q, want tok", got)
+	}
+	if got := h.Get("X-Book-ID"); got != "main" {
+		t.Fatalf("X-Book-ID = %q, want main", got)
+	}
+	if got := h.Get("X-Expected-User"); got != "1" {
+		t.Fatalf("X-Expected-User = %q, want 1", got)
+	}
+
+	if got := staticContentType("/assets/index.js"); got != "text/javascript; charset=utf-8" {
+		t.Fatalf("js mime = %q", got)
+	}
+	if got := staticContentType("/assets/app.css"); got != "text/css; charset=utf-8" {
+		t.Fatalf("css mime = %q", got)
+	}
+	if got := staticContentType("/unknown.bin"); got != "" {
+		t.Fatalf("unknown mime = %q, want empty", got)
+	}
+}

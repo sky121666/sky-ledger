@@ -14,7 +14,8 @@ const main: Book = { id: "main", name: "主账本", role: "owner", kind: "person
 
 export function isMygoSameOrigin(): boolean {
   if (typeof window === "undefined" || typeof location === "undefined") return false
-  return location.protocol === "mygo:" || (Boolean(window.mygo) && location.hostname.endsWith(".localhost"))
+  return location.protocol === "mygo:" || location.hostname === "mygo.localhost" ||
+    (Boolean(window.mygo) && location.hostname.endsWith(".localhost"))
 }
 
 export const hasLocalCore = () => hasLocalLedger() || isMygoSameOrigin()
