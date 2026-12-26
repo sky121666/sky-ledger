@@ -1,0 +1,17 @@
+{
+  "mobile": {
+    "id": "skyledger_mobile",
+    "ios": {
+      "sources": ["ios/*.swift"],
+      "class": "SkyLedgerMobilePlugin",
+      "frameworks": ["WidgetKit", "UIKit", "WebKit"],
+      "entitlements": {
+        "com.apple.security.application-groups": ["group.$(IDENTIFIER)"]
+      }
+    },
+    "android": {
+      "sources": ["android/*.kt"],
+      "class": "SkyLedgerMobilePlugin"
+    }
+  }
+}

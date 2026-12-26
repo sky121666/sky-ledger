@@ -12,5 +12,17 @@
   "buildCommand": "pnpm --dir ../client build",
   "frontendDist": "../client/dist",
   "urlSchemes": ["skyledger"],
-  "macos": { "signingIdentity": "-" }
+  "macos": { "signingIdentity": "-" },
+  "ios": {
+    "identifier": "com.skyapp.skyledger",
+    "minimumSystemVersion": "17.0",
+    "extensions": []
+  },
+  "android": {
+    "identifier": "com.skyapp.skyledger",
+    "minSdk": 26,
+    "cleartextLocalhost": true,
+    "receiveSharedText": true,
+    "disableNavigationBarContrast": true
+  }
 }
