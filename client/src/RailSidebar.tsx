@@ -22,6 +22,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { BrandMark, SyncStatusPill } from "@/components/bento"
+import { NotificationBellButton } from "@/features/aiInbox"
 import { LocalSyncPill } from "@/features/settings"
 import { Button, ThinScrollArea, Tip } from "@/components/ui"
 import { useApp } from "@/core"
@@ -176,6 +177,7 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
         <div className={cn("flex items-center", collapsed ? "flex-col gap-1" : "justify-between")}>
           {!collapsed && <span className="pl-1 text-[11.5px] text-[var(--muted)]">快捷显示</span>}
           <div className={cn("flex items-center gap-0.5 rounded-[var(--radius-slot)] bg-[var(--slot)]/65 p-0.5", collapsed && "flex-col")}>
+            <NotificationBellButton side={collapsed ? "right" : "top"} />
             <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} side={collapsed ? "right" : "top"}>
               <Button variant="icon" size="icon-sm" className="h-8 w-8 rounded-[var(--radius-chip)]" aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} onClick={() => update({ hide_amounts: !prefs.hide_amounts })}>
                 {prefs.hide_amounts ? <EyeOff size={16} /> : <Eye size={16} />}

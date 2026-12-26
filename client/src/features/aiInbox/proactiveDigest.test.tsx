@@ -93,15 +93,17 @@ it("归类携带版本和预览令牌，纳管保留整数分，药箱延后后�
   expect(api).toHaveBeenCalledWith("inventory/items/9/snooze", "POST", { hours: 24 })
 })
 
-it("跳过重复与未临期，金额与摘要遮蔽，忽略后重挂载仍生效", async () => {
+it("跳过重复与未临期，金额与摘要遮蔽，原地已核对后重挂载仍生效", async () => {
   mockData()
   const view = render(tree())
   const title = await screen.findByText("大额支出")
-  expect(screen.getAllByText("核对").map(a => a.getAttribute("href"))).toEqual(["/tools/history?tx=48", "/tools/history?tx=50"])
-  expect(screen.getByText("去处理").getAttribute("href")).toBe("/budgets?month=2026-03")
+  expect(screen.getAllByRole("button", { name: "已核对" })).toHaveLength(3)
+  expect(screen.getAllByRole("link", { name: "查看" }).map(a => a.getAttribute("href"))).toEqual([
+    "/tools/history?tx=48", "/tools/history?tx=50", "/budgets?month=2026-03",
+  ])
   expect(screen.getByText("¥1.80")).toBeTruthy()
   expect(view.container.textContent).not.toMatch(/不应出现|未临期/)
-  fireEvent.click(within(title.parentElement!.parentElement!).getByLabelText("忽略此条建议"))
+  fireEvent.click(within(title.parentElement!.parentElement!).getByRole("button", { name: "已核对" }))
   expect(JSON.parse(localStorage.getItem(scope)!)).toEqual(["alert:large:48"])
   view.unmount()
   const next = render(tree(true))

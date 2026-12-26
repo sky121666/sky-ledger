@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { Eye, EyeOff, Moon, Plus, Search, Settings, Sun } from "lucide-react"
 import { BrandMark, SyncStatusPill } from "@/components/bento"
+import { NotificationBellButton } from "@/features/aiInbox"
 import { LocalSyncPill } from "@/features/settings"
 import { Button, Tip, buttonVariants } from "@/components/ui"
 import { useApp } from "@/core"
@@ -67,6 +68,7 @@ export function Navigation({
             </Tip>
           )}
           <div className="flex items-center gap-0.5">
+            <NotificationBellButton className="max-md:h-10 max-md:w-10" />
             <Tip label={prefs.hide_amounts ? "显示金额" : "隐藏金额"}>
               <Button variant="icon" size="icon-sm" className="h-8 w-8 rounded-[var(--radius-chip)] max-md:h-10 max-md:w-10" aria-label={prefs.hide_amounts ? "显示金额" : "隐藏金额"} onClick={() => update({ hide_amounts: !prefs.hide_amounts })}>
                 {prefs.hide_amounts ? <EyeOff size={16} /> : <Eye size={16} />}

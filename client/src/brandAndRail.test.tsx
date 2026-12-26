@@ -212,5 +212,6 @@ it("顶栏跟随滚动切换层次，显示命令快捷键并标记当前设置�
   expect(command.textContent).toContain("⌘K")
   fireEvent.click(command)
   expect(onOpenCommand).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole("button", { name: "通知中心" })).toBeTruthy()
   expect(screen.getByRole("link", { name: "设置与外观" }).getAttribute("aria-current")).toBe("page")
 })

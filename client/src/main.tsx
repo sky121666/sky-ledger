@@ -9,6 +9,7 @@ import { ensureSnapshotOverlay } from "@/platform/syncQueue"
 import { PullToRefresh } from "@/components/bento"
 import { Button } from "@/components/ui"
 import { Navigation } from "./Navigation"
+import { NotificationCenterDrawer } from "./NotificationCenterDrawer"
 import { PendingPaymentsBanner, LazyQuick, useQuickDialog } from "@/features/ledger"
 import { BookNotice } from "@/features/books"
 import { App, AppRoutes, type ShellProps } from "./AppRoutes"
@@ -53,6 +54,7 @@ function Shell({ user, verified, shortcut }: ShellProps) {
           {!atHome && <PendingPaymentsBanner {...pendingPayments} />}
           <AppRoutes payments={pendingPayments} />
         </main>
+        <NotificationCenterDrawer payments={pendingPayments} />
       </div>
     )
   }, [payments, openPendingPayment, dismissPayment, prefs.nav_mode, prefs.rail_collapsed, dark, quickState.open, atHome])

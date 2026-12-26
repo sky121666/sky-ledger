@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState, useSyncExternalStore } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { invalidateTransactions, notify } from "@/core"
 import { currentBook, isBookMember } from "@/platform/bookSession"
@@ -26,11 +26,37 @@ interface Options {
   expiringHintCount?: number
 }
 
-function readIgnored(scope: string): string[] {
+const digestListeners = new Set<() => void>()
+const fallbackIgnored = new Map<string, string>()
+
+function subscribeDigest(listener: () => void) {
+  digestListeners.add(listener)
+  return () => { digestListeners.delete(listener) }
+}
+
+function emitDigestChange() {
+  digestListeners.forEach(listener => listener())
+}
+
+function readIgnoredRaw(scope: string): string {
   try {
-    const keys = JSON.parse(localStorage.getItem(scope) || "[]")
+    return localStorage.getItem(scope) ?? "[]"
+  } catch {
+    return fallbackIgnored.get(scope) ?? "[]"
+  }
+}
+
+function parseIgnored(raw: string): string[] {
+  try {
+    const keys = JSON.parse(raw)
     return Array.isArray(keys) ? keys.filter(key => typeof key === "string") : []
   } catch { return [] }
+}
+
+function writeIgnored(scope: string, keys: string[]) {
+  const raw = JSON.stringify(keys)
+  try { localStorage.setItem(scope, raw) } catch { fallbackIgnored.set(scope, raw) }
+  emitDigestChange()
 }
 
 function useDigestQuery<T>(path: string, scope: string, enabled: boolean) {
@@ -49,12 +75,14 @@ export function useProactiveDigest({ user, month, enabled, expiringHintCount }: 
   const scope = `sky_ai_digest_v1:${user}:${currentBook().id}:${month}`
   const cache = useQueryClient()
   const [busyKey, setBusyKey] = useState<string>()
-  const [saved, setSaved] = useState(() => ({ scope, keys: readIgnored(scope) }))
-  const ignored = saved.scope === scope ? saved.keys : readIgnored(scope)
+  const rawIgnored = useSyncExternalStore(subscribeDigest, () => readIgnoredRaw(scope), () => "[]")
+  const ignored = useMemo(() => parseIgnored(rawIgnored), [rawIgnored])
   function dismiss(key: string) {
-    const keys = [...new Set([...ignored, key])]
-    setSaved({ scope, keys })
-    try { localStorage.setItem(scope, JSON.stringify(keys)) } catch { /* 私密浏览仅本页生效 */ }
+    writeIgnored(scope, [...new Set([...ignored, key])])
+  }
+  function dismissAll() {
+    if (!items.length) return
+    writeIgnored(scope, [...new Set([...ignored, ...items.map(item => item.key)])])
   }
 
   const preview = useDigestQuery<{ items: RulePreviewItem[] }>("rules/preview", scope, active)
@@ -144,5 +172,5 @@ export function useProactiveDigest({ user, month, enabled, expiringHintCount }: 
     } catch { notify("整理失败，请刷新后重试") }
     finally { setBusyKey(undefined) }
   }
-  return { items, busyKey, dismiss, runAction }
+  return { items, busyKey, dismiss, dismissAll, runAction, scope }
 }

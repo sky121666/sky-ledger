@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import * as dom from "react-dom/client"
 import { act, fireEvent, screen, waitFor } from "@testing-library/react"
 import { client, defaults, monthISO, todayISO } from "./core"
+import { closeNotificationCenter } from "./features/aiInbox"
 import * as bridge from "./platform/bridge"
 import * as payments from "./platform/nativePayments"
 import * as sync from "./platform/syncQueue"
@@ -12,6 +13,7 @@ vi.mock("react-dom/client", { spy: true })
 
 let root: dom.Root | undefined
 afterEach(() => {
+  closeNotificationCenter()
   act(() => root?.unmount())
   client.clear()
   bridge.setActiveSyncUser(0)
@@ -70,8 +72,8 @@ it("首页从摘要进入真实编辑器并带版本更新原记录，支付通�
   expect(location.hash).toBe("#/?category_id=9")
   expect(remove).not.toHaveBeenCalled()
   expect(screen.queryByRole("button", { name: "确认记账" })).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: "支付通知 1" }))
-  fireEvent.click(screen.getByRole("button", { name: "确认记账" }))
+  fireEvent.click(screen.getByRole("button", { name: "待处理提醒 1 项" }))
+  fireEvent.click(await screen.findByRole("button", { name: "确认记账" }))
   expect(screen.getByDisplayValue("6.80")).toBeTruthy()
   fireEvent.click(screen.getByRole("button", { name: "关闭" }))
   expect(remove).not.toHaveBeenCalled()
