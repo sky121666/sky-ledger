@@ -1,10 +1,11 @@
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
+import { Clock } from "lucide-react"
 import { ArcGauge, EntityIcon, MoneyText } from "@/components/bento"
 import { monoOpacity } from "@/components/bento/chartPalette"
 import { BarList, formatBlockMoney, LedgerItemRow } from "@/components/blocks"
-import { Badge, EmptyState, ThinScrollArea } from "@/components/ui"
+import { EmptyState, ThinScrollArea } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import { RecentTransactionDetail } from "@/features/transactions"
 import { api } from "@/platform/bridge"
@@ -49,39 +50,36 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
     <div className="flex flex-1 flex-col gap-3 text-xs tabular-nums text-[var(--muted)]">
       <div className="flex items-center gap-3.5">
         <ArcGauge
-          size={106}
+          size={100}
           strokeWidth={8.5}
           percent={budget.usage_percent}
           pacePercent={budget.month_progress_percent}
           paceTitle={`月进度 ${budget.month_progress_percent}%`}
           tone={isOver ? "danger" : isNear ? "warn" : "accent"}
           label={`${budget.usage_percent}%`}
-          sub="已用"
         />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span>{switching && `${data.month} · `}{over ? "已超支" : "剩余可用"}</span>
-            {(isOver || isNear) && (
-              <Badge tone={isOver ? "danger" : "warn"} className="px-1.5 py-0 text-[10.5px] leading-4">
-                {isOver ? "已超支" : "接近上限"}
-              </Badge>
-            )}
-          </div>
+          <span className="text-[11.5px]">{switching && `${data.month} · `}{over ? "已超支" : "剩余可用"}</span>
           <MoneyText value={Math.abs(budget.remaining_cents)} big
             className={`mt-0.5 wrap-anywhere ${over ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)]">
-            <span>已花 <MoneyText value={budget.spent_cents} className="text-[var(--ink-secondary)]" /> / <MoneyText value={limit} /></span>
-            {current && !over && (
-              <span>· 日均 <MoneyText value={budget.daily_available_cents} className="text-[var(--ink-secondary)]" /></span>
-            )}
+          <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-[var(--muted)]">
+            <span title="已花 / 总预算">
+              <MoneyText value={budget.spent_cents} className="text-[var(--ink-secondary)]" /> / <MoneyText value={limit} />
+            </span>
             {current && !over && typeof budget.days_remaining === "number" && (
-              <span>· 剩 {budget.days_remaining} 天</span>
+              <span className="inline-flex items-center gap-1" title={`剩余 ${budget.days_remaining} 天 · 日均可用`}>
+                <Clock size={11.5} strokeWidth={1.75} aria-hidden className="shrink-0 opacity-70" />
+                <span>{budget.days_remaining}天</span>
+                <span>·</span>
+                <MoneyText value={budget.daily_available_cents} className="text-[var(--ink-secondary)]" />
+                <span>/日</span>
+              </span>
             )}
           </div>
         </div>
       </div>
       {cats.length > 0 && (
-        <ThinScrollArea className="max-h-[164px] border-t border-[var(--edge)] pt-2.5 pr-1">
+        <ThinScrollArea className="max-h-[168px] border-t border-[var(--edge)] pt-2.5 pr-1">
           <div className="flex flex-col gap-2">
             {cats.map((c) => {
               const barTone = c.status === "over" ? "bg-[var(--danger)]" : c.status === "near" ? "bg-[var(--warn)]" : "bg-[var(--accent)]"
@@ -96,11 +94,6 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                       <EntityIcon name={c.category_icon} hint={c.category_name} size="sm" className="size-5 shrink-0 rounded-[6px] [&_svg]:size-3" />
                       <span className="truncate text-[12.5px] font-medium text-[var(--ink)]">{c.category_name}</span>
-                      {(c.status === "over" || c.status === "near") && (
-                        <Badge tone={c.status === "over" ? "danger" : "warn"} className="px-1 py-0 text-[10px] leading-4">
-                          {c.status === "over" ? "超支" : "预警"}
-                        </Badge>
-                      )}
                     </span>
                     <span className="inline-flex shrink-0 items-baseline gap-1.5 text-[11.5px]">
                       <span className="text-[var(--muted)]">
