@@ -33,27 +33,29 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
 
   return (
     <section aria-label={current ? "今日概览" : "月度概览"}
-      className="sky-hero-card mb-3 rounded-[var(--radius-card)] border px-5 py-4 shadow-[var(--shadow-card)] max-md:px-4 max-md:py-3.5">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <div className="flex flex-wrap items-center gap-x-2">
-          <button type="button" aria-pressed={heroMode === "expense"}
-            onClick={() => setHeroMode(heroMode === "balance" ? "expense" : "balance")}
-            className="-m-1.5 flex items-center gap-1.5 rounded-[var(--radius-slot)] p-1.5 text-xs font-medium text-[var(--muted)] transition-colors duration-150 hover:bg-[var(--slot)] hover:text-[var(--ink)] active:bg-[var(--slot-hover)]">
-            {current ? "本月" : "月"}{heroMode === "balance" ? "结余" : "支出"}
-            <ArrowLeftRight aria-hidden size={12} strokeWidth={1.75} className="opacity-55" />
-          </button>
-          {heroMode === "expense" && comparison}
+      className="sky-hero-card flex w-full flex-col justify-between rounded-[var(--radius-card)] border px-5 py-4 shadow-[var(--shadow-card)] max-md:px-4 max-md:py-3.5">
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-2">
+            <button type="button" aria-pressed={heroMode === "expense"}
+              onClick={() => setHeroMode(heroMode === "balance" ? "expense" : "balance")}
+              className="-m-1.5 flex items-center gap-1.5 rounded-[var(--radius-slot)] p-1.5 text-xs font-medium text-[var(--muted)] transition-colors duration-150 hover:bg-[var(--slot)] hover:text-[var(--ink)] active:bg-[var(--slot-hover)]">
+              {current ? "本月" : "月"}{heroMode === "balance" ? "结余" : "支出"}
+              <ArrowLeftRight aria-hidden size={12} strokeWidth={1.75} className="opacity-55" />
+            </button>
+            {heroMode === "expense" && comparison}
+          </div>
+          <span className="text-xs text-[var(--muted)] tabular-nums">{data.tx_count ?? 0} 笔</span>
         </div>
-        <span className="text-xs text-[var(--muted)] tabular-nums">{data.tx_count ?? 0} 笔</span>
+        <MoneyText big
+          value={heroMode === "balance" ? data.month_balance_cents : data.month_expense_cents > 0 ? -data.month_expense_cents : data.month_expense_cents}
+          className={`mt-1.5 text-[clamp(32px,3.8vw,44px)] leading-[1.1] tracking-[-0.025em] wrap-anywhere ${
+            heroMode === "expense"
+              ? (data.month_expense_cents > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
+              : (data.month_balance_cents < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
+          }`} />
+        {showSpark && <HeroSparkline values={sparkValues} />}
       </div>
-      <MoneyText big
-        value={heroMode === "balance" ? data.month_balance_cents : data.month_expense_cents > 0 ? -data.month_expense_cents : data.month_expense_cents}
-        className={`mt-1.5 text-[clamp(32px,3.8vw,44px)] leading-[1.1] tracking-[-0.025em] wrap-anywhere ${
-          heroMode === "expense"
-            ? (data.month_expense_cents > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
-            : (data.month_balance_cents < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
-        }`} />
-      {showSpark && <HeroSparkline values={sparkValues} />}
       <div className={`${showSpark ? "mt-2.5" : "mt-4"} border-t border-[var(--edge)]/70 pt-3.5 grid gap-x-3 gap-y-3 sm:gap-x-4 ${current ? "grid-cols-3" : "grid-cols-2"}`}>
         <div className={cell}>
           收入
@@ -82,7 +84,7 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
 function HeroSparkline({ values }: { values: number[] }) {
   const gid = useId()
   const [boxRef, width] = useBoxWidth()
-  const height = 52
+  const height = 68
   const layout = useMemo(() => heroSparkLayout(values, width, height), [values, width])
   return (
     <div ref={boxRef} className="mt-2 w-full" style={{ height }} aria-hidden="true">

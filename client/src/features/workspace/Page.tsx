@@ -80,12 +80,16 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
         )}
       </div>
       {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
-      <WorkspaceQuickBar />
-      {data && (
-        <div className={transition} inert={switching}>
-          <WorkspaceOverview data={data} current={data.month === currentYm && ym === currentYm} />
+      <div className={data ? "mb-3 grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-stretch lg:gap-4" : "mb-3"}>
+        <div className={data ? "min-w-0 lg:order-2 lg:col-span-5 lg:flex" : "min-w-0"}>
+          <WorkspaceQuickBar embedded={Boolean(data)} />
         </div>
-      )}
+        {data && (
+          <div className={`min-w-0 lg:order-1 lg:col-span-7 lg:flex ${transition}`} inert={switching}>
+            <WorkspaceOverview data={data} current={data.month === currentYm && ym === currentYm} />
+          </div>
+        )}
+      </div>
       <WorkspaceTasks payments={payments} month={ym} current={ym === currentYm}
         expiringCount={expiringCount} />
       {!data && isLoading && showSkeleton ? (
@@ -98,7 +102,7 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
         } />
       ) : (
         <div className={transition} inert={switching} aria-busy={switching}>
-          <BentoGrid>
+          <BentoGrid className="mt-3">
             {prefs.bento_widgets.map((id, i, list) => {
               const span = getWidgetSpan(id, i, list)
               if (id === "inventory_alerts" || id === "liabilities_due") {
@@ -110,6 +114,7 @@ export function Workspace({ payments }: { payments?: PendingPaymentsProps }) {
                   title={WIDGET_TITLES[id]}
                   href={getWidgetHref(id, data.month)}
                   span={span}
+                  className={span === 5 || span === 7 ? "md:max-lg:col-span-6" : undefined}
                   action={id === "spending" && (
                     <SegmentedControl
                       value={spendingMode}

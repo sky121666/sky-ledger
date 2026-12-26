@@ -10,17 +10,23 @@ import type { ListResponse, TemplateItem } from "@/types/api"
 const subscribeOnline = (onChange: () => void) => onlineManager.subscribe(onChange)
 const isOnline = () => onlineManager.isOnline()
 
-export function WorkspaceTemplatesBar() {
+export function WorkspaceTemplatesBar({ embedded = false }: { embedded?: boolean } = {}) {
   const online = useSyncExternalStore(subscribeOnline, isOnline, isOnline)
-  return !online || isBookMember() ? null : <TemplateButtons />
+  return !online || isBookMember() ? null : <TemplateButtons embedded={embedded} />
 }
 
-function TemplateButtons() {
+function TemplateButtons({ embedded }: { embedded: boolean }) {
   const { data, isPending } = useApiQuery<ListResponse<TemplateItem>>("templates")
   const templates = data?.items ?? []
   const [busy, setBusy] = useState(false)
-  if (isPending) return <div aria-hidden className="mb-3 h-9" />
-  if (!templates.length) return null
+  if (isPending) return <div aria-hidden className={embedded ? "h-9" : "mb-3 h-9"} />
+  if (!templates.length) {
+    return embedded ? (
+      <p className="m-0 hidden text-xs leading-relaxed text-[var(--muted)] lg:block">
+        输入金额与备注直接入账，在设置中添加常用模板可一键记账
+      </p>
+    ) : null
+  }
 
   async function apply(template: TemplateItem) {
     if (busy || isBookMember()) return
@@ -61,7 +67,9 @@ function TemplateButtons() {
     <div
       role="group"
       aria-label="常用模板"
-      className="scroll-none mb-3 flex max-w-full gap-2 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent_100%)]"
+      className={embedded
+        ? "scroll-none flex max-w-full gap-2 overflow-x-auto pr-3 lg:flex-wrap lg:overflow-visible lg:pr-0"
+        : "scroll-none mb-3 flex max-w-full gap-2 overflow-x-auto pr-3"}
     >
       {templates.slice(0, 6).map(template => (
         <button key={template.id} type="button" disabled={busy} onClick={() => void apply(template)}

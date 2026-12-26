@@ -14,7 +14,7 @@ export function NetWorthCard({ data }: { data: WidgetsBundle }) {
   const assetShare = total > 0 ? Math.min(100, Math.round((assets / total) * 100)) : 100
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-3">
+    <div className="flex flex-1 flex-col gap-4">
       <MoneyText value={nw?.net_assets_cents} big />
       <div className="flex flex-col gap-2">
         <div className={`h-2 overflow-hidden rounded-[var(--radius-chip)] ${liabilities > 0 ? "bg-[var(--tone-rose-bg)]" : "bg-[var(--slot)]"}`}>

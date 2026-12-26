@@ -24,7 +24,7 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
   const monthQs = encodeURIComponent(data.month)
 
   return (
-    <div className="flex flex-1 flex-col justify-between gap-3">
+    <div className="flex flex-1 flex-col gap-3">
       <div className="flex items-end justify-between gap-3 border-b border-[var(--edge)] pb-3 text-xs text-[var(--muted)]">
         <Link to={`/ledger?month=${monthQs}&type=expense`} className="min-w-0 no-underline hover:underline">
           {hovered ? `${hovered.date || hovered.label} 当日支出` : "近 7 天日均支出"}
@@ -40,7 +40,7 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
           </Link>
         )}
       </div>
-      <SmoothAreaChart rows={rows} field="expense_cents" height={124} color="var(--danger)" onHoverPoint={setHovered} />
+      <SmoothAreaChart rows={rows} field="expense_cents" height={176} color="var(--danger)" onHoverPoint={setHovered} />
     </div>
   )
 }
@@ -65,7 +65,7 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
   const isNear = !isOver && budget.status === "near"
   const current = data.month === monthISO()
   return (
-    <div className="flex flex-1 flex-col justify-between gap-3.5 text-xs tabular-nums text-[var(--muted)]">
+    <div className="flex flex-1 flex-col gap-4 text-xs tabular-nums text-[var(--muted)]">
       <div className="flex items-center gap-4 max-sm:gap-3.5">
         <ArcGauge
           size={128}
@@ -91,11 +91,27 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
           </div>
         </div>
       </div>
-      <div className="flex flex-wrap justify-between gap-2 border-t border-[var(--edge)] pt-3 wrap-anywhere">
-        <span>总预算 <MoneyText value={limit} className="text-[var(--ink)]" /></span>
-        {current && !over
-          ? <span>日均可用 <MoneyText value={budget.daily_available_cents} className="text-[var(--ink)]" /></span>
-          : <span>已花 <MoneyText value={budget.spent_cents} className="text-[var(--ink)]" /></span>}
+      <div className="grid grid-cols-2 gap-2 border-t border-[var(--edge)] pt-3">
+        <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--bg)]/60 px-3 py-2">
+          <div className="text-[11.5px] text-[var(--muted)]">总预算</div>
+          <MoneyText value={limit} className="mt-0.5 block wrap-anywhere text-[13.5px] text-[var(--ink)]" />
+        </div>
+        <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--bg)]/60 px-3 py-2">
+          <div className="text-[11.5px] text-[var(--muted)]">已花</div>
+          <MoneyText value={budget.spent_cents} className="mt-0.5 block wrap-anywhere text-[13.5px] text-[var(--ink)]" />
+        </div>
+        {current && !over && (
+          <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--bg)]/60 px-3 py-2">
+            <div className="text-[11.5px] text-[var(--muted)]">日均可用</div>
+            <MoneyText value={budget.daily_available_cents} className="mt-0.5 block wrap-anywhere text-[13.5px] text-[var(--ink)]" />
+          </div>
+        )}
+        {current && !over && typeof budget.days_remaining === "number" && (
+          <div className="rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--bg)]/60 px-3 py-2">
+            <div className="text-[11.5px] text-[var(--muted)]">剩余天数</div>
+            <span className="mt-0.5 block text-[13.5px] font-semibold text-[var(--ink)]">{budget.days_remaining} 天</span>
+          </div>
+        )}
       </div>
     </div>
   )
