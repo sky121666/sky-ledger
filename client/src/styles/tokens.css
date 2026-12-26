@@ -14,6 +14,12 @@
   --edge-strong: rgba(15, 23, 42, 0.115);
   --glass: rgba(255, 255, 255, 0.86);
   --glass-edge: rgba(255, 255, 255, 0.9);
+  --liquid-glass-bg: rgb(255 255 255 / 48%);
+  --liquid-glass-sheen: radial-gradient(120% 95% at 18% 0%, rgb(255 255 255 / 62%) 0%, rgb(255 255 255 / 0%) 56%);
+  --liquid-glass-filter: blur(14px) saturate(190%) brightness(1.06);
+  --liquid-glass-edge: inset 1.5px 1.5px 1px -1px rgb(255 255 255 / 95%), inset -1.5px -1.5px 1px -1px rgb(255 255 255 / 55%), inset 0 0 0 0.5px rgb(255 255 255 / 45%), 0 0 0 0.5px rgb(15 23 42 / 7%), 0 10px 26px -6px rgb(15 23 42 / 14%), 0 2px 6px rgb(15 23 42 / 5%);
+  --liquid-glass-pill: rgb(255 255 255 / 72%);
+  --liquid-glass-pill-edge: inset 0 1px 0 rgb(255 255 255 / 95%), 0 1px 4px rgb(15 23 42 / 8%);
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 2px 10px -4px rgba(15, 23, 42, 0.055), 0 1px 2px rgba(15, 23, 42, 0.03);
   --shadow-pop: inset 0 1px 0 var(--glass-edge), 0 18px 48px -12px rgba(15, 23, 42, 0.16), 0 2px 8px rgba(15, 23, 42, 0.06);
   --shadow-key: inset 0 1px 0 rgba(255, 255, 255, 0.94), inset 0 -1px 0 rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.05);
@@ -85,6 +91,12 @@
   --edge-strong: rgba(255, 255, 255, 0.145);
   --glass: rgba(11, 14, 20, 0.86);
   --glass-edge: rgba(255, 255, 255, 0.06);
+  --liquid-glass-bg: rgb(22 25 34 / 48%);
+  --liquid-glass-sheen: radial-gradient(120% 95% at 18% 0%, rgb(255 255 255 / 16%) 0%, rgb(255 255 255 / 0%) 54%);
+  --liquid-glass-filter: blur(16px) saturate(175%) brightness(0.88);
+  --liquid-glass-edge: inset 1px 1px 1px -0.5px rgb(255 255 255 / 26%), inset -1px -1px 1px -0.5px rgb(255 255 255 / 10%), inset 0 0 0 0.5px rgb(255 255 255 / 14%), 0 0 0 0.5px rgb(0 0 0 / 45%), 0 12px 30px -6px rgb(0 0 0 / 56%);
+  --liquid-glass-pill: rgb(255 255 255 / 14%);
+  --liquid-glass-pill-edge: inset 0 1px 0 rgb(255 255 255 / 22%), 0 1px 4px rgb(0 0 0 / 30%);
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 6px 18px -6px rgba(0, 0, 0, 0.46);
   --shadow-pop: inset 0 1px 0 var(--glass-edge), 0 20px 56px -12px rgba(0, 0, 0, 0.7), 0 2px 8px rgba(0, 0, 0, 0.28);
   --shadow-key: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.38), 0 1px 2px rgba(0, 0, 0, 0.28);

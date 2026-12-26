@@ -76,11 +76,11 @@ export function MobileDock({ isMobile }: { isMobile: boolean }) {
       </nav>
       {isMobile && folded && (
         <div className="sky-dock-mini">
-          <Button variant="icon" size="icon-sm" aria-label="返回顶部" className="size-9 rounded-full" onClick={() => { hapticTap("light"); scrollWindowTop() }}>
-            <ArrowUp size={16} strokeWidth={1.75} />
+          <Button variant="icon" size="icon-sm" aria-label="返回顶部" className="sky-dock-mini-top motion-safe:active:scale-[0.94]" onClick={() => { hapticTap("light"); scrollWindowTop() }}>
+            <ArrowUp size={16} strokeWidth={1.85} />
           </Button>
-          <Button variant="primary" size="icon-sm" aria-label="记一笔" className="size-9 rounded-full" onClick={() => { hapticTap("medium"); quick() }}>
-            <Plus size={18} strokeWidth={2.2} />
+          <Button variant="primary" size="icon-sm" aria-label="记一笔" className="sky-dock-mini-quick motion-safe:active:scale-[0.94]" onClick={() => { hapticTap("medium"); quick() }}>
+            <Plus size={19} strokeWidth={2.2} />
           </Button>
         </div>
       )}
