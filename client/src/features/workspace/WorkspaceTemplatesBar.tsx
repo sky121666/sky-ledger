@@ -68,14 +68,14 @@ function TemplateButtons({ embedded }: { embedded: boolean }) {
       role="group"
       aria-label="常用模板"
       className={embedded
-        ? "scroll-none flex max-w-full gap-2 overflow-x-auto pr-3 lg:flex-wrap lg:overflow-visible lg:pr-0"
-        : "scroll-none mb-3 flex max-w-full gap-2 overflow-x-auto pr-3"}
+        ? "scroll-none flex max-w-full gap-1.5 overflow-x-auto pr-3 lg:flex-wrap lg:overflow-visible lg:pr-0"
+        : "scroll-none mb-3 flex max-w-full gap-1.5 overflow-x-auto pr-3"}
     >
       {templates.slice(0, 6).map(template => (
         <button key={template.id} type="button" disabled={busy} onClick={() => void apply(template)}
-          className="flex min-h-9 shrink-0 items-center gap-2 rounded-full border border-[var(--edge)] bg-[var(--card)] px-3 text-xs text-[var(--ink)] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]/60 disabled:opacity-60">
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-[10px] border border-[var(--edge)] bg-[var(--card)] px-2.5 text-[12px] text-[var(--ink)] transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]/70 disabled:opacity-60">
           <span className="max-w-36 truncate font-medium">{template.name}</span>
-          <MoneyText value={template.amount_cents} className="font-medium text-[var(--muted)]" />
+          <MoneyText value={template.amount_cents} className="text-[11.5px] font-medium text-[var(--muted)]" />
         </button>
       ))}
     </div>

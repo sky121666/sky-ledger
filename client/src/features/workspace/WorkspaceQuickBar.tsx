@@ -105,9 +105,9 @@ function Bar({ navigate, embedded, footer }: { navigate: (url: string) => void; 
               event.target.value = ""
             }} />
           <Button type="button" variant="ghost" size="icon-sm" aria-label="批量小票后台识图"
-            className="size-9 rounded-[var(--radius-chip)] text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] max-md:size-9"
+            className="size-8 rounded-[9px] text-[var(--muted)] hover:bg-[var(--slot)] hover:text-[var(--ink)] max-md:size-8"
             title="拍小票 / 多图后台识图" onClick={() => picker.current?.click()}>
-            <Camera size={17} strokeWidth={1.75} />
+            <Camera size={16} strokeWidth={1.75} />
           </Button>
         </>}
       />
