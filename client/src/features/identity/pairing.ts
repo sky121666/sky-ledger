@@ -11,30 +11,15 @@ import {
 import { assertSession, sessionVersion, verifyPrincipal } from "@/platform/bookSession"
 import { clearSyncMemory } from "@/platform/syncQueue"
 import type { AuthSession, AuthStatus, Preferences } from "@/types/api"
+import { hasCameraScanner } from "./qrScan"
 
 export interface ParsedPairingLink {
   server: string
   code: string
 }
 
-interface BarcodeDetection {
-  rawValue?: string
-}
-
-interface BarcodeDetectorLike {
-  detect(source: HTMLVideoElement): Promise<BarcodeDetection[]>
-}
-
-type BarcodeDetectorCtor = new (options?: { formats?: string[] }) => BarcodeDetectorLike
-
-function barcodeDetectorCtor(): BarcodeDetectorCtor | null {
-  if (typeof globalThis === "undefined") return null
-  const ctor = (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector
-  return typeof ctor === "function" ? (ctor as BarcodeDetectorCtor) : null
-}
-
 export function hasBarcodeScanner(): boolean {
-  return Boolean(barcodeDetectorCtor() && typeof navigator !== "undefined" && navigator.mediaDevices?.getUserMedia)
+  return hasCameraScanner()
 }
 
 export function parsePairingLink(raw: string): ParsedPairingLink {
@@ -77,35 +62,6 @@ export function parsePairingLink(raw: string): ParsedPairingLink {
     throw invalid("配对链接缺少有效的配对码")
   }
   return { server: origin, code }
-}
-
-export async function scanPairingQr(signal?: AbortSignal): Promise<string> {
-  const Ctor = barcodeDetectorCtor()
-  if (!Ctor || !navigator.mediaDevices?.getUserMedia) {
-    throw Error("当前设备不支持浏览器扫码，请直接粘贴配对链接")
-  }
-  const detector = new Ctor({ formats: ["qr_code"] })
-  const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
-  const video = document.createElement("video")
-  video.setAttribute("playsinline", "true")
-  video.muted = true
-  video.srcObject = stream
-  try {
-    await video.play()
-    const deadline = Date.now() + 20_000
-    while (Date.now() < deadline) {
-      if (signal?.aborted) throw Object.assign(Error("已取消扫码"), { name: "AbortError" })
-      const hits = await detector.detect(video)
-      const raw = hits.find((item) => typeof item.rawValue === "string" && item.rawValue.trim())?.rawValue?.trim()
-      if (raw) return raw
-      await new Promise<void>((resolve) => setTimeout(resolve, 250))
-    }
-    throw Error("未识别到二维码，请重试或手动粘贴配对链接")
-  } finally {
-    video.pause()
-    video.srcObject = null
-    for (const track of stream.getTracks()) track.stop()
-  }
 }
 
 function saveServerOrigin(origin: string) {

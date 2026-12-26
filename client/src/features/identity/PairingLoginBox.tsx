@@ -1,19 +1,18 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useId, useMemo, useState, type FormEvent } from "react"
 import { CircleAlert, QrCode, ScanLine } from "lucide-react"
 import { Button, Input } from "@/components/ui"
-import { hasBarcodeScanner, parsePairingLink, scanPairingQr, submitPairingLogin } from "./pairing"
+import { onPairingUrl } from "@/platform/bridge"
+import { hasBarcodeScanner, parsePairingLink, submitPairingLogin } from "./pairing"
+import { QrScannerModal } from "./QrScannerModal"
 
 export function PairingLoginBox() {
   const inputId = useId()
   const [open, setOpen] = useState(false)
+  const [scannerOpen, setScannerOpen] = useState(false)
   const [link, setLink] = useState("")
   const [busy, setBusy] = useState(false)
-  const [scanning, setScanning] = useState(false)
   const [error, setError] = useState("")
-  const abortRef = useRef<AbortController | null>(null)
   const canScan = useMemo(() => hasBarcodeScanner(), [])
-
-  useEffect(() => () => abortRef.current?.abort(), [])
 
   const parsedPreview = useMemo(() => {
     if (!link.trim()) return null
@@ -24,56 +23,42 @@ export function PairingLoginBox() {
     }
   }, [link])
 
-  function toggle() {
-    abortRef.current?.abort()
-    abortRef.current = null
-    setScanning(false)
-    setOpen((prev) => !prev)
-    setLink("")
-    setError("")
-  }
-
-  async function handleScan() {
-    if (busy || scanning) return
-    const controller = new AbortController()
-    abortRef.current = controller
-    setScanning(true)
+  const pairWithLink = useCallback(async (raw: string) => {
+    setOpen(true)
+    setLink(raw)
     setError("")
     try {
-      const value = await scanPairingQr(controller.signal)
-      parsePairingLink(value)
-      setLink(value)
-      setBusy(true)
-      await submitPairingLogin(value)
-    } catch (err) {
-      if ((err as { name?: string })?.name !== "AbortError") {
-        setError(err instanceof Error ? err.message : "扫码配对失败")
-      }
-    } finally {
-      if (abortRef.current === controller) abortRef.current = null
-      setScanning(false)
-      setBusy(false)
-    }
-  }
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (busy || scanning) return
-    setError("")
-    try {
-      parsePairingLink(link)
+      parsePairingLink(raw)
     } catch (err) {
       setError(err instanceof Error ? err.message : "请输入有效的配对链接")
       return
     }
     setBusy(true)
     try {
-      await submitPairingLogin(link)
+      await submitPairingLogin(raw)
     } catch (err) {
       setError(err instanceof Error ? err.message : "配对登录失败")
     } finally {
       setBusy(false)
     }
+  }, [])
+
+  useEffect(() => onPairingUrl((url) => {
+    void pairWithLink(url)
+    return true
+  }), [pairWithLink])
+
+  function toggle() {
+    setScannerOpen(false)
+    setOpen((prev) => !prev)
+    setLink("")
+    setError("")
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy || scannerOpen) return
+    void pairWithLink(link)
   }
 
   return (
@@ -89,7 +74,7 @@ export function PairingLoginBox() {
         {open ? "收起二维码配对" : "使用配对码登录"}
       </Button>
       {open && (
-        <form className="mt-2 grid gap-3" onSubmit={(e) => void handleSubmit(e)}>
+        <form className="mt-2 grid gap-3" onSubmit={handleSubmit}>
           <div className="grid gap-1.5">
             <label htmlFor={inputId} className="text-[12.5px] font-medium text-[var(--muted)]">
               配对链接
@@ -98,7 +83,7 @@ export function PairingLoginBox() {
               id={inputId}
               type="text"
               autoComplete="off"
-              disabled={busy || scanning}
+              disabled={busy || scannerOpen}
               value={link}
               placeholder="skyledger://pair?server=https://...&code=..."
               onChange={(e) => {
@@ -113,7 +98,7 @@ export function PairingLoginBox() {
             </p>
           )}
           <p className="m-0 text-xs leading-relaxed text-[var(--muted)]">
-            在已登录设备的「登录设备 → 配对新设备」中生成一次性二维码（3 分钟内单次有效）。
+            在已登录设备的「登录设备 → 配对新设备」中生成一次性二维码，也可直接用手机系统相机扫码唤起登录。
           </p>
           {error && (
             <div role="alert" className="flex items-center gap-2 rounded-xl bg-[var(--danger-soft)] px-3 py-2 text-[12.5px] font-medium text-[var(--danger)]">
@@ -128,11 +113,13 @@ export function PairingLoginBox() {
                 variant="soft"
                 className="flex-1"
                 disabled={busy}
-                loading={scanning}
-                onClick={() => void handleScan()}
+                onClick={() => {
+                  setError("")
+                  setScannerOpen(true)
+                }}
               >
                 <ScanLine size={15} strokeWidth={1.75} aria-hidden />
-                <span>{scanning ? "正在扫码…" : "扫码登录"}</span>
+                <span>扫码登录</span>
               </Button>
             )}
             <Button
@@ -140,12 +127,21 @@ export function PairingLoginBox() {
               variant="primary"
               className="flex-1"
               loading={busy}
-              disabled={!link.trim() || scanning}
+              disabled={!link.trim() || scannerOpen}
             >
               配对登录
             </Button>
           </div>
         </form>
+      )}
+      {scannerOpen && (
+        <QrScannerModal
+          onClose={() => setScannerOpen(false)}
+          onDetected={(value) => {
+            setScannerOpen(false)
+            void pairWithLink(value)
+          }}
+        />
       )}
     </div>
   )

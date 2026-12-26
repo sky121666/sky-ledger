@@ -19,15 +19,25 @@ export function useIsMobile() {
   return mobile
 }
 
+function isRailScreen() {
+  if (!match("(min-width: 960px)")) return false
+  // 手机横屏宽度可能接近 960px，但高度通常不足 450px，避免手机端切出桌面侧栏。
+  return !(typeof window !== "undefined" && window.innerHeight > 0 && window.innerHeight < 540)
+}
+
 export function useIsRailViewport() {
-  const [wide, setWide] = useState(() => match("(min-width: 960px)"))
+  const [wide, setWide] = useState(isRailScreen)
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
     const mq = window.matchMedia("(min-width: 960px)")
-    const onChange = (e: MediaQueryListEvent) => setWide(e.matches)
-    setWide(mq.matches)
-    mq.addEventListener("change", onChange)
-    return () => mq.removeEventListener("change", onChange)
+    const sync = () => setWide(mq.matches && !(window.innerHeight > 0 && window.innerHeight < 540))
+    sync()
+    mq.addEventListener("change", sync)
+    window.addEventListener("resize", sync, { passive: true })
+    return () => {
+      mq.removeEventListener("change", sync)
+      window.removeEventListener("resize", sync)
+    }
   }, [])
   return wide
 }

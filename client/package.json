@@ -28,6 +28,7 @@
     "cmdk": "^1.1.1",
     "d3-shape": "^3.2.1",
     "date-fns": "^4.4.0",
+    "jsqr": "^1.4.0",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
     "react-day-picker": "^10.0.3",

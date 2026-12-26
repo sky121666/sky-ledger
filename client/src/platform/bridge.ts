@@ -17,7 +17,7 @@ import {
 } from "./bridgeState"
 
 export { normalizeServerUrl, probeServer } from "./serverConnect"
-export { isQuickUrl, onQuick, parseQuickUrl } from "./quickEntryBridge"
+export { isQuickUrl, onPairingUrl, onQuick, parsePairingUrl, parseQuickUrl } from "./quickEntryBridge"
 export { hasLocalLedger, mobile, native, server, getAuthToken, setAuthToken }
 export { getActiveSyncUser, isOffline, onNetworkStateChange, setActiveSyncUser, setOfflineState, setSnapshotOverlay }
 

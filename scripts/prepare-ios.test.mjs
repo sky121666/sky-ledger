@@ -171,6 +171,25 @@ test("adopts a manually named extension, preserving its profile, existing condit
   assert.deepEqual(f.snapshot(), first)
 })
 
+test("upgrades older VERSION values in existing iOS projects while keeping extensions in sync", (t) => {
+  const f = fixture(t)
+  f.run()
+  const project = f.project()
+  for (const config of project.configs(project.targets[0])) {
+    config.buildSettings.MARKETING_VERSION = "2.0.0"
+    config.buildSettings.CURRENT_PROJECT_VERSION = 20000
+  }
+  project.save()
+  f.run()
+  const updated = f.project()
+  for (const target of updated.targets) {
+    for (const { buildSettings } of updated.configs(target)) {
+      assert.equal(buildSettings.MARKETING_VERSION, "2.2.0")
+      assert.equal(buildSettings.CURRENT_PROJECT_VERSION, 20200)
+    }
+  }
+})
+
 test("unsupported entitlement paths leave all original files untouched", (t) => {
   const f = fixture(t)
   const project = f.project()

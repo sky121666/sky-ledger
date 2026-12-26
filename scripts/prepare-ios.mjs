@@ -122,13 +122,25 @@ export function configureIOS(clientDir, nativeDir) {
       if (!groups.includes(appGroup)) groups.push(appGroup)
     }, true)
   }
+  const compareSemver = (left, right) => {
+    const a = String(left).split(".").map((n) => Number.parseInt(n, 10) || 0)
+    const b = String(right).split(".").map((n) => Number.parseInt(n, 10) || 0)
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const diff = (a[i] ?? 0) - (b[i] ?? 0)
+      if (diff !== 0) return diff
+    }
+    return 0
+  }
   for (const config of appConfigs) {
     const settings = config.buildSettings
-    if (settings.MARKETING_VERSION == null || unquote(settings.MARKETING_VERSION) === "1.0") {
+    const currentMarketing = settings.MARKETING_VERSION == null ? null : unquote(settings.MARKETING_VERSION)
+    const upgrading = currentMarketing == null || compareSemver(currentMarketing, versionInfo.version) < 0
+    if (upgrading) {
       settings.MARKETING_VERSION = versionInfo.version
     }
-    if (settings.CURRENT_PROJECT_VERSION == null || Number(unquote(settings.CURRENT_PROJECT_VERSION)) === 1) {
-      settings.CURRENT_PROJECT_VERSION = versionInfo.versionCode
+    const currentBuild = settings.CURRENT_PROJECT_VERSION == null ? 0 : Number(unquote(settings.CURRENT_PROJECT_VERSION)) || 0
+    if (upgrading || currentBuild <= 1) {
+      settings.CURRENT_PROJECT_VERSION = Math.max(currentBuild, versionInfo.versionCode)
     }
     entitlements(host, config, "App/App.entitlements")
     const info = config.buildSettings.INFOPLIST_FILE ?? find(projectConfigs, config.name)?.INFOPLIST_FILE

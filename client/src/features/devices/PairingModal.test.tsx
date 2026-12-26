@@ -95,6 +95,33 @@ it("倒计时归零后展示过期提示并禁用复制按钮", async () => {
   expect((screen.getByRole("button", { name: "复制配对链接" }) as HTMLButtonElement).disabled).toBe(true)
 })
 
+it("支持自定义手机访问地址并实时更新配对链接", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true })
+  const exp = new Date(Date.now() + 180_000).toISOString()
+  const fetchMock = vi.fn()
+    .mockResolvedValueOnce(Response.json({ items: [current] }))
+    .mockResolvedValueOnce(Response.json({ code: "0123456789abcdef0123456789abcdef", expires_at: exp }))
+  vi.stubGlobal("fetch", fetchMock)
+
+  mount()
+  fireEvent.click(await screen.findByRole("button", { name: "配对新设备" }))
+  await screen.findByRole("img", { name: "设备配对二维码" })
+
+  const input = screen.queryByLabelText("供手机访问的服务器地址") ?? (() => {
+    fireEvent.click(screen.getByRole("button", { name: "修改地址" }))
+    return screen.getByLabelText("供手机访问的服务器地址")
+  })()
+  fireEvent.change(input, { target: { value: "http://192.168.1.10:8088/" } })
+  fireEvent.click(screen.getByRole("button", { name: "复制配对链接" }))
+
+  await waitFor(() => {
+    expect(writeText).toHaveBeenCalledWith(
+      `skyledger://pair?server=${encodeURIComponent("http://192.168.1.10:8088")}&code=0123456789abcdef0123456789abcdef`,
+    )
+  })
+})
+
 it("生成配对码失败时展示错误信息", async () => {
   const fetchMock = vi.fn()
     .mockResolvedValueOnce(Response.json({ items: [current] }))

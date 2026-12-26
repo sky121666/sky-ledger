@@ -65,7 +65,11 @@ test("LAN permission matches target SDK without unrelated nearby or storage perm
   assert.ok(target >= 37)
   const permissions = [...xml("AndroidManifest.xml").querySelectorAll("uses-permission")]
     .map(element => element.getAttribute("android:name")).sort()
-  assert.deepEqual(permissions, ["ACCESS_LOCAL_NETWORK", "INTERNET", "USE_BIOMETRIC"].map(p => "android.permission." + p))
+  assert.deepEqual(permissions, ["ACCESS_LOCAL_NETWORK", "CAMERA", "INTERNET", "USE_BIOMETRIC"].map(p => "android.permission." + p))
+  const hosts = [...xml("AndroidManifest.xml").querySelectorAll("intent-filter > data")]
+    .filter(element => element.getAttribute("android:scheme") === "skyledger")
+    .map(element => element.getAttribute("android:host")).sort()
+  assert.deepEqual(hosts, ["ai-quick-entry", "pair", "quick-add"])
   assert.ok(xml("res/xml/network_security_config.xml").querySelector('base-config[cleartextTrafficPermitted="true"]'))
 })
 

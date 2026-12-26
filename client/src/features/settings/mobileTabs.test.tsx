@@ -82,7 +82,7 @@ it.each([
 })
 
 it.each([
-  ["/settings?tab=home", "卡片与导航布局"],
+  ["/settings?tab=home", "首页与卡片样式"],
   ["/settings?tab=data", "本地备份与重置"],
   ["/settings?tab=account", "账号与密码"],
   ["/settings?tab=ai", "模型服务"],

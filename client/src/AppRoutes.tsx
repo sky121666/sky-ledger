@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query"
 import { SessionBoundary } from "./SessionBoundary"
 import { useWidgetSession } from "./useWidgetSync"
 import { serverReady, sessionCurrent } from "@/platform/bookSession"
-import { client, run } from "@/core"
-import { api, mobile, onQuick, unlock } from "@/platform/bridge"
+import { client, notify, run } from "@/core"
+import { api, mobile, onPairingUrl, onQuick, unlock } from "@/platform/bridge"
 import { useDelayedFlag } from "@/components/ui"
 import { clearLocalSession, Identity, LockScreen, readSetupStep, SetupWizard, writeSetupStep } from "@/features/identity"
 import { Workspace } from "@/features/workspace"
@@ -57,6 +57,11 @@ export function App({ Shell }: { Shell: ComponentType<ShellProps> }) {
   const [shortcut, setShortcut] = useState<Shortcut>()
   useEffect(() => onQuick(mode => {
     if (sessionCurrent() && !isBookMember()) setShortcut({ mode, consume: () => setShortcut(undefined) })
+  }), [])
+  useEffect(() => onPairingUrl(() => {
+    if (!sessionCurrent()) return false
+    notify("当前已登录；如需配对其他账号，请先退出当前账号")
+    return true
   }), [])
   const { data, error, isLoading, isPlaceholderData } = useQuery<AuthStatus>({
     queryKey: ["status"],

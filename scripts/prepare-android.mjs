@@ -77,7 +77,7 @@ export function configureAndroid(clientDir, nativeDir) {
   const vars = fs.readFileSync(path.join(clientDir, "android", "variables.gradle"), "utf8")
   const target = Number(vars.match(/^\s*targetSdkVersion\s*=\s*(\d+)/m)?.[1])
   if (!target) throw Error("Android targetSdkVersion missing")
-  const permissions = ["USE_BIOMETRIC"]
+  const permissions = ["CAMERA", "USE_BIOMETRIC"]
   if (target >= 37) permissions.push("ACCESS_LOCAL_NETWORK")
   for (const name of permissions) {
     if (!manifest.includes(`android.permission.${name}`)) {
@@ -104,8 +104,14 @@ export function configureAndroid(clientDir, nativeDir) {
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="skyledger" android:host="quick-add" />
                 <data android:scheme="skyledger" android:host="ai-quick-entry" />
+                <data android:scheme="skyledger" android:host="pair" />
             </intent-filter>`
     manifest = manifest.replace("</activity>", `${deepLink}\n        </activity>`)
+  } else if (!manifest.includes('android:host="pair"')) {
+    manifest = manifest.replace(
+      '<data android:scheme="skyledger" android:host="ai-quick-entry" />',
+      '<data android:scheme="skyledger" android:host="ai-quick-entry" />\n                <data android:scheme="skyledger" android:host="pair" />',
+    )
   }
   if (!manifest.includes(".widget.LedgerBentoWidgetProvider")) {
     const components = `

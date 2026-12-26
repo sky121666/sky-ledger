@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { encode } from "uqr"
-import { Check, CircleAlert, Copy, RefreshCw } from "lucide-react"
-import { Button, ResponsiveModal } from "@/components/ui"
+import { Check, CircleAlert, Copy, Pencil, RefreshCw } from "lucide-react"
+import { Button, Input, ResponsiveModal } from "@/components/ui"
 import { notify } from "@/core"
-import { buildPairingUrl, createPairingCode, pairingServerOrigin, type PairingCode } from "./api"
+import {
+  buildPairingUrl,
+  createPairingCode,
+  isLoopbackOrigin,
+  pairingServerOrigin,
+  parseCustomPairingOrigin,
+  type PairingCode,
+} from "./api"
 
 function formatCountdown(remainingMs: number): string {
   const totalSec = Math.max(0, Math.ceil(remainingMs / 1000))
@@ -40,18 +47,24 @@ function QrSvg({ value }: { value: string }) {
 }
 
 export function PairingModal({ onClose }: { onClose: () => void }) {
+  const defaultOrigin = useMemo(() => pairingServerOrigin(), [])
   const [pairing, setPairing] = useState<PairingCode | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [copied, setCopied] = useState(false)
   const [nowMs, setNowMs] = useState(() => Date.now())
+  const [editingOrigin, setEditingOrigin] = useState(() => isLoopbackOrigin(defaultOrigin))
+  const [originDraft, setOriginDraft] = useState(defaultOrigin)
   const mountedRef = useRef(true)
   const reqIdRef = useRef(0)
 
-  const origin = useMemo(() => pairingServerOrigin(), [])
+  const parsedOrigin = useMemo(() => parseCustomPairingOrigin(originDraft), [originDraft])
+  const effectiveOrigin = parsedOrigin ?? defaultOrigin
+  const originInvalid = editingOrigin && originDraft.trim().length > 0 && !parsedOrigin
+  const loopback = isLoopbackOrigin(effectiveOrigin)
   const pairingUrl = useMemo(
-    () => (pairing ? buildPairingUrl(origin, pairing.code) : ""),
-    [origin, pairing],
+    () => (pairing && !originInvalid ? buildPairingUrl(effectiveOrigin, pairing.code) : ""),
+    [effectiveOrigin, originInvalid, pairing],
   )
 
   const remainingMs = pairing ? Date.parse(pairing.expires_at) - nowMs : 0
@@ -122,7 +135,7 @@ export function PairingModal({ onClose }: { onClose: () => void }) {
     >
       <div className="flex flex-col items-center gap-4 text-center">
         <p className="m-0 text-[13px] leading-relaxed text-[var(--muted)]">
-          在新设备的登录页扫描二维码或粘贴配对链接即可一键登录。
+          用手机系统相机或新设备登录页的「扫码登录」扫描二维码即可一键登录。
         </p>
 
         {loading ? (
@@ -134,11 +147,11 @@ export function PairingModal({ onClose }: { onClose: () => void }) {
             <CircleAlert size={16} strokeWidth={1.75} aria-hidden />
             <span>{error}</span>
           </div>
-        ) : pairing && !expired ? (
+        ) : pairing && !expired && pairingUrl ? (
           <QrSvg value={pairingUrl} />
         ) : (
           <div role="status" className="grid size-52 place-items-center rounded-xl border border-dashed border-[var(--edge-strong)] bg-[var(--slot)] px-4 text-sm text-[var(--muted)]">
-            配对码已过期，请点击刷新生成新的二维码
+            {originInvalid ? "请输入有效的服务器地址以生成二维码" : "配对码已过期，请点击刷新生成新的二维码"}
           </div>
         )}
 
@@ -151,8 +164,42 @@ export function PairingModal({ onClose }: { onClose: () => void }) {
           </div>
         )}
 
+        {loopback && (
+          <div role="note" className="flex w-full items-start gap-2 rounded-xl bg-[var(--warn-soft)] px-3 py-2 text-left text-[12px] leading-relaxed text-[var(--warn)]">
+            <CircleAlert size={14} strokeWidth={1.75} className="mt-0.5 shrink-0" aria-hidden />
+            <span>当前为本机地址，手机无法直接访问。请下方改为局域网 IP 或公网域名（如 http://192.168.1.10:8088）。</span>
+          </div>
+        )}
+
         <div className="w-full rounded-xl border border-[var(--edge)] bg-[var(--slot)] px-3 py-2 text-left text-[12px] text-[var(--muted)] [overflow-wrap:anywhere]">
-          <div>服务器：{origin}</div>
+          <div className="flex items-center justify-between gap-2">
+            <span>服务器：{effectiveOrigin}</span>
+            <button
+              type="button"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1 py-0.5 text-[12px] font-medium text-[var(--accent-ink)] hover:underline"
+              onClick={() => setEditingOrigin((prev) => !prev)}
+            >
+              <Pencil size={12} strokeWidth={1.75} aria-hidden />
+              <span>{editingOrigin ? "收起" : "修改地址"}</span>
+            </button>
+          </div>
+          {editingOrigin && (
+            <div className="mt-2 grid gap-1">
+              <Input
+                type="url"
+                aria-label="供手机访问的服务器地址"
+                value={originDraft}
+                placeholder="https://ledger.example.com 或 http://192.168.1.10:8088"
+                onChange={(e) => {
+                  setOriginDraft(e.target.value)
+                  setCopied(false)
+                }}
+              />
+              {originInvalid && (
+                <span className="text-[11.5px] text-[var(--danger)]">请输入有效的 http:// 或 https:// 服务器地址</span>
+              )}
+            </div>
+          )}
           <div className="mt-1">3 分钟内单次有效，请勿分享给他人。</div>
         </div>
       </div>

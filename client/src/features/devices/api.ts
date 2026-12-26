@@ -1,4 +1,4 @@
-import { request, server } from "@/platform/bridge"
+import { normalizeServerUrl, request, server } from "@/platform/bridge"
 
 export interface Device {
   id: number
@@ -42,6 +42,28 @@ export async function createPairingCode(): Promise<PairingCode> {
 
 export function pairingServerOrigin(): string {
   return server() || window.location.origin
+}
+
+export function isLoopbackOrigin(origin: string): boolean {
+  try {
+    const host = new URL(origin).hostname.toLowerCase()
+    return host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]" || host === "0.0.0.0"
+  } catch {
+    return false
+  }
+}
+
+export function parseCustomPairingOrigin(raw: string): string | null {
+  const trimmed = raw.trim()
+  if (!trimmed) return null
+  try {
+    const normalized = normalizeServerUrl(trimmed)
+    const parsed = new URL(normalized)
+    if (!/^https?:$/.test(parsed.protocol) || parsed.username || parsed.password) return null
+    return parsed.origin
+  } catch {
+    return null
+  }
 }
 
 export function buildPairingUrl(origin: string, code: string): string {

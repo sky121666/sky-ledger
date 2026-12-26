@@ -29,10 +29,14 @@ export function SettingsDrawerHost({ section, onClose }: { section: SettingsSect
   const aiEnabled = prefs.ai_enabled !== false
   const effective = section && ((section === "ai-provider" || section === "ai-auto") && !aiEnabled) ? null : section
 
+  const title = effective === "layout"
+    ? (isRailViewport ? "卡片与导航布局" : "首页与卡片样式")
+    : effective ? SECTION_TITLES[effective] : ""
+
   return (
     <InspectorDrawer
       open={effective !== null}
-      title={effective ? SECTION_TITLES[effective] : ""}
+      title={title}
       onClose={onClose}
     >
       <div className="flex flex-col gap-4">

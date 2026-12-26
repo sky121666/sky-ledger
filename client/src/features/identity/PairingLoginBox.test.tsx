@@ -111,15 +111,26 @@ it("配对失败时展示服务端错误且不覆盖登录状态", async () => {
   expect(localStorage.getItem("server")).toBeNull()
 })
 
-it("环境支持 BarcodeDetector 与摄像头时展示扫码按钮", () => {
-  (globalThis as { BarcodeDetector?: unknown }).BarcodeDetector = class {
-    detect = vi.fn().mockResolvedValue([])
-  }
+it("无 BarcodeDetector 但支持摄像头时（如 iOS WKWebView）仍展示扫码按钮并打开实时取景弹窗", async () => {
+  const stop = vi.fn()
+  const getUserMedia = vi.fn().mockResolvedValue({ getTracks: () => [{ stop }] })
   Object.defineProperty(navigator, "mediaDevices", {
-    value: { getUserMedia: vi.fn() },
+    value: { getUserMedia },
     configurable: true,
   })
-  render(<PairingLoginBox />)
-  fireEvent.click(screen.getByRole("button", { name: "使用配对码登录" }))
-  expect(screen.getByRole("button", { name: "扫码登录" })).toBeTruthy()
+  const playSpy = vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue(undefined)
+  const pauseSpy = vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined)
+  try {
+    render(<PairingLoginBox />)
+    fireEvent.click(screen.getByRole("button", { name: "使用配对码登录" }))
+    fireEvent.click(screen.getByRole("button", { name: "扫码登录" }))
+    expect(await screen.findByText("扫描配对二维码")).toBeTruthy()
+    expect(screen.getByLabelText("二维码扫描取景框").tagName.toLowerCase()).toBe("video")
+    await waitFor(() => expect(getUserMedia).toHaveBeenCalledTimes(1))
+    fireEvent.click(screen.getByRole("button", { name: "取消" }))
+    expect(stop).toHaveBeenCalled()
+  } finally {
+    playSpy.mockRestore()
+    pauseSpy.mockRestore()
+  }
 })
