@@ -95,8 +95,8 @@ it("平板及桌面端表头、日分组头与数据行共享列宽模板与统�
   const daySections = document.querySelectorAll("[data-day-label]")
   expect(daySections[1].className).toContain("md:mt-3")
   const dayHeader = daySections[0].firstElementChild as HTMLElement
-  expect(dayHeader.className).toContain(LEDGER_GRID_COLS)
   expect(dayHeader.className).toContain("px-3")
+  expect(dayHeader.textContent).not.toContain("¥")
   expect(screen.getAllByText(day1.category_name)[0].className).toContain("md:text-right")
   expect(screen.getAllByText(day1.account_name)[0].className).toContain("md:text-right")
 })

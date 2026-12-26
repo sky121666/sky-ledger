@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { MoneyText } from "@/components/bento"
 import { Button, EmptyState, RowSkeletonList, useDelayedFlag } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
@@ -115,17 +114,8 @@ export function LedgerDayList({
           )}
           {groups.map((group, index) => (
             <div key={group.date} data-day-label={group.label} className={index > 0 ? "mt-5 md:mt-3" : undefined}>
-              <div className={cn(
-                "mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] px-3 py-1.5 text-[12px] font-medium text-[var(--muted)]",
-                selectionMode || selectedIds.length > 0 ? LEDGER_GRID_COLS_SELECT : LEDGER_GRID_COLS,
-              )}>
-                <span className="tabular-nums md:col-span-3">{group.label}</span>
-                <span className="flex shrink-0 items-center gap-3 font-semibold tabular-nums md:col-span-2 md:justify-end">
-                  {group.incomeCents > 0 && <MoneyText value={group.incomeCents} signed className="text-[var(--income)]" />}
-                  {group.expenseCents > 0 && <MoneyText value={-group.expenseCents} className="text-[var(--danger)]" />}
-                </span>
-                {(selectionMode || selectedIds.length > 0) && <span aria-hidden className="hidden md:block" />}
-                <span aria-hidden className="hidden md:block" />
+              <div className="mb-1 border-b border-[var(--edge)] px-3 py-1.5 text-[12px] font-medium tabular-nums text-[var(--muted)]">
+                {group.label}
               </div>
               <div>
                 {group.items.map((t, rowIndex) => (
