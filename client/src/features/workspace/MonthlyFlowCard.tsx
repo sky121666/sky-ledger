@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { MoneyText, SmoothAreaChart } from "@/components/bento"
+import { SegmentedControl } from "@/components/ui"
 import type { TrendPoint, WidgetsBundle } from "@/types/api"
 
 function shortDate(row?: TrendPoint | null) {
@@ -22,33 +23,46 @@ export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
   const active = hasIncome ? metric : "expense"
   const expValue = validRange ? sum(slice, "expense_cents") : hovered ? hovered.expense_cents : avgExpense
   const incValue = validRange ? sum(slice, "income_cents") : hovered ? hovered.income_cents : avgIncome
-  const prefix = validRange
-    ? `${shortDate(rows[validRange[0]])} ~ ${shortDate(rows[validRange[1]])} `
-    : hovered ? `${shortDate(hovered)} 当日` : "本月日均"
+  const scopeLabel = validRange
+    ? `${shortDate(rows[validRange[0]])} ~ ${shortDate(rows[validRange[1]])}`
+    : hovered ? shortDate(hovered) : "本月日均"
+
+  const primaryValue = active === "income" ? incValue : (expValue != null && expValue > 0 ? -expValue : expValue)
+  const primaryTone = active === "income"
+    ? ((incValue ?? 0) > 0 ? "text-[var(--income)]" : "text-[var(--ink)]")
+    : ((expValue ?? 0) > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]")
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <div className="flex items-end justify-between gap-3 border-b border-[var(--edge)] text-xs text-[var(--muted)]">
-        <button type="button" aria-pressed={active === "expense"} onClick={() => setMetric("expense")}
-          className={`min-w-0 cursor-pointer border-b-2 pb-3 text-left transition-opacity ${active === "expense" ? "border-[var(--danger)] opacity-100" : "border-transparent opacity-60 hover:opacity-90"}`}>
-          <span>{prefix}支出</span>
-          <MoneyText value={expValue != null && expValue > 0 ? -expValue : expValue}
-            className={`mt-1 block leading-7 wrap-anywhere transition-all ${active === "expense" ? "text-2xl" : "text-base"} ${expValue != null && expValue > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
-        </button>
-        <div className="flex items-end gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] pb-3">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+          <MoneyText value={primaryValue} signed={active === "income"} className={`text-2xl leading-7 wrap-anywhere ${primaryTone}`} />
+          <span className="text-xs text-[var(--muted)] tabular-nums">{scopeLabel}</span>
+          {hasIncome && (
+            <span className="inline-flex items-baseline gap-1 text-xs text-[var(--muted)]">
+              <span>{active === "income" ? "支出" : "收入"}</span>
+              <MoneyText
+                value={active === "income" ? (expValue != null && expValue > 0 ? -expValue : expValue) : incValue}
+                signed={active !== "income"}
+                className={`text-xs font-medium ${active === "income" ? ((expValue ?? 0) > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]") : ((incValue ?? 0) > 0 ? "text-[var(--income)]" : "text-[var(--ink)]")}`}
+              />
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
           {validRange && (
             <button type="button" onClick={() => setRange(null)}
-              className="mb-3 rounded-[var(--radius-chip)] bg-[var(--slot)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)]">
+              className="h-7 rounded-[var(--radius-chip)] bg-[var(--slot)] px-2 text-[11.5px] font-medium text-[var(--muted)] transition-colors hover:text-[var(--ink)]">
               重置
             </button>
           )}
           {hasIncome && (
-            <button type="button" aria-pressed={active === "income"} onClick={() => setMetric("income")}
-              className={`min-w-0 cursor-pointer border-b-2 pb-3 text-right transition-opacity ${active === "income" ? "border-[var(--income)] opacity-100" : "border-transparent opacity-60 hover:opacity-90"}`}>
-              <span>{prefix}收入</span>
-              <MoneyText value={incValue} signed
-                className={`mt-1 block leading-7 wrap-anywhere transition-all ${active === "income" ? "text-2xl" : "text-base"} ${(incValue ?? 0) > 0 ? "text-[var(--income)]" : "text-[var(--ink)]"}`} />
-            </button>
+            <SegmentedControl
+              value={active}
+              onChange={setMetric}
+              items={{ expense: "支出", income: "收入" }}
+              className="p-0.5 [&>button]:min-h-7 [&>button]:px-2.5 [&>button]:text-xs"
+            />
           )}
         </div>
       </div>
