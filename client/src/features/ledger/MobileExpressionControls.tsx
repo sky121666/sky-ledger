@@ -1,30 +1,15 @@
 import { useEffect, useState } from "react"
 import { hapticTap } from "@/lib/haptics"
-import { decimal, evalMoneyCents } from "@/lib/utils"
+import { applyAmountKey, type AmountKey } from "./amountExpr"
 
-const keys = [
+const keys: AmountKey[] = [
   "7", "8", "9", "⌫",
   "4", "5", "6", "＋",
   "1", "2", "3", "−",
   ".", "0", "C", "=",
 ]
-const labels: Record<string, string> = {
+const labels: Partial<Record<AmountKey, string>> = {
   "⌫": "退格", "＋": "插入加号", "−": "插入减号", C: "清空", "=": "计算结果",
-}
-
-function nextAmount(value: string, key: string) {
-  if (key === "⌫") return value.slice(0, -1)
-  if (key === "C") return ""
-  if (key === "=") return decimal(evalMoneyCents(value)).replace(/\.?0+$/, "")
-  const operand = value.split(/[+＋−－-]/).at(-1)?.trim()
-  if (key === "＋" || key === "−") {
-    return operand ? value + (key === "＋" ? "+" : "-") : value
-  }
-  if (key === ".") {
-    if (operand?.includes(".")) return value
-    return value + (operand ? "." : "0.")
-  }
-  return value + key
 }
 
 export function MobileExpressionControls({
@@ -39,11 +24,11 @@ export function MobileExpressionControls({
   const [error, setError] = useState("")
   useEffect(() => setError(""), [value])
 
-  function press(key: string) {
+  function press(key: AmountKey) {
     hapticTap("light")
     let next: string
     try {
-      next = nextAmount(value, key)
+      next = applyAmountKey(value, key)
     } catch (err) {
       setError(err instanceof Error ? err.message : "金额格式无效")
       return

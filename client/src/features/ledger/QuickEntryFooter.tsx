@@ -3,12 +3,13 @@ import { Trash2 } from "lucide-react"
 import { Button, Tip } from "@/components/ui"
 import { useApp } from "@/core"
 import type { Transaction } from "@/types/api"
+import { AmountKeypad } from "./AmountKeypad"
 import { QuickEntrySaved } from "./QuickEntrySaved"
 import type { SavedEntry } from "./syncApi"
 
 export function QuickEntryFooter({
   alert, blocked, formError, lastSaved, busy, onCorrect, dismissReceipt,
-  onDelete, onContinue, emptyNext, submitting, formId,
+  onDelete, onContinue, emptyNext, submitting, formId, keypad,
 }: {
   alert: ReactNode
   blocked: boolean
@@ -22,6 +23,12 @@ export function QuickEntryFooter({
   emptyNext: boolean
   submitting: boolean
   formId: string
+  keypad?: {
+    open: boolean
+    value: string
+    onChange: (value: string) => void
+    onCollapse: () => void
+  }
 }) {
   const { user, prefs } = useApp()
   return (
@@ -32,18 +39,33 @@ export function QuickEntryFooter({
         <QuickEntrySaved key={lastSaved.clientKey} user={user} saved={lastSaved} hidden={prefs.hide_amounts}
           disabled={busy} onEdit={onCorrect} onDismiss={dismissReceipt} />
       ))}
-      <div className="flex items-center gap-2">
-        {onDelete && (
-          <Tip label="删除交易">
-            <Button variant="danger" size="lg" aria-label="删除交易" disabled={busy || blocked}
-              onClick={onDelete}><Trash2 size={16} /></Button>
-          </Tip>
-        )}
-        {onContinue && (
-          <Button variant="soft" size="lg" disabled={busy || emptyNext} onClick={onContinue}>保存并继续</Button>
-        )}
-        <Button variant="primary" size="lg" type="submit" form={formId} loading={submitting} disabled={busy || blocked || emptyNext} className="flex-1">保存</Button>
-      </div>
+      {keypad?.open ? (
+        <AmountKeypad
+          value={keypad.value}
+          onChange={keypad.onChange}
+          busy={busy}
+          blocked={blocked}
+          emptyNext={emptyNext}
+          submitting={submitting}
+          formId={formId}
+          onContinue={onContinue}
+          onDelete={onDelete}
+          onCollapse={keypad.onCollapse}
+        />
+      ) : (
+        <div className="flex items-center gap-2">
+          {onDelete && (
+            <Tip label="删除交易">
+              <Button variant="danger" size="lg" aria-label="删除交易" disabled={busy || blocked}
+                onClick={onDelete}><Trash2 size={16} /></Button>
+            </Tip>
+          )}
+          {onContinue && (
+            <Button variant="soft" size="lg" disabled={busy || emptyNext} onClick={onContinue}>保存并继续</Button>
+          )}
+          <Button variant="primary" size="lg" type="submit" form={formId} loading={submitting} disabled={busy || blocked || emptyNext} className="flex-1">保存</Button>
+        </div>
+      )}
     </div>
   )
 }

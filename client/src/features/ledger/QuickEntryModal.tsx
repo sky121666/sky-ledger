@@ -6,6 +6,7 @@ import { useAiFeedback } from "./AiStagePreview"
 import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select } from "@/components/ui"
 import { txTypeLabels, useApp } from "@/core"
 import { InlineAttachments } from "@/features/files"
+import { useIsMobile } from "@/lib/useScrollFold"
 import { isBookMember } from "@/platform/bookSession"
 import type { RecurringItem, Transaction, TxType } from "@/types/api"
 import { AiRecognizeBar } from "./AiRecognizeBar"
@@ -69,8 +70,12 @@ function QuickForm({
   const { initial, update, formError } = draft
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
   const [aiToggled, setAiToggled] = useState<{ key: string; open: boolean } | null>(null)
+  const [keypadToggled, setKeypadToggled] = useState<{ key: string; open: boolean } | null>(null)
+  const isMobile = useIsMobile()
   const aiOpen = aiEnabled && (aiToggled?.key === idempotencyKey ? aiToggled.open : Boolean(draft.first && (initialAiOpen || prefillText)))
   const setAiOpen = (open: boolean) => setAiToggled({ key: idempotencyKey, open })
+  const keypadOpen = isMobile && (keypadToggled?.key === idempotencyKey ? keypadToggled.open : true)
+  const setKeypadOpen = (open: boolean) => setKeypadToggled({ key: idempotencyKey, open })
   const formId = useId()
   const transaction = mode === "transactions"
   const editing = transaction && initial.id ? initial as Transaction : undefined
@@ -92,11 +97,21 @@ function QuickForm({
   })
 
   const title = initial.id ? (isRefund ? "编辑退款 / 报销" : "编辑交易") : isRefund ? "退款 / 报销" : transaction ? "记一笔" : mode === "templates" ? "新建模板" : "周期记账"
-  const amount = <AmountFocalInput highlighted={changed?.amount} value={amountRaw} onChange={(value) => update({ amountRaw: value })} />
+  const amount = (
+    <AmountFocalInput
+      highlighted={changed?.amount}
+      value={amountRaw}
+      onChange={(value) => update({ amountRaw: value })}
+      customKeypad={isMobile}
+      keypadActive={keypadOpen}
+      onActivateKeypad={() => setKeypadOpen(true)}
+    />
+  )
   const emptyNext = !draft.first && !amountRaw.trim()
   const actions = accounts.length ? (
     <QuickEntryFooter alert={review.alert} blocked={review.blocked} formError={formError} lastSaved={lastSaved}
       busy={busy} onCorrect={onCorrect} dismissReceipt={dismissReceipt} emptyNext={emptyNext} submitting={submitting} formId={formId}
+      keypad={isMobile ? { open: keypadOpen, value: amountRaw, onChange: (value) => update({ amountRaw: value }), onCollapse: () => setKeypadOpen(false) } : undefined}
       onContinue={canKeepOpen ? () => void submit(true) : undefined}
       onDelete={editing && (() => requestDelete(editing, () => { dismissQuickSaved(user, editing); dismissReceipt(); close() }))} />
   ) : undefined
@@ -113,7 +128,16 @@ function QuickForm({
       ) : (
         <div inert={busy} key={idempotencyKey} className="grid min-w-0 gap-3">
           <QuickEntryRefundBanner refundSource={refundSource} editingExpense={review.expense} onStartRefund={onStartRefund} />
-          <form id={formId} className="grid min-w-0 gap-3 md:gap-3.5" onSubmit={(e) => { e.preventDefault(); if (e.target === e.currentTarget) void submit(false) }}>
+          <form
+            id={formId}
+            className="grid min-w-0 gap-3 md:gap-3.5"
+            onFocusCapture={(e) => {
+              if (!isMobile || !(e.target instanceof HTMLElement)) return
+              if (e.target.dataset.amountInput === "true") setKeypadOpen(true)
+              else if (e.target.matches("input, textarea, [contenteditable='true']")) setKeypadOpen(false)
+            }}
+            onSubmit={(e) => { e.preventDefault(); if (e.target === e.currentTarget) void submit(false) }}
+          >
             {!isRefund && (
               <div className="flex items-center justify-between gap-2">
                 <SegmentedControl<TxType> value={type} items={txTypeLabels} onChange={draft.changeType} />

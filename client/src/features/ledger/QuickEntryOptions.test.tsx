@@ -22,7 +22,7 @@ it("手机金额、分类、账户和保存保持可访问，按可见视口抬�
   vi.stubGlobal("visualViewport", viewport)
   mount()
   const amount = screen.getByLabelText("金额（元）")
-  expect(amount.getAttribute("inputmode")).toBe("decimal")
+  expect(amount.getAttribute("inputmode")).toBe("none")
   expect(within(screen.getByRole("group", { name: "分类" })).getByRole("button", { pressed: true }).textContent).toBe("餐饮")
   expect(within(screen.getByRole("group", { name: "付款账户" })).getByRole("button", { pressed: true }).textContent).toBe("储蓄卡")
   expect(screen.queryByLabelText("备注")).toBeNull()

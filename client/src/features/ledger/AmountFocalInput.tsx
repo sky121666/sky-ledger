@@ -1,34 +1,48 @@
 import { useMemo } from "react"
-import { evalMoneyCents, formatMoney, useApp } from "@/core"
+import { formatMoney, useApp } from "@/core"
+import { evalAmountExpression, hasAmountOperator } from "./amountExpr"
 import { MobileExpressionControls } from "./MobileExpressionControls"
 
 export function AmountFocalInput({
   highlighted,
   value,
   onChange,
+  customKeypad = false,
+  keypadActive = false,
+  onActivateKeypad,
 }: {
   highlighted?: boolean
   value: string
   onChange: (value: string) => void
+  customKeypad?: boolean
+  keypadActive?: boolean
+  onActivateKeypad?: () => void
 }) {
   const { prefs } = useApp()
   const preview = useMemo(() => {
-    if (!/[+＋−－-]/.test(value.trimStart().slice(1))) return null
+    if (!hasAmountOperator(value)) return null
     try {
-      return { ok: true as const, text: formatMoney(evalMoneyCents(value)) }
+      return { ok: true as const, text: formatMoney(evalAmountExpression(value).cents) }
     } catch {
       return { ok: false as const, text: "算式无效" }
     }
   }, [value])
 
   return (
-    <div className="min-w-0 rounded-[var(--radius-card)] bg-[var(--slot)]/55 px-3.5 py-2.5 ring-1 ring-transparent focus-within:bg-[var(--slot)]/85 focus-within:ring-[var(--edge-strong)] data-[highlighted=true]:bg-[var(--accent-soft)] motion-safe:transition-colors" data-highlighted={highlighted}>
+    <div
+      onClick={customKeypad ? () => onActivateKeypad?.() : undefined}
+      className="min-w-0 rounded-[var(--radius-card)] bg-[var(--slot)]/55 px-3.5 py-2.5 ring-1 ring-transparent focus-within:bg-[var(--slot)]/85 focus-within:ring-[var(--edge-strong)] data-[keypad-active=true]:bg-[var(--slot)]/85 data-[keypad-active=true]:ring-[var(--edge-strong)] data-[highlighted=true]:bg-[var(--accent-soft)] motion-safe:transition-colors"
+      data-highlighted={highlighted}
+      data-keypad-active={customKeypad && keypadActive ? "true" : undefined}
+    >
       <div className="flex items-baseline gap-1.5">
         <span className="text-[24px] font-medium text-[var(--muted)]">¥</span>
         <input
-          inputMode="decimal"
+          inputMode={customKeypad ? "none" : "decimal"}
           enterKeyHint="done"
+          data-amount-input="true"
           value={value}
+          onFocus={customKeypad ? () => onActivateKeypad?.() : undefined}
           onChange={(e) => onChange(e.target.value)}
           placeholder="0.00"
           aria-label="金额（元）"
@@ -36,7 +50,7 @@ export function AmountFocalInput({
           className="w-full min-w-0 bg-transparent text-[40px] leading-[1.1] font-bold tracking-[-0.04em] tabular-nums text-[var(--ink)] outline-none placeholder:text-[var(--muted)]/45"
         />
       </div>
-      <MobileExpressionControls value={value} onChange={onChange} />
+      {!customKeypad && <MobileExpressionControls value={value} onChange={onChange} />}
       {preview && (
         <div
           className={`mt-1.5 inline-flex rounded-[var(--radius-chip)] px-2.5 py-0.5 text-[12px] font-semibold tabular-nums ${
