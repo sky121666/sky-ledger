@@ -72,7 +72,7 @@ it("桌面列头与明细对应，标签和次级状态位于交易标题下方"
     filters={filtersFromParams(new URLSearchParams(), "2026-10")} updateFilters={vi.fn()} resetFilters={vi.fn()}
     selectedIds={[item.id]} selectionMode onToggle={vi.fn()} onEdit={vi.fn()} />)
   const header = screen.getByText("交易").closest(".hidden")!
-  expect(header.classList.contains("md:flex")).toBe(true)
+  expect(header.classList.contains("md:grid")).toBe(true)
   expect(header.textContent).toBe("交易分类账户金额")
   const row = screen.getByRole("button", { name: /^编辑 / })
   expect(row.textContent).toContain(`${item.category_name} · ${item.account_name}`)
@@ -80,14 +80,14 @@ it("桌面列头与明细对应，标签和次级状态位于交易标题下方"
   const title = screen.getByText("午餐").parentElement!
   const extras = screen.getByText("#旅行").parentElement!.parentElement!
   expect(screen.getByText("#旅行").parentElement!.textContent).toBe("#旅行")
-  expect(title.className).toContain("md:col-start-1")
+  expect(title.className).toContain("md:col-start-2")
   expect(title.className).toContain("md:row-start-1")
   expect(title.contains(screen.getByText("疑似重复"))).toBe(true)
-  expect(extras.className).toContain("md:col-start-1")
+  expect(extras.className).toContain("md:col-start-2")
   expect(extras.className).toContain("md:row-start-2")
   expect(extras.contains(screen.getByText("退款/报销"))).toBe(true)
-  expect(screen.getByText(item.category_name).className).toContain("md:col-start-2")
-  expect(screen.getByText(item.account_name).className).toContain("md:col-start-3")
+  expect(screen.getByText(item.category_name).className).toContain("md:col-start-3")
+  expect(screen.getByText(item.account_name).className).toContain("md:col-start-4")
 })
 
 it("高级筛选默认禁用交互，收起保留节点并可逐个清除激活条件", async () => {

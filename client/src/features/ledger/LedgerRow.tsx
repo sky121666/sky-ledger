@@ -7,6 +7,12 @@ import { TransactionMenu } from "@/tools/Shortcuts"
 import { transactionTools } from "@/tools/context"
 import type { Transaction } from "@/types/api"
 
+export const LEDGER_GRID_COLS =
+  "md:grid md:grid-cols-[2rem_minmax(0,1fr)_6.5rem_8rem_7rem_1.75rem] lg:grid-cols-[2rem_minmax(0,1fr)_7.5rem_10rem_7rem_1.75rem] md:items-center md:gap-x-3"
+
+export const LEDGER_GRID_COLS_SELECT =
+  "md:grid md:grid-cols-[2rem_minmax(0,1fr)_6.5rem_8rem_7rem_1.5rem_1.75rem] lg:grid-cols-[2rem_minmax(0,1fr)_7.5rem_10rem_7rem_1.5rem_1.75rem] md:items-center md:gap-x-3"
+
 export function LedgerRow({
   item: t,
   checked,
@@ -40,6 +46,8 @@ export function LedgerRow({
   const [primary, ...secondary] = states
   const extras = [...(t.tags ?? []).map((tag) => `#${tag}`), ...secondary]
   const fileCount = t.file_count ?? 0
+  const hasExtras = extras.length > 0 || fileCount > 0
+  const spanRows = hasExtras ? "md:row-span-2" : undefined
   const mobileTitle = "max-md:order-first max-md:w-full max-md:truncate max-md:text-[14px] max-md:font-medium max-md:text-[var(--ink)]"
 
   return (
@@ -47,7 +55,10 @@ export function LedgerRow({
       role="button"
       tabIndex={0}
       aria-label={`编辑 ${entry}`}
-      className="[&>button]:rounded-[var(--radius-chip)] -mx-2 flex min-h-[54px] cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-2 py-2.5 text-left md:min-h-[42px] md:py-1.5 [@media(hover:hover)]:hover:bg-[var(--slot)]/75 active:bg-[var(--slot)] motion-safe:transition-[background-color,scale] motion-safe:active:scale-[0.994] max-sm:gap-2"
+      className={cn(
+        "[&>button]:rounded-[var(--radius-chip)] flex min-h-[54px] cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2.5 text-left md:min-h-[42px] md:py-1.5 [@media(hover:hover)]:hover:bg-[var(--slot)]/75 active:bg-[var(--slot)] motion-safe:transition-[background-color,scale] motion-safe:active:scale-[0.994] max-sm:gap-2",
+        showBox ? LEDGER_GRID_COLS_SELECT : LEDGER_GRID_COLS,
+      )}
       onClick={() => onEdit(t)}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return
@@ -59,9 +70,10 @@ export function LedgerRow({
         name={t.category_icon || (isTransfer ? "transfer" : "tag")}
         hint={!isTransfer && (!t.category_icon || t.category_icon === "tag") ? t.category_name || t.remark : undefined}
         size="sm"
+        className={cn("md:col-start-1 md:row-start-1", spanRows)}
       />
-      <div className="flex min-w-0 flex-1 flex-wrap items-center wrap-anywhere text-[12px] text-[var(--muted)] md:grid md:grid-cols-[minmax(0,1fr)_6.5rem_8rem] md:items-center md:gap-x-4 md:gap-y-0.5 lg:grid-cols-[minmax(0,1fr)_7.5rem_10rem]">
-        <div className={cn("contents md:col-start-1 md:row-start-1 md:flex md:min-w-0 md:items-center md:gap-1.5", !extras.length && !fileCount && "md:row-span-2")}>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center wrap-anywhere text-[12px] text-[var(--muted)] md:contents">
+        <div className="contents md:col-start-2 md:row-start-1 md:flex md:min-w-0 md:items-center md:gap-1.5">
           <span className={cn("md:block md:truncate md:text-[14px] md:font-medium md:text-[var(--ink)]", t.remark ? mobileTitle : "max-md:hidden")}>{t.remark || txTypeLabels[t.type]}</span>
           {primary && (
             <Badge tone={primary === "待同步" || primary === "疑似重复" ? "warn" : "neutral"}
@@ -71,19 +83,19 @@ export function LedgerRow({
           )}
           {!hideDate && <span className="md:shrink-0">{t.occurred_on}<span aria-hidden="true" className="whitespace-pre md:hidden"> · </span></span>}
         </div>
-        <span className={cn("md:col-start-2 md:row-start-1 md:row-span-2 md:self-center md:truncate md:text-right md:text-[13px] md:text-[var(--ink-secondary)]", !t.remark && t.category_name && mobileTitle)}>
+        <span className={cn("md:col-start-3 md:row-start-1 md:truncate md:text-right md:text-[13px] md:text-[var(--ink-secondary)]", spanRows, !t.remark && t.category_name && mobileTitle)}>
           {t.category_name}
         </span>
         {t.category_name && accountText && (
-          <span className={t.remark ? "contents" : "hidden md:contents"}>
-            <span aria-hidden="true" className="whitespace-pre md:sr-only">{" · "}</span>
+          <span className={t.remark ? "contents md:hidden" : "hidden"}>
+            <span aria-hidden="true" className="whitespace-pre">{" · "}</span>
           </span>
         )}
-        <span className={cn("md:col-start-3 md:row-start-1 md:row-span-2 md:self-center md:truncate md:text-right md:text-[13px] md:text-[var(--ink-secondary)]", !t.remark && !t.category_name && mobileTitle)}>
+        <span className={cn("md:col-start-4 md:row-start-1 md:truncate md:text-right md:text-[13px] md:text-[var(--ink-secondary)]", spanRows, !t.remark && !t.category_name && mobileTitle)}>
           {accountText}
         </span>
-        {(extras.length > 0 || fileCount > 0) && (
-          <div className="max-md:mt-0.5 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)] md:col-start-1 md:row-start-2">
+        {hasExtras && (
+          <div className="max-md:mt-0.5 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)] md:col-start-2 md:row-start-2">
             {extras.map((detail, index) => (
               <span key={index} className="inline-flex max-w-full">
                 {index > 0 && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
@@ -100,7 +112,7 @@ export function LedgerRow({
           </div>
         )}
       </div>
-      <div className="flex shrink-0 flex-col items-end md:w-28">
+      <div className={cn("flex shrink-0 flex-col items-end md:col-start-5 md:row-start-1", spanRows)}>
         <MoneyText value={amount} signed={!isTransfer}
           className={isIncome ? "text-[14px] text-[var(--income)]" : !isTransfer ? "text-[14px] text-[var(--danger)]" : "text-[14px] text-[var(--ink)]"} />
         {(t.refunded_cents ?? 0) > 0 && (
@@ -118,15 +130,17 @@ export function LedgerRow({
             onToggle(t.id)
           }}
           className={cn(
-            "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-chip)] border",
+            "inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-chip)] border md:col-start-6 md:row-start-1 md:justify-self-center",
+            spanRows,
             checked ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--on)]" : "border-[var(--edge-strong)] hover:border-[var(--accent)]",
           )}
         >
           {checked && <Check size={14} />}
         </button>
       )}
-      {!links.length && <span aria-hidden className="hidden size-7 shrink-0 md:block" />}
-      <TransactionMenu id={t.id} links={links} />
+      <div className={cn("shrink-0 md:row-start-1 md:flex md:size-7 md:items-center md:justify-center", showBox ? "md:col-start-7" : "md:col-start-6", spanRows)}>
+        <TransactionMenu id={t.id} links={links} />
+      </div>
     </div>
   )
 }

@@ -5,7 +5,7 @@ import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
 import type { Transaction } from "@/types/api"
 import type { LedgerFilters } from "./api"
-import { LedgerRow } from "./LedgerRow"
+import { LEDGER_GRID_COLS, LEDGER_GRID_COLS_SELECT, LedgerRow } from "./LedgerRow"
 import { groupTransactionsByDate } from "./LedgerSummaryStrip"
 
 export function LedgerDayList({
@@ -101,31 +101,37 @@ export function LedgerDayList({
             </div>
           )}
           {!isLoading && (
-            <div className="mb-1 hidden items-center gap-3 border-b border-[var(--edge)] pb-2 text-[11.5px] font-medium text-[var(--muted)] md:flex">
-              <span aria-hidden className="h-8 w-8 shrink-0" />
-              <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_6.5rem_8rem] gap-x-4 lg:grid-cols-[minmax(0,1fr)_7.5rem_10rem]">
-                <span>交易</span><span className="text-right">分类</span><span className="text-right">账户</span>
-              </div>
-              <span className="w-28 shrink-0 text-right">金额</span>
-              {(selectionMode || selectedIds.length > 0) && <span aria-hidden className="size-6 shrink-0" />}
-              <span aria-hidden className="size-7 shrink-0" />
+            <div className={cn(
+              "mb-1.5 hidden border-b border-[var(--edge)] px-3 pb-2 text-[11.5px] font-medium text-[var(--muted)]",
+              selectionMode || selectedIds.length > 0 ? LEDGER_GRID_COLS_SELECT : LEDGER_GRID_COLS,
+            )}>
+              <span className="col-span-2">交易</span>
+              <span className="text-right">分类</span>
+              <span className="text-right">账户</span>
+              <span className="text-right">金额</span>
+              {(selectionMode || selectedIds.length > 0) && <span aria-hidden />}
+              <span aria-hidden />
             </div>
           )}
           {groups.map((group, index) => (
             <div key={group.date} data-day-label={group.label} className={index > 0 ? "mt-5 md:mt-3" : undefined}>
               <div className={cn(
-                "mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] py-1.5 text-[12px] font-medium text-[var(--muted)]",
-                selectionMode || selectedIds.length > 0 ? "md:pr-[76px]" : "md:pr-10",
+                "mb-1 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--edge)] px-3 py-1.5 text-[12px] font-medium text-[var(--muted)]",
+                selectionMode || selectedIds.length > 0 ? LEDGER_GRID_COLS_SELECT : LEDGER_GRID_COLS,
               )}>
-                <span className="tabular-nums">{group.label}</span>
-                <span className="flex shrink-0 items-center gap-3 font-semibold tabular-nums">
+                <span className="tabular-nums md:col-span-3">{group.label}</span>
+                <span className="flex shrink-0 items-center gap-3 font-semibold tabular-nums md:col-span-2 md:justify-end">
                   {group.incomeCents > 0 && <MoneyText value={group.incomeCents} signed className="text-[var(--income)]" />}
                   {group.expenseCents > 0 && <MoneyText value={-group.expenseCents} className="text-[var(--danger)]" />}
                 </span>
+                {(selectionMode || selectedIds.length > 0) && <span aria-hidden className="hidden md:block" />}
+                <span aria-hidden className="hidden md:block" />
               </div>
-              <div className="divide-y divide-[var(--edge)]/55">
-                {group.items.map((t) => (
-                  <LedgerRow key={t.id} item={t} checked={selectedIds.includes(t.id)} selectionMode={selectionMode} hideDate onToggle={() => !disabled && onToggle(t)} onEdit={() => !disabled && onEdit(t)} />
+              <div>
+                {group.items.map((t, rowIndex) => (
+                  <div key={t.id} className={cn("py-0.5", rowIndex > 0 && "border-t border-[var(--edge)]/45")}>
+                    <LedgerRow item={t} checked={selectedIds.includes(t.id)} selectionMode={selectionMode} hideDate onToggle={() => !disabled && onToggle(t)} onEdit={() => !disabled && onEdit(t)} />
+                  </div>
                 ))}
               </div>
             </div>

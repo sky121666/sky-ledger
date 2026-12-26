@@ -94,33 +94,33 @@ export function LedgerSummaryStrip({
       {hasSummary && (
         <div
           className={cn(
-            "grid grid-cols-2 gap-x-4 gap-y-2 px-4 py-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-1.5",
+            "grid grid-cols-2 sm:grid-cols-4 sm:divide-x sm:divide-[var(--edge)]/70",
             (filterContext || selectedCount > 0) && "border-b border-[var(--edge)]",
             disabled && "opacity-65",
           )}
         >
-          <div className="flex items-baseline justify-between gap-2 sm:justify-start">
-            <span className="text-[12px] text-[var(--muted)]">支出</span>
-            <MoneyText value={typeof expenseCents === "number" ? -expenseCents : undefined} className="text-[14px] text-[var(--danger)]" />
+          <div className="flex flex-col gap-0.5 border-r border-b border-[var(--edge)]/60 px-4 py-2.5 sm:border-r-0 sm:border-b-0 sm:px-5 sm:py-3">
+            <span className="text-[11.5px] leading-tight text-[var(--muted)]">支出</span>
+            <MoneyText value={typeof expenseCents === "number" ? -expenseCents : undefined} className="text-[15px] leading-snug text-[var(--danger)]" />
           </div>
-          <div className="flex items-baseline justify-between gap-2 sm:justify-start">
-            <span className="text-[12px] text-[var(--muted)]">收入</span>
-            <MoneyText value={incomeCents} signed className="text-[14px] text-[var(--income)]" />
+          <div className="flex flex-col gap-0.5 border-b border-[var(--edge)]/60 px-4 py-2.5 sm:border-b-0 sm:px-5 sm:py-3">
+            <span className="text-[11.5px] leading-tight text-[var(--muted)]">收入</span>
+            <MoneyText value={incomeCents} signed className="text-[15px] leading-snug text-[var(--income)]" />
           </div>
-          <div className="flex items-baseline justify-between gap-2 sm:justify-start">
-            <span className="text-[12px] text-[var(--muted)]">结余</span>
+          <div className="flex flex-col gap-0.5 border-r border-[var(--edge)]/60 px-4 py-2.5 sm:border-r-0 sm:px-5 sm:py-3">
+            <span className="text-[11.5px] leading-tight text-[var(--muted)]">结余</span>
             <MoneyText
               value={netCents}
               signed
               className={cn(
-                "text-[14px]",
+                "text-[15px] leading-snug",
                 typeof netCents === "number" && netCents < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]",
               )}
             />
           </div>
-          <div className="flex items-baseline justify-between gap-2 sm:ml-auto sm:justify-start">
-            <span className="text-[12px] text-[var(--muted)]">笔数</span>
-            <span className="text-[13.5px] font-semibold tabular-nums text-[var(--ink)]">
+          <div className="flex flex-col gap-0.5 px-4 py-2.5 sm:px-5 sm:py-3">
+            <span className="text-[11.5px] leading-tight text-[var(--muted)]">笔数</span>
+            <span className="text-[15px] leading-snug font-semibold tabular-nums text-[var(--ink)]">
               {typeof totalCount === "number" ? `${totalCount} 笔` : "—"}
             </span>
           </div>

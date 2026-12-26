@@ -61,13 +61,13 @@ export function LedgerFilterBar({
   const [showSecondary, setShowSecondary] = useState(false)
 
   return (
-    <div className="mb-3 [&_input]:rounded-[var(--radius-slot)]">
+    <div className="mb-2.5 [&_input]:rounded-[var(--radius-slot)]">
       <div className="md:flex md:flex-wrap md:items-center md:gap-2">
         <div className="flex items-center gap-1.5 md:contents">
           <SearchPillInput value={filters.q} onChange={(q) => onChange({ q })} placeholder="搜索备注或分类"
             className="min-w-0 flex-1 md:order-1 md:w-[220px] md:flex-none lg:w-[250px]" />
           <div role="radiogroup" aria-label="交易类型筛选"
-            className="hidden h-9 shrink-0 items-center rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] p-0.5 md:order-2 md:inline-flex">
+            className="hidden h-9 shrink-0 items-center gap-0.5 rounded-[var(--radius-slot)] border border-[var(--edge)] bg-[var(--slot)] p-0.5 md:order-2 md:inline-flex">
             {TYPE_SEGMENTS.map(({ value, label }) => {
               const selected = filters.type === value
               return (
@@ -78,7 +78,7 @@ export function LedgerFilterBar({
                   aria-checked={selected}
                   onClick={() => onChange({ type: value })}
                   className={cn(
-                    "h-full cursor-pointer rounded-[calc(var(--radius-slot)-2px)] px-2.5 text-[12.5px] font-medium transition-colors",
+                    "inline-flex h-full shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-[calc(var(--radius-slot)-2px)] px-3 py-0 text-[12.5px] leading-snug font-medium transition-colors",
                     selected
                       ? "bg-[var(--card)] text-[var(--ink)] shadow-xs"
                       : "text-[var(--muted)] hover:text-[var(--ink)]",
