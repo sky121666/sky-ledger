@@ -39,7 +39,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-1">
-      <BentoCard title="账号与安全">
+      <BentoCard title="账号与安全" span="auto">
         <button
           type="button"
           onClick={() => onOpen("account")}
@@ -107,6 +107,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
 
       <BentoCard
         title="AI 助手"
+        span="auto"
         action={<Badge tone={aiEnabled ? "accent" : "neutral"}>{aiEnabled ? "已开启" : "已关闭"}</Badge>}
       >
         <CleanRow
@@ -167,7 +168,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
         )}
       </BentoCard>
 
-      <BentoCard title="本地数据" className="md:col-span-2 lg:col-span-1">
+      <BentoCard title="本地数据" span="auto" className="md:col-span-2 lg:col-span-1">
         <button
           type="button"
           onClick={() => onOpen("backup")}

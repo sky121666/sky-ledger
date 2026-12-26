@@ -202,13 +202,13 @@
     padding: 0;
     border-radius: 999px;
     border: 0;
-    background: var(--ink);
-    color: var(--bg);
+    background: var(--accent);
+    color: var(--on);
     box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
   }
   :root[data-dark="true"] .sky-nav-group.sky-main-nav .sky-mobile-quick {
-    background: var(--ink);
-    color: var(--bg);
+    background: var(--accent);
+    color: var(--on);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   }
   .sky-nav-item {

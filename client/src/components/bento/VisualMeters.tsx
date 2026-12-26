@@ -118,11 +118,20 @@ export function ArcGauge({
     y2: cy - pointerR2 * Math.sin(progressTheta),
   }
   let pacePos: { x: number; y: number } | null = null
+  let paceTick: { x1: number; y1: number; x2: number; y2: number } | null = null
   if (typeof pacePercent === "number" && Number.isFinite(pacePercent)) {
     const theta = Math.PI * (1 - Math.min(100, Math.max(0, pacePercent)) / 100)
     pacePos = {
       x: cx + r * Math.cos(theta),
       y: cy - r * Math.sin(theta),
+    }
+    const tickR1 = Math.max(2, r - strokeWidth / 2 - 2)
+    const tickR2 = r + strokeWidth / 2 + 2
+    paceTick = {
+      x1: cx + tickR1 * Math.cos(theta),
+      y1: cy - tickR1 * Math.sin(theta),
+      x2: cx + tickR2 * Math.cos(theta),
+      y2: cy - tickR2 * Math.sin(theta),
     }
   }
   return (
@@ -139,6 +148,18 @@ export function ArcGauge({
           strokeDashoffset={dashOffset}
           className="motion-safe:transition-[stroke-dashoffset,stroke] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
         />
+        {paceTick && (
+          <line
+            x1={paceTick.x1}
+            y1={paceTick.y1}
+            x2={paceTick.x2}
+            y2={paceTick.y2}
+            stroke="var(--ink)"
+            strokeOpacity={0.45}
+            strokeWidth={1.75}
+            strokeLinecap="round"
+          />
+        )}
         <line
           x1={pointer.x1}
           y1={pointer.y1}

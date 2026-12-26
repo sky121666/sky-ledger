@@ -17,7 +17,7 @@ export function BentoCard({
   children,
 }: {
   title?: ReactNode
-  span?: 4 | 5 | 6 | 7 | 8 | 12 | number
+  span?: 4 | 5 | 6 | 7 | 8 | 12 | "auto" | number
   href?: string
   action?: ReactNode
   className?: string
@@ -25,17 +25,19 @@ export function BentoCard({
   children: ReactNode
 }) {
   const spanClass =
-    span === 4
-      ? "col-span-4 max-lg:col-span-6 max-md:col-span-12"
-      : span === 5
-        ? "col-span-5 max-md:col-span-12"
-        : span === 6
-          ? "col-span-6 max-md:col-span-12"
-          : span === 7
-            ? "col-span-7 max-md:col-span-12"
-            : span === 8
-              ? "col-span-8 max-md:col-span-12"
-              : "col-span-12"
+    span === "auto"
+      ? undefined
+      : span === 4
+        ? "col-span-4 max-lg:col-span-6 max-md:col-span-12"
+        : span === 5
+          ? "col-span-5 max-lg:col-span-12"
+          : span === 6
+            ? "col-span-6 max-md:col-span-12"
+            : span === 7
+              ? "col-span-7 max-lg:col-span-12"
+              : span === 8
+                ? "col-span-8 max-md:col-span-12"
+                : "col-span-12"
   return (
     <Card className={cn(spanClass, className)} style={style}>
       {(title || href || action) && (

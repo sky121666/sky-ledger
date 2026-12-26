@@ -39,7 +39,7 @@ export function Navigation({
   return (
     <div className="sky-header-wrap" data-scrolled={scrolled || undefined} data-overlay={overlay || undefined}>
       <div className="sky-header">
-        <div className="sky-header-left flex min-w-0 items-center gap-2 max-md:gap-0.5">
+        <div className="sky-header-left flex min-w-0 items-center gap-2 max-md:gap-1.5">
           <Link to="/" aria-label={prefs.brand_title} className="inline-flex min-w-0 items-center overflow-hidden text-[var(--ink)] no-underline rounded-[var(--radius-chip)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] motion-safe:active:scale-[0.985] transition-transform">
             <BrandMark className="min-w-0" />
           </Link>
@@ -73,7 +73,7 @@ export function Navigation({
               </Button>
             </Tip>
             <Tip label="切换明暗">
-              <Button variant="icon" size="icon-sm" className="sky-desktop-only h-8 w-8 rounded-[var(--radius-chip)]" aria-label="切换明暗" onClick={() => update({ color_mode: dark ? "light" : "dark" })}>
+              <Button variant="icon" size="icon-sm" className="sky-desktop-only max-lg:hidden h-8 w-8 rounded-[var(--radius-chip)]" aria-label="切换明暗" onClick={() => update({ color_mode: dark ? "light" : "dark" })}>
                 {dark ? <Sun size={16} /> : <Moon size={16} />}
               </Button>
             </Tip>
