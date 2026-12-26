@@ -55,14 +55,8 @@ function AccountRow({ account, active = false, onSelect, actions }: {
             />
           </span>
           {account.type === "credit" && limit > 0 && (
-            <span className="grid w-full gap-1">
-              <span aria-hidden className="h-[3px] overflow-hidden rounded-full bg-[var(--slot-hover)]">
-                <span className="block h-full rounded-full bg-[var(--tone-rose)]" style={{ width: `${hidden ? 0 : Math.min(100, used)}%` }} />
-              </span>
-              <span className="flex flex-wrap justify-between gap-1 text-[11.5px] tabular-nums text-[var(--muted)]">
-                <span>已用 {hidden ? "••" : `${Math.round(used)}%`}</span>
-                <span>可用 <MoneyText value={Math.max(0, limit - account.balance_cents)} /></span>
-              </span>
+            <span aria-hidden className="block h-[3px] w-full overflow-hidden rounded-full bg-[var(--slot-hover)]">
+              <span className="block h-full rounded-full bg-[var(--tone-rose)]" style={{ width: `${hidden ? 0 : Math.min(100, used)}%` }} />
             </span>
           )}
         </span>
@@ -172,29 +166,24 @@ export function AccountSidebarList({
           </button>
         </div>
         <div role="group" aria-label="账户列表" className={cn("grid gap-5 transition-opacity", dimmed && "opacity-70")}>
-          {groups.filter(group => visible === "all" || group.key === visible).map(group => {
-            const sum = group.rows.reduce((acc, a) => acc + a.balance_cents, 0)
-            const isDebt = group.key === "liabilities" && sum > 0
-            return (
-              <section key={group.key} className="min-w-0">
-                <h3 className={cn("mb-1.5 flex flex-wrap items-baseline justify-between gap-2 text-xs font-medium text-[var(--muted)]", actions ? "pl-1.5 pr-[46px] md:max-lg:px-1.5 lg:pr-[38px]" : "px-1.5")}>
-                  <span>{group.title}</span>
-                  <MoneyText value={isDebt ? -sum : sum} className={isDebt ? "font-semibold text-[var(--danger)]" : "font-medium"} />
-                </h3>
-                <div className="divide-y divide-[var(--edge)]/60 md:grid md:grid-cols-2 md:gap-2.5 md:divide-y-0 lg:block lg:divide-y lg:divide-[var(--edge)]/60">
-                  {group.rows.map(account => (
-                    <AccountRow
-                      key={account.id}
-                      account={account}
-                      active={activeAccountId === account.id}
-                      onSelect={onSelectAccount}
-                      actions={actions}
-                    />
-                  ))}
-                </div>
-              </section>
-            )
-          })}
+          {groups.filter(group => visible === "all" || group.key === visible).map(group => (
+            <section key={group.key} className="min-w-0">
+              <h3 className="mb-1.5 px-1.5 text-xs font-medium text-[var(--muted)]">
+                {group.title}
+              </h3>
+              <div className="divide-y divide-[var(--edge)]/60 md:grid md:grid-cols-2 md:gap-2.5 md:divide-y-0 lg:block lg:divide-y lg:divide-[var(--edge)]/60">
+                {group.rows.map(account => (
+                  <AccountRow
+                    key={account.id}
+                    account={account}
+                    active={activeAccountId === account.id}
+                    onSelect={onSelectAccount}
+                    actions={actions}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
         </div>
       </div>
     </aside>

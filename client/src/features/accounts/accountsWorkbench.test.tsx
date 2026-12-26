@@ -66,9 +66,9 @@ it("PC 桌面端释放 380px + 1fr 双栏工作台，默认总览，点账户原
   expect(creditBtn.getAttribute("aria-current")).toBe("page")
   expect(bankBtn.getAttribute("aria-current")).toBeNull()
   await screen.findByText("余额流水")
-  const backBtn = screen.getByRole("button", { name: /返回总览/ })
+  expect(screen.queryByRole("button", { name: /返回总览/ })).toBeNull()
 
-  fireEvent.click(backBtn)
+  fireEvent.click(sidebar.getByRole("button", { name: /资产总览/ }))
   expect(creditBtn.getAttribute("aria-current")).toBeNull()
   expect(screen.getByRole("region", { name: "资产构成" })).toBeTruthy()
 })
@@ -79,7 +79,7 @@ it("PC 桌面端账户深链直接展示右侧详情，点击资产总览切回�
     ? { items: [bank, credit], net_worth: netWorth } : { items: [] })
   render(wrap(<Accounts />, "/accounts?account_id=2"))
 
-  await screen.findByRole("button", { name: /返回总览/ })
+  await screen.findByText("余额流水")
   expect(screen.queryByRole("dialog")).toBeNull()
   expect(screen.getByRole("button", { name: /旅行卡/ }).getAttribute("aria-current")).toBe("page")
 

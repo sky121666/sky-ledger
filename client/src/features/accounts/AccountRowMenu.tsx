@@ -67,7 +67,7 @@ export function AccountRowMenu({
           <Link to={`/ledger?account_id=${account.id}`} className="no-underline"><List size={14} />明细</Link>
         </DropdownMenuItem>
         <DropdownMenuItem onSelect={() => actions.onAdjust(account)} className="rounded-[var(--radius-chip)]">
-          <Scale size={14} />校准
+          <Scale size={14} />校准余额
         </DropdownMenuItem>
         {accountTools(account).map(({ path, Icon, label }) => (
           <DropdownMenuItem key={path} asChild className="rounded-[var(--radius-chip)]">

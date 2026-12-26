@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowLeft, Ellipsis, Pencil, Plus, Scale, Trash2 } from "lucide-react"
+import { Archive, ArchiveRestore, Ellipsis, Pencil, Plus, Scale, Trash2 } from "lucide-react"
 import { accountKindLabels, useApp } from "@/core"
 import type { Account } from "@/types/api"
 import { EntityIcon, MoneyText } from "@/components/bento"
@@ -12,7 +12,6 @@ import { accountTools, toolOrigin } from "@/tools/context"
 export function AccountDetailPanel({
   account,
   embedded = false,
-  onBack,
   onTransfer,
   canTransfer,
   onRepay,
@@ -23,7 +22,6 @@ export function AccountDetailPanel({
 }: {
   account?: Account
   embedded?: boolean
-  onBack?: () => void
   onTransfer?: (account: Account) => void
   canTransfer?: boolean
   onRepay?: (account: Account) => void
@@ -77,18 +75,6 @@ export function AccountDetailPanel({
 
   return (
     <section className={embedded ? "min-w-0" : "min-w-0 p-5 lg:p-7"}>
-      {!embedded && onBack && (
-        <div className="mb-4 flex items-center">
-          <button
-            type="button"
-            onClick={onBack}
-            className="-ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-[var(--radius-chip)] px-2 py-1 text-xs font-medium text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)] focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:outline-none"
-          >
-            <ArrowLeft size={14} strokeWidth={1.75} />
-            返回总览
-          </button>
-        </div>
-      )}
       <div key={account.id} className="motion-safe:animate-[bento-enter_160ms_var(--ease-out-strong)]">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
@@ -118,7 +104,7 @@ export function AccountDetailPanel({
               </DropdownMenuTrigger>
               <DropdownMenuContent className="rounded-[var(--radius-slot)]">
                 <DropdownMenuItem onSelect={onAdjust} className="rounded-[var(--radius-chip)]">
-                  <Scale size={14} />校准
+                  <Scale size={14} />校准余额
                 </DropdownMenuItem>
                 {accountTools(account).map(({ path, Icon, label }) => (
                   <DropdownMenuItem key={path} asChild className="rounded-[var(--radius-chip)]">

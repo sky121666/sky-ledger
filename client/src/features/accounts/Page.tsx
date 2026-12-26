@@ -127,7 +127,7 @@ export function Accounts() {
           {isDesktop && (
             <div className="min-w-0 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]">
               {detailProps ? (
-                <AccountDetailPanel {...detailProps} onBack={closeDetail} />
+                <AccountDetailPanel {...detailProps} />
               ) : (
                 <AccountOverviewCanvas
                   accounts={items}
