@@ -1,12 +1,13 @@
 import { useState } from "react"
 import { Navigate, useSearchParams } from "react-router-dom"
-import { Plus } from "lucide-react"
-import { monthISO } from "@/core"
+import { Plus, Sparkles } from "lucide-react"
+import { monthISO, useApp } from "@/core"
 import { PlanNotice } from "@/tools/ToolSlotView"
 import { RelatedTools, ToolOverflowMenu } from "@/tools/Shortcuts"
 import { BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { Button, EmptyState, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { useBudgets, useExpenseCategories } from "./api"
+import { BudgetAiPlanModal } from "./BudgetAiPlanModal"
 import { BudgetModal, type BudgetEditTarget } from "./BudgetModal"
 import { CategoryBudgetGrid } from "./CategoryBudgetGrid"
 import { MonthlyBudgetCard } from "./MonthlyBudgetCard"
@@ -33,10 +34,13 @@ export function Budgets() {
 }
 
 function BudgetPanel({ monthValue, onMonthChange }: { monthValue: string; onMonthChange: (month: string) => void }) {
+  const aiEnabled = useApp().prefs.ai_enabled !== false
   const [target, setTarget] = useState<BudgetEditTarget | null>(null)
+  const [aiOpen, setAiOpen] = useState(false)
   if (target && target.sourceMonth !== monthValue) setTarget(null)
   const setMonthValue = (next: string) => {
     setTarget(null)
+    setAiOpen(false)
     onMonthChange(next)
   }
   const { data, error, isLoading, isError, isPlaceholderData, refetch } = useBudgets(monthValue)
@@ -52,6 +56,12 @@ function BudgetPanel({ monthValue, onMonthChange }: { monthValue: string; onMont
     <>
       <PageTopBar title="预算">
         <MonthPicker value={monthValue} onChange={setMonthValue} className="max-sm:gap-1 max-sm:px-2" />
+        {aiEnabled && (
+          <Button variant="soft" aria-label="AI 规划" className="max-sm:px-2" disabled={disabled} onClick={() => setAiOpen(true)}>
+            <Sparkles size={15} />
+            <span className="max-sm:hidden">AI 规划</span>
+          </Button>
+        )}
         <Button variant="primary" aria-label="添加分类预算" className="max-sm:px-2" disabled={disabled} onClick={addCategory}>
           <Plus size={15} />
           <span><span className="max-sm:hidden">添加</span>分类预算</span>
@@ -106,6 +116,9 @@ function BudgetPanel({ monthValue, onMonthChange }: { monthValue: string; onMont
       )}
 
       <RelatedTools title="相关规划" items={planningTools} month={monthValue} />
+      {aiOpen && !disabled && (
+        <BudgetAiPlanModal month={monthValue} onClose={() => setAiOpen(false)} />
+      )}
       {target && !disabled && target.sourceMonth === monthValue && (
         <BudgetModal
           key={`${target.kind}-${target.kind === "category" ? (target.category_id ?? "new") : "monthly"}-${monthValue}`}

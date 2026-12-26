@@ -3,8 +3,9 @@ import { Button, DatePicker, Field, Input, ResponsiveModal, Switch, useConfirm }
 import { decimal, run, save, useApp } from "@/core"
 import { api } from "@/platform/bridge"
 import type { InventoryItem } from "@/types/api"
-import { batches, deleteItemImage, items, uploadItemImage, type EditorState } from "./api"
+import { batches, deleteItemImage, items, uploadItemImage, type EditorState, type InventoryVisionDraft } from "./api"
 import { InventoryOptionalFields } from "./InventoryModalFields"
+import { InventoryPhotoScanBar } from "./InventoryPhotoScanBar"
 import type { CompressedImage } from "./imageUtils"
 
 const TOGGLE_CLS =
@@ -12,7 +13,8 @@ const TOGGLE_CLS =
 
 export function InventoryModals({ editor, close }: { editor: EditorState; close: () => void }) {
   const { mode } = editor
-  const { quick } = useApp()
+  const { quick, prefs } = useApp()
+  const aiEnabled = prefs.ai_enabled !== false
   const seed = editor.mode === "新增物品" ? editor.seed : undefined
   const expense = seed?.expense_cents ?? 0
   const [recordExpense, setRecordExpense] = useState(true)
@@ -22,6 +24,9 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
   const [moreOpen, setMoreOpen] = useState(Boolean(
     item?.image_url || item?.barcode || item?.note || batch?.location || batch?.opened_on || batch?.note,
   ))
+  const [name, setName] = useState(item?.name ?? seed?.name ?? "")
+  const [quantityText, setQuantityText] = useState(String(batch?.quantity ?? seed?.quantity ?? 1))
+  const [unit, setUnit] = useState(item?.unit ?? seed?.unit ?? (seed?.is_medicine ? "盒" : "件"))
   const [category, setCategory] = useState(item?.category ?? seed?.category ?? "")
   const [note, setNote] = useState(item?.note ?? seed?.note ?? batch?.note ?? "")
   const [medicine, setMedicine] = useState(item?.is_medicine ?? seed?.is_medicine ?? false)
@@ -33,6 +38,17 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const ask = useConfirm()
+
+  function applyVisionDraft(draft: InventoryVisionDraft) {
+    if (draft.name) setName(draft.name)
+    if (draft.unit) setUnit(draft.unit)
+    if (draft.quantity > 0) setQuantityText(String(draft.quantity))
+    if (draft.category) setCategory(draft.category)
+    if (draft.note) setNote(draft.note)
+    setMedicine(draft.is_medicine)
+    if (draft.expires_on) setExpires(draft.expires_on)
+    if (draft.category || draft.note) setMoreOpen(true)
+  }
   const target = batch
     ? batches + "/" + batch.id
     : item
@@ -108,20 +124,29 @@ export function InventoryModals({ editor, close }: { editor: EditorState; close:
   return (
     <ResponsiveModal title={mode} onClose={close}>
       <form className="grid grid-cols-2 gap-3" onSubmit={submit}>
+        {mode === "新增物品" && aiEnabled && (
+          <InventoryPhotoScanBar
+            disabled={busy}
+            preview={pendingImage}
+            onImageReady={(img) => { setPendingImage(img); setRemoveImage(false) }}
+            onRecognized={applyVisionDraft}
+            onError={setError}
+          />
+        )}
         {!batchMode && (
           <Field label="物品名称" className="col-span-2">
-            <Input name="name" required defaultValue={item?.name ?? seed?.name} placeholder="如：布洛芬缓释胶囊" />
+            <Input name="name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="如：布洛芬缓释胶囊" />
           </Field>
         )}
         {!item && (
           <Field label="数量">
-            <Input required type="number" step="any" min={0} name="quantity" defaultValue={batch?.quantity ?? seed?.quantity ?? 1} />
+            <Input required type="number" step="any" min={0} name="quantity" value={quantityText} onChange={(e) => setQuantityText(e.target.value)} />
           </Field>
         )}
         {!batchMode && (
           <>
             <Field label="单位">
-              <Input name="unit" required defaultValue={item?.unit ?? seed?.unit ?? (seed?.is_medicine ? "盒" : "件")} placeholder="盒 / 瓶 / 件" />
+              <Input name="unit" required value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="盒 / 瓶 / 件" />
             </Field>
             {item && categoryField}
             <label className={TOGGLE_CLS + (item ? "" : showExpiry ? " self-end" : " col-span-2")}>

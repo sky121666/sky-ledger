@@ -463,7 +463,7 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 
 ## 10. AI Quick Entry (支持外部 OpenAI 兼容 API + 本地智能中文兜底)
 
-当当前账本 `ai_enabled=false` 时：`/ai/quick-entry` 仅走本地正则（绝不外发）、`/ai/report-summary` 仅返回本地规则简评（绝不外发）、`/ai/classify-categories` 返回 `available: false`、`/ai/insight-intent` 忽略 `use_ai` 仅本地解析、`/ai/analyze-rules` 与 `/ai/shopping` 返回 `403`。
+当当前账本 `ai_enabled=false` 时：`/ai/quick-entry` 仅走本地正则（绝不外发）、`/ai/report-summary` 仅返回本地规则简评（绝不外发）、`/ai/classify-categories` 返回 `available: false`、`/ai/insight-intent` 忽略 `use_ai` 仅本地解析、`/ai/analyze-rules`、`/ai/shopping`、`/ai/inventory-item` 与 `/ai/budget-plan` 返回 `403`。
 - `GET /api/v1/ai/providers` -> `{ "items": AIProvider[] }`（绝不回传明文 `api_key`，仅返回 `has_api_key: bool`、`api_key_preview: "sk-***1234"`，以及 `allow_data_upload`、`allow_private_ip`）
 - `POST /api/v1/ai/providers` -> `{ name, base_url, model, api_key, is_default, allow_data_upload, allow_private_ip }`。新服务商默认不发送账单内容，也不允许访问本机或内网地址。
 - `PUT /api/v1/ai/providers/:id`（`api_key` 为空字符串表示保留原密钥）
@@ -489,6 +489,8 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `POST /api/v1/ai/insight-intent` -> `{ question: string, use_ai?: bool }` -> `200 { source: "local"|"ai", intent: Intent, message?: string }`。`Intent` 见第 8 节。请求体至多 4096 字节，问题去首尾空白后 1–200 字。支持单一时段的收支、结余和一个关键词，默认本月至今。支持今天、昨天、本周、上周、本月、上月、今年、去年、近 1–366 天和指定年月日。拒绝写入、未来日期和不支持的查询（`400`）。
 - 默认本地解析。仅本次 `use_ai=true` 且默认服务商允许上传时发送原问题和固定语法，不附加账本数据。外部结果仅接受约定指标、相对时段和来自原文的关键词。显式时间优先。无授权、服务不可用或响应无效时尝试本地解析并附提示。
 - `POST /api/v1/ai/shopping` -> `{ confirmed: true, provider_id, base_url, model, image_base64, mime_type }`。使用服务端默认视觉配置。未确认或未授权上传返回 `403`，提交的服务商 ID、地址或模型与当前配置不符返回 `409`。请求体和位图限制同 `/ai/quick-entry`，仅发送图片与固定提示，不附加分类、账户或库存。
+- `POST /api/v1/ai/inventory-item`（只读，`8 MB` 上限）-> `{ "image_base64": string, "mime_type"?: string }` -> `200 { "name": string, "category": string, "unit": string, "quantity": number, "is_medicine": bool, "expires_on": string, "note": string }`。识别居家物品/日用品/药品包装图；仅发送图片与固定提示，未配置默认视觉模型或未开启 `allow_data_upload` 返回 `403`。
+- `POST /api/v1/ai/budget-plan`（只读）-> `{ "month"?: "YYYY-MM", "strategy"?: "strict"|"balanced"|"relaxed" }` -> `200 { "source": "ai"|"local", "month": string, "strategy": string, "monthly_limit_cents": int64, "summary": string, "months_analyzed": int, "categories": [{ "category_id": int64, "category_name": string, "category_icon": string, "avg_spent_cents": int64, "limit_cents": int64, "reason": string }], "message"?: string }`。仅聚合近 3 个月分类月均支出、活跃订阅与储蓄目标余额（不发送明细备注），未配置外部模型或调用失败自动回退本地测算。
 - 成功返回 `200 { merchant, occurred_on, amount_cents: int64|null, discount_cents, image_sha256, items: [{ name, quantity, unit, amount_cents: int64|null, category_name }] }`。日期不明返回空字符串。识别失败返回 `400`，可手工录入。图片不入库，核对后另调第 9 节的小票保存接口。
 
 ## 11. Backup & Restore

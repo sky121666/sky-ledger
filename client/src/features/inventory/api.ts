@@ -35,3 +35,15 @@ export function uploadItemImage(id: number, payload: { image_base64: string; mim
 export function deleteItemImage(id: number) {
   return api(`${items}/${id}/image`, "DELETE") as Promise<InventoryItem>
 }
+export interface InventoryVisionDraft {
+  name: string
+  category: string
+  unit: string
+  quantity: number
+  is_medicine: boolean
+  expires_on: string
+  note: string
+}
+export function recognizeInventoryPhoto(payload: { image_base64: string; mime_type: string }) {
+  return api("ai/inventory-item", "POST", payload) as Promise<InventoryVisionDraft>
+}
