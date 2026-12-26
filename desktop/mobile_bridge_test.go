@@ -206,6 +206,6 @@ func TestLedgerEventAndLifecycleHooks(t *testing.T) {
 	if evt.Type != "resume" || evt.Source != "power" || evt.Timestamp == "" {
 		t.Errorf("unexpected event: %+v", evt)
 	}
-	off := registerLifecycleHooks(func(LedgerEvent) {})
+	off := registerLifecycleHooks(newLifecycleController(func(LedgerEvent) {}))
 	off()
 }

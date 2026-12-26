@@ -5,14 +5,15 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log"
 	"path/filepath"
 	"runtime"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/protocol"
 	"sky-ledger/serverapp"
 )
 
@@ -22,7 +23,8 @@ var trayIcon []byte
 var quickAddEvent = mygo.NewEvent[string]("ledger:quick-add")
 
 var pageSession *mygo.Session
-var readyHook func(svc *desktopService, win *mygo.Window, srv *serverapp.LocalServer, show func(), open func(string))
+var frontendFS fs.FS
+var readyHook func(svc *desktopService, win *mygo.Window, rt *serverapp.LocalRuntime, show func(), open func(string))
 
 func run() error {
 	if !mygo.App.RequestSingleInstanceLock() {
@@ -32,16 +34,26 @@ func run() error {
 	mobile := newMobileBridge(nil)
 	mygo.BindAs("Desktop", svc)
 	mygo.BindAs("Mobile", mobile)
+	lifecycle := newLifecycleController(nil)
 	var win *mygo.Window
 	var quitting atomic.Bool
-	var localSrv *serverapp.LocalServer
+	var rtMu sync.Mutex
+	var localRT *serverapp.LocalRuntime
 	shutdown := func() {
-		if localSrv == nil || quitting.Swap(true) {
+		if quitting.Swap(true) {
 			return
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		lifecycle.Detach()
+		rtMu.Lock()
+		rt := localRT
+		localRT = nil
+		rtMu.Unlock()
+		if rt == nil {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), lifecycleTimeout)
 		defer cancel()
-		if err := localSrv.Close(ctx); err != nil {
+		if err := rt.Close(ctx); err != nil {
 			log.Print("local shutdown: ", err)
 		}
 	}
@@ -93,16 +105,38 @@ func run() error {
 		}
 		show()
 	})
-	offLifecycle := registerLifecycleHooks(nil)
+	offLifecycle := registerLifecycleHooks(lifecycle)
 	defer offLifecycle()
 	var startupErr error
 	mygo.App.WhenReady(func() {
 		var base string
 		base, startupErr = resolveDataDir()
+		var rt *serverapp.LocalRuntime
 		if startupErr == nil {
-			localSrv, startupErr = serverapp.StartLocal(filepath.Join(base, "local-ledger"))
+			rt, startupErr = serverapp.OpenLocal(serverapp.LocalOptions{
+				DataDir:        filepath.Join(base, "local-ledger"),
+				SharedGroupDir: resolveSharedGroupDir(mobile),
+				DeviceName:     resolveDeviceName(),
+				Platform:       runtime.GOOS,
+				OnEvent:        lifecycle.ForwardLocalEvent,
+				OnWidgetSync: func(jsonBytes []byte) {
+					handleWidgetSync(svc, mobile, jsonBytes)
+				},
+			})
+		}
+		if startupErr == nil {
+			rtMu.Lock()
+			localRT = rt
+			rtMu.Unlock()
+			lifecycle.Attach(rt)
+			fsys := frontendFS
+			if fsys == nil {
+				fsys = resolveFrontendFS()
+			}
+			startupErr = protocol.Handle("mygo", newSameOriginMux(rt.Handler(), fsys))
 		}
 		if startupErr != nil {
+			shutdown()
 			mygo.App.Quit()
 			return
 		}
@@ -111,7 +145,7 @@ func run() error {
 		opts := mygo.WindowOptions{
 			Title: "sky账本", URL: "/", Width: 1180, Height: 800, MinWidth: 360, MinHeight: 520,
 			StateKey: "main", BackgroundColor: appearance.background(), AutoHideMenuBar: true,
-			Page: mygo.PageOptions{PreloadScript: fmt.Sprintf("window.__SKY_LOCAL_API__=%q;", localSrv.URL)},
+			Page: mygo.PageOptions{PreloadScript: fmt.Sprintf("window.__SKY_LOCAL_API__=%q;", localAPIOrigin)},
 		}
 		opts.Page.Session = pageSession
 		if runtime.GOOS == "darwin" {
@@ -144,7 +178,7 @@ func run() error {
 			log.Print("shortcut: ", err)
 		}
 		if readyHook != nil {
-			go readyHook(svc, win, localSrv, show, open)
+			go readyHook(svc, win, rt, show, open)
 		}
 	})
 	err := mygo.App.Run()

@@ -9,9 +9,9 @@ import (
 	"fmt"
 	"image/png"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
 
@@ -61,12 +61,12 @@ func runLive() error {
 	}
 	fmt.Println("Screenshots:", shots)
 	type result struct {
-		health string
-		err    error
+		rt  *serverapp.LocalRuntime
+		err error
 	}
 	done := make(chan result, 1)
-	readyHook = func(svc *desktopService, win *mygo.Window, srv *serverapp.LocalServer, show func(), open func(string)) {
-		r := result{health: srv.URL + "/api/v1/health"}
+	readyHook = func(svc *desktopService, win *mygo.Window, rt *serverapp.LocalRuntime, show func(), open func(string)) {
+		r := result{rt: rt}
 		defer func() {
 			if failure := recover(); failure != nil {
 				r.err = fmt.Errorf("%v", failure)
@@ -77,7 +77,7 @@ func runLive() error {
 		q := liveQA{win, shots}
 		q.onboard(tmp)
 		q.dashboard(svc, tmp)
-		q.quickAdd(show, open, r.health)
+		q.quickAdd(show, open, rt)
 		q.settings()
 		q.wait("SQLite 加密状态", `has("SQLite","已加密","本机独立账本 · 离线可用")`)
 		q.wait("设置卡片可见", `(() => {
@@ -102,24 +102,21 @@ func runLive() error {
 	err = run()
 	select {
 	case r := <-done:
-		if probe := checkHealth(r.health); !errors.Is(probe, syscall.ECONNREFUSED) {
-			err = errors.Join(err, fmt.Errorf("退出后未确认本机端口拒绝连接: %v", probe))
-		}
 		return errors.Join(err, r.err)
 	default:
 		return errors.Join(err, errors.New("窗口未完成测试，请检查单实例锁或启动错误"))
 	}
 }
 
-func checkHealth(url string) error {
-	client := http.Client{Timeout: 2 * time.Second, Transport: &http.Transport{DisableKeepAlives: true}}
-	res, err := client.Get(url)
-	if err != nil {
-		return err
+func checkRuntimeHealth(rt *serverapp.LocalRuntime) error {
+	if rt == nil || rt.Handler() == nil {
+		return errors.New("local runtime handler unavailable")
 	}
-	defer res.Body.Close()
-	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("health: %s", res.Status)
+	req := httptest.NewRequest(http.MethodGet, localAPIOrigin+"/api/v1/health", nil)
+	rec := httptest.NewRecorder()
+	rt.Handler().ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		return fmt.Errorf("health: %d", rec.Code)
 	}
 	return nil
 }
@@ -317,7 +314,7 @@ func (q liveQA) toggleAppearance(tmp string) {
 	switchTo(before == "true")
 }
 
-func (q liveQA) quickAdd(show func(), open func(string), health string) {
+func (q liveQA) quickAdd(show func(), open func(string), rt *serverapp.LocalRuntime) {
 	mode := parseQuickDeepLink("skyledger://quick-add")
 	if mode != "quick" {
 		panic("无法解析 quick-add")
@@ -329,7 +326,7 @@ func (q liveQA) quickAdd(show func(), open func(string), health string) {
 	q.wait("快记关闭", "!dialog")
 	mygo.RunOnMain(func() { q.win.Close() })
 	poll("关窗驻留", func() (bool, error) { return !q.win.IsVisible(), nil })
-	if err := checkHealth(health); err != nil {
+	if err := checkRuntimeHealth(rt); err != nil {
 		panic(err)
 	}
 	mygo.RunOnMain(show)
