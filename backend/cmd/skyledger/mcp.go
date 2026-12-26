@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"io"
 
+	"sky-ledger/internal/platform/buildinfo"
+
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -81,7 +83,7 @@ func jsonTextResult(raw json.RawMessage, err error) (*mcp.CallToolResult, any, e
 func newMCPServer(client *Client) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{
 		Name:    "skyledger",
-		Version: cliVersion,
+		Version: buildinfo.Current().Version,
 	}, nil)
 
 	mcp.AddTool(s, &mcp.Tool{

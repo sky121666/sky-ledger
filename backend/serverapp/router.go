@@ -133,7 +133,12 @@ func setupRouterWithHooks(d *db.DB, cfg config.Config, hooks routerHooks) (*gin.
 	webhookLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookSuccessLim := auth.NewLimiter(60, time.Minute)
 	a := httpx.API{RouterGroup: r.Group("/api/v1", books.releaseMiddleware, books.guard), DB: d, Scope: books.identity}
-	identity.Register(a, key, loginLim)
+	updateEnabled := !cfg.UpdateCheckDisabled
+	identity.Register(a, key, loginLim, identity.Options{
+		JWTSecretPersistent: cfg.JWTSecretPersistent || !cfg.JWTSecretGenerated,
+		UpdateCheckEnabled:  &updateEnabled,
+		ReleaseAPIURL:       cfg.ReleaseAPIURL,
+	})
 	books.register(a)
 	registerLocalSyncRoutes(r, books, hooks.localSync)
 	registerLocalEventRoutes(r, books, hooks.events)

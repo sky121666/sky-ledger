@@ -15,8 +15,11 @@ import (
 )
 
 func hash(s string) (string, error) {
-	if utf8.RuneCountInString(s) < 6 || len(s) > 72 {
+	if utf8.RuneCountInString(s) < 6 {
 		return "", errs.Invalid()
+	}
+	if len(s) > 72 {
+		return "", errs.BadRequest("密码长度不能超过 72 字节")
 	}
 	b, e := bcrypt.GenerateFromPassword([]byte(s), bcrypt.DefaultCost)
 	return string(b), e

@@ -2,10 +2,13 @@ package identity
 
 import (
 	"encoding/json"
+	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"sky-ledger/internal/platform/auth"
+	"sky-ledger/internal/platform/buildinfo"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
@@ -13,7 +16,21 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
+// Options configures optional runtime diagnostics and update-check behavior for identity routes.
+type Options struct {
+	JWTSecretPersistent bool
+	UpdateCheckEnabled  *bool
+	ReleaseAPIURL       string
+	HTTPClient          *http.Client
+	Now                 func() time.Time
+}
+
+func Register(a httpx.API, k auth.Key, lim *auth.Limiter, opts ...Options) {
+	var cfg Options
+	if len(opts) > 0 {
+		cfg = opts[0]
+	}
+	updater := newUpdateChecker(cfg)
 	a.Use(auth.TrackActivity(a.DB))
 	a.Route("GET", "/health", func(c *httpx.C) (any, error) {
 		ok, e := initialized(c.Q)
@@ -23,7 +40,7 @@ func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 		version, e := db.SchemaVersion(c.Q)
 		return gin.H{
 			"status":             "ok",
-			"version":            "2.2.0",
+			"version":            buildinfo.Current().Version,
 			"schema_version":     version,
 			"initialized":        ok,
 			"db_driver":          c.DB.Driver(),
@@ -40,13 +57,27 @@ func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 		if k.Valid(c.Context, c.Q) == nil {
 			u, e = profile(c)
 		}
-		return gin.H{
+		if e != nil {
+			return nil, e
+		}
+		out := gin.H{
 			"initialized":        ok,
 			"authenticated":      u != nil,
 			"user":               u,
 			"db_driver":          c.DB.Driver(),
 			"encryption_enabled": c.DB.Vault().Enabled(),
-		}, e
+		}
+		if u != nil {
+			schemaVersion, err := db.SchemaVersion(c.Q)
+			if err != nil {
+				return nil, err
+			}
+			out["version"] = buildinfo.Current().Version
+			out["schema_version"] = schemaVersion
+			out["jwt_secret_persistent"] = cfg.JWTSecretPersistent
+			out["secure_transport"] = auth.IsHTTPS(c.Context)
+		}
+		return out, nil
 	})
 	for _, op := range []string{"init", "login"} {
 		routes := a
@@ -89,6 +120,11 @@ func Register(a httpx.API, k auth.Key, lim *auth.Limiter) {
 	})
 	a.Route("POST", "/auth/logout", func(c *httpx.C) (any, error) { return logout(c, k) })
 	a.Check = k.Valid
+	a.ReadOnly().Route("GET", "/system/update", func(c *httpx.C) (any, error) {
+		rawForce := strings.TrimSpace(c.Query("force"))
+		force := rawForce == "1" || strings.EqualFold(rawForce, "true")
+		return updater.Check(c.Request.Context(), force), nil
+	})
 	a.Route("POST", "/auth/pairing-codes", func(c *httpx.C) (any, error) {
 		return createPairingCode(c, store)
 	})

@@ -149,14 +149,15 @@ func OpenLocal(opts LocalOptions) (*LocalRuntime, error) {
 		return nil, err
 	}
 	cfg := config.Config{
-		Mode:               "release",
-		DBDriver:           "sqlite",
-		Path:               filepath.Join(opts.DataDir, "ledger.db"),
-		Secret:             jwt,
-		EncryptionKey:      enc,
-		TrustedProxies:     []string{"127.0.0.1/32", "::1/128"},
-		DisableCompression: true,
-		Origins:            mergeLocalOrigins(opts.Origins),
+		Mode:                "release",
+		DBDriver:            "sqlite",
+		Path:                filepath.Join(opts.DataDir, "ledger.db"),
+		Secret:              jwt,
+		JWTSecretPersistent: true,
+		EncryptionKey:       enc,
+		TrustedProxies:      []string{"127.0.0.1/32", "::1/128"},
+		DisableCompression:  true,
+		Origins:             mergeLocalOrigins(opts.Origins),
 	}
 	vault, err := crypto.NewVault(cfg.EncryptionKey)
 	if err != nil {

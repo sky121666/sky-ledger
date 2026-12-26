@@ -10,9 +10,9 @@ import (
 	"io"
 	"net/http"
 	"strings"
-)
 
-const cliVersion = "1.0.0"
+	"sky-ledger/internal/platform/buildinfo"
+)
 
 // App wires I/O, environment, config path, and HTTP client for CLI and MCP commands.
 type App struct {
@@ -91,7 +91,7 @@ func (a *App) Run(ctx context.Context, args []string) error {
 		a.printUsage()
 		return nil
 	case "version", "--version":
-		return a.writeJSON(map[string]string{"name": "skyledger", "version": cliVersion})
+		return a.writeJSON(map[string]string{"name": "skyledger", "version": buildinfo.Current().Version})
 	case "auth":
 		return a.runAuth(ctx, args[1:])
 	case "summary":

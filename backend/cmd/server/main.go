@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"flag"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -14,6 +16,7 @@ import (
 	"sky-ledger/internal/modules/ai"
 	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/platform/auth"
+	"sky-ledger/internal/platform/buildinfo"
 	"sky-ledger/internal/platform/config"
 	"sky-ledger/internal/platform/crypto"
 	"sky-ledger/internal/platform/db"
@@ -40,7 +43,14 @@ func router(d *db.DB, cfg config.Config) *gin.Engine {
 }
 
 func main() {
+	showVersion := flag.Bool("version", false, "print version and exit")
+	flag.Parse()
+	if *showVersion {
+		fmt.Println(buildinfo.FormatVersion("sky-ledger", db.CurrentSchemaVersion))
+		return
+	}
 	cfg := config.Load()
+	cfg.JWTSecretPersistent = !cfg.JWTSecretGenerated
 	if err := cfg.Validate(); err != nil {
 		log.Fatal("invalid configuration: ", err)
 	}
@@ -79,6 +89,11 @@ func main() {
 	}
 	r, stopNotify := serverapp.SetupRouter(d, cfg)
 	defer stopNotify()
+	schemaVersion, err := db.SchemaVersion(d.RO)
+	if err != nil {
+		schemaVersion = db.CurrentSchemaVersion
+	}
+	log.Printf("starting %s (driver=%s, port=%s)", buildinfo.FormatVersion("sky-ledger", schemaVersion), cfg.DBDriver, cfg.Port)
 	srv := http.Server{Addr: ":" + cfg.Port, Handler: r, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 60 * time.Second, IdleTimeout: 90 * time.Second}
 	if cfg.TLSCertFile != "" {
 		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}

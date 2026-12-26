@@ -12,6 +12,7 @@ import (
 type Config struct {
 	Port, Path, Web, Mode, Secret string
 	JWTSecretGenerated            bool
+	JWTSecretPersistent           bool
 	DBDriver, DBDSN               string
 	PGHost, PGPort, PGUser        string
 	PGPassword, PGDatabase        string
@@ -22,6 +23,8 @@ type Config struct {
 	RequireProductionSecurity     bool
 	RequireHTTPS                  bool
 	DisableCompression            bool
+	UpdateCheckDisabled           bool
+	ReleaseAPIURL                 string
 	Origins                       []string
 }
 
@@ -116,10 +119,13 @@ func Load() Config {
 		Mode:                      env("MODE", "release"),
 		Secret:                    secret,
 		JWTSecretGenerated:        generated,
+		JWTSecretPersistent:       !generated,
 		TLSCertFile:               env("TLS_CERT_FILE", ""),
 		TLSKeyFile:                env("TLS_KEY_FILE", ""),
 		RequireProductionSecurity: envBool("REQUIRE_PRODUCTION_SECURITY", false),
 		RequireHTTPS:              envBool("REQUIRE_HTTPS", false),
+		UpdateCheckDisabled:       !envBool("UPDATE_CHECK_ENABLED", true),
+		ReleaseAPIURL:             strings.TrimSpace(env("RELEASE_API_URL", "")),
 		Origins:                   splitCSV(env("CORS_ORIGINS", "mygo://localhost,http://mygo.localhost,https://mygo.localhost,tauri://localhost,http://tauri.localhost,https://tauri.localhost,capacitor://localhost,https://localhost,http://localhost,http://localhost:*,http://127.0.0.1:*")),
 	}
 }

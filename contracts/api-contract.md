@@ -6,7 +6,7 @@
 - **金额**：一律使用整数分 `int64`（字段名以 `_cents` 结尾），严禁浮点存储或运算。例如 `¥12.34` = `1234`。
 - **日期/时间**：业务日期 `YYYY-MM-DD`，月份 `YYYY-MM`，年份 `YYYY`，创建/更新时间戳 RFC3339 (`2026-12-19T06:00:00Z`)。
 - **错误响应**：HTTP 4xx/5xx，JSON `{ "error": { "code": string, "message": string } }`。
-- **认证**　同源 Web 使用 `HttpOnly; SameSite=Lax` Cookie `ledger_session`，Tauri、Capacitor 和 API 客户端使用 `Authorization: Bearer <token>`。显式提供 Authorization 时优先校验该凭据，失败不会回退到 Cookie。`POST /api/v1/auth/init` 与 `POST /api/v1/auth/login` 同时写入 Cookie 并在 JSON 返回 `{ token: string, user: UserProfile }`。
+- **认证**　同源 Web 使用 `HttpOnly; SameSite=Lax` Cookie `ledger_session`，MyGo 桌面端、Capacitor 和 API 客户端使用 `Authorization: Bearer <token>`。显式提供 Authorization 时优先校验该凭据，失败不会回退到 Cookie。`POST /api/v1/auth/init` 与 `POST /api/v1/auth/login` 同时写入 Cookie 并在 JSON 返回 `{ token: string, user: UserProfile }`。
 - **请求体**　除另有说明外，JSON 请求上限为 1 MiB，超限返回 `413`。字段标注 `?` 表示可省略，`null` 表示可显式传空值。客户端应原样保留版本、令牌、外部单号及整数精度。
 - **幂等**：`POST /api/v1/transactions` 支持可选请求头 `Idempotency-Key` 或字段 `client_key` / `external_source` + `external_ref`（任一命中已存在交易即返回原记录且不重复扣款）。同步操作会持久化 `op_id`、请求摘要及结果，重复提交相同操作返回首次结果。
 - **乐观并发控制**：`PUT /api/v1/transactions/:id` 与 `DELETE /api/v1/transactions/:id` 支持查询参数 `base_updated_at` 或请求头 `If-Unmodified-Since`，PUT 也支持请求体中的 `base_updated_at`。版本与服务端 `updated_at` 不一致时返回 `409 Conflict`。批量操作与关联退款删除的必填版本见第 5 节。
@@ -24,7 +24,22 @@
 ```json
 { "initialized": true, "authenticated": false, "user": null, "db_driver": "postgres", "encryption_enabled": true }
 ```
-`AuthStatus` 为 `{ initialized: bool, authenticated: bool, user: UserProfile|null, db_driver: "sqlite"|"postgres", encryption_enabled: bool, book?: Book }`。仅已登录的家庭成员返回 `book`，见下文「账本选择与家庭成员」。已登录时 `authenticated=true`，`user` 为 `UserProfile = { id: int64, username: string, display_name: string, created_at: string }`。所有者每次登录建立独立的 30 天会话。V8 升级前签发的无会话令牌不能继续使用。令牌过期或撤销后，受保护接口返回 `401`。
+`AuthStatus` 为 `{ initialized: bool, authenticated: bool, user: UserProfile|null, db_driver: "sqlite"|"postgres", encryption_enabled: bool, book?: Book, version?: string, schema_version?: int, jwt_secret_persistent?: bool, secure_transport?: bool }`。仅已登录的家庭成员返回 `book`，见下文「账本选择与家庭成员」。仅已认证所有者返回部署诊断字段：`version`（服务端版本号）、`schema_version`（当前主库结构版本）、`jwt_secret_persistent`（是否配置了持久化 `LEDGER_JWT_SECRET` 而非进程临时密钥）与 `secure_transport`（当前请求是否经直接 TLS 或受信任反代 `X-Forwarded-Proto: https` 到达）。已登录时 `authenticated=true`，`user` 为 `UserProfile = { id: int64, username: string, display_name: string, created_at: string }`。所有者每次登录建立独立的 30 天会话。V8 升级前签发的无会话令牌不能继续使用。令牌过期或撤销后，受保护接口返回 `401`。
+
+### `GET /api/v1/system/update` (owner auth)
+查询参数：`?force=1`（或 `force=true`）可跳过 6 小时内存缓存立即重新检查。受环境变量 `LEDGER_UPDATE_CHECK_ENABLED`（默认 `true`）与 `LEDGER_RELEASE_API_URL`（默认 `https://api.github.com/repos/sky121666/sky-ledger/releases/latest`）控制。
+```json
+{
+  "current_version": "2.2.0",
+  "latest_version": "2.3.0",
+  "has_update": true,
+  "release_url": "https://github.com/sky121666/sky-ledger/releases/tag/v2.3.0",
+  "release_notes": "...",
+  "checked_at": "2026-12-27T02:00:00Z",
+  "enabled": true
+}
+```
+关闭更新检查时返回 `200` 且 `enabled: false, has_update: false`。上游网络或接口异常时降级返回 `200`，包含 `has_update: false` 与可选 `error: string`（不返回 `500`，且不缓存失败结果）。
 
 ### `POST /api/v1/auth/init` (public, only when `!initialized`)
 Request: `{ username: string, password: string, brand_title?: string, device_name?: string, platform?: string }`。密码至少 6 个字符且不超过 72 字节。品牌名称最多 24 个字符。
