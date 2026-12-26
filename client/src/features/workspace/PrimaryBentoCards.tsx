@@ -15,32 +15,39 @@ import type { Transaction, TrendPoint, WidgetsBundle } from "@/types/api"
 
 export function MonthlyFlowCard({ data }: { data: WidgetsBundle }) {
   const [hovered, setHovered] = useState<TrendPoint | null>(null)
+  const [metric, setMetric] = useState<"expense" | "income">("expense")
   const rows = data.sparkline_7d ?? []
   const average = (field: "income_cents" | "expense_cents") =>
     rows.length ? Math.round(rows.reduce((sum, row) => sum + row[field], 0) / rows.length) : null
   const avgExpense = average("expense_cents")
-  const expValue = hovered ? hovered.expense_cents : avgExpense
   const avgIncome = average("income_cents")
-  const monthQs = encodeURIComponent(data.month)
+  const hasIncome = (avgIncome ?? 0) > 0
+  const active = hasIncome ? metric : "expense"
+  const expValue = hovered ? hovered.expense_cents : avgExpense
+  const incValue = hovered ? hovered.income_cents : avgIncome
+  const dayLabel = hovered ? (hovered.date || hovered.label) : ""
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <div className="flex items-end justify-between gap-3 border-b border-[var(--edge)] pb-3 text-xs text-[var(--muted)]">
-        <Link to={`/ledger?month=${monthQs}&type=expense`} className="min-w-0 no-underline hover:underline">
-          {hovered ? `${hovered.date || hovered.label} 当日支出` : "近 7 天日均支出"}
-          <MoneyText
-            value={expValue != null && expValue > 0 ? -expValue : expValue}
-            className={`mt-1 block text-2xl leading-7 wrap-anywhere ${expValue != null && expValue > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}`}
-          />
-        </Link>
-        {(avgIncome ?? 0) > 0 && (
-          <Link to={`/ledger?month=${monthQs}&type=income`} className="min-w-0 text-right no-underline hover:underline">
-            近 7 天日均收入
-            <MoneyText value={avgIncome} signed className="mt-1 block text-base wrap-anywhere text-[var(--income)]" />
-          </Link>
+      <div className="flex items-end justify-between gap-3 border-b border-[var(--edge)] text-xs text-[var(--muted)]">
+        <button type="button" aria-pressed={active === "expense"} onClick={() => setMetric("expense")}
+          className={`min-w-0 cursor-pointer border-b-2 pb-3 text-left transition-opacity ${active === "expense" ? "border-[var(--danger)] opacity-100" : "border-transparent opacity-60 hover:opacity-90"}`}>
+          <span>{hovered ? `${dayLabel} 当日支出` : "近 7 天日均支出"}</span>
+          <MoneyText value={expValue != null && expValue > 0 ? -expValue : expValue}
+            className={`mt-1 block leading-7 wrap-anywhere transition-all ${active === "expense" ? "text-2xl" : "text-base"} ${expValue != null && expValue > 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}`} />
+        </button>
+        {hasIncome && (
+          <button type="button" aria-pressed={active === "income"} onClick={() => setMetric("income")}
+            className={`min-w-0 cursor-pointer border-b-2 pb-3 text-right transition-opacity ${active === "income" ? "border-[var(--income)] opacity-100" : "border-transparent opacity-60 hover:opacity-90"}`}>
+            <span>{hovered ? `${dayLabel} 当日收入` : "近 7 天日均收入"}</span>
+            <MoneyText value={incValue} signed
+              className={`mt-1 block leading-7 wrap-anywhere transition-all ${active === "income" ? "text-2xl" : "text-base"} ${(incValue ?? 0) > 0 ? "text-[var(--income)]" : "text-[var(--ink)]"}`} />
+          </button>
         )}
       </div>
-      <SmoothAreaChart rows={rows} field="expense_cents" height={176} color="var(--danger)" emptyText="近 7 日暂无支出记录" onHoverPoint={setHovered} />
+      <SmoothAreaChart rows={rows} field={active === "income" ? "income_cents" : "expense_cents"} height={176}
+        color={active === "income" ? "var(--income)" : "var(--danger)"}
+        emptyText={active === "income" ? "近 7 日暂无收入记录" : "近 7 日暂无支出记录"} onHoverPoint={setHovered} />
     </div>
   )
 }
