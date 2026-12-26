@@ -74,6 +74,10 @@ func generateTheme(c *httpx.C) (any, error) {
 		return localRes, nil
 	}
 	r := rows[0]
+	if !r.AllowDataUpload {
+		localRes.Message = "当前 AI 服务未开启数据上传授权，已按风格关键词在本地生成协调配色"
+		return localRes, nil
+	}
 	if decryptProvider(c.Q, &r) != nil {
 		localRes.Message = "AI 服务凭据不可用，已按风格关键词在本地生成协调配色"
 		return localRes, nil

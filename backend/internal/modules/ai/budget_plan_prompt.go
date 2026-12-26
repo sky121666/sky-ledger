@@ -3,7 +3,6 @@ package ai
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"strings"
 	"unicode"
 )
@@ -18,25 +17,48 @@ func roundNiceCents(cents int64) int64 {
 	} else if cents >= 10000 {
 		step = 2000
 	}
-	rounded := int64(math.Round(float64(cents)/float64(step))) * step
+	q, r := cents/step, cents%step
+	if r >= step/2 {
+		q++
+	}
+	rounded := q * step
 	if rounded < 1000 {
 		return 1000
 	}
 	return rounded
 }
 
+func scaleByBps(cents, bps int64) int64 {
+	if cents <= 0 || bps <= 0 {
+		return 0
+	}
+	q, r := cents/10000, cents%10000
+	return q*bps + (r*bps+5000)/10000
+}
+
+func roundYuan(cents int64) int64 {
+	if cents <= 0 {
+		return 0
+	}
+	q, r := cents/100, cents%100
+	if r >= 50 {
+		q++
+	}
+	return q
+}
+
 func buildLocalBudgetPlan(s budgetPlanStats) BudgetPlanResponse {
-	mult, label, reason := 0.96, "平衡策略", "按近月均值微调"
+	multBps, label, reason := int64(9600), "平衡策略", "按近月均值微调"
 	switch s.Strategy {
 	case "strict":
-		mult, label, reason = 0.88, "省钱策略", "压缩弹性开支 12%"
+		multBps, label, reason = 8800, "省钱策略", "压缩弹性开支 12%"
 	case "relaxed":
-		mult, label, reason = 1.08, "宽松策略", "预留 8% 波动缓冲"
+		multBps, label, reason = 10800, "宽松策略", "预留 8% 波动缓冲"
 	}
 	cats := make([]BudgetPlanCategory, 0, len(s.Categories))
 	var sumCats int64
 	for _, c := range s.Categories {
-		limit := roundNiceCents(int64(math.Round(float64(c.AvgSpentCents) * mult)))
+		limit := roundNiceCents(scaleByBps(c.AvgSpentCents, multBps))
 		sumCats += limit
 		cats = append(cats, BudgetPlanCategory{
 			CategoryID:    c.ID,
@@ -47,14 +69,14 @@ func buildLocalBudgetPlan(s budgetPlanStats) BudgetPlanResponse {
 			Reason:        reason,
 		})
 	}
-	baseTotal := int64(math.Round(float64(s.AvgExpenseCents) * mult))
+	baseTotal := scaleByBps(s.AvgExpenseCents, multBps)
 	monthly := roundNiceCents(max(baseTotal, sumCats, s.ActiveSubMonthlyCents))
 	if monthly == 0 {
 		monthly = 300000
 	}
-	summary := fmt.Sprintf("基于近 %d 个月均值与%s测算，建议月总预算 ¥%.0f", max(1, s.MonthsAnalyzed), label, float64(monthly)/100)
+	summary := fmt.Sprintf("基于近 %d 个月均值与%s测算，建议月总预算 ¥%d", max(1, s.MonthsAnalyzed), label, roundYuan(monthly))
 	if s.ActiveSubMonthlyCents > 0 {
-		summary += fmt.Sprintf("（含固定订阅约 ¥%.0f）", float64(s.ActiveSubMonthlyCents)/100)
+		summary += fmt.Sprintf("（含固定订阅约 ¥%d）", roundYuan(s.ActiveSubMonthlyCents))
 	}
 	return BudgetPlanResponse{
 		Source:            "local",

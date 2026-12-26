@@ -120,7 +120,17 @@ func validateArchiveRows(q db.Query, b backup) error {
 		if err != nil {
 			return err
 		}
+		hasSyncUID := false
+		for _, col := range cols {
+			if col.Name == "sync_uid" {
+				hasSyncUID = true
+				break
+			}
+		}
 		for _, row := range rows {
+			if hasSyncUID && (row["sync_uid"] == nil || string(row["sync_uid"]) == "null") {
+				_ = row.Set("sync_uid", "")
+			}
 			if len(row) != len(cols) {
 				return errs.Invalid()
 			}

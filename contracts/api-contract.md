@@ -16,9 +16,9 @@
 ## 1. Health & Auth
 ### `GET /api/v1/health` (public)
 ```json
-{ "status": "ok", "version": "2.0.0", "schema_version": 9, "initialized": false, "db_driver": "postgres", "encryption_enabled": true }
+{ "status": "ok", "version": "2.2.0", "schema_version": 11, "initialized": false, "db_driver": "postgres", "encryption_enabled": true }
 ```
-`health.schema_version` 表示主数据库结构版本。V7 新增导入批次表 `import_batches`，V8 新增登录会话、账本元数据及业务扩展表。V9 为每本账初始化独立的导入预检标识。JSON 备份的 `schema_version` 仍为 `1`，兼容规则见第 11 节。
+`health.schema_version` 表示主数据库结构版本。V7 新增导入批次表 `import_batches`，V8 新增登录会话、账本元数据及业务扩展表，V9 为每本账初始化独立的导入预检标识，V10/V11 为同步实体补充 `sync_uid`。JSON 备份的 `schema_version` 仍为 `1`，兼容规则见第 11 节。
 
 ### `GET /api/v1/auth/status` (public)
 ```json

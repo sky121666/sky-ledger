@@ -396,6 +396,7 @@ func TestBillAccountRoutingAndManualDedup(t *testing.T) {
 	f.create("/accounts", object{"name": "招行理财", "type": "bank", "initial_balance_cents": 500000})                  // id=3
 	f.create("/accounts", object{"name": "招行信用卡", "type": "credit", "initial_balance_cents": 0, "note": "尾号8888"})  // id=4
 	f.create("/accounts", object{"name": "银行卡", "type": "bank", "initial_balance_cents": 200000, "note": "尾号1234"}) // id=5
+	f.create("/accounts", object{"name": "余额宝", "type": "wallet", "initial_balance_cents": 10000})                  // id=6
 
 	// User manually recorded 1 coffee of ¥18.50 on 2026-12-18 before importing monthly bills.
 	manual := tx("expense", 1850, "2026-12-18")
@@ -444,8 +445,10 @@ func TestBillAccountRoutingAndManualDedup(t *testing.T) {
 	}
 	// 微信: 10000 - 1850 (manual) - 1850 (2nd wx coffee) = 6300
 	eq(t, balByName["微信"], 6300)
-	// 支付宝: 10000 - 1850 = 8150
-	eq(t, balByName["支付宝"], 8150)
+	// 支付宝: untouched! (strictly isolated from 余额宝)
+	eq(t, balByName["支付宝"], 10000)
+	// 余额宝: 10000 - 1850 = 8150 (matched from 余额宝&红包)
+	eq(t, balByName["余额宝"], 8150)
 	// 招行理财: untouched!
 	eq(t, balByName["招行理财"], 500000)
 	// 招行信用卡: debt increases positively to 30000

@@ -1,9 +1,16 @@
 package ai
 
 import (
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
 
 	"sky-ledger/internal/platform/db"
+	"sky-ledger/internal/platform/httpx"
 )
 
 func TestBuildLocalThemeKeywordsAndDeterminism(t *testing.T) {
@@ -63,5 +70,45 @@ func TestIsAIEnabledDisabledBlocksTheme(t *testing.T) {
 	}
 	if enabled {
 		t.Fatal("expected ai_enabled=false")
+	}
+}
+
+func TestGenerateThemeBlocksWhenDataUploadDisabled(t *testing.T) {
+	d, err := db.Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer d.Close()
+
+	called := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+
+	if _, err := d.RW.Exec(
+		"insert into providers(name,base_url,model,api_key,is_default,allow_data_upload,allow_private_ip) values('mock',?,'gpt-test','sk-test',1,0,1)",
+		srv.URL,
+	); err != nil {
+		t.Fatalf("insert provider: %v", err)
+	}
+
+	gc, _ := gin.CreateTestContext(httptest.NewRecorder())
+	gc.Request = httptest.NewRequest(http.MethodPost, "/api/v1/ai/theme-generate", strings.NewReader(`{"prompt":"京都抹茶书房","color_mode":"light"}`))
+	c := &httpx.C{Context: gc, DB: d, Q: d.RO, Now: time.Now()}
+	res, err := generateTheme(c)
+	if err != nil {
+		t.Fatalf("generateTheme error: %v", err)
+	}
+	if called {
+		t.Fatal("expected upstream NOT to be called when allow_data_upload=0")
+	}
+	out, ok := res.(ThemeGenerateResponse)
+	if !ok {
+		t.Fatalf("unexpected response type: %T", res)
+	}
+	if out.Source != "local" || !strings.Contains(out.Message, "数据上传") {
+		t.Fatalf("expected local fallback with data upload notice, got: %+v", out)
 	}
 }

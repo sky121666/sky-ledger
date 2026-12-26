@@ -42,7 +42,8 @@ func save(c *httpx.C, t string) (any, error) {
 			}
 		}
 	}
-	if c.ID == 0 && b["remaining_cents"] == nil {
+	explicitRemaining := b["remaining_cents"] != nil
+	if c.ID == 0 && !explicitRemaining {
 		b["remaining_cents"] = b[total]
 	}
 	id, e := b.Save(c.Q, t, c.ID, fields)
@@ -79,8 +80,9 @@ func save(c *httpx.C, t string) (any, error) {
 	if e != nil {
 		return nil, e
 	}
-	if l.PrincipalCents <= 0 || !httpx.In(l.Status, "open settled") {
-		return nil, errs.Invalid()
+	l, e = syncLendingStatus(c, b, explicitRemaining, l)
+	if e != nil {
+		return nil, e
 	}
 	uid, e := db.EnsureSyncUID(c.Q, "lendings", l.ID)
 	if e != nil {
@@ -188,10 +190,45 @@ func pay(c *httpx.C, b Payment) (any, error) {
 	return p, nil
 }
 
+func syncLendingStatus(c *httpx.C, b httpx.Patch, explicitRemaining bool, l Lending) (Lending, error) {
+	if l.PrincipalCents <= 0 || l.RemainingCents < 0 || !httpx.In(l.Status, "open settled") {
+		return Lending{}, errs.Invalid()
+	}
+	hasStatus := b["status"] != nil
+	origStatus, origRemaining := l.Status, l.RemainingCents
+	switch {
+	case hasStatus && !explicitRemaining:
+		if l.Status == "settled" {
+			l.RemainingCents = 0
+		} else if l.RemainingCents == 0 {
+			return Lending{}, errs.Invalid()
+		}
+	case !hasStatus && explicitRemaining:
+		if l.RemainingCents == 0 {
+			l.Status = "settled"
+		} else {
+			l.Status = "open"
+		}
+	default:
+		if (l.RemainingCents == 0) != (l.Status == "settled") {
+			return Lending{}, errs.Invalid()
+		}
+	}
+	if l.Status != origStatus || l.RemainingCents != origRemaining {
+		if _, e := c.Q.Exec("update lendings set remaining_cents=?,status=? where id=?", l.RemainingCents, l.Status, l.ID); e != nil {
+			return Lending{}, e
+		}
+	}
+	return l, nil
+}
+
 func repay(c *httpx.C, b Payment) (any, error) {
 	l, e := lendingForUpdate(c.Q, c.ID)
 	if e != nil {
 		return nil, e
+	}
+	if l.Status != "open" {
+		return nil, errs.Invalid()
 	}
 	n := b.AmountCents
 	if n <= 0 || n > l.RemainingCents {

@@ -52,4 +52,17 @@ func TestBuildLocalBudgetPlanAndParseAI(t *testing.T) {
 	if aiRes.Source != "ai" || len(aiRes.Categories) != 1 || aiRes.Categories[0].CategoryName != "餐饮" {
 		t.Fatalf("expected whitelist filtering, got %+v", aiRes)
 	}
+
+	if got := scaleByBps(1234, 8800); got != 1086 {
+		t.Fatalf("scaleByBps(1234, 8800) = %d, want 1086", got)
+	}
+	if got := roundNiceCents(1500); got != 2000 {
+		t.Fatalf("roundNiceCents(1500) = %d, want 2000", got)
+	}
+	if got := roundNiceCents(52500); got != 55000 {
+		t.Fatalf("roundNiceCents(52500) = %d, want 55000", got)
+	}
+	if got := roundYuan(1250); got != 13 {
+		t.Fatalf("roundYuan(1250) = %d, want 13", got)
+	}
 }
