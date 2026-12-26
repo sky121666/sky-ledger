@@ -1,12 +1,42 @@
 package widgets
 
 import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
 	"sky-ledger/internal/modules/accounts"
 	"sky-ledger/internal/modules/analytics"
 	"sky-ledger/internal/modules/budgets"
+	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/httpx"
 	"sky-ledger/internal/platform/money"
 )
+
+// BuildSnapshot computes the widget bundle for the month of now against store.
+func BuildSnapshot(ctx context.Context, store *db.DB, now time.Time) (Bundle, error) {
+	if store == nil || store.RO == nil {
+		return Bundle{}, errors.New("widget snapshot requires database")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if now.IsZero() {
+		now = time.Now()
+	}
+	opts := &sql.TxOptions{ReadOnly: true}
+	if store.Driver() == db.DriverPostgres {
+		opts.Isolation = sql.LevelRepeatableRead
+	}
+	tx, err := store.RO.BeginTx(ctx, opts)
+	if err != nil {
+		return Bundle{}, err
+	}
+	defer tx.Rollback()
+	c := &httpx.C{Q: tx, DB: store, Now: now}
+	return snapshot(c, now.Format("2006-01"))
+}
 
 func snapshot(c *httpx.C, v string) (bundle, error) {
 	month, e := httpx.Date(v, "2006-01")

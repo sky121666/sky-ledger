@@ -246,12 +246,33 @@ type localSyncState struct {
 	TxBaseVersions map[int64]string `json:"tx_base_versions,omitempty"`
 }
 
+func deviceIDPrefix(platform string) string {
+	p := strings.ToLower(strings.TrimSpace(platform))
+	if p == "" {
+		return "desktop"
+	}
+	var b strings.Builder
+	for _, r := range p {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' {
+			b.WriteRune(r)
+		}
+	}
+	if b.Len() == 0 {
+		return "desktop"
+	}
+	return b.String()
+}
+
 func (s *localSyncState) ensure() {
+	s.ensureWithPlatform("")
+}
+
+func (s *localSyncState) ensureWithPlatform(platform string) {
 	if s.BookID == "" {
 		s.BookID = "main"
 	}
 	if s.DeviceID == "" {
-		s.DeviceID = "desktop-" + rand.Text()
+		s.DeviceID = deviceIDPrefix(platform) + "-" + rand.Text()
 	}
 	s.IDMap.ensure()
 	if s.TxBaseVersions == nil {
@@ -271,11 +292,15 @@ func (s *localSyncState) configured() bool {
 }
 
 func loadLocalSyncState(dir string) (localSyncState, error) {
+	return loadLocalSyncStateWithPlatform(dir, "")
+}
+
+func loadLocalSyncStateWithPlatform(dir, platform string) (localSyncState, error) {
 	var st localSyncState
 	path := filepath.Join(dir, localSyncStateFile)
 	data, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
-		st.ensure()
+		st.ensureWithPlatform(platform)
 		return st, nil
 	}
 	if err != nil {
@@ -284,7 +309,7 @@ func loadLocalSyncState(dir string) (localSyncState, error) {
 	if err := json.Unmarshal(data, &st); err != nil {
 		return st, err
 	}
-	st.ensure()
+	st.ensureWithPlatform(platform)
 	return st, nil
 }
 

@@ -27,11 +27,17 @@ type localSyncEngine struct {
 	client       *http.Client
 	pollInterval time.Duration
 	debounce     time.Duration
+	deviceName   string
+	platform     string
+	events       *eventRing
+	onPulled     func(bookID string, pulled int)
 
-	ctx      context.Context
-	cancel   context.CancelFunc
-	wg       sync.WaitGroup
-	notifyCh chan struct{}
+	lifecycleMu sync.Mutex
+	loopCancel  context.CancelFunc
+	loopDone    chan struct{}
+	paused      bool
+	closed      bool
+	notifyCh    chan struct{}
 
 	syncMu  sync.Mutex
 	stateMu sync.RWMutex
@@ -40,11 +46,21 @@ type localSyncEngine struct {
 }
 
 func newLocalSyncEngine(dataDir string, root *db.DB, storeForBook func(context.Context, string) (*db.DB, func(), error)) (*localSyncEngine, error) {
-	st, err := loadLocalSyncState(dataDir)
+	return newLocalSyncEngineWithOptions(dataDir, root, storeForBook, "", "", nil, nil)
+}
+
+func newLocalSyncEngineWithOptions(
+	dataDir string,
+	root *db.DB,
+	storeForBook func(context.Context, string) (*db.DB, func(), error),
+	deviceName, platform string,
+	events *eventRing,
+	onPulled func(bookID string, pulled int),
+) (*localSyncEngine, error) {
+	st, err := loadLocalSyncStateWithPlatform(dataDir, platform)
 	if err != nil {
 		return nil, err
 	}
-	ctx, cancel := context.WithCancel(context.Background())
 	return &localSyncEngine{
 		dataDir:      dataDir,
 		root:         root,
@@ -57,20 +73,13 @@ func newLocalSyncEngine(dataDir string, root *db.DB, storeForBook func(context.C
 		},
 		pollInterval: defaultSyncPollInterval,
 		debounce:     defaultSyncDebounce,
-		ctx:          ctx,
-		cancel:       cancel,
+		deviceName:   strings.TrimSpace(deviceName),
+		platform:     strings.TrimSpace(platform),
+		events:       events,
+		onPulled:     onPulled,
 		notifyCh:     make(chan struct{}, 1),
 		state:        st,
 	}, nil
-}
-
-func (e *localSyncEngine) Start() {
-	e.wg.Go(e.loop)
-}
-
-func (e *localSyncEngine) Close() {
-	e.cancel()
-	e.wg.Wait()
 }
 
 func (e *localSyncEngine) NotifyLocalWrite() {
@@ -80,7 +89,7 @@ func (e *localSyncEngine) NotifyLocalWrite() {
 	}
 }
 
-func (e *localSyncEngine) loop() {
+func (e *localSyncEngine) loop(loopCtx context.Context, immediate bool) {
 	ticker := time.NewTicker(e.pollInterval)
 	defer ticker.Stop()
 	var debounceTimer *time.Timer
@@ -95,7 +104,7 @@ func (e *localSyncEngine) loop() {
 		if !active || time.Now().Before(nextAllowed) {
 			return
 		}
-		if _, err := e.Run(e.ctx); err != nil {
+		if _, err := e.Run(loopCtx); err != nil {
 			if backoff == 0 {
 				backoff = 5 * time.Second
 			} else {
@@ -108,9 +117,13 @@ func (e *localSyncEngine) loop() {
 		nextAllowed = time.Time{}
 	}
 
+	if immediate {
+		trySync()
+	}
+
 	for {
 		select {
-		case <-e.ctx.Done():
+		case <-loopCtx.Done():
 			if debounceTimer != nil {
 				debounceTimer.Stop()
 			}
@@ -163,7 +176,7 @@ func (e *localSyncEngine) Configure(ctx context.Context, req LocalSyncConfigRequ
 		e.stateMu.Lock()
 		e.state = st
 		e.stateMu.Unlock()
-		return e.buildStatus(ctx, st, false), nil
+		return e.emitStatus(ctx, st, false), nil
 	}
 
 	remoteURL := strings.TrimSpace(req.RemoteURL)
@@ -173,7 +186,7 @@ func (e *localSyncEngine) Configure(ctx context.Context, req LocalSyncConfigRequ
 		if err != nil {
 			return LocalSyncStatus{}, err
 		}
-		tok, err := exchangePairingCode(ctx, e.client, srvURL, code)
+		tok, err := exchangePairingCode(ctx, e.client, srvURL, code, e.deviceName, e.platform)
 		if err != nil {
 			return LocalSyncStatus{}, err
 		}
@@ -221,7 +234,7 @@ func (e *localSyncEngine) Configure(ctx context.Context, req LocalSyncConfigRequ
 	e.state = st
 	e.stateMu.Unlock()
 	e.NotifyLocalWrite()
-	return e.buildStatus(ctx, st, false), nil
+	return e.emitStatus(ctx, st, false), nil
 }
 
 func (e *localSyncEngine) Run(ctx context.Context) (LocalSyncRunResult, error) {
@@ -236,6 +249,7 @@ func (e *localSyncEngine) Run(ctx context.Context) (LocalSyncRunResult, error) {
 	}
 	e.syncing = true
 	e.stateMu.Unlock()
+	e.emitStatus(ctx, st, true)
 
 	defer func() {
 		e.stateMu.Lock()

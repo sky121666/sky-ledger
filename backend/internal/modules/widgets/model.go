@@ -66,7 +66,7 @@ type goalPreview struct {
 	Completed   bool   `json:"completed"`
 }
 
-type bundle struct {
+type Bundle struct {
 	Month                 string         `json:"month"`
 	UpdatedAt             string         `json:"updated_at"`
 	TodayExpenseCents     int64          `json:"today_expense_cents"`
@@ -89,3 +89,5 @@ type bundle struct {
 	AccountsPreview       []preview      `json:"accounts_preview"`
 	Alerts                alerts         `json:"alerts"`
 }
+
+type bundle = Bundle

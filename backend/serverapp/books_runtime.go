@@ -11,7 +11,6 @@ import (
 	"sky-ledger/internal/modules/ai"
 	"sky-ledger/internal/modules/catalog"
 	"sky-ledger/internal/modules/identity"
-	"sky-ledger/internal/modules/ledger"
 	"sky-ledger/internal/modules/notifications"
 	"sky-ledger/internal/platform/auth"
 	"sky-ledger/internal/platform/db"
@@ -43,30 +42,39 @@ type bookOpening struct {
 }
 
 type BookHub struct {
-	root      *db.DB
-	key       auth.Key
-	worker    bool
-	ctx       context.Context
-	stop      context.CancelFunc
-	wg        sync.WaitGroup
-	mu        sync.Mutex
-	active    map[string]*bookRuntime
-	opening   map[string]*bookOpening
-	verified  map[string]bool
-	maxActive int
-	idleTTL   time.Duration
-	seq       uint64
-	nowFn     func() time.Time
+	root              *db.DB
+	key               auth.Key
+	worker            bool
+	ctx               context.Context
+	stop              context.CancelFunc
+	bgCtx             context.Context
+	bgStop            context.CancelFunc
+	wg                sync.WaitGroup
+	bgWG              sync.WaitGroup
+	mu                sync.Mutex
+	active            map[string]*bookRuntime
+	opening           map[string]*bookOpening
+	verified          map[string]bool
+	maxActive         int
+	idleTTL           time.Duration
+	seq               uint64
+	nowFn             func() time.Time
+	paused            bool
+	disableAutoResume bool
+	onRecurring       func(bookID string, created int)
 }
 
 func NewBookHub(root *db.DB, key auth.Key, worker bool) *BookHub {
 	ctx, stop := context.WithCancel(context.Background())
+	bgCtx, bgStop := context.WithCancel(ctx)
 	h := &BookHub{
 		root:      root,
 		key:       key,
 		worker:    worker,
 		ctx:       ctx,
 		stop:      stop,
+		bgCtx:     bgCtx,
+		bgStop:    bgStop,
 		active:    map[string]*bookRuntime{},
 		opening:   map[string]*bookOpening{},
 		verified:  map[string]bool{},
@@ -76,7 +84,7 @@ func NewBookHub(root *db.DB, key auth.Key, worker bool) *BookHub {
 	}
 	h.start("main", root)
 	if worker {
-		h.wg.Go(h.resume)
+		h.bgWG.Go(func() { h.resumeLoop(bgCtx) })
 	}
 	return h
 }
@@ -132,7 +140,7 @@ func (h *BookHub) EvictIdle() int {
 	return evictedCount
 }
 
-func (h *BookHub) resume() {
+func (h *BookHub) resumeLoop(ctx context.Context) {
 	// Start recurring entries and notices even for books nobody has visited
 	// since restarting. Retry unavailable stores without disabling healthy ones.
 	for {
@@ -143,10 +151,10 @@ func (h *BookHub) resume() {
 			log.Print("books: unable to load scheduler list")
 		}
 		for _, b := range items {
-			if h.ctx.Err() != nil {
+			if ctx.Err() != nil {
 				return
 			}
-			if _, err := h.open(h.ctx, b.ID); err != nil {
+			if _, err := h.open(ctx, b.ID); err != nil {
 				retry = true
 				log.Print("books: unable to start a scheduler")
 			}
@@ -156,7 +164,7 @@ func (h *BookHub) resume() {
 			delay = time.Minute
 		}
 		select {
-		case <-h.ctx.Done():
+		case <-ctx.Done():
 			return
 		case <-time.After(delay):
 		}
@@ -165,22 +173,23 @@ func (h *BookHub) resume() {
 
 // start is called before publication or with mu held.
 func (h *BookHub) start(id string, store *db.DB) *bookRuntime {
-	rtCtx, cancel := context.WithCancel(h.ctx)
+	runWorker := h.worker && !h.paused && h.bgCtx != nil
+	var cancel context.CancelFunc
 	r := &bookRuntime{
 		store:      store,
-		engine:     notifications.NewEngine(store, h.worker),
-		cancel:     cancel,
+		engine:     notifications.NewEngine(store, runWorker),
 		lastAccess: h.now(),
 		accessSeq:  h.nextSeq(),
 	}
-	if h.worker {
+	if runWorker {
+		var rtCtx context.Context
+		rtCtx, cancel = context.WithCancel(h.bgCtx)
+		r.cancel = cancel
 		done := make(chan struct{})
 		r.done = done
-		h.wg.Go(func() {
+		h.bgWG.Go(func() {
 			defer close(done)
-			notifications.StartScheduler(rtCtx, store, func(ctx context.Context, d *db.DB, now time.Time) {
-				_, _ = ledger.RunDueRecurring(ctx, d, now)
-			})
+			notifications.StartScheduler(rtCtx, store, h.recurringStep(id))
 		})
 	}
 	h.active[id] = r
@@ -308,6 +317,10 @@ func (h *BookHub) evictLocked(keepID string) []*bookRuntime {
 func (h *BookHub) Close() {
 	h.mu.Lock()
 	h.stop()
+	if h.bgStop != nil {
+		h.bgStop()
+		h.bgStop = nil
+	}
 	remaining := make([]*bookRuntime, 0, len(h.active))
 	for id, r := range h.active {
 		h.markDrainingLocked(r)
@@ -319,6 +332,7 @@ func (h *BookHub) Close() {
 		h.stopRuntime(r)
 	}
 	h.wg.Wait()
+	h.bgWG.Wait()
 }
 
 func (h *BookHub) open(ctx context.Context, id string) (*db.DB, error) {

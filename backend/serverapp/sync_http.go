@@ -91,11 +91,17 @@ func parsePairingLink(raw string) (string, string, error) {
 	return server, code, nil
 }
 
-func exchangePairingCode(ctx context.Context, client *http.Client, serverURL, code string) (string, error) {
+func exchangePairingCode(ctx context.Context, client *http.Client, serverURL, code, deviceName, platform string) (string, error) {
+	if strings.TrimSpace(deviceName) == "" {
+		deviceName = "sky账本桌面端"
+	}
+	if strings.TrimSpace(platform) == "" {
+		platform = runtime.GOOS
+	}
 	body, err := json.Marshal(map[string]string{
 		"code":        code,
-		"device_name": "sky账本桌面端",
-		"platform":    runtime.GOOS,
+		"device_name": deviceName,
+		"platform":    platform,
 	})
 	if err != nil {
 		return "", err
@@ -152,7 +158,7 @@ func registerLocalSyncRoutes(r *gin.Engine, books *BookHub, engine *localSyncEng
 	})
 	a.Route("PUT", "/local-sync/config", func(c *httpx.C) (any, error) {
 		if engine == nil {
-			return nil, errs.BadRequest("当前非桌面本地模式，不支持本地同步")
+			return nil, errs.BadRequest("当前非本地模式，不支持本地同步")
 		}
 		req, err := httpx.Bind[LocalSyncConfigRequest](c)
 		if err != nil {
@@ -162,7 +168,7 @@ func registerLocalSyncRoutes(r *gin.Engine, books *BookHub, engine *localSyncEng
 	})
 	a.Route("POST", "/local-sync/run", func(c *httpx.C) (any, error) {
 		if engine == nil {
-			return nil, errs.BadRequest("当前非桌面本地模式，不支持本地同步")
+			return nil, errs.BadRequest("当前非本地模式，不支持本地同步")
 		}
 		res, err := engine.Run(c.Request.Context())
 		if err != nil {
@@ -174,26 +180,6 @@ func registerLocalSyncRoutes(r *gin.Engine, books *BookHub, engine *localSyncEng
 		}
 		return res, nil
 	})
-}
-
-func localWriteNotifyMiddleware(engine *localSyncEngine) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		c.Next()
-		if engine == nil {
-			return
-		}
-		m := c.Request.Method
-		if m != http.MethodPost && m != http.MethodPut && m != http.MethodPatch && m != http.MethodDelete {
-			return
-		}
-		p := c.Request.URL.Path
-		if !strings.HasPrefix(p, "/api/v1/") || strings.HasPrefix(p, "/api/v1/local-sync/") || strings.HasPrefix(p, "/api/v1/auth/") {
-			return
-		}
-		if c.Writer.Status() >= 200 && c.Writer.Status() < 300 {
-			engine.NotifyLocalWrite()
-		}
-	}
 }
 
 func (e *localSyncEngine) doCloudJSON(ctx context.Context, st localSyncState, token, method, path string, reqBody any, out any) error {
@@ -273,7 +259,7 @@ func (e *localSyncEngine) pullRemoteChanges(ctx context.Context, store *db.DB, s
 			st.BookEpoch = page.BookEpoch
 		}
 		if len(page.Changes) > 0 {
-			n, err := applyRemoteChangePage(ctx, store, st, page.Changes)
+			n, err := applyRemoteChangePage(context.WithoutCancel(ctx), store, st, page.Changes)
 			if err != nil {
 				return total, err
 			}
@@ -295,7 +281,7 @@ func (e *localSyncEngine) failRun(ctx context.Context, st localSyncState, err er
 	e.stateMu.Lock()
 	e.state = st
 	e.stateMu.Unlock()
-	return LocalSyncRunResult{Status: e.buildStatus(ctx, st, false), Conflicts: []LocalSyncConflict{}}, err
+	return LocalSyncRunResult{Status: e.emitStatus(ctx, st, false), Conflicts: []LocalSyncConflict{}}, err
 }
 
 func (e *localSyncEngine) finishRun(ctx context.Context, st localSyncState, pushed, pulled int, conflicts []LocalSyncConflict) (LocalSyncRunResult, error) {
@@ -311,8 +297,10 @@ func (e *localSyncEngine) finishRun(ctx context.Context, st localSyncState, push
 	e.stateMu.Lock()
 	e.state = st
 	e.stateMu.Unlock()
+	status := e.emitStatus(ctx, st, false)
+	e.emitPulled(st.BookID, pulled)
 	return LocalSyncRunResult{
-		Status:    e.buildStatus(ctx, st, false),
+		Status:    status,
 		Pushed:    pushed,
 		Pulled:    pulled,
 		Conflicts: conflicts,

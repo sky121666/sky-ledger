@@ -21,6 +21,7 @@ type Config struct {
 	TLSCertFile, TLSKeyFile       string
 	RequireProductionSecurity     bool
 	RequireHTTPS                  bool
+	DisableCompression            bool
 	Origins                       []string
 }
 

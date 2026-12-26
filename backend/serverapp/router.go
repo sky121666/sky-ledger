@@ -46,6 +46,9 @@ func cors(origins []string) gin.HandlerFunc {
 				scheme = "https"
 			}
 			allowed = o == scheme+"://"+c.Request.Host
+			if !allowed && c.Request.URL != nil && c.Request.URL.Scheme != "" && c.Request.Host != "" {
+				allowed = o == c.Request.URL.Scheme+"://"+c.Request.Host
+			}
 			for _, v := range origins {
 				v = strings.TrimSpace(v)
 				if v == o || strings.HasSuffix(v, ":*") && u.Port() != "" && strings.TrimSuffix(v, "*")+u.Port() == o {
@@ -88,11 +91,24 @@ func securityHeaders(requireHTTPS bool) gin.HandlerFunc {
 	}
 }
 
+type routerHooks struct {
+	localSync    *localSyncEngine
+	events       *eventRing
+	onLocalWrite func(bookID string)
+	onLogout     func()
+}
+
 func SetupRouter(d *db.DB, cfg config.Config) (*gin.Engine, func()) {
-	return setupRouterWithLocalSync(d, cfg, nil)
+	r, _, stop := setupRouterWithHooks(d, cfg, routerHooks{})
+	return r, stop
 }
 
 func setupRouterWithLocalSync(d *db.DB, cfg config.Config, localSync *localSyncEngine) (*gin.Engine, func()) {
+	r, _, stop := setupRouterWithHooks(d, cfg, routerHooks{localSync: localSync})
+	return r, stop
+}
+
+func setupRouterWithHooks(d *db.DB, cfg config.Config, hooks routerHooks) (*gin.Engine, *BookHub, func()) {
 	if gin.Mode() != cfg.Mode {
 		gin.SetMode(cfg.Mode)
 	}
@@ -101,14 +117,17 @@ func setupRouterWithLocalSync(d *db.DB, cfg config.Config, localSync *localSyncE
 	if err := r.SetTrustedProxies(cfg.TrustedProxies); err != nil {
 		log.Printf("WARNING: invalid LEDGER_TRUSTED_PROXIES: %v", err)
 	}
-	r.Use(httpx.Recovery(), securityHeaders(cfg.RequireHTTPS), cors(cfg.Origins), httpx.Compress())
-	if localSync != nil {
-		r.Use(localWriteNotifyMiddleware(localSync))
+	r.Use(httpx.Recovery(), securityHeaders(cfg.RequireHTTPS), cors(cfg.Origins))
+	if !cfg.DisableCompression {
+		r.Use(httpx.Compress())
+	}
+	if hooks.localSync != nil || hooks.onLocalWrite != nil || hooks.onLogout != nil {
+		r.Use(localWriteHookMiddleware(hooks.localSync, hooks.onLocalWrite, hooks.onLogout))
 	}
 	key := auth.Key(cfg.Secret)
 	books := NewBookHub(d, key, cfg.Mode != "test")
-	if localSync != nil {
-		localSync.storeForBook = books.acquire
+	if hooks.localSync != nil {
+		hooks.localSync.storeForBook = books.acquire
 	}
 	loginLim := auth.NewLimiter(5, 5*time.Minute)
 	webhookLim := auth.NewLimiter(5, 5*time.Minute)
@@ -116,7 +135,8 @@ func setupRouterWithLocalSync(d *db.DB, cfg config.Config, localSync *localSyncE
 	a := httpx.API{RouterGroup: r.Group("/api/v1", books.releaseMiddleware, books.guard), DB: d, Scope: books.identity}
 	identity.Register(a, key, loginLim)
 	books.register(a)
-	registerLocalSyncRoutes(r, books, localSync)
+	registerLocalSyncRoutes(r, books, hooks.localSync)
+	registerLocalEventRoutes(r, books, hooks.events)
 	a.Scope = books.selectStore
 	webhooks.RegisterPublic(a, webhookLim, webhookSuccessLim)
 	a.Scope = books.business
@@ -165,5 +185,39 @@ func setupRouterWithLocalSync(d *db.DB, cfg config.Config, localSync *localSyncE
 		}
 		http.ServeContent(c.Writer, c.Request, name, info.ModTime(), f)
 	})
-	return r, books.Close
+	return r, books, books.Close
+}
+
+func localWriteHookMiddleware(engine *localSyncEngine, onWrite func(bookID string), onLogout func()) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Next()
+		status := c.Writer.Status()
+		if status < 200 || status >= 300 {
+			return
+		}
+		m := c.Request.Method
+		p := c.Request.URL.Path
+		if m == http.MethodPost && p == "/api/v1/auth/logout" {
+			if onLogout != nil {
+				onLogout()
+			}
+			return
+		}
+		if m != http.MethodPost && m != http.MethodPut && m != http.MethodPatch && m != http.MethodDelete {
+			return
+		}
+		if !strings.HasPrefix(p, "/api/v1/") || strings.HasPrefix(p, "/api/v1/local-sync/") || strings.HasPrefix(p, "/api/v1/auth/") {
+			return
+		}
+		if engine != nil {
+			engine.NotifyLocalWrite()
+		}
+		if onWrite != nil {
+			bookID := strings.TrimSpace(c.GetHeader("X-Book-ID"))
+			if bookID == "" {
+				bookID = "main"
+			}
+			onWrite(bookID)
+		}
+	}
 }
