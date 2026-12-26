@@ -52,7 +52,7 @@ it("常用功能与普通分类同时展示，普通分类中被固定的工具�
   expect(within(pinnedRegion).getAllByRole("link").map((el) => el.getAttribute("href"))).toEqual([
     "/tools/ask", "/tools/cards", "/tools/bank", "/tools/report",
   ])
-  for (const name of ["智能查账", "信用卡账单", "导入账单", "财务报告"]) {
+  for (const name of ["智能查账", "信用卡账单", "导入账单", "月度报告"]) {
     const link = within(catalogEl).getByRole("link", { name })
     expect(link.getAttribute("data-pinned")).toBe("true")
     expect(link.querySelector('[data-pinned-indicator="true"]')).toBeTruthy()
@@ -62,7 +62,6 @@ it("常用功能与普通分类同时展示，普通分类中被固定的工具�
   expect(unpinnedLink.querySelector('[data-pinned-indicator="true"]')).toBeNull()
   expect(within(screen.getByRole("region", { name: "账目整理" })).getByRole("link", { name: "分类与标签" })).toBeTruthy()
   expect(within(screen.getByRole("region", { name: "快捷记账" })).getByRole("link", { name: "快捷指令 Webhook" })).toBeTruthy()
-  expect(within(screen.getByRole("region", { name: "账本安全" })).getByRole("link", { name: "消息通知" })).toBeTruthy()
   const pinnedGrid = within(pinnedRegion).getAllByRole("link")[0].parentElement as HTMLElement
   expect(pinnedGrid.classList.contains("grid-cols-2")).toBe(true)
   expect(pinnedGrid.classList.contains("md:grid-cols-2")).toBe(true)
@@ -107,7 +106,7 @@ it("编辑态点击取消放弃修改，不触发保存", () => {
 
 it("最多固定 8 项常用功能并给出提示，也支持清空全部", () => {
   const toastSpy = vi.spyOn(toast, "success").mockImplementation(() => "")
-  const { update } = renderHub(["ask", "bank", "report", "templates", "recurring", "shopping", "cards", "liabilities"])
+  const { update } = renderHub(["ask", "bank", "report", "templates", "recurring", "webhooks", "cards", "goals"])
   fireEvent.click(screen.getByRole("button", { name: "编辑" }))
   fireEvent.click(screen.getByRole("button", { name: "添加到常用 报销与 AA 分摊" }))
   expect(toastSpy).toHaveBeenCalledWith("最多固定 8 项常用功能")

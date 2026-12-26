@@ -89,28 +89,22 @@ it("非法月份回退当月，隐藏月报和异常证据金额", async () => {
   expect(document.body.textContent).toContain("••••")
 })
 
-it("问题仅进入解析端点，默认本地，每次外发均需重新开启", async () => {
+it("问题默认走 AI 解析且示例一点即查，可手动切回本地", async () => {
   const { posts, requests } = setup(AskTool)
   expect(requests()).toEqual([])
   const question = "上个月外卖花了多少钱？"
   fireEvent.click(screen.getByRole("button", { name: question }))
-  const submit = screen.getByRole("button", { name: "查账" })
-  fireEvent.click(submit)
-  expect(await screen.findByText(/本地解析 ·/)).toBeTruthy()
+  expect(await screen.findByText(/AI 解析 ·/)).toBeTruthy()
   expect(screen.getByText(/备注、标签或账户名「外卖」/)).toBeTruthy()
   expect(posts()).toEqual([
-    ["/api/v1/ai/insight-intent", { question, use_ai: false }], ["/api/v1/analytics/insights/query", intent],
+    ["/api/v1/ai/insight-intent", { question, use_ai: true }], ["/api/v1/analytics/insights/query", intent],
   ])
   const toggle = screen.getByRole("switch")
+  expect(toggle.getAttribute("aria-checked")).toBe("true")
   fireEvent.click(toggle)
-  expect(screen.getByText(/将问题原文发送/)).toBeTruthy()
-  fireEvent.click(submit)
-  expect(await screen.findByText(/AI 解析 ·/)).toBeTruthy()
-  expect(toggle.getAttribute("aria-checked")).toBe("false")
-  expect(posts()[2][1]).toEqual({ question, use_ai: true })
-  fireEvent.click(submit)
-  await waitFor(() => expect(posts()).toHaveLength(6))
-  expect(posts()[4][1]).toEqual({ question, use_ai: false })
+  fireEvent.click(screen.getByRole("button", { name: "查账" }))
+  expect(await screen.findByText(/本地解析 ·/)).toBeTruthy()
+  expect(posts()[2][1]).toEqual({ question, use_ai: false })
 })
 
 it("拒绝操作类问题时停止，隐藏查询金额", async () => {
@@ -120,15 +114,13 @@ it("拒绝操作类问题时停止，隐藏查询金额", async () => {
   expect(await screen.findByRole("alert")).toBeTruthy()
   expect(posts()).toHaveLength(1)
   fireEvent.click(screen.getByRole("button", { name: "上个月外卖花了多少钱？" }))
-  fireEvent.click(screen.getByRole("button", { name: "查账" }))
-  await screen.findByText(/本地解析 ·/)
+  await screen.findByText(/AI 解析 ·/)
   expect(document.body.textContent).not.toContain("¥")
   expect(document.body.textContent).toContain("••••")
 })
 
-it("财务报告打开年度报告页签时不额外请求月报接口", async () => {
-  const { requests } = setup(ReportTool, false, "?tab=yearly&year=2024")
-  const yearlyBtn = await screen.findByRole("button", { name: "年度报告" })
-  expect(yearlyBtn.getAttribute("aria-pressed")).toBe("true")
-  expect(requests().some(([path]) => String(path).startsWith("/api/v1/analytics/insights?month="))).toBe(false)
+it("月度报告页右上角提供直达年度统计入口", async () => {
+  setup(ReportTool)
+  const link = await screen.findByRole("link", { name: /年度统计/ })
+  expect(link.getAttribute("href")).toBe("/analytics?period=year")
 })

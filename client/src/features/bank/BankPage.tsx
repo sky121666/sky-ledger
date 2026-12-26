@@ -2,7 +2,7 @@ import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { useQuery } from "@tanstack/react-query"
 import { ChevronRight, History, Plus } from "lucide-react"
-import { MoneyText, PageTopBar, Pager } from "@/components/bento"
+import { BentoSkeleton, MoneyText, PageTopBar, Pager } from "@/components/bento"
 import { Button, Card, CardTitle } from "@/components/ui"
 import { useApiQuery } from "@/core"
 import type { Account } from "@/types/api"
@@ -20,7 +20,7 @@ function BankHistory({ saved, onSaved }: { saved?: Report, onSaved: (value?: Rep
   const query = id ? info : list
   return <Card className="gap-3">
     <CardTitle>对账记录</CardTitle>
-    {query.isLoading && <span role="status">正在读取记录…</span>}
+    {query.isLoading && <BentoSkeleton />}
     {query.error && <div role="alert">{query.error.message} <Button size="sm" onClick={() => void query.refetch()}>重试</Button></div>}
     {!!id && <Button variant="ghost" onClick={() => setId(0)}>全部记录</Button>}
     {!id && list.data && <>
@@ -62,7 +62,7 @@ export function BankPage() {
     </PageTopBar>
     {history ? <BankHistory saved={saved} onSaved={setSaved} /> : <>
       <div hidden={!!plan}>
-        {query.isLoading && <span role="status">正在读取账户…</span>}
+        {query.isLoading && <BentoSkeleton />}
         {query.error && <div role="alert">{query.error.message} <Button onClick={() => void query.refetch()}>重试</Button></div>}
         {query.data && !accounts.length && <Card>请先创建一个可用账户，再导入银行账单。</Card>}
         {!!accounts.length && <BankImport key={initial} accounts={accounts} initial={initial} onPlan={setPlan} />}

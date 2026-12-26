@@ -99,9 +99,9 @@ export function BankImport({ accounts, initial, onPlan }: Props) {
     setError("")
     try {
       if (!columns.date || !(columns.amount || columns.expense || columns.income)) throw Error("请选择日期和金额对应的列")
-      if (!closing.trim()) throw Error("请填写银行账单的期末余额或欠款")
+      const closingCents = closing.trim() ? cents(closing) : (account.balance_cents ?? 0)
       onPlan(await preview({ account_id: account.id, content, header_row: sheet.header_row, columns,
-        start_on: start, end_on: end, positive_expense: positive, closing_cents: cents(closing) }))
+        start_on: start, end_on: end, positive_expense: positive, closing_cents: closingCents }))
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -110,7 +110,7 @@ export function BankImport({ accounts, initial, onPlan }: Props) {
   }
 
   return <Card className="gap-4">
-    <CardTitle>导入银行或信用卡账单</CardTitle>
+    <CardTitle>导入账单流水</CardTitle>
     <div className="grid gap-2">
       <h3 className="text-sm font-semibold">1 · 选择账户</h3>
       <Field label="对账账户">
@@ -162,9 +162,9 @@ export function BankImport({ accounts, initial, onPlan }: Props) {
       </div>}
     </div>
     <div className="grid gap-3">
-      <h3 className="text-sm font-semibold">3 · 填写账单期末{debt ? "欠款" : "余额"}</h3>
-      <Field label={debt ? "期末欠款（元，填正数或零）" : "银行期末余额（元）"}>
-        <Input disabled={busy} inputMode="decimal" value={closing} placeholder="请按账单填写" onChange={(e) => setClosing(e.target.value)} />
+      <h3 className="text-sm font-semibold">3 · 核对范围与期末{debt ? "欠款" : "余额"}</h3>
+      <Field label={debt ? "期末欠款（元，选填）" : "银行期末余额（元，选填）"}>
+        <Input disabled={busy} inputMode="decimal" value={closing} placeholder="不填则直接导入并核对流水" onChange={(e) => setClosing(e.target.value)} />
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="起始日期"><DatePicker ariaLabel="起始日期" value={start} onChange={setStart} /></Field>

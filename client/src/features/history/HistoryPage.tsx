@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useLocation, useSearchParams } from "react-router-dom"
 import { History, RotateCcw, Trash2 } from "lucide-react"
-import { BentoCard, PageTopBar, Pager } from "@/components/bento"
+import { BentoCard, BentoSkeleton, PageTopBar, Pager } from "@/components/bento"
 import { Button, EmptyState, SegmentedControl } from "@/components/ui"
 import { canApply, pageSize, useHistoryRead, type HistoryData, type HistoryEvent, type Selection } from "./api"
 import { Entry, Fields, localTime } from "./HistoryFields"
@@ -71,7 +71,7 @@ function Versions({ id, back }: { id: number; back: () => void }) {
   }>
     {!id && <p className="mb-3 text-[13px] text-[var(--muted)]">已删除的交易保留 30 天。恢复关联退款前，请先恢复原支出。</p>}
     {error && <div className="mb-3 text-sm text-[var(--danger)]" role="alert">{error}</div>}
-    {query.isLoading && <span role="status">正在读取记录…</span>}
+    {query.isLoading && <BentoSkeleton />}
     {query.error ? <div role="alert">{query.error.message} <Button size="sm" onClick={() => void query.refetch()}>重试</Button></div>
       : data && <>
         {data.current && <div className="mb-4 grid gap-1 rounded-xl bg-[var(--slot)] p-3">
@@ -91,22 +91,23 @@ function Versions({ id, back }: { id: number; back: () => void }) {
   </BentoCard>
 }
 
-const HISTORY_TABS = { history: "修改历史", trash: "回收站" } as const
+const HISTORY_TABS = { trash: "回收站", history: "修改历史" } as const
 type HistoryTab = keyof typeof HISTORY_TABS
 
 export function HistoryPage() {
   const [params, setParams] = useSearchParams()
   const { state } = useLocation()
-  const tab: HistoryTab = params.get("tab") === "trash" ? "trash" : "history"
   const raw = params.get("tx")
   const tx = raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : 0
+  const explicitTab = params.get("tab")
+  const tab: HistoryTab = explicitTab === "history" || (!explicitTab && tx > 0) ? "history" : "trash"
   function setTab(nextTab: HistoryTab) {
     const next = new URLSearchParams(params)
     if (nextTab === "trash") {
       next.set("tab", "trash")
       next.delete("tx")
     } else {
-      next.delete("tab")
+      next.set("tab", "history")
     }
     setParams(next, { replace: true, state })
   }
@@ -116,7 +117,7 @@ export function HistoryPage() {
       <SegmentedControl value={tab} onChange={setTab} items={HISTORY_TABS} />
     </div>
     {tab === "trash" ? <Versions id={0} back={() => {}} />
-      : tx ? <Versions key={tx} id={tx} back={() => setParams({}, { replace: true, state })} />
+      : tx ? <Versions key={tx} id={tx} back={() => setParams({ tab: "history" }, { replace: true, state })} />
       : <HistoryPicker choose={id => setParams({ tx: String(id) }, { state })} />}
   </>
 }

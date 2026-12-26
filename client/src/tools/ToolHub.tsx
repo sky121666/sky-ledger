@@ -34,7 +34,7 @@ export function ToolHub() {
   const groups = Array.from(new Set(matches.map((item) => item.group)))
 
   const rawPinned = (prefs.pinned_tools ?? defaultPreferences.pinned_tools).filter((key) =>
-    tools.some((item) => item.key === key),
+    !HUB_HIDDEN_KEYS.has(key) && tools.some((item) => item.key === key),
   )
   const hiddenPinned = rawPinned.filter((key) => !aiEnabled && isAiTool(key))
   const hiddenPinnedSet = new Set(hiddenPinned)

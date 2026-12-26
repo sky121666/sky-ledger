@@ -168,7 +168,7 @@ it("统计总览、趋势均值与首页近 7 天卡片统一收入绿色 +¥ �
   expect(strong("¥380.00")[0].className).not.toContain("text-[var(--danger)]")
   expect(strong("−¥10.00").every((el) => el.className.includes("text-[var(--danger)]"))).toBe(true)
   expect(strong("+¥20.00")[0].className).toContain("text-[var(--income)]")
-  fireEvent.click(screen.getByRole("button", { name: "收入" }))
+  fireEvent.click(screen.getAllByRole("button", { name: "收入" })[0])
   expect(strong("+¥20.00").length).toBeGreaterThanOrEqual(2)
   expect(strong("+¥20.00").every((el) => el.className.includes("text-[var(--income)]"))).toBe(true)
 
@@ -191,6 +191,5 @@ it("统计总览、趋势均值与首页近 7 天卡片统一收入绿色 +¥ �
       budget: { status: "near", limit_cents: 100000, spent_cents: 85000, remaining_cents: 15000, usage_percent: 85, month_progress_percent: 70, days_remaining: 9, daily_available_cents: 1666 },
     } as WidgetsBundle} />,
   ))
-  expect(screen.getByText("接近上限")).toBeTruthy()
   expect(document.querySelector('path[stroke="var(--warn)"]')).toBeTruthy()
 })

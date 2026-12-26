@@ -25,7 +25,7 @@ it.each([390, 1024])("宽度 %i 的主导航按屏幕大小展示常用入口", 
   expect(quick).toHaveBeenCalledTimes(1)
   fireEvent.click(screen.getByRole("button", { name: "更多" }))
   const drawer = within(await screen.findByRole("dialog", { name: "更多" }))
-  for (const name of [/^预算/, /^物品药箱/, /^分期借贷/, /^财务报告/, /^功能中心/, "设置外观"]) {
+  for (const name of [/^预算/, /^物品药箱/, /^分期借贷/, /^月度报告/, /^功能中心/, "设置外观"]) {
     expect(drawer.getByRole("link", { name })).toBeTruthy()
   }
 })

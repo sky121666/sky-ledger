@@ -3,7 +3,7 @@ import { Link, useLocation, useSearchParams } from "react-router-dom"
 import { Plus, ScanLine } from "lucide-react"
 import { BentoCard, BentoGrid, PageTopBar, SearchPillInput, StatTile } from "@/components/bento"
 import { Button, EmptyState, Skeleton, buttonVariants, useDebouncedValue, useDelayedFlag } from "@/components/ui"
-import { cn } from "@/core"
+import { cn, useApp } from "@/core"
 import { useIsMobile } from "@/lib/useScrollFold"
 import { toolOrigin } from "@/tools/context"
 import { tabs, useInventory, type EditorState } from "./api"
@@ -14,6 +14,7 @@ import { parseInventoryCreateIntent } from "./inventoryIntent"
 
 export function Inventory() {
   const isMobile = useIsMobile()
+  const aiEnabled = useApp().prefs.ai_enabled !== false
   const origin = toolOrigin(useLocation())
   const [tab, setTab] = useState<keyof typeof tabs>("all")
   const [q, search] = useState("")
@@ -43,10 +44,12 @@ export function Inventory() {
     <>
       <PageTopBar title="物品">
         {!isMobile && <SearchPillInput placeholder="搜索名称或条码" value={q} onChange={search} />}
-        <Link to="/tools/shopping" state={origin} className={buttonVariants({ variant: "soft", className: "no-underline" })}>
-          <ScanLine size={15} aria-hidden />
-          小票识别
-        </Link>
+        {aiEnabled && (
+          <Link to="/tools/shopping" state={origin} className={buttonVariants({ variant: "soft", className: "no-underline" })}>
+            <ScanLine size={15} aria-hidden />
+            小票识别
+          </Link>
+        )}
         <Button variant="primary" onClick={() => open({ mode: "新增物品" })}>
           <Plus size={15} />
           新增物品

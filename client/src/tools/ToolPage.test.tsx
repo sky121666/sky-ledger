@@ -89,7 +89,7 @@ it("归档、待同步、临时 ID 和不适用的交易类型不会生成无效
 
 it("信用卡账户和预算月份有独立上下文，返回时保留所选账户", async () => {
   mount("/accounts?account_id=1", <><AccountShortcuts account={account} /><ToolShortcuts items={["report"]} month="2026-12" /></>)
-  expect(screen.getByRole("link", { name: "财务报告" }).getAttribute("href")).toBe("/tools/report?month=2026-12")
+  expect(screen.getByRole("link", { name: "月度报告" }).getAttribute("href")).toBe("/tools/report?month=2026-12")
   fireEvent.click(screen.getByRole("link", { name: "信用卡账单" }))
   await screen.findByText("已打开 cards")
   expect(screen.getByTestId("path").textContent).toBe("/tools/cards?account=5")
@@ -100,11 +100,11 @@ it("信用卡账户和预算月份有独立上下文，返回时保留所选账�
   expect(screen.getByTestId("path").textContent).toBe("/accounts?account_id=5")
 })
 
-it("更多功能菜单按统计月份打开财务报告，返回时保留视图与月份", async () => {
+it("更多功能菜单按统计月份打开月度报告，返回时保留视图与月份", async () => {
   const source = "/analytics?month=2025-11&view=tags"
   mount(source, <ToolOverflowMenu items={["report"]} month="2025-11" />)
   fireEvent.keyDown(screen.getByRole("button", { name: "更多功能" }), { key: "Enter" })
-  const report = await screen.findByRole("menuitem", { name: "财务报告" })
+  const report = await screen.findByRole("menuitem", { name: "月度报告" })
   expect(report.getAttribute("href")).toBe("/tools/report?month=2025-11")
   fireEvent.click(report)
   await screen.findByText("已打开 report")
@@ -113,9 +113,9 @@ it("更多功能菜单按统计月份打开财务报告，返回时保留视图�
   expect(screen.getByTestId("path").textContent).toBe(source)
 })
 
-it("按所选统计月份打开财务报告，预算提醒按需加载", async () => {
+it("按所选统计月份打开月度报告，预算提醒按需加载", async () => {
   mount("/analytics?month=2025-11", <><ToolShortcuts items={["report"]} month="2025-11" /><PlanNotice /></>)
-  expect(screen.getByRole("link", { name: "财务报告" }).getAttribute("href")).toBe("/tools/report?month=2025-11")
+  expect(screen.getByRole("link", { name: "月度报告" }).getAttribute("href")).toBe("/tools/report?month=2025-11")
   await screen.findByText("订阅提醒")
 })
 
@@ -123,7 +123,6 @@ it.each([
   ["订阅", "/tools/recurring?tab=subscriptions", "recurring"],
   ["储蓄目标", "/tools/goals", "goals"],
   ["回收站", "/tools/history?tab=trash", "history"],
-  ["年度报告", "/tools/report?tab=yearly", "report"],
 ])("搜索%s后回车直达 %s", async (query, target, key) => {
   mount()
   const input = screen.getByRole("searchbox")
@@ -139,7 +138,6 @@ it.each([
   ["plans?tab=subscriptions", "recurring?tab=subscriptions"],
   ["subscriptions", "recurring?tab=subscriptions"],
   ["trash", "history?tab=trash"],
-  ["yearly?year=2025", "report?tab=yearly&year=2025"],
   ["installments?intent=plan", "liabilities?intent=plan"],
   ["lendings?intent=lending", "liabilities?intent=lending&tab=lendings"],
   ["insights", "report"],
@@ -158,6 +156,7 @@ it("旧工具 /tools/files 重定向到明细页", () => {
 
 it.each([
   ["cashflow?month=2026-03", "/analytics?month=2026-03"],
+  ["yearly?year=2025", "/analytics?period=year"],
   ["calendar?month=2026-03&period=year", "/ledger?month=2026-03"],
   ["networth", "/accounts?overview=1"],
   ["tags", "/analytics?view=tags"],

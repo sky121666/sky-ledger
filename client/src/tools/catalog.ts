@@ -8,7 +8,7 @@ import { modules, type ToolSlot } from "./modules"
 export const catalog = [
   { key: "ask", feature: "insights", slot: "AskTool", group: "查账报表", label: "智能查账", hint: "自然语言问账本，按分类与时间速查", aliases: "AI 自然语言查账 问账本 消费查询", Icon: MessageCircleQuestion },
   { key: "bank", group: "查账报表", label: "导入账单", hint: "导入账单流水，支持核对漏记和差额", aliases: "银行卡 银行导入 银行对账 账单导入 CSV XLSX Excel 智能对账", Icon: Landmark },
-  { key: "report", feature: "insights", slot: "ReportTool", group: "查账报表", label: "财务报告", hint: "查看月度自动报告与年度收支总览，支持导出 PDF", aliases: "自动月报 月度报告 月报 年度报告 年报 年度财务报告 消费异常 重复扣款 统计 PDF 打印", Icon: FileChartPie },
+  { key: "report", feature: "insights", slot: "ReportTool", group: "查账报表", label: "月度报告", hint: "月度收支复盘、异常检测与 AI 总结", aliases: "自动月报 月度报告 月报 财务报告 消费异常 重复扣款 统计", Icon: FileChartPie },
 
   { key: "templates", feature: "ledger", slot: "TemplatesTool", group: "快捷记账", label: "记账模板", hint: "管理常用快捷模板，一键快速入账", aliases: "模板 常用消费 快捷记账", Icon: StickyNote },
   { key: "recurring", feature: "ledger", slot: "RecurringTool", group: "快捷记账", label: "周期与订阅", hint: "管理定期自动流水与会员续费扣款提醒", aliases: "周期记账 定期记账 自动记账 固定收支 周期规则 订阅管理 自动续费 会员 周期扣费 订阅提醒", Icon: Repeat },
@@ -64,7 +64,6 @@ export function searchTools(query: string) {
 
 export function searchTarget(entry: ToolEntry, query: string) {
   const normalized = query.normalize("NFKC").trim()
-  if (entry.key === "report" && /年|pdf|打印/i.test(normalized)) return `${entry.path}?tab=yearly`
   if (entry.key === "recurring" && /订阅|会员|续费/.test(normalized)) return `${entry.path}?tab=subscriptions`
   if (entry.key === "liabilities" && /借|应收|应付/.test(normalized)) return `${entry.path}?tab=lendings`
   if (entry.key === "history" && /回收|删除|误删|找回|恢复/.test(normalized)) return `${entry.path}?tab=trash`

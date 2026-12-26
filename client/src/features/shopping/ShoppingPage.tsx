@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { Eye, EyeOff, Plus } from "lucide-react"
 import { Link } from "react-router-dom"
-import { BentoCard, BentoGrid, PageTopBar } from "@/components/bento"
+import { BentoCard, BentoGrid, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { Button, HelpTip, useConfirm } from "@/components/ui"
 import { formatMoney, invalidateDomainQueries, notify, useApiQuery, useApp } from "@/core"
 import type { Account, Category, InventoryResponse } from "@/types/api"
@@ -90,7 +90,7 @@ export function ShoppingPage() {
         }}>清空草稿</Button>}
       </PageTopBar>
       {hidden ? <p className="text-sm text-[var(--muted)]">请先查看金额，再核对商品和实付。</p> :
-        loading ? <p role="status">正在加载付款账户和支出分类…</p> :
+        loading ? <BentoSkeleton /> :
         failed ? <Button onClick={() => { void acc.refetch(); void cats.refetch() }}>加载失败，重新获取账户和分类</Button> : (
         <>
           {saved && <p role="status" className="mb-3 rounded-[var(--radius-slot)] bg-[var(--accent-soft)] p-3 text-sm text-[var(--accent-ink)]">

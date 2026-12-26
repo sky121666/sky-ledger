@@ -44,7 +44,7 @@ const TOOLS_GROUP = {
   title: "资产与工具",
   items: [
     { path: "/inventory", label: "物品", Icon: Package },
-    { path: "/tools/liabilities", label: "分期借贷", Icon: CalendarRange },
+    { path: "/liabilities", label: "分期借贷", Icon: CalendarRange },
     { path: "/tools", label: "功能中心", Icon: Compass },
   ],
 } as const
@@ -58,9 +58,6 @@ const SYSTEM_GROUP = {
 
 function isRailLinkActive(path: string, pathname: string) {
   if (path === "/") return pathname === "/"
-  if (path === "/tools") {
-    return pathname === "/tools" || (pathname.startsWith("/tools/") && !pathname.startsWith("/tools/liabilities"))
-  }
   return pathname === path || pathname.startsWith(`${path}/`)
 }
 

@@ -26,12 +26,7 @@ function legacyRedirect(key: string, search: string): string | null {
     const qs = params.toString()
     return qs ? `/analytics?${qs}` : "/analytics"
   }
-  if (key === "yearly") {
-    const year = p.get("year")
-    return year && /^\d{4}$/.test(year) && year !== "0000"
-      ? `/tools/report?tab=yearly&year=${year}`
-      : "/tools/report?tab=yearly"
-  }
+  if (key === "yearly") return "/analytics?period=year"
   if (key === "subscriptions") return "/tools/recurring?tab=subscriptions"
   if (key === "plans") {
     return tab === "subscriptions" ? "/tools/recurring?tab=subscriptions" : "/tools/goals"

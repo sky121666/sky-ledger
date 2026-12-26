@@ -67,7 +67,7 @@ const press = async (name: string) => fireEvent.click(await screen.findByRole("b
 const posts = () => calls.filter(c => c.method === "POST")
 
 it("选取交易并对比修改前后，二次确认前不提交", async () => {
-  mount()
+  mount("/tools/history?tab=history")
   fireEvent.click(await screen.findByText("晚餐 · #8"))
   await screen.findByText("修改前")
   expect(calls.at(-1)?.path).toMatch(/transactions\/8\/history\?page=1&page_size=12$/)

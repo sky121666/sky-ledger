@@ -49,7 +49,7 @@ async function upload(mode = "normal") {
     <ConfirmProvider><Tool /></ConfirmProvider>
   </MemoryRouter></QueryClientProvider>)
   await screen.findByText("日常卡")
-  fireEvent.change(screen.getByLabelText("银行期末余额（元）"), { target: { value: "63" } })
+  fireEvent.change(screen.getByLabelText(/银行期末余额/), { target: { value: "63" } })
   fireEvent.change(screen.getByLabelText("选择银行账单"), { target: { files: [{ name: "bank.csv", size: raw.length, arrayBuffer: () => raw.buffer }] } })
   await screen.findByText("核对列映射")
   return calls

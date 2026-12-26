@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { Pencil, Plus, Sparkles, Trash2 } from "lucide-react"
-import { PageTopBar } from "@/components/bento"
+import { BentoSkeleton, PageTopBar } from "@/components/bento"
 import { Button, Card, CardHeader, CardTitle, EmptyState, Switch, useConfirm } from "@/components/ui"
 import { client, notify, txTypeLabels, useApiQuery, useApp } from "@/core"
 import { isBookMember } from "@/platform/bookSession"
@@ -94,7 +94,7 @@ export function RulesPage() {
             <CardTitle>自动分类</CardTitle>
             <span className="text-xs text-[var(--muted)]">已启用 {active} / {items.length}</span>
           </CardHeader>
-          {rules.isPending ? <p role="status" className="py-4 text-sm">正在加载规则…</p>
+          {rules.isPending ? <BentoSkeleton />
             : !items.length && !rules.error ? <EmptyState title="还没有规则" description="例如，把商户名称含「咖啡」的支出自动归到饮品。" />
             : <ul className="mt-2 grid min-w-0 gap-1">
               {items.map((rule) => (
@@ -124,7 +124,8 @@ export function RulesPage() {
             clearFilter={() => { setParams({}); setPreview(true) }} />
           : <Card>
             <CardHeader><CardTitle>历史未分类交易</CardTitle></CardHeader>
-            <Button className="mt-4 self-start" variant="soft" disabled={!active || busy} onClick={() => setPreview(true)}>预览匹配结果</Button>
+            <p className="mt-1 text-[12.5px] text-[var(--muted)]">用当前已启用的规则批量试匹配历史未分类流水，确认后再应用。</p>
+            <Button className="mt-3 self-start" variant="soft" disabled={!active || busy} onClick={() => setPreview(true)}>预览匹配结果</Button>
           </Card>}
       </div>
       <DuplicateIgnoreRulesCard />

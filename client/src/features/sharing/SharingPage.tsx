@@ -2,7 +2,7 @@ import { useApp } from "@/core"
 import { useState } from "react"
 import { useSearchParams } from "react-router-dom"
 import { ArrowLeft, RefreshCw } from "lucide-react"
-import { MoneyText, PageTopBar } from "@/components/bento"
+import { BentoSkeleton, MoneyText, PageTopBar } from "@/components/bento"
 import { Button, Card, CardTitle } from "@/components/ui"
 import { sharePath, useShareWrite, useSharingQuery, type Detail } from "./api"
 import { ShareEditor } from "./ShareEditor"
@@ -65,14 +65,14 @@ export function SharingPage() {
   const query = useSharingQuery<Detail>(valid ? sharePath(id) : "")
   const data = query.data
   return <>
-    <PageTopBar title="报销、垫付与 AA 分摊">
+    <PageTopBar title="报销与 AA 分摊">
       {raw !== null && <Button variant="soft" onClick={() => setParams({})}><ArrowLeft size={15} />返回支出列表</Button>}
     </PageTopBar>
     {raw === null ? <SharingLists />
       : !valid ? <Card role="alert">支出编号无效，请返回列表选择支出。</Card>
         : query.isError ? <Card className="items-start gap-2" role="alert">{query.error.message}
           <Button onClick={() => query.refetch()}>重新加载</Button></Card>
-          : !data ? <Card>正在读取支出…</Card>
+          : !data ? <BentoSkeleton />
             : data.transaction.id !== id || data.transaction.type !== "expense" ? <Card role="alert">请选择一笔普通支出</Card>
               : <Workspace key={`${id}:${data.transaction.updated_at}:${data.transaction.refunded_cents}`}
                 detail={data} refresh={() => query.refetch()} />}
