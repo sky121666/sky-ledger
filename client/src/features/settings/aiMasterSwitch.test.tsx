@@ -113,7 +113,7 @@ it("关闭 AI 总开关后隐藏 AI 入口与待确认，保留手填小票与�
   expect(screen.queryByRole("button", { name: "AI 分析归类" })).toBeNull()
   expect(screen.queryByRole("button", { name: "批量小票后台识图" })).toBeNull()
   expect(screen.queryByText(/AI 待确认/)).toBeNull()
-  expect(screen.getByRole("button", { name: /待整理 1/ })).toBeTruthy()
+  expect(screen.getByRole("button", { name: /待处理提醒 1 项/ })).toBeTruthy()
   unmount()
 
   render(

@@ -107,13 +107,12 @@ it("首页待处理入口整合进快记操作台卡片底部，消除独立通�
   expect(tasksRegion.className).toContain("lg:border-t")
 })
 
-it("ArcGauge 仅保留进度弧、端点白芯圆点与柔和月进度刻度线", () => {
+it("ArcGauge 仅保留纯净进度弧，不堆叠多余圆点与斜杠，同时保留月进度 title", () => {
   const { container } = render(
     <ArcGauge percent={68} pacePercent={61} paceTitle="月进度 61%" strokeWidth={10} label="68%" sub="已用" />,
   )
-  expect(container.querySelectorAll("svg line")).toHaveLength(1)
-  const dot = container.querySelector("svg circle")
-  expect(Number(dot?.getAttribute("r"))).toBeCloseTo(3.6, 2)
+  expect(container.querySelectorAll("svg line")).toHaveLength(0)
+  expect(container.querySelectorAll("svg circle")).toHaveLength(0)
   expect(screen.getByTitle("月进度 61%")).toBeTruthy()
 })
 
