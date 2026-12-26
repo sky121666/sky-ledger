@@ -11,8 +11,9 @@ import { AccountRowMenu, type AccountRowActions } from "./AccountRowMenu"
 const filters = { all: "全部", assets: "资产", liabilities: "负债" }
 type Filter = keyof typeof filters
 
-function AccountRow({ account, onSelect, actions }: {
+function AccountRow({ account, active = false, onSelect, actions }: {
   account: Account
+  active?: boolean
   onSelect: (id: number) => void
   actions?: AccountRowActions
 }) {
@@ -22,11 +23,22 @@ function AccountRow({ account, onSelect, actions }: {
   const debt = liability && account.balance_cents > 0
   const used = limit > 0 ? Math.max(0, account.balance_cents / limit * 100) : 0
   return (
-    <div className={cn("flex items-center gap-1 py-0.5 first:pt-0 last:pb-0", account.is_archived && "opacity-65")}>
+    <div
+      className={cn(
+        "flex items-center gap-1 py-0.5 first:pt-0 last:pb-0 md:max-lg:rounded-[var(--radius-slot)] md:max-lg:border md:max-lg:border-[var(--edge)]/80 md:max-lg:bg-[var(--slot)]/25 md:max-lg:px-2 md:max-lg:py-1.5 md:max-lg:first:pt-1.5 md:max-lg:last:pb-1.5",
+        account.is_archived && "opacity-65",
+      )}
+    >
       <button
         type="button"
+        aria-current={active ? "page" : undefined}
         onClick={() => onSelect(account.id)}
-        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-1.5 py-2.5 text-left transition-[background-color,scale] duration-150 focus-visible:ring-2 focus-visible:ring-[var(--accent)] [@media(hover:hover)]:hover:bg-[var(--slot)]/70 active:bg-[var(--slot)] motion-safe:active:scale-[0.99]"
+        className={cn(
+          "flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-[var(--radius-slot)] px-2 py-2.5 text-left transition-[background-color,box-shadow,scale] duration-150 focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:outline-none motion-safe:active:scale-[0.99]",
+          active
+            ? "bg-[var(--slot)] ring-1 ring-[var(--accent)]/35"
+            : "[@media(hover:hover)]:hover:bg-[var(--slot)]/70 active:bg-[var(--slot)]",
+        )}
       >
         <EntityIcon name={account.icon} hint={account.name} size="md" />
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -61,7 +73,7 @@ function AccountRow({ account, onSelect, actions }: {
 }
 
 export function AccountSidebarList({
-  onOverview, netWorth, accounts, onSelectAccount,
+  mode, onOverview, netWorth, accounts, activeAccountId, onSelectAccount,
   includeArchived, onIncludeArchivedChange, dimmed, actions,
 }: {
   mode?: "overview" | "detail"
@@ -88,13 +100,28 @@ export function AccountSidebarList({
 
   return (
     <aside className="flex min-w-0 flex-col gap-3">
-      <button type="button" onClick={onOverview}
-        className="grid w-full cursor-pointer gap-2 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-4 text-left shadow-[var(--shadow-card)] transition-[background-color,scale] duration-150 hover:bg-[var(--slot)]/40 motion-safe:active:scale-[0.995] sm:p-5">
-        <span className="flex items-center justify-between text-xs font-medium text-[var(--muted)]">
+      <button
+        type="button"
+        aria-current={mode === "overview" ? "page" : undefined}
+        onClick={onOverview}
+        className={cn(
+          "grid w-full cursor-pointer gap-2 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-4 text-left shadow-[var(--shadow-card)] transition-[background-color,border-color,box-shadow,scale] duration-150 hover:bg-[var(--slot)]/40 focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:outline-none motion-safe:active:scale-[0.995] sm:p-5",
+          mode === "overview" && "lg:border-[var(--accent)]/45 lg:ring-1 lg:ring-[var(--accent)]/15",
+        )}
+      >
+        <span className="flex items-center justify-between gap-2 text-xs font-medium text-[var(--muted)]">
           <span>净资产</span>
-          <span className="inline-flex items-center gap-1">
+          <span className="inline-flex items-center gap-1.5">
             <DebtRatio netWorth={netWorth} />
-            <ChevronRight aria-hidden size={14} strokeWidth={1.75} className="opacity-65" />
+            <span
+              className={cn(
+                "inline-flex items-center gap-0.5 rounded-full bg-[var(--slot)] px-2 py-0.5 text-[11.5px] font-medium text-[var(--ink-secondary)]",
+                mode === "overview" && "lg:hidden",
+              )}
+            >
+              总览
+              <ChevronRight aria-hidden size={13} strokeWidth={1.75} />
+            </span>
           </span>
         </span>
         <MoneyText value={netWorth?.net_assets_cents ?? 0} big className="wrap-anywhere text-[var(--ink)]" />
@@ -136,13 +163,19 @@ export function AccountSidebarList({
             const isDebt = group.key === "liabilities" && sum > 0
             return (
               <section key={group.key} className="min-w-0">
-                <h3 className={cn("mb-1 flex flex-wrap items-baseline justify-between gap-2 text-xs font-medium text-[var(--muted)]", actions ? "pl-1.5 pr-[46px] md:pr-[38px]" : "px-1.5")}>
+                <h3 className={cn("mb-1.5 flex flex-wrap items-baseline justify-between gap-2 text-xs font-medium text-[var(--muted)]", actions ? "pl-1.5 pr-[46px] md:max-lg:px-1.5 lg:pr-[38px]" : "px-1.5")}>
                   <span>{group.title}</span>
                   <MoneyText value={isDebt ? -sum : sum} className={isDebt ? "font-semibold text-[var(--danger)]" : "font-medium"} />
                 </h3>
-                <div className="divide-y divide-[var(--edge)]/60">
+                <div className="divide-y divide-[var(--edge)]/60 md:grid md:grid-cols-2 md:gap-2.5 md:divide-y-0 lg:block lg:divide-y lg:divide-[var(--edge)]/60">
                   {group.rows.map(account => (
-                    <AccountRow key={account.id} account={account} onSelect={onSelectAccount} actions={actions} />
+                    <AccountRow
+                      key={account.id}
+                      account={account}
+                      active={activeAccountId === account.id}
+                      onSelect={onSelectAccount}
+                      actions={actions}
+                    />
                   ))}
                 </div>
               </section>

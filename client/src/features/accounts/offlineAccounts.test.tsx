@@ -30,6 +30,7 @@ async function offlineDevice(platform: string, cached: boolean) {
     Capacitor: { isNativePlatform: () => true, getPlatform: () => platform },
     registerPlugin: () => ({ setPendingNotificationScope: async () => {} }),
   }))
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   stubOfflineDatabase()
   localStorage.setItem("server", "https://one.invalid")

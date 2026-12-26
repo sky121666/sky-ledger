@@ -46,6 +46,7 @@ const netWorth = { total_assets_cents: 8000, total_liabilities_cents: 2000, net_
 const accounts = [bank, credit]
 
 it("一级列表不穿插余额流水，点行弹出二级详情，每行右侧更多菜单提供二级操作", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.spyOn(bridge, "api").mockImplementation(async path => path.startsWith("accounts?")
     ? { items: accounts, net_worth: netWorth } : { items: [] })
   render(wrap(<Accounts />))
@@ -66,6 +67,7 @@ it("一级列表不穿插余额流水，点行弹出二级详情，每行右侧�
 })
 
 it("账户深链直接打开指定信用卡的二级详情弹窗", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.spyOn(bridge, "api").mockImplementation(async path => path.startsWith("accounts?")
     ? { items: accounts, net_worth: netWorth } : { items: [] })
   render(wrap(<Accounts />, false, "/accounts?account_id=2"))

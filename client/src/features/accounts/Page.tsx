@@ -12,6 +12,7 @@ import { AccountAdjustModal, AccountFormModal } from "./AccountModals"
 import { AccountOverviewCanvas } from "./AccountOverviewCanvas"
 import type { AccountRowActions } from "./AccountRowMenu"
 import { AccountSidebarList } from "./AccountSidebarList"
+import { useDesktopWorkbench } from "./useDesktopWorkbench"
 
 type ModalState =
   | { mode: "create" }
@@ -20,6 +21,7 @@ type ModalState =
 
 export function Accounts() {
   const hidden = useApp().prefs.hide_amounts
+  const isDesktop = useDesktopWorkbench()
   const [searchParams, setSearchParams] = useSearchParams()
   const paramAccountId = Number(searchParams.get("account_id")) || 0
   const paramOverview = searchParams.get("overview") === "1"
@@ -71,6 +73,16 @@ export function Accounts() {
     onAdjust: (acc) => setModal({ mode: "adjust", account: acc }),
     onDeleted: (acc) => { if (detailId === acc.id) closeDetail() },
   }
+  const detailProps = detailAccount ? {
+    account: detailAccount,
+    onTransfer: rowActions.onTransfer,
+    canTransfer: rowActions.canTransfer(detailAccount),
+    onRepay: rowActions.onRepay,
+    onEdit: () => rowActions.onEdit(detailAccount),
+    onAdjust: () => rowActions.onAdjust(detailAccount),
+    onCreate: () => setModal({ mode: "create" }),
+    onDeleted: () => rowActions.onDeleted(detailAccount),
+  } : null
 
   return (
     <>
@@ -99,19 +111,36 @@ export function Accounts() {
           } />
         </div>
       ) : (
-        <AccountSidebarList
-          onOverview={() => setOverviewOpen(true)}
-          netWorth={data.net_worth}
-          accounts={items}
-          onSelectAccount={(id) => setDetailId(id)}
-          includeArchived={includeArchived}
-          onIncludeArchivedChange={setIncludeArchived}
-          dimmed={dimList}
-          actions={rowActions}
-        />
+        <div className={isDesktop ? "lg:grid lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start lg:gap-5" : undefined}>
+          <AccountSidebarList
+            mode={isDesktop ? (detailAccount ? "detail" : "overview") : undefined}
+            onOverview={isDesktop ? closeDetail : () => setOverviewOpen(true)}
+            netWorth={data.net_worth}
+            accounts={items}
+            activeAccountId={isDesktop ? detailAccount?.id : undefined}
+            onSelectAccount={(id) => setDetailId(id)}
+            includeArchived={includeArchived}
+            onIncludeArchivedChange={setIncludeArchived}
+            dimmed={dimList}
+            actions={rowActions}
+          />
+          {isDesktop && (
+            <div className="min-w-0 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] shadow-[var(--shadow-card)]">
+              {detailProps ? (
+                <AccountDetailPanel {...detailProps} onBack={closeDetail} />
+              ) : (
+                <AccountOverviewCanvas
+                  accounts={items}
+                  netWorth={data.net_worth}
+                  onSelectAccount={(id) => setDetailId(id)}
+                />
+              )}
+            </div>
+          )}
+        </div>
       )}
 
-      {overviewOpen && data && (
+      {!isDesktop && overviewOpen && data && (
         <ResponsiveModal title="资产构成与总览" onClose={closeOverview}>
           <AccountOverviewCanvas accounts={items} netWorth={data.net_worth} onSelectAccount={(id) => {
             closeOverview()
@@ -119,19 +148,9 @@ export function Accounts() {
           }} />
         </ResponsiveModal>
       )}
-      {detailAccount && (
-        <ResponsiveModal title={detailAccount.name} onClose={closeDetail}>
-          <AccountDetailPanel
-            embedded
-            account={detailAccount}
-            onTransfer={rowActions.onTransfer}
-            canTransfer={rowActions.canTransfer(detailAccount)}
-            onRepay={rowActions.onRepay}
-            onEdit={() => rowActions.onEdit(detailAccount)}
-            onAdjust={() => rowActions.onAdjust(detailAccount)}
-            onCreate={() => setModal({ mode: "create" })}
-            onDeleted={() => rowActions.onDeleted(detailAccount)}
-          />
+      {!isDesktop && detailProps && (
+        <ResponsiveModal title={detailProps.account.name} onClose={closeDetail}>
+          <AccountDetailPanel embedded {...detailProps} />
         </ResponsiveModal>
       )}
       {entryDraft && <Quick initial={entryDraft} close={() => setEntryDraft(null)} />}
