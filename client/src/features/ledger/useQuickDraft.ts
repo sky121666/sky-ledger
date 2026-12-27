@@ -27,6 +27,18 @@ function newDraft(initial: InitialQuick, first: boolean) {
   }
 }
 
+function mergeAiTags(existing: string[], incoming?: string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of [...existing, ...(incoming ?? [])]) {
+    const tag = raw.trim()
+    if (!tag || seen.has(tag)) continue
+    seen.add(tag)
+    out.push(tag)
+  }
+  return out
+}
+
 export function useQuickDraft(seed: InitialQuick, transaction = true) {
   // 草稿和提交版本一起保留，只有用户明确放弃修改才允许同时换新。
   const [initial, setInitial] = useState(seed)
@@ -74,13 +86,22 @@ export function useQuickDraft(seed: InitialQuick, transaction = true) {
   }
   function applyAI(result: QuickEntryDraft) {
     const keepChosen = draft.categoryChosen && type === result.type
+    const targetCats = result.type === "income" ? incomeCats : result.type === "expense" ? expenseCats : []
+    const matchedById = result.suggested_category_id && result.suggested_category_id > 0
+      ? targetCats.find((c) => c.id === result.suggested_category_id)
+      : undefined
+    const suggestedName = result.suggested_category_name?.trim() ?? ""
+    const matchedByName = !matchedById && suggestedName
+      ? targetCats.find((c) => c.name.trim().toLowerCase() === suggestedName.toLowerCase())
+      : undefined
+    const resolvedCategoryId = matchedById?.id ?? matchedByName?.id ?? null
     update({
       type: result.type, amountRaw: decimal(result.amount_cents),
       occurredOn: result.occurred_on, remark: result.remark,
-      tags: Array.from(new Set([...draft.tags, ...(result.suggested_tags ?? [])])),
+      tags: mergeAiTags(draft.tags, result.suggested_tags),
       accountId: result.suggested_account_id ?? accountId,
       categoryChosen: keepChosen,
-      categoryId: keepChosen ? fallbackId : result.suggested_category_id ?? (type === result.type ? fallbackId : null),
+      categoryId: keepChosen ? fallbackId : resolvedCategoryId ?? (type === result.type ? fallbackId : null),
       toAccountId: result.type === "transfer" ? toAccountId : null,
     })
   }
@@ -116,7 +137,7 @@ export function useQuickDraft(seed: InitialQuick, transaction = true) {
       : current)
   }
   return {
-    ...draft, initial, loadTransaction, syncTransactionVersion, isRefund, accounts, categories, existingTags, accountId, toAccountId, categoryId, useRules, suggestion,
+    ...draft, initial, loadTransaction, syncTransactionVersion, isRefund, accounts, categories, expenseCats, incomeCats, existingTags, accountId, toAccountId, categoryId, useRules, suggestion,
     update, changeType, applyAI, applyTemplate, startNext, formError, setFormError,
   }
 }

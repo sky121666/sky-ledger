@@ -10,6 +10,7 @@ import { useIsMobile } from "@/lib/useScrollFold"
 import { isBookMember } from "@/platform/bookSession"
 import type { RecurringItem, Transaction, TxType } from "@/types/api"
 import { AiRecognizeBar } from "./AiRecognizeBar"
+import { AiRecognizeCategoryChip } from "./AiRecognizeCategoryChip"
 import type { QuickMode } from "./api"
 import { AmountFocalInput } from "./AmountFocalInput"
 import { QuickEntryDetails } from "./QuickEntryDetails"
@@ -20,6 +21,7 @@ import { dismissQuickSaved } from "./QuickEntrySaved"
 import { QuickEntryTemplate } from "./QuickEntryTemplate"
 import { useQuickSubmit } from "./useQuickSubmit"
 import { receiptAccount, type SavedEntry } from "./syncApi"
+import { useQuickAiCategory } from "./useQuickAiCategory"
 import { useQuickDraft, type InitialQuick } from "./useQuickDraft"
 import { useTransactionDelete } from "./useTransactionDelete"
 
@@ -66,6 +68,7 @@ function QuickForm({
   const { requestDelete, deleteDialog, deleting } = useTransactionDelete()
   const draft = useQuickDraft(!aiEnabled && prefillText && !seed.remark ? { ...seed, remark: prefillText } : seed, mode === "transactions")
   const { changed, applyAI } = useAiFeedback(draft)
+  const aiCategory = useQuickAiCategory(draft, applyAI, Boolean(prefs.ai_auto_create_category))
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
   const { initial, update, formError } = draft
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
@@ -166,11 +169,12 @@ function QuickForm({
                 accounts={accounts}
                 defaultAccountId={accountId}
                 onBatchSaved={() => { onSaved?.(); close() }}
-                onApply={applyAI}
+                onApply={aiCategory.apply}
               >
                 {amount}
               </AiRecognizeBar>
             ) : amount}
+            {aiCategory.pending && <AiRecognizeCategoryChip name={aiCategory.pending.name} creating={aiCategory.creating} onCreate={aiCategory.createPending} />}
             <QuickPickersSection highlightedCategory={changed?.category} highlightedAccount={changed?.account}
               type={type} accounts={accounts} categories={isRefund ? [] : categories}
               accountId={accountId} toAccountId={toAccountId} categoryId={categoryId}
