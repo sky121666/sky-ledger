@@ -674,14 +674,25 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(page.getByText("已退 ¥100.00")).toBeVisible()
 
     // 批量编辑追加标签
+    const settleCollapse = () => page.evaluate(async () => {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())))
+      const anims = Array.from(document.querySelectorAll(".collapse-grid")).flatMap((el) => el.getAnimations())
+      if (anims.length) await Promise.allSettled(anims.map((a) => a.finished))
+    })
     await page.getByRole("button", { name: "工具" }).click()
     await page.getByRole("menuitem", { name: "批量选择" }).click()
-    await page.evaluate(() => window.scrollTo(0, 0))
-    for (const row of [exclRow, origRow]) {
+    await expect(page.getByRole("button", { name: "退出批量" })).toBeVisible()
+    for (const [index, row] of [exclRow, origRow].entries()) {
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await settleCollapse()
       const checkbox = row.getByRole("checkbox", { name: /选择交易/ })
+      await expect(checkbox).toBeVisible()
+      await checkbox.scrollIntoViewIfNeeded()
       await checkbox.click()
       await expect(checkbox).toBeChecked()
+      await expect(page.getByText(`已选 ${index + 1} 笔`)).toBeVisible()
     }
+    await settleCollapse()
     await page.getByRole("button", { name: "批量编辑" }).click()
     const batch = page.getByRole("dialog", { name: "批量编辑（2 笔）" })
     await batch.getByLabel("追加标签").fill("批量整理")
