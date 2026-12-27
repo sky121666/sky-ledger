@@ -64,6 +64,7 @@ export interface CategoryRank {
   category_id: number | null
   name: string
   icon: string
+  category_color?: string
   amount_cents: number
   percent: number
   tx_count?: number
@@ -134,6 +135,7 @@ export interface WidgetRecentTransaction {
   remark: string
   category_name: string
   category_icon: string
+  category_color?: string
   account_name: string
   to_account_name: string
   refund_of_id?: number | null

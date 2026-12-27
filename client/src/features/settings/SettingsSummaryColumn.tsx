@@ -31,6 +31,8 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
   const initial = displayName.slice(0, 1).toUpperCase()
   const encrypted = status?.encryption_enabled
   const defaultProvider = aiProviders.find((item) => item.is_default)
+  const visionProvider = aiProviders.find((item) => item.is_vision)
+  const providerLabel = defaultProvider ? `${defaultProvider.name}${visionProvider && visionProvider.id !== defaultProvider.id ? " + 视觉" : ""}` : visionProvider ? `${visionProvider.name} + 视觉` : "仅本地解析"
   const autoCount = [prefs.ai_auto_classify, prefs.ai_auto_create_category, prefs.ai_auto_create_rules].filter(Boolean).length
 
   function toggleBio(next: boolean) {
@@ -156,9 +158,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
                 <span className="truncate text-[13.5px] font-medium text-[var(--ink)]">模型服务</span>
               </span>
               <span className="flex shrink-0 items-center gap-1.5 text-[12.5px] text-[var(--muted)]">
-                <Badge tone={defaultProvider ? "accent" : "neutral"}>
-                  {defaultProvider ? defaultProvider.name : "仅本地解析"}
-                </Badge>
+                <Badge tone={defaultProvider || visionProvider ? "accent" : "neutral"}>{providerLabel}</Badge>
                 <ChevronRight size={15} aria-hidden />
               </span>
             </button>

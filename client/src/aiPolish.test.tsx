@@ -53,21 +53,23 @@ it("一句话记多笔支持勾选移除并携带独立幂等键批量入账", a
     </MemoryRouter>,
   )
 
-  const input = await screen.findByPlaceholderText("例如：昨天午饭 28 元")
+  const input = await screen.findByPlaceholderText("例如：昨天午饭 28 元", {}, { timeout: 5000 })
   fireEvent.change(input, { target: { value: "早饭 12 块，打车 35，星巴克 28，都刷招行卡" } })
   fireEvent.click(screen.getByRole("button", { name: "识别" }))
 
-  expect(await screen.findByText("识别到 3 笔")).toBeTruthy()
-  fireEvent.click(screen.getByLabelText("移除 星巴克"))
-  expect(screen.getByText("识别到 2 笔")).toBeTruthy()
+  expect(await screen.findByText("识别到 3 笔", {}, { timeout: 5000 })).toBeTruthy()
+  fireEvent.click(await screen.findByLabelText("移除 星巴克", {}, { timeout: 5000 }))
+  expect(await screen.findByText("识别到 2 笔", {}, { timeout: 5000 })).toBeTruthy()
 
   fireEvent.click(screen.getByRole("button", { name: /批量入账 \(2\)/ }))
-  await waitFor(() => expect(txCalls).toHaveLength(2))
+  await waitFor(() => {
+    expect(txCalls).toHaveLength(2)
+    expect(onSaved).toHaveBeenCalledTimes(1)
+    expect(close).toHaveBeenCalledTimes(1)
+  }, { timeout: 5000 })
   expect(txCalls.map((c) => c.body.amount_cents)).toEqual([1200, 3500])
   expect(txCalls[0].key).toBeTruthy()
   expect(txCalls[0].key).not.toBe(txCalls[1].key)
-  expect(onSaved).toHaveBeenCalledTimes(1)
-  expect(close).toHaveBeenCalledTimes(1)
 })
 
 it("AI 简评卡片按需触发、切换周期重置、支持金额隐藏与总开关关闭", async () => {

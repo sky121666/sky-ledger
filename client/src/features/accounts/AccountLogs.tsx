@@ -76,7 +76,7 @@ export function AccountLogs({ account }: { account: Account }) {
                   return (
                     <CleanRow
                       key={row.id}
-                      icon={<EntityIcon name={row.category_icon || (row.type === "adjustment" ? "coins" : account.icon)} size="sm" />}
+                      icon={<EntityIcon name={row.category_icon || (row.type === "adjustment" ? "coins" : account.icon)} color={row.category_color} size="sm" />}
                       title={title}
                       sub={sub}
                     >

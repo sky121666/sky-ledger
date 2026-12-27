@@ -101,7 +101,7 @@ export function LibraryManager({ mode, creating, setCreating, renderFrame }: {
         return (
           <div key={item.id} className="grid gap-2 border-b border-[var(--edge)] py-3 last:border-b-0">
             <div className="flex items-start gap-3">
-              <EntityIcon name={cat?.icon || (isTransfer ? "transfer" : "tag")} size="sm" />
+              <EntityIcon name={cat?.icon || (isTransfer ? "transfer" : "tag")} color={cat?.color} size="sm" />
               <div className="min-w-0 flex-1 wrap-anywhere">
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-medium">
                   <span>{item.name}</span>

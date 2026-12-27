@@ -88,7 +88,7 @@ function TemplateButtons({ embedded }: { embedded: boolean }) {
               ? "group flex h-9 shrink-0 cursor-pointer items-center gap-2 rounded-[11px] border border-[var(--edge)] bg-[var(--card)] px-2.5 text-[12px] text-[var(--ink)] transition-[background-color,border-color,box-shadow,transform] duration-150 hover:border-[var(--edge-strong)] hover:bg-[var(--card)] hover:shadow-[var(--shadow-card)] active:scale-[0.98] disabled:opacity-60 lg:h-10 lg:w-full lg:bg-[var(--bg)]/55"
               : "flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-[10px] border border-[var(--edge)] bg-[var(--card)] px-2.5 text-[12px] text-[var(--ink)] transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)]/70 disabled:opacity-60"}
           >
-            <EntityIcon name={iconName} hint={hint} size="sm" className="size-6 shrink-0 rounded-[7px] [&_svg]:size-3.5" />
+            <EntityIcon name={iconName} color={cat?.color} hint={hint} size="sm" className="size-6 shrink-0 rounded-[7px] [&_svg]:size-3.5" />
             <span className="min-w-0 flex-1 truncate text-left font-medium">{template.name}</span>
             <MoneyText
               value={template.amount_cents}

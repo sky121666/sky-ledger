@@ -139,7 +139,7 @@ export function RankList({
         const barWidth = peak > 0 && r.percent > 0 ? Math.min(100, (r.percent / peak) * 100) : 0
         const inner = (
           <div className="flex w-full items-center gap-3">
-            <EntityIcon name={r.icon} size="sm" />
+            <EntityIcon name={r.icon} color={r.category_color} size="sm" />
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2 text-[13.5px]">
                 <span className="min-w-0 truncate font-medium text-[var(--ink)]">{r.name}</span>

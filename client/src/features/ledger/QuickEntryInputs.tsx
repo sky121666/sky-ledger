@@ -1,5 +1,6 @@
 import { useState, type Ref } from "react"
 import { Plus, X } from "lucide-react"
+import { resolveTagColors } from "@/components/bento"
 import { Button, DatePicker, Input } from "@/components/ui"
 import { todayISO } from "@/core"
 import { cn } from "@/lib/utils"
@@ -83,34 +84,45 @@ export function TagChipPicker({
   }
 
   const suggestions = existingTags.filter((t) => !selected.includes(t.name)).slice(0, 5)
+  const colorByName = new Map(existingTags.map((t) => [t.name, t.color]))
 
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {selected.map((name) => (
-        <Button
-          key={name}
-          aria-pressed={true}
-          variant="accent"
-          size="sm"
-          onClick={() => toggle(name)}
-          className="h-7 rounded-[var(--radius-chip)] px-2.5 text-[12px]"
-        >
-          <span>#{name}</span>
-          <X size={11} />
-        </Button>
-      ))}
-      {suggestions.map((tag) => (
-        <Button
-          key={tag.id}
-          aria-pressed={false}
-          variant="soft"
-          size="sm"
-          onClick={() => toggle(tag.name)}
-          className="h-7 rounded-[var(--radius-chip)] px-2.5 text-[12px] text-[var(--muted)]"
-        >
-          #{tag.name}
-        </Button>
-      ))}
+      {selected.map((name) => {
+        const tint = resolveTagColors(colorByName.get(name))
+        return (
+          <Button
+            key={name}
+            aria-pressed={true}
+            variant={tint ? null : "accent"}
+            size="sm"
+            onClick={() => toggle(name)}
+            style={tint}
+            className={cn("h-7 gap-1.5 rounded-[var(--radius-chip)] px-2.5 text-[12px]", tint && "border font-medium")}
+          >
+            {tint && <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: tint.color }} />}
+            <span>#{name}</span>
+            <X size={11} />
+          </Button>
+        )
+      })}
+      {suggestions.map((tag) => {
+        const tint = resolveTagColors(tag.color)
+        return (
+          <Button
+            key={tag.id}
+            aria-pressed={false}
+            variant={tint ? null : "soft"}
+            size="sm"
+            onClick={() => toggle(tag.name)}
+            style={tint}
+            className={cn("h-7 gap-1.5 rounded-[var(--radius-chip)] px-2.5 text-[12px]", tint ? "border font-medium" : "text-[var(--muted)]")}
+          >
+            {tint && <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: tint.color }} />}
+            #{tag.name}
+          </Button>
+        )
+      })}
       <div className="flex flex-none items-center gap-1">
         <Input
           value={draft}

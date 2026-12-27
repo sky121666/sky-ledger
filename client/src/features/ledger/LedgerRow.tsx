@@ -1,11 +1,11 @@
 import { CalendarRange, Check, HandCoins, Paperclip } from "lucide-react"
-import { EntityIcon, MoneyText } from "@/components/bento"
+import { EntityIcon, MoneyText, resolveTagColors } from "@/components/bento"
 import { Badge } from "@/components/ui"
 import { cn, formatMoney, txTypeLabels } from "@/lib/utils"
-import { useApp } from "@/core"
+import { client, useApp } from "@/core"
 import { TransactionMenu, type MenuToolLink } from "@/tools/Shortcuts"
 import { transactionTools } from "@/tools/context"
-import type { Transaction } from "@/types/api"
+import type { ListResponse, Tag, Transaction } from "@/types/api"
 
 function liabilityLinks(t: Transaction): MenuToolLink[] {
   if (!(t.id > 0) || t._pending || t.refund_of_id || !(t.amount_cents > 0)) return []
@@ -38,6 +38,7 @@ export function LedgerRow({
   checked,
   selectionMode = false,
   hideDate = false,
+  tagColors,
   onToggle,
   onEdit,
 }: {
@@ -45,6 +46,7 @@ export function LedgerRow({
   checked: boolean
   selectionMode?: boolean
   hideDate?: boolean
+  tagColors?: ReadonlyMap<string, string | undefined>
   onToggle: (id: number) => void
   onEdit: (item: Transaction) => void
 }) {
@@ -64,9 +66,11 @@ export function LedgerRow({
     t.exclude_from_stats && "不计统计",
   ].filter(Boolean)
   const [primary, ...secondary] = states
-  const extras = [...(t.tags ?? []).map((tag) => `#${tag}`), ...secondary]
+  const rowTags = t.tags ?? []
+  const cachedTags = !tagColors && rowTags.length > 0 ? client.getQueryData<ListResponse<Tag>>(["tags"])?.items : undefined
+  const getTagColor = (name: string) => tagColors ? tagColors.get(name) : cachedTags?.find((x) => x.name === name)?.color
   const fileCount = t.file_count ?? 0
-  const hasExtras = extras.length > 0 || fileCount > 0
+  const hasExtras = rowTags.length > 0 || secondary.length > 0 || fileCount > 0
   const spanRows = hasExtras ? "md:row-span-2" : undefined
   const mobileTitle = "max-md:order-first max-md:w-full max-md:truncate max-md:text-[14px] max-md:font-medium max-md:text-[var(--ink)]"
 
@@ -88,6 +92,7 @@ export function LedgerRow({
     >
       <EntityIcon
         name={t.category_icon || (isTransfer ? "transfer" : "tag")}
+        color={t.category_color}
         hint={!isTransfer && (!t.category_icon || t.category_icon === "tag") ? t.category_name || t.remark : undefined}
         size="sm"
         className={cn("md:col-start-1 md:row-start-1", spanRows)}
@@ -116,15 +121,32 @@ export function LedgerRow({
         </span>
         {hasExtras && (
           <div className="max-md:mt-0.5 flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-[var(--muted)] md:col-start-2 md:row-start-2">
-            {extras.map((detail, index) => (
+            {rowTags.map((tag, index) => {
+              const tint = resolveTagColors(getTagColor(tag))
+              const prevTint = index > 0 ? resolveTagColors(getTagColor(rowTags[index - 1])) : undefined
+              return (
+                <span key={tag} className="inline-flex max-w-full items-center">
+                  {index > 0 && !tint && !prevTint && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
+                  {tint ? (
+                    <span style={tint} className="inline-flex max-w-full items-center gap-1 rounded-full border px-1.5 py-0 text-[11px] font-medium leading-4">
+                      <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: tint.color }} />
+                      <span className="truncate">#{tag}</span>
+                    </span>
+                  ) : (
+                    <span>#{tag}</span>
+                  )}
+                </span>
+              )
+            })}
+            {secondary.map((detail, index) => (
               <span key={index} className="inline-flex max-w-full">
-                {index > 0 && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
+                {(index > 0 || (rowTags.length > 0 && !resolveTagColors(getTagColor(rowTags[rowTags.length - 1])))) && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
                 <span>{detail}</span>
               </span>
             ))}
             {fileCount > 0 && (
               <span className="inline-flex shrink-0 items-center gap-0.5">
-                {extras.length > 0 && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
+                {(secondary.length > 0 || (rowTags.length > 0 && !resolveTagColors(getTagColor(rowTags[rowTags.length - 1])))) && <span aria-hidden="true" className="whitespace-pre">{" · "}</span>}
                 <Paperclip size={11.5} aria-hidden />
                 <span>{fileCount} 个附件</span>
               </span>

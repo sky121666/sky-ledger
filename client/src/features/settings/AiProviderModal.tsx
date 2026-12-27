@@ -89,7 +89,7 @@ export function AiProviderModal({ editor, close, onConfigured, inline = false }:
         <CleanRow title="视觉模型（可选）" sub="用于支付截图与拍包装识别，未设时复用默认服务商">
           <Switch aria-label="视觉模型" checked={vision} onCheckedChange={setVision} />
         </CleanRow>
-        <CleanRow title="允许发送账单内容">
+        <CleanRow title="允许发送账单内容" sub="开启后 AI 才能分析你输入的账单文本或截图">
           <Switch aria-label="允许发送账单内容" checked={allowDataUpload} onCheckedChange={setAllowDataUpload} />
         </CleanRow>
         <CleanRow className="rounded-[var(--radius-slot)] bg-[var(--slot)] px-3" title="允许访问本机或内网地址" sub="仅用于 Magpie、Ollama 等本地服务">

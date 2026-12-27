@@ -62,7 +62,7 @@ export function CategoryBudgetGrid({
             <div role="button" tabIndex={0} onClick={drill} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); drill() } }} className="flex flex-1 flex-col justify-between gap-4 outline-none motion-safe:active:scale-[0.99]">
               <div className="flex items-center justify-between gap-2.5">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <EntityIcon name={item.category_icon} size="md" />
+                  <EntityIcon name={item.category_icon} color={item.category_color} size="md" />
                   <h2 className="m-0 truncate text-[14.5px] font-semibold text-[var(--ink)]">{item.category_name}</h2>
                   {(over || item.status === "near") && (
                     <Badge tone={over ? "danger" : "warn"}>{over ? "超支" : "预警"}</Badge>

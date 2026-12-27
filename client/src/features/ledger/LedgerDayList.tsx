@@ -11,7 +11,7 @@ import { estimateLedgerRowSize, flattenLedgerGroups, type LedgerVirtualRow } fro
 
 export function LedgerDayList({
   items, isError, onRetry, disabled, isLoading, isFetching, filters, updateFilters, resetFilters,
-  selectedIds, selectionMode, onToggle, onEdit,
+  selectedIds, selectionMode, tagColors, onToggle, onEdit,
 }: {
   isError?: boolean
   onRetry?: () => void
@@ -24,6 +24,7 @@ export function LedgerDayList({
   resetFilters: () => void
   selectedIds: number[]
   selectionMode: boolean
+  tagColors?: ReadonlyMap<string, string | undefined>
   onToggle: (item: Transaction) => void
   onEdit: (item: Transaction) => void
 }) {
@@ -108,6 +109,7 @@ export function LedgerDayList({
           checked={selectedSet.has(tx.id)}
           selectionMode={selectionMode}
           hideDate
+          tagColors={tagColors}
           onToggle={() => !disabled && onToggle(tx)}
           onEdit={() => !disabled && onEdit(tx)}
         />

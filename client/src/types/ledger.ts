@@ -28,6 +28,7 @@ export interface Transaction {
   category_id: number | null
   category_name: string
   category_icon: string
+  category_color?: string
   tags: string[]
   occurred_on: string
   remark: string

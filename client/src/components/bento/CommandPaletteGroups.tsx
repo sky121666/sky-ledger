@@ -61,7 +61,7 @@ export function CommandPaletteGroups({
               value={`分类 ${cat.name} ${cat.type === "income" ? "收入" : "支出"}`}
               onSelect={() => onNavigate(`/ledger?type=${cat.type}&category_id=${cat.id}`)}
             >
-              <EntityIcon name={cat.icon} size="sm" />
+              <EntityIcon name={cat.icon} color={cat.color} size="sm" />
               <span className="min-w-0 flex-1 truncate">{cat.name}</span>
               <span className="shrink-0 text-[12px] text-[var(--muted)]">
                 {cat.type === "income" ? "收入" : "支出"}

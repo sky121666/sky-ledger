@@ -53,6 +53,7 @@ export function Ledger() {
   const queryFilters = useMemo(() => ({ ...filters, q: debouncedQ }), [filters, debouncedQ])
   const { accounts, expenseCats, incomeCats, tags } = useLedgerRefs()
   const allCats = useMemo(() => [...expenseCats, ...incomeCats], [expenseCats, incomeCats])
+  const tagColors = useMemo(() => new Map(tags.map((t) => [t.name, t.color])), [tags])
   const { start, end, month, min_amount_cents: min, max_amount_cents: max } = filters
   const isAllTime = !month && !start && !end
   const selectedDate = start && start === end ? start : ""
@@ -144,7 +145,7 @@ export function Ledger() {
         <LedgerDayList disabled={stale} isError={isError} onRetry={() => void refetch()}
           items={data?.items} isLoading={isLoading} isFetching={isFetching}
           filters={filters} updateFilters={updateFilters} resetFilters={resetFilters}
-          selectedIds={selectedIds} selectionMode={selectionMode} onToggle={batch.toggle} onEdit={setEditing} />
+          selectedIds={selectedIds} selectionMode={selectionMode} tagColors={tagColors} onToggle={batch.toggle} onEdit={setEditing} />
         <Pager page={page} total={data?.total} size={30} onChange={changePage} />
       </BentoCard>
 

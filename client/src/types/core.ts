@@ -139,6 +139,7 @@ export interface AccountLog {
   remark: string
   category_name: string
   category_icon: string
+  category_color?: string
   created_at: string
 }
 
@@ -169,6 +170,7 @@ export interface CategoryBudget {
   category_id: number
   category_name: string
   category_icon: string
+  category_color?: string
   limit_cents: number
   spent_cents: number
   remaining_cents: number

@@ -92,7 +92,7 @@ export function BudgetCard({ data, switching }: { data: WidgetsBundle; switching
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex min-w-0 items-center gap-1.5">
-                      <EntityIcon name={c.category_icon} hint={c.category_name} size="sm" className="size-5 shrink-0 rounded-[6px] [&_svg]:size-3" />
+                      <EntityIcon name={c.category_icon} color={c.category_color} hint={c.category_name} size="sm" className="size-5 shrink-0 rounded-[6px] [&_svg]:size-3" />
                       <span className="truncate text-[12.5px] font-medium text-[var(--ink)]">{c.category_name}</span>
                     </span>
                     <span className="inline-flex shrink-0 items-baseline gap-1.5 text-[11.5px]">
@@ -122,7 +122,7 @@ export function SpendingCard({ data }: { data: WidgetsBundle }) {
   const items = (data.top_categories ?? []).map((row, index) => ({
     id: String(row.category_id ?? ""),
     label: row.name,
-    icon: <EntityIcon name={row.icon} size="sm" />,
+    icon: <EntityIcon name={row.icon} color={row.category_color} size="sm" />,
     valueCents: row.amount_cents,
     sharePct: row.percent,
     color: prefs.accent === "mono"
@@ -161,7 +161,7 @@ export function RecentCard({ data }: { data: WidgetsBundle }) {
         const date = t.occurred_on?.startsWith(data.month.slice(0, 4) + "-") ? t.occurred_on.slice(5) : t.occurred_on
         const subtitle = [date, transfer ? undefined : (t.category_name || t.account_name)].filter(Boolean).join(" · ")
         const iconHint = !transfer && (!t.category_icon || t.category_icon === "tag") ? t.category_name || t.remark : undefined
-        const icon = <EntityIcon name={t.category_icon || (transfer ? "transfer" : "tag")} hint={iconHint} size="sm" />
+        const icon = <EntityIcon name={t.category_icon || (transfer ? "transfer" : "tag")} color={t.category_color} hint={iconHint} size="sm" />
         // LedgerItemRow 强制显示收支符号，转账需保持中性且整行可点击；外层无圆角 div 保证分割线两端平直。
         if (t.type === "transfer" || t.amount_cents == null) return (
           <div key={t.id ?? idx} className="py-0.5 first:pt-0 last:pb-0">

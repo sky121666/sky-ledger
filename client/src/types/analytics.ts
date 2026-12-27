@@ -36,6 +36,7 @@ export interface CategoryTrendResponse {
   category_id: number | null
   name: string
   icon: string
+  category_color?: string
   type: "expense" | "income"
   months: number
   end_month: string

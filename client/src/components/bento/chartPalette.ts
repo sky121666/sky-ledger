@@ -3,7 +3,7 @@ import { resolveIconColor } from "./EntityIcon"
 
 export function categoryTint(row: CategoryRank | null) {
   if (!row || row.name === "其他") return "var(--tone-neutral)"
-  return resolveIconColor(row.icon)
+  return resolveIconColor(row.icon, undefined, row.category_color)
 }
 
 export function monoOpacity(index: number) {
