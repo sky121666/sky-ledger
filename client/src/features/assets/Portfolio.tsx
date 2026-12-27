@@ -1,10 +1,10 @@
 import { useState } from "react"
-import { useApp } from "@/core"
+import { today, useApp } from "@/core"
 import { BentoCard, BentoGrid, MoneyText } from "@/components/bento"
-import { Button, EmptyState } from "@/components/ui"
-import { isAsset, tradeKinds, type AccountContext, type TradeKind } from "./api"
-import { scaled } from "./amounts"
-import { EntryLink, Figure, hint, rowStyle } from "./AssetFields"
+import { Button, EmptyState, Input } from "@/components/ui"
+import { isAsset, tradeKinds, useAssetWrite, type AccountContext, type Position, type TradeKind } from "./api"
+import { scaled, units } from "./amounts"
+import { EntryLink, Figure, WriteError, hint, rowStyle } from "./AssetFields"
 
 interface Props extends AccountContext {
   onTrade: (kind: TradeKind, symbol?: string) => void
@@ -12,10 +12,33 @@ interface Props extends AccountContext {
 
 export function Portfolio({ account, book, onTrade }: Props) {
   const hidden = useApp().prefs.hide_amounts
+  const { busy, error, save } = useAssetWrite(book.trade_version)
   const [limit, setLimit] = useState(10)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [savingSymbol, setSavingSymbol] = useState("")
   const positions = Object.values(book.positions)
   const t = book.totals
   if (!isAsset(account)) return <EmptyState title="请切换到资产账户" description="信用卡和贷款账户仅支持外币收支。" />
+
+  async function quickPrice(p: Position) {
+    const unitPrice = units(drafts[p.symbol] ?? "", 2)
+    if (!unitPrice || busy) return
+    setSavingSymbol(p.symbol)
+    const now = today()
+    const ok = await save("trades", {
+      account_id: account.id,
+      version: book.trade_version,
+      kind: "price",
+      occurred_on: now >= p.valued_on ? now : p.valued_on,
+      symbol: p.symbol,
+      quantity_micros: 0,
+      price_cents: unitPrice,
+      fee_cents: 0,
+      cash_account_id: null,
+    })
+    setSavingSymbol("")
+    if (ok) setDrafts((prev) => ({ ...prev, [p.symbol]: "" }))
+  }
   return (
     <BentoGrid>
       <BentoCard span={12} title="本账户投资组合">
@@ -52,9 +75,11 @@ export function Portfolio({ account, book, onTrade }: Props) {
                 <span>{hidden ? "••••" : t.market_cents ? (p.market_cents / t.market_cents * 100).toFixed(1) + "%" : "—"}</span>
               </div>
             )}
-            <span className={hint}>估值日 {p.valued_on} · 单价 <MoneyText value={p.price_cents} /></span>
-            <span className={hint}>成本 <MoneyText value={p.cost_cents} /> · 费用 <MoneyText value={p.fees_cents} /></span>
-            <span className={hint}>已实现 <MoneyText signed value={p.realized_cents} /> · 未实现 <MoneyText signed value={p.unrealized_cents} />
+            <span className={hint}>
+              估值日 {p.valued_on} · 单价 <MoneyText value={p.price_cents} /> · 成本 <MoneyText value={p.cost_cents} /> · 费用 <MoneyText value={p.fees_cents} />
+            </span>
+            <span className={hint}>
+              未实现 <MoneyText signed value={p.unrealized_cents} />
               {p.quantity_micros > 0 && (
                 <strong className={`ml-1 tabular-nums ${hidden || !p.unrealized_cents || !p.cost_cents ? "" :
                   p.unrealized_cents > 0 ? "text-[var(--income)]" : "text-[var(--danger)]"}`}>
@@ -62,13 +87,38 @@ export function Portfolio({ account, book, onTrade }: Props) {
                     (p.unrealized_cents > 0 ? "+" : "") + (p.unrealized_cents / p.cost_cents * 100).toFixed(2) + "%" : "—"}
                 </strong>
               )}
+              {" · "}已实现 <MoneyText signed value={p.realized_cents} />
             </span>
-            <div className="flex flex-wrap gap-2">
-              {(p.quantity_micros ? ["buy", "sell", "price"] as const : ["buy"] as const).map((k) =>
-                <Button key={k} size="sm" variant="soft" onClick={() => onTrade(k, p.symbol)}>{tradeKinds[k]}</Button>)}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap gap-2">
+                {(p.quantity_micros ? ["buy", "sell", "price"] as const : ["buy"] as const).map((k) =>
+                  <Button key={k} size="sm" variant="soft" onClick={() => onTrade(k, p.symbol)}>{tradeKinds[k]}</Button>)}
+              </div>
+              {p.quantity_micros > 0 && (
+                <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); void quickPrice(p) }}>
+                  <Input
+                    aria-label={`${p.symbol} 最新单价`}
+                    className="h-8 w-28 text-xs tabular-nums"
+                    inputMode="decimal"
+                    placeholder={hidden ? "••••" : (p.price_cents / 100).toFixed(2)}
+                    value={drafts[p.symbol] ?? ""}
+                    disabled={busy}
+                    onChange={(e) => setDrafts((prev) => ({ ...prev, [p.symbol]: e.target.value }))}
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    variant="accent"
+                    aria-label={`保存 ${p.symbol} 单价`}
+                    loading={savingSymbol === p.symbol}
+                    disabled={busy || !units(drafts[p.symbol] ?? "", 2)}
+                  >更新</Button>
+                </form>
+              )}
             </div>
           </div>
         ))}
+        <WriteError message={error} />
       </BentoCard>
       {!!book.events.length && <BentoCard span={12} title="投资记录">
         {book.events.slice(0, limit).map((e) => (

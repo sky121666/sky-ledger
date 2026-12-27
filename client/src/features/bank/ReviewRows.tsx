@@ -2,7 +2,14 @@ import { useState } from "react"
 import { Badge, Button, Input } from "@/components/ui"
 import { MoneyText, Pager } from "@/components/bento"
 import { types } from "@/core"
-import type { BankLine, BankTx, Choice, Choices, Report } from "./api"
+import type { Account } from "@/types/api"
+import type { BankLine, BankTx, Choice, Choices, LineAccounts, Report } from "./api"
+
+function channelName(channel?: string) {
+  if (channel === "wechat") return "微信"
+  if (channel === "alipay") return "支付宝"
+  return ""
+}
 
 function source(tx: BankTx) {
   if (tx.source === "wechat") return "微信"
@@ -20,8 +27,11 @@ const filters = { all: "银行明细", matched: "推荐匹配", missing: "漏记
 type Filter = keyof typeof filters
 type Props = {
   report: Report
+  accounts?: Account[]
   choices: Choices
+  lineAccounts?: LineAccounts
   onChange: (line: number, choice: Choice) => void
+  onAccountChange?: (line: number, accountId: number) => void
   onRelease: (tx: number) => void
 }
 const size = 10
@@ -45,7 +55,7 @@ function Candidates({ line, txs, used, choose }: { line: BankLine, txs: BankTx[]
   </div>
 }
 
-export function ReviewRows({ report, choices, onChange, onRelease }: Props) {
+export function ReviewRows({ report, accounts, choices, lineAccounts, onChange, onAccountChange, onRelease }: Props) {
   const [filter, setFilter] = useState<Filter>("all")
   const [page, setPage] = useState(1)
   const [linking, setLinking] = useState<number>()
@@ -80,6 +90,10 @@ export function ReviewRows({ report, choices, onChange, onRelease }: Props) {
         const action = choices[no]
         const selected = typeof action === "number" ? byID.get(action) : undefined
         const choose = (v: Choice) => { onChange(no, v); setLinking(undefined) }
+        const targetId = lineAccounts?.[no] ?? ln.account_id ?? ln.suggested_account_id ?? report.account_id
+        const showRouting = Boolean(ln.payment_method || ln.payment_channel || targetId !== report.account_id)
+        const methodBadge = [channelName(ln.payment_channel), ln.payment_method].filter(Boolean).join(" · ")
+        const targetName = accounts?.find((a) => a.id === targetId)?.name
         return <article key={no} className="grid min-w-0 items-center gap-3 py-4 md:grid-cols-[minmax(0,1fr)_auto]">
           <div className="grid min-w-0 gap-1.5 break-all">
             <div className="flex flex-wrap items-center gap-2">
@@ -88,6 +102,26 @@ export function ReviewRows({ report, choices, onChange, onRelease }: Props) {
               <span className="text-xs text-[var(--muted)]">第 {no} 行</span>
             </div>
             <strong>{ln.remark || "无摘要"}{ln.reference && ` · ${ln.reference}`}</strong>
+            {showRouting && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                {methodBadge && <Badge tone="neutral">{methodBadge}</Badge>}
+                {!report.id && !ln.locked && accounts && accounts.length > 0 && onAccountChange ? (
+                  <label className="inline-flex items-center gap-1.5 text-[var(--muted)]">
+                    <span>入账账户</span>
+                    <select
+                      aria-label={`第 ${no} 行入账账户`}
+                      value={String(targetId)}
+                      onChange={(e) => onAccountChange(no, Number(e.target.value))}
+                      className="rounded-[var(--radius-chip)] border border-[var(--border)] bg-[var(--card)] px-2 py-0.5 text-xs text-[var(--ink)]"
+                    >
+                      {accounts.map((a) => <option key={a.id} value={String(a.id)}>{a.name}</option>)}
+                    </select>
+                  </label>
+                ) : targetId !== report.account_id ? (
+                  <span className="text-[var(--muted)]">入账账户：{targetName || `#${targetId}`}</span>
+                ) : null}
+              </div>
+            )}
             <span className="text-xs leading-relaxed text-[var(--muted)]">{ln.reason}{ln.recommended_id && ` · 推荐 #${ln.recommended_id}`}</span>
             {selected && <span className="text-[var(--accent-ink)]">{report.id ? "已关联" : "将关联"} {txText(selected)}</span>}
             {action === "create" && <span className="text-[var(--accent-ink)]">{report.id ? `已补录 #${ln.transaction_id}` : "将补录"} · {ln.category_name || "未分类"}</span>}

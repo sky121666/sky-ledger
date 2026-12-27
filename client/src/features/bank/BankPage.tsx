@@ -10,13 +10,13 @@ import { detail, listReports, reportPath, type Plan, type Report } from "./api"
 import { BankImport } from "./BankImport"
 import { BankReview } from "./BankReview"
 
-function BankHistory({ saved, onSaved }: { saved?: Report, onSaved: (value?: Report) => void }) {
+function BankHistory({ accounts, saved, onSaved }: { accounts: Account[], saved?: Report, onSaved: (value?: Report) => void }) {
   const [page, setPage] = useState(1)
   const [id, setId] = useState(0)
   const list = useQuery({ queryKey: [reportPath, page], queryFn: () => listReports(page), enabled: !id && !saved, staleTime: 0, gcTime: 0 })
   const info = useQuery({ queryKey: [reportPath, "detail", id], queryFn: () => detail(id), enabled: !!id && !saved, staleTime: 0, gcTime: 0 })
   const current = saved || info.data
-  if (current) return <BankReview key={current.id} report={current} onBack={() => { onSaved(); setId(0) }} onSaved={onSaved} />
+  if (current) return <BankReview key={current.id} accounts={accounts} report={current} onBack={() => { onSaved(); setId(0) }} onSaved={onSaved} />
   const query = id ? info : list
   return <Card className="gap-3">
     <CardTitle>对账记录</CardTitle>
@@ -60,14 +60,14 @@ export function BankPage() {
         {history ? <><Plus size={16} />新建对账</> : <><History size={16} />对账记录</>}
       </Button>}
     </PageTopBar>
-    {history ? <BankHistory saved={saved} onSaved={setSaved} /> : <>
+    {history ? <BankHistory accounts={accounts} saved={saved} onSaved={setSaved} /> : <>
       <div hidden={!!plan}>
         {query.isLoading && <BentoSkeleton />}
         {query.error && <div role="alert">{query.error.message} <Button onClick={() => void query.refetch()}>重试</Button></div>}
         {query.data && !accounts.length && <Card>请先创建一个可用账户，再导入银行账单。</Card>}
         {!!accounts.length && <BankImport key={initial} accounts={accounts} initial={initial} onPlan={setPlan} />}
       </div>
-      {plan && <BankReview report={plan.report} plan={plan} onBack={() => setPlan(undefined)}
+      {plan && <BankReview accounts={accounts} report={plan.report} plan={plan} onBack={() => setPlan(undefined)}
         onSaved={(result) => { setPlan(undefined); setSaved(result); setHistory(true) }} />}
     </>}
   </div>

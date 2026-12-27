@@ -7,6 +7,11 @@ import type { Account } from "@/types/api"
 export type Quote = { currency: string; rate_e8: number; rate_on: string; source: string }
 export type Rate = Quote & { id: number; version: number }
 export type Rates = { base_currency: string; items: Rate[] }
+export type LiveRates = { base_currency: string; updated_at: string; rates: Record<string, number> }
+
+export function fetchLiveRates(base: string): Promise<LiveRates> {
+  return api("rates/live?base=" + encodeURIComponent(base))
+}
 export const fxKinds = { expense: "支出", income: "收入", exchange: "购汇", redeem: "兑回" }
 export const tradeKinds = { buy: "买入", sell: "卖出", price: "更新价格" }
 export type FxKind = keyof typeof fxKinds

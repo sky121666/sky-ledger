@@ -26,14 +26,15 @@ type bankFile struct {
 }
 
 type bankSheet struct {
-	Format    string         `json:"format"`
-	HeaderRow int            `json:"header_row"`
-	Headers   []string       `json:"headers"`
-	Columns   map[string]int `json:"columns"`
-	Start     string         `json:"start_on,omitempty"`
-	End       string         `json:"end_on,omitempty"`
-	excel1904 bool
-	rows      []bankRecord
+	Format         string         `json:"format"`
+	HeaderRow      int            `json:"header_row"`
+	Headers        []string       `json:"headers"`
+	Columns        map[string]int `json:"columns"`
+	PaymentChannel string         `json:"payment_channel,omitempty"`
+	Start          string         `json:"start_on,omitempty"`
+	End            string         `json:"end_on,omitempty"`
+	excel1904      bool
+	rows           []bankRecord
 }
 
 type bankRecord struct {
@@ -84,6 +85,7 @@ func bankReadFile(file bankFile) (*bankSheet, error) {
 	if best < 0 || best+1 >= len(s.rows) {
 		return nil, errs.BadRequest("未找到表头或明细，请检查表头行号与分隔符")
 	}
+	s.PaymentChannel = detectPaymentChannel(s.rows[:best], s.Headers)
 	s.rows = s.rows[best+1:]
 	if len(s.rows) > bankMaxRows {
 		return nil, errs.BadRequest("每次最多导入 3000 行，请按期间拆分")
@@ -184,8 +186,9 @@ var bankColumnAliases = map[string]string{
 	"direction": "收支 收支类型 收支方向 借贷 借贷标志 借贷方向 借贷标识 借贷记 交易方向 资金方向 收支标志 方向 direction type",
 	"income":    "收入 收入金额 收入额 贷方发生额 贷方金额 贷记金额 贷方 转入金额 存入 存入金额 入账 存入额 贷方发生金额 income",
 	"expense":   "支出 支出额 支出金额 借方发生额 借方金额 借记金额 借方 转出金额 支取 支取金额 取出金额 支取额 借方发生金额 expense",
-	"remark":    "摘要 摘要信息 交易摘要 交易说明 交易描述 交易详情 交易名称 用途 交易备注 备注 交易内容 商户名称 交易对方 对方户名 对方名称 交易类型 remark description",
-	"reference": "流水号 交易流水号 银行流水号 交易流水 凭证号 交易单号 交易编号 交易序号 订单号 交易订单号 参考号 交易参考号 业务流水号 流水序号 外部单号 reference external_ref",
+	"remark":         "摘要 摘要信息 交易摘要 交易说明 交易描述 交易详情 交易名称 用途 交易备注 备注 交易内容 商户名称 交易对方 对方户名 对方名称 交易类型 remark description",
+	"reference":      "流水号 交易流水号 银行流水号 交易流水 凭证号 交易单号 交易编号 交易序号 订单号 交易订单号 参考号 交易参考号 业务流水号 流水序号 外部单号 reference external_ref",
+	"payment_method": "支付方式 收付款方式 付款方式 支付渠道 付款账户 资金渠道 payment_method",
 }
 
 var bankCleanHeader = strings.NewReplacer("（元）", "", "(元)", "", "（人民币）", "", "(人民币)", "", "(人民币元)", "", "（人民币元）", "", "(rmb)", "", "（rmb）", "", " ", "", "/", "", "\t", "")

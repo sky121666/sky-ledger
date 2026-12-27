@@ -157,7 +157,7 @@ func (b *bankRequest) parse() (*bankReport, error) {
 	if b.Columns["date"] == 0 || split == (b.Columns["amount"] != 0) || split && b.Columns["direction"] != 0 {
 		return nil, errs.BadRequest("请选择日期，并在单列金额和收支拆列中任选一种")
 	}
-	r := &bankReport{Format: s.Format}
+	r := &bankReport{Format: s.Format, PaymentChannel: s.PaymentChannel}
 	r.AccountID, r.Start, r.End, r.Closing = b.AccountID, b.Start, b.End, *b.Closing
 	seen := map[string]int{}
 	for _, row := range s.rows {
@@ -184,7 +184,15 @@ func (b *bankRequest) parse() (*bankReport, error) {
 		if len(entry.Remark) > 512 {
 			return nil, errs.BadRequest(fmt.Sprintf("第 %d 行摘要超过 512 字节", row.line))
 		}
-		line := bankLine{bankEntry: entry, LineNo: row.line}
+		pm := row.cell(b.Columns["payment_method"])
+		if pm == "-" || pm == "--" || pm == "/" {
+			pm = ""
+		}
+		ch := s.PaymentChannel
+		if ch == "" && pm != "" {
+			ch = inferLineChannel(pm)
+		}
+		line := bankLine{bankEntry: entry, LineNo: row.line, PaymentMethod: pm, PaymentChannel: ch}
 		line.identify(b.AccountID, seen)
 		r.Lines = append(r.Lines, line)
 	}

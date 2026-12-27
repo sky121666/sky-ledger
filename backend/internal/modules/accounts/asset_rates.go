@@ -51,6 +51,7 @@ func assetRates(q db.Query) ([]assetRate, error) {
 
 func registerAssetReads(a httpx.API) {
 	a.Route("GET", "/assets", readAssets)
+	a.Route("GET", "/rates/live", liveRates)
 	a.Route("GET", "/assets/rates", func(c *httpx.C) (any, error) {
 		r, e := assetRates(c.Q)
 		return gin.H{"base_currency": baseCurrency, "items": r}, e

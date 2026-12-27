@@ -19,10 +19,14 @@ type bankLine struct {
 	Action         string `json:"action,omitempty"`
 	TransactionID  int64  `json:"transaction_id,omitempty"`
 	ReleasedAt     string `json:"released_at,omitempty"`
-	CategoryID     *int64 `json:"category_id,omitempty"`
-	CategoryName   string `json:"category_name,omitempty"`
-	key            string
-	similar        bool
+	CategoryID         *int64 `json:"category_id,omitempty"`
+	CategoryName       string `json:"category_name,omitempty"`
+	PaymentMethod      string `json:"payment_method,omitempty"`
+	PaymentChannel     string `json:"payment_channel,omitempty"`
+	SuggestedAccountID *int64 `json:"suggested_account_id,omitempty"`
+	AccountID          *int64 `json:"account_id,omitempty"`
+	key                string
+	similar            bool
 }
 
 type bankTx struct {
@@ -49,8 +53,9 @@ type bankSummary struct {
 
 type bankReport struct {
 	bankSummary
-	Format       string     `json:"format"`
-	Debt         bool       `json:"is_debt"`
+	Format         string     `json:"format"`
+	PaymentChannel string     `json:"payment_channel,omitempty"`
+	Debt           bool       `json:"is_debt"`
 	Before       int64      `json:"before_cents"`
 	Outside      int        `json:"outside_count"`
 	Lines        []bankLine `json:"lines"`
@@ -60,9 +65,11 @@ type bankReport struct {
 }
 
 type bankDecision struct {
-	LineNo        int    `json:"line_no"`
-	Action        string `json:"action"`
-	TransactionID int64  `json:"transaction_id"`
+	LineNo         int    `json:"line_no"`
+	Action         string `json:"action"`
+	TransactionID  int64  `json:"transaction_id"`
+	AccountID      *int64 `json:"account_id,omitempty"`
+	PaymentChannel string `json:"payment_channel,omitempty"`
 }
 type bankConfirmation struct {
 	bankRequest

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"sky-ledger/internal/modules/accounts"
 	"sky-ledger/internal/modules/ledger/model"
 	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
@@ -169,8 +170,28 @@ func (r *bankReport) apply(c *httpx.C, d Deps, decisions []bankDecision) error {
 		slices.SortStableFunc(create, func(a, b *bankLine) int { return strings.Compare(a.Type, b.Type) })
 	}
 	for _, ln := range create {
-		b := model.Input{AccountID: r.AccountID, AmountCents: ln.Amount, Type: ln.Type, OccurredOn: ln.OccurredOn, Remark: ln.Remark,
-			CategoryID: ln.CategoryID, Tags: model.Tags{"银行账单"}, ClientKey: "bank:" + ln.key, ExternalSource: fmt.Sprintf("bank:%d", r.AccountID),
+		dec := byLine[ln.LineNo]
+		targetID := r.AccountID
+		if dec.AccountID != nil && *dec.AccountID > 0 {
+			acc, err := accounts.Get(c.Q, *dec.AccountID)
+			if err != nil || acc.IsArchived {
+				return errs.BadRequest("目标入账账户不存在或已归档")
+			}
+			targetID = *dec.AccountID
+			idCopy := targetID
+			ln.AccountID = &idCopy
+		}
+		ch := strings.TrimSpace(dec.PaymentChannel)
+		if ch == "" {
+			ch = ln.PaymentChannel
+		}
+		extSource := fmt.Sprintf("bank:%d", targetID)
+		if ch == "wechat" || ch == "alipay" {
+			extSource = ch
+			ln.PaymentChannel = ch
+		}
+		b := model.Input{AccountID: targetID, AmountCents: ln.Amount, Type: ln.Type, OccurredOn: ln.OccurredOn, Remark: ln.Remark,
+			CategoryID: ln.CategoryID, Tags: model.Tags{"银行账单"}, ClientKey: "bank:" + ln.key, ExternalSource: extSource,
 			ExternalRef: ln.Reference, ForceDuplicate: true}
 		tx, exists, err := d.CreateWithDedup(c, b, "")
 		if err != nil {
@@ -181,12 +202,14 @@ func (r *bankReport) apply(c *httpx.C, d Deps, decisions []bankDecision) error {
 		}
 		ln.TransactionID = tx.ID
 		r.Imported++
-		n := ln.Amount
-		if (ln.Type == "expense") != r.Debt {
-			n = -n
-		}
-		if r.Ledger, err = bankSum(r.Ledger, n); err != nil {
-			return err
+		if targetID == r.AccountID {
+			n := ln.Amount
+			if (ln.Type == "expense") != r.Debt {
+				n = -n
+			}
+			if r.Ledger, err = bankSum(r.Ledger, n); err != nil {
+				return err
+			}
 		}
 	}
 	var err error

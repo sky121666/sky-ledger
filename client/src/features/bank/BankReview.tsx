@@ -2,10 +2,12 @@ import { useState } from "react"
 import { MoneyText } from "@/components/bento"
 import { Button, Card, CardTitle, useConfirm } from "@/components/ui"
 import { formatMoney, invalidateDomainQueries, useApp } from "@/core"
-import { commit, release, type Choices, type Plan, type Report } from "./api"
+import type { Account } from "@/types/api"
+import { commit, release, type Choices, type LineAccounts, type Plan, type Report } from "./api"
 import { ReviewRows } from "./ReviewRows"
 
 type Props = {
+  accounts?: Account[]
   report: Report
   plan?: Plan
   onBack: () => void
@@ -17,18 +19,30 @@ function initial(report: Report): Choices {
     report.id ? (line.action === "link" ? line.transaction_id ?? "ignore" : line.action ?? "ignore") : (line.recommended_id || "ignore")]))
 }
 
-export function BankReview({ report, plan, onBack, onSaved }: Props) {
+function initialAccounts(report: Report): LineAccounts {
+  const map: LineAccounts = {}
+  for (const line of report.lines) {
+    const target = report.id ? line.account_id : line.suggested_account_id
+    if (target) map[line.line_no] = target
+  }
+  return map
+}
+
+export function BankReview({ accounts, report, plan, onBack, onSaved }: Props) {
   const confirm = useConfirm()
   const hidden = useApp().prefs.hide_amounts
   const [choices, setChoices] = useState<Choices>(() => initial(report))
+  const [lineAccounts, setLineAccounts] = useState<LineAccounts>(() => initialAccounts(report))
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   const [stale, setStale] = useState(false)
   const toCreate = report.lines.filter((ln) => choices[ln.line_no] === "create")
   const links = report.lines.filter((ln) => typeof choices[ln.line_no] === "number").length
   const skipped = report.lines.length - links - toCreate.length
-  const estimate = toCreate.reduce((sum, ln) => sum + BigInt(ln.amount_cents) *
-    ((ln.type === "expense") !== report.is_debt ? -1n : 1n), BigInt(report.before_cents))
+  const estimate = toCreate
+    .filter((ln) => (lineAccounts[ln.line_no] ?? report.account_id) === report.account_id)
+    .reduce((sum, ln) => sum + BigInt(ln.amount_cents) *
+      ((ln.type === "expense") !== report.is_debt ? -1n : 1n), BigInt(report.before_cents))
   const balance = report.id ? report.ledger_cents : Number(estimate)
   const difference = report.closing_cents - balance
   const valid = Number.isSafeInteger(balance) && Number.isSafeInteger(difference)
@@ -44,7 +58,7 @@ export function BankReview({ report, plan, onBack, onSaved }: Props) {
     setBusy(true)
     setError("")
     try {
-      onSaved(await commit(plan, choices))
+      onSaved(await commit(plan, choices, lineAccounts))
       void invalidateDomainQueries("bank")
     } catch (e) {
       setError((e as Error).message + "。请返回重新核对，网络异常时请先查看对账记录。")
@@ -91,7 +105,7 @@ export function BankReview({ report, plan, onBack, onSaved }: Props) {
     <div className="flex flex-wrap items-center justify-between gap-2">
       <strong>补录 {toCreate.length} 笔 · 关联 {links} 笔 · 忽略 {skipped} 笔</strong>
       {plan && <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="soft" disabled={busy} onClick={() => setChoices(initial(report))}>重置选择</Button>
+        <Button size="sm" variant="soft" disabled={busy} onClick={() => { setChoices(initial(report)); setLineAccounts(initialAccounts(report)) }}>重置选择</Button>
         <Button size="sm" variant="accent" disabled={busy || !report.lines.some((ln) => ln.status === "missing")}
           onClick={() => setChoices((prev) => {
             const next = { ...prev }
@@ -102,7 +116,10 @@ export function BankReview({ report, plan, onBack, onSaved }: Props) {
     </div>
     {plan && <p className="text-xs leading-relaxed text-[var(--muted)]">已勾选推荐关联，其他行默认忽略。补录会新增普通收支，转账、信用卡还款请先记为转账再关联。差额仅作提示，预览 15 分钟内有效。</p>}
     <fieldset disabled={busy} className="grid min-w-0 gap-3">
-      <ReviewRows report={report} choices={choices} onChange={(no, value) => setChoices({ ...choices, [no]: value })} onRelease={unlink} />
+      <ReviewRows report={report} accounts={accounts} choices={choices} lineAccounts={lineAccounts}
+        onChange={(no, value) => setChoices({ ...choices, [no]: value })}
+        onAccountChange={(no, accountId) => setLineAccounts({ ...lineAccounts, [no]: accountId })}
+        onRelease={unlink} />
     </fieldset>
     {!valid && <span role="alert">金额超出安全范围，请减少补录项</span>}
     {error && <span role="alert" className="text-[var(--danger)]">{error}</span>}

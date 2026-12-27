@@ -116,7 +116,7 @@ func (r *bankReport) load(q db.Query) error {
 			ln.CategoryID, ln.CategoryName = &id, hit.CategoryName
 		}
 	}
-	return nil
+	return r.resolvePaymentAccounts(q)
 }
 
 func (e bankEntry) bucket() string {
