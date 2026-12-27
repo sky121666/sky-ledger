@@ -16,7 +16,7 @@ const account: Account = {
 it("只显示可用模块，支持多词、大小写和单结果回车直达，浏览列表不会预加载业务", async () => {
   mount()
   const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
-  expect(within(catalogEl).getAllByRole("link")).toHaveLength(11)
+  expect(within(catalogEl).getAllByRole("link")).toHaveLength(10)
   expect(screen.queryByText("小票商品识别")).toBeNull()
   const input = screen.getByRole("searchbox", { name: "搜索功能" })
   fireEvent.change(input, { target: { value: "商品识别" } })
@@ -179,7 +179,7 @@ it("六组功能按目录顺序展示，工具无重复", () => {
   ])
   mount()
   const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
-  const hubHidden = new Set(["liabilities", "splits", "shopping", "books", "devices", "remote", "notifications"])
+  const hubHidden = new Set(["liabilities", "splits", "shopping", "books", "devices", "remote", "notifications", "fx"])
   expect(within(catalogEl).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(
     tools.filter(({ key }) => !hubHidden.has(key)).map(({ path }) => path),
   )

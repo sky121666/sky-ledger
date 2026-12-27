@@ -106,7 +106,7 @@ it("编辑态点击取消放弃修改，不触发保存", () => {
 
 it("最多固定 8 项常用功能并给出提示，也支持清空全部", () => {
   const toastSpy = vi.spyOn(toast, "success").mockImplementation(() => "")
-  const { update } = renderHub(["ask", "bank", "templates", "recurring", "webhooks", "cards", "goals", "fx"])
+  const { update } = renderHub(["ask", "bank", "templates", "recurring", "webhooks", "cards", "goals", "portfolio"])
   fireEvent.click(screen.getByRole("button", { name: "编辑" }))
   fireEvent.click(screen.getByRole("button", { name: "添加到常用 报销与 AA 分摊" }))
   expect(toastSpy).toHaveBeenCalledWith("最多固定 8 项常用功能")
