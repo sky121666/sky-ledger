@@ -1,9 +1,6 @@
 import { Link } from "react-router-dom"
-import { ChevronRight, Package } from "lucide-react"
-import { Badge, CardTitle, Tip } from "@/components/ui"
-import { WIDGET_TITLES } from "@/features/widgetLayout"
-import { getWidgetHref } from "./api"
-import { BentoCard, EntityIcon, MoneyText } from "@/components/bento"
+import { EntityIcon, MoneyText } from "@/components/bento"
+import { InventoryAlertsWidgetCard } from "./InventoryAlertsWidgetCard"
 import { LiabilitiesWidgetCard } from "./LiabilitiesWidgetCard"
 import type { WidgetsBundle } from "@/types/api"
 
@@ -83,37 +80,5 @@ export function ReminderCard({ id, span, data }: {
   data: WidgetsBundle
 }) {
   if (id === "liabilities_due") return <LiabilitiesWidgetCard span={span} data={data} />
-  const href = getWidgetHref(id, data.month)
-  const a = data.alerts
-  const hasUrgent = Boolean((a?.expired_count ?? 0) > 0)
-  const badges = [
-    (a?.expired_count ?? 0) > 0 && { label: `过期 ${a!.expired_count}`, tone: "danger" as const },
-    (a?.expiring_soon_count ?? 0) > 0 && { label: `临期 ${a!.expiring_soon_count}`, tone: "warn" as const },
-    (a?.restock_count ?? 0) > 0 && { label: `待买 ${a!.restock_count}`, tone: "neutral" as const },
-  ].filter(Boolean) as Array<{ label: string; tone: "danger" | "warn" | "neutral" }>
-
-  return (
-    <BentoCard span={span} className="flex-row items-center gap-3 self-start py-3 max-md:py-2.5">
-      <span
-        aria-hidden
-        className={`flex size-8 shrink-0 items-center justify-center rounded-[10px] ${
-          hasUrgent ? "bg-[var(--danger-soft)] text-[var(--danger)]" : "bg-[var(--slot)] text-[var(--muted)]"
-        }`}
-      >
-        <Package size={16} strokeWidth={1.75} />
-      </span>
-      <CardTitle className="shrink-0 text-[13.5px]">{WIDGET_TITLES[id]}</CardTitle>
-      <Link to={href} className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-1.5 py-1 text-right text-xs tabular-nums text-[var(--muted)] no-underline hover:text-[var(--ink)]">
-        {badges.length ? badges.map((b) => (
-          <Badge key={b.label} tone={b.tone} className="px-2 py-0.5 text-[11px] font-medium">{b.label}</Badge>
-        )) : <span>暂无提醒</span>}
-      </Link>
-      <Tip label="查看详情">
-        <Link to={href} aria-label="展开"
-          className="-mr-1.5 inline-flex size-7 shrink-0 items-center justify-center rounded-[var(--radius-chip)] text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)]">
-          <ChevronRight size={16} strokeWidth={1.75} />
-        </Link>
-      </Tip>
-    </BentoCard>
-  )
+  return <InventoryAlertsWidgetCard span={span} data={data} />
 }
