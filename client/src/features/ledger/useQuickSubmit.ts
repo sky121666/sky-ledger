@@ -1,7 +1,9 @@
 import { useRef, useState } from "react"
 import { invalidateDomainQueries, notify, useApp } from "@/core"
 import { uploadTransactionFiles } from "@/features/files"
+import { extractMerchantKeyword, recordAiCorrection, type FlywheelBannerCandidate } from "@/features/rules"
 import { hapticTap } from "@/lib/haptics"
+import { isBookMember } from "@/platform/bookSession"
 import type { Transaction } from "@/types/api"
 import { evalAmountExpression } from "./amountExpr"
 import { submitQuickEntry, type QuickMode } from "./api"
@@ -22,12 +24,13 @@ type SubmitOptions = {
   onSaved?: () => void
   onContinue?: (saved: SavedEntry) => void
   onCorrected?: (saved: SavedEntry) => void
+  onFlywheelSuggest?: (suggestion: FlywheelBannerCandidate) => void
   pendingFiles?: File[]
   clearPendingFiles?: () => void
 }
 
 export function useQuickSubmit({
-  draft, review, mode, editing, deleting, close, onSaved, onContinue, onCorrected, pendingFiles, clearPendingFiles,
+  draft, review, mode, editing, deleting, close, onSaved, onContinue, onCorrected, onFlywheelSuggest, pendingFiles, clearPendingFiles,
 }: SubmitOptions) {
   const { user, prefs, editTransaction } = useApp()
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
@@ -86,6 +89,29 @@ export function useQuickSubmit({
         clearPendingFiles?.()
       }
       hapticTap("success")
+      let flywheelSuggestion: FlywheelBannerCandidate | undefined
+      if (
+        transaction && !editing && !isRefund && !isBookMember() &&
+        draft.aiSnapshot && (type === "expense" || type === "income") && categoryId != null &&
+        ((draft.categoryChosen && draft.aiSnapshot.categoryId !== categoryId) ||
+          (draft.accountChosen && draft.aiSnapshot.accountId !== accountId))
+      ) {
+        const keyword = extractMerchantKeyword(draft.remark)
+        const category = keyword ? categories.find((cat) => cat.id === categoryId) : undefined
+        if (keyword && category) {
+          const result = recordAiCorrection({ keyword, categoryId, accountId: accountId ?? undefined })
+          if (result.shouldSuggest) {
+            flywheelSuggestion = {
+              keyword: result.keyword,
+              categoryId: result.categoryId,
+              categoryName: category.name,
+              type,
+              accountId: result.accountId,
+              count: result.count,
+            }
+          }
+        }
+      }
       if (editing) dismissQuickSaved(user, editing)
       if (draft.first) onSaved?.()
       if (keepOpen && receipt) {
@@ -93,6 +119,7 @@ export function useQuickSubmit({
         const singleReceipt = onSaved && initial.amount_cents != null
         draft.startNext(singleReceipt ? false : undefined)
         onContinue?.(receipt)
+        if (flywheelSuggestion) onFlywheelSuggest?.(flywheelSuggestion)
       } else {
         close()
         if (receipt) {
@@ -100,6 +127,8 @@ export function useQuickSubmit({
             receipt.ruleCandidate = buildRuleCandidate({
               editing, categoryChosen: draft.categoryChosen, type, categoryId, categories, remark: draft.remark,
             })
+          } else if (flywheelSuggestion) {
+            receipt.flywheelSuggestion = flywheelSuggestion
           }
           if (onCorrected) onCorrected(receipt)
           else showQuickSaved({ user, hidden: prefs.hide_amounts, saved: receipt, onEdit: editTransaction })

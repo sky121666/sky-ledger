@@ -2,19 +2,22 @@ import type { ReactNode } from "react"
 import { Trash2 } from "lucide-react"
 import { Button, Tip } from "@/components/ui"
 import { useApp } from "@/core"
+import { RuleFlywheelBanner, type FlywheelBannerCandidate } from "@/features/rules"
 import type { Transaction } from "@/types/api"
 import { AmountKeypad } from "./AmountKeypad"
 import { QuickEntrySaved } from "./QuickEntrySaved"
 import type { SavedEntry } from "./syncApi"
 
 export function QuickEntryFooter({
-  alert, blocked, formError, lastSaved, busy, onCorrect, dismissReceipt,
+  alert, blocked, formError, lastSaved, flywheelSuggestion, onDismissFlywheel, busy, onCorrect, dismissReceipt,
   onDelete, onContinue, emptyNext, submitting, formId, keypad,
 }: {
   alert: ReactNode
   blocked: boolean
   formError: string
   lastSaved?: SavedEntry
+  flywheelSuggestion?: FlywheelBannerCandidate
+  onDismissFlywheel?: () => void
   busy: boolean
   onCorrect?: (tx: Transaction) => void
   dismissReceipt: () => void
@@ -39,6 +42,9 @@ export function QuickEntryFooter({
         <QuickEntrySaved key={lastSaved.clientKey} user={user} saved={lastSaved} hidden={prefs.hide_amounts}
           disabled={busy} onEdit={onCorrect} onDismiss={dismissReceipt} />
       ))}
+      {flywheelSuggestion && onDismissFlywheel && (
+        <RuleFlywheelBanner suggestion={flywheelSuggestion} onDismiss={onDismissFlywheel} disabled={busy} />
+      )}
       {keypad?.open ? (
         <AmountKeypad
           value={keypad.value}

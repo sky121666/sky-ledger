@@ -6,19 +6,12 @@ import { buildScope, getSnapshot } from "@/platform/offlineStore"
 import { useSyncStatus } from "@/platform/syncQueue"
 import type { TxType } from "@/types/api"
 import type { Rule } from "./api"
+import { matchLocalRuleForRemark } from "./ruleFlywheel"
 
-// Keep free-form text on the device. Match the first enabled rule in server
-// order, using the same "merchant · description" convention as rule_match.go.
+// Keep free-form text on the device. Match the highest-priority enabled rule
+// (preserving server order on ties), using the "merchant · description" convention.
 export function matchCategory(rules: Rule[], type: TxType, remark: string) {
-  const separator = remark.indexOf(" · ")
-  const merchant = separator < 0 ? remark : remark.slice(0, separator)
-  const description = separator < 0 ? remark : remark.slice(separator + 3)
-  return rules.find((r) => {
-    if (!r.enabled || r.type !== type) return false
-    const text = (r.field === "merchant" ? merchant : description).trim().toLowerCase()
-    const keyword = r.pattern.toLowerCase()
-    return r.mode === "exact" ? text === keyword : text.includes(keyword)
-  })
+  return matchLocalRuleForRemark(remark, rules, type)?.rule as Rule | undefined
 }
 
 export function useCategorySuggestion(enabled: boolean, type: TxType, remark: string, changed: boolean) {

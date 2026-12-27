@@ -20,6 +20,8 @@ function newDraft(initial: InitialQuick, first: boolean) {
     toAccountId: initial.to_account_id ?? null,
     categoryId: refund ? null : initial.category_id ?? null,
     categoryChosen: first && initial.category_id != null,
+    accountChosen: false,
+    aiSnapshot: null as { categoryId: number | null; accountId: number | null; type: TxType } | null,
     tags: initial.tags ?? [],
     occurredOn: initial.occurred_on || todayISO(),
     remark: initial.remark ?? "",
@@ -95,14 +97,18 @@ export function useQuickDraft(seed: InitialQuick, transaction = true) {
       ? targetCats.find((c) => c.name.trim().toLowerCase() === suggestedName.toLowerCase())
       : undefined
     const resolvedCategoryId = matchedById?.id ?? matchedByName?.id ?? null
+    const nextAccountId = result.suggested_account_id ?? accountId
+    const nextCategoryId = keepChosen ? fallbackId : resolvedCategoryId ?? (type === result.type ? fallbackId : null)
     update({
       type: result.type, amountRaw: decimal(result.amount_cents),
       occurredOn: result.occurred_on, remark: result.remark,
       tags: mergeAiTags(draft.tags, result.suggested_tags),
-      accountId: result.suggested_account_id ?? accountId,
+      accountId: nextAccountId,
+      accountChosen: false,
       categoryChosen: keepChosen,
-      categoryId: keepChosen ? fallbackId : resolvedCategoryId ?? (type === result.type ? fallbackId : null),
+      categoryId: nextCategoryId,
       toAccountId: result.type === "transfer" ? toAccountId : null,
+      aiSnapshot: { categoryId: nextCategoryId, accountId: nextAccountId, type: result.type },
     })
   }
   function applyTemplate(item: TemplateItem) {
@@ -114,7 +120,7 @@ export function useQuickDraft(seed: InitialQuick, transaction = true) {
     update({
       type: item.type, amountRaw: decimal(item.amount_cents), accountId: item.account_id,
       toAccountId: item.to_account_id ?? null, categoryId: item.category_id ?? null,
-      categoryChosen: item.category_id != null,
+      categoryChosen: item.category_id != null, accountChosen: false, aiSnapshot: null,
       remark: item.remark ?? "", tags: item.tags ?? [],
     })
   }

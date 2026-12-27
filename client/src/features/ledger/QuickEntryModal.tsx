@@ -6,6 +6,7 @@ import { useAiFeedback } from "./AiStagePreview"
 import { Button, Field, Input, ResponsiveModal, SegmentedControl, Select } from "@/components/ui"
 import { txTypeLabels, useApp } from "@/core"
 import { InlineAttachments } from "@/features/files"
+import type { FlywheelBannerCandidate } from "@/features/rules"
 import { useIsMobile } from "@/lib/useScrollFold"
 import { isBookMember } from "@/platform/bookSession"
 import type { RecurringItem, Transaction, TxType } from "@/types/api"
@@ -72,6 +73,7 @@ function QuickForm({
   const { accounts, categories, isRefund, type, amountRaw, accountId, toAccountId, categoryId, idempotencyKey } = draft
   const { initial, update, formError } = draft
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
+  const [flywheelSuggestion, setFlywheelSuggestion] = useState<FlywheelBannerCandidate>()
   const [aiToggled, setAiToggled] = useState<{ key: string; open: boolean } | null>(null)
   const [keypadToggled, setKeypadToggled] = useState<{ key: string; open: boolean } | null>(null)
   const isMobile = useIsMobile()
@@ -95,6 +97,7 @@ function QuickForm({
   const { refundSource } = review
   const { busy, submitting, submit } = useQuickSubmit({
     draft, review, mode, editing, deleting, close, onSaved, onContinue, onCorrected,
+    onFlywheelSuggest: setFlywheelSuggestion,
     pendingFiles: canAttach && !editing ? pendingFiles : undefined,
     clearPendingFiles: () => setPendingFiles([]),
   })
@@ -113,6 +116,7 @@ function QuickForm({
   const emptyNext = !draft.first && !amountRaw.trim()
   const actions = accounts.length ? (
     <QuickEntryFooter alert={review.alert} blocked={review.blocked} formError={formError} lastSaved={lastSaved}
+      flywheelSuggestion={flywheelSuggestion} onDismissFlywheel={() => setFlywheelSuggestion(undefined)}
       busy={busy} onCorrect={onCorrect} dismissReceipt={dismissReceipt} emptyNext={emptyNext} submitting={submitting} formId={formId}
       keypad={isMobile ? { open: keypadOpen, value: amountRaw, onChange: (value) => update({ amountRaw: value }), onCollapse: () => setKeypadOpen(false) } : undefined}
       onContinue={canKeepOpen ? () => void submit(true) : undefined}
@@ -178,12 +182,13 @@ function QuickForm({
             <QuickPickersSection highlightedCategory={changed?.category} highlightedAccount={changed?.account}
               type={type} accounts={accounts} categories={isRefund ? [] : categories}
               accountId={accountId} toAccountId={toAccountId} categoryId={categoryId}
-              onAccountChange={(id) => update({ accountId: id })} onToAccountChange={(id) => update({ toAccountId: id })}
+              onAccountChange={(id) => update({ accountId: id, accountChosen: true })} onToAccountChange={(id) => update({ toAccountId: id })}
               onCategoryChange={(id) => update({ categoryId: id, categoryChosen: true })}
             />
             {draft.suggestion && (
-              <p role="status" className="text-xs text-[var(--accent-ink)] wrap-anywhere">
-                按「{draft.suggestion.pattern}」自动选中{draft.suggestion.category_name}，可手动更改
+              <p role="status" className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--accent-ink)] wrap-anywhere">
+                <span className="inline-flex items-center rounded-[var(--radius-chip)] bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10.5px] font-medium">本地规则</span>
+                <span>按「{draft.suggestion.pattern}」自动选中{draft.suggestion.category_name}，可手动更改</span>
               </p>
             )}
             <QuickEntryDetails

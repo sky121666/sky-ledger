@@ -1,4 +1,5 @@
 import { client, invalidateDomainQueries, makeIdempotencyKey, notify } from "@/core"
+import type { FlywheelBannerCandidate } from "@/features/rules"
 import { api, isOffline } from "@/platform/bridge"
 import { deleteTransactionOfflineAware, saveTransactionOfflineAware } from "@/platform/syncQueue"
 import type { OutboxItem, QuickMode, SaveTransactionPayload } from "./syncTypes"
@@ -12,6 +13,7 @@ export interface SavedEntry {
   amountCents: number
   account: string
   ruleCandidate?: { pattern: string; type: "expense" | "income"; categoryId: number; categoryName: string }
+  flywheelSuggestion?: FlywheelBannerCandidate
 }
 
 export function refreshTransactionViews(id: number) {

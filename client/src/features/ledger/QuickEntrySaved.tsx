@@ -4,6 +4,7 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui"
 import { client, formatMoney, invalidateDomainQueries, notify } from "@/core"
 import { canEditTransaction, pendingTransaction } from "@/features/transactions"
+import { RuleFlywheelBanner } from "@/features/rules"
 import { api, getActiveSyncUser } from "@/platform/bridge"
 import { writeLedger } from "@/platform/syncGate"
 import { getSyncStatus, useSyncStatus } from "@/platform/syncQueue"
@@ -120,6 +121,11 @@ export function QuickEntrySaved({ saved, hidden, user, onEdit, onDismiss, disabl
           <Button variant="soft" size="sm" loading={savingRule} disabled={disabled || undoing} onClick={remember}>
             存为规则
           </Button>
+        </div>
+      )}
+      {!c && saved.flywheelSuggestion && (
+        <div className="mt-1.5 border-t border-[var(--edge)] pt-1.5">
+          <RuleFlywheelBanner suggestion={saved.flywheelSuggestion} onDismiss={onDismiss} disabled={disabled || undoing} />
         </div>
       )}
     </div>
