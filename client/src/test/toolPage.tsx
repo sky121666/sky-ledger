@@ -18,7 +18,7 @@ vi.mock("@/tools/modules", () => {
       GoalsTool: page("goals"),
       SubscriptionNotice: () => <span>订阅提醒</span>,
     },
-    "insights/index": { AskTool: page("ask"), ReportTool: page("report") },
+    "insights/index": { AskTool: page("ask") },
     "history/index": { Tool: page("history") },
     "assets/index": { FxTool: page("fx"), PortfolioTool: page("portfolio") },
     "bank/index": { Tool: page("bank") },

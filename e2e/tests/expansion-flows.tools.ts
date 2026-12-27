@@ -7,7 +7,6 @@ const hiddenInCatalog = new Set(["liabilities", "splits", "shopping", "books", "
 const entries: [string, string, (main: Locator) => Locator, [string, (main: Locator) => Locator]?][] = [
   ["ask", "智能查账", (m) => m.getByLabel("查账问题")],
   ["bank", "导入账单", (m) => m.getByRole("combobox", { name: "对账账户" }).filter({ hasText: "日用卡" })],
-  ["report", "月度报告", (m) => m.getByText(/1 笔交易 · 0 笔退款/)],
   ["templates", "记账模板", (m) => m.getByRole("button", { name: "新建模板" })],
   [
     "recurring", "周期与订阅",
@@ -72,7 +71,7 @@ async function checkWidth(page: Page) {
 test.describe("360px 功能中心", () => {
   test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
 
-  test("从顶栏打开功能中心（14 项网格入口），搜索直达月报与借条页签", async ({ page, book }) => {
+  test("从顶栏打开功能中心（13 项网格入口），搜索直达借条页签", async ({ page, book }) => {
     void book
     await page.goto("/#/ledger")
     await page.getByRole("button", { name: "更多" }).tap()
@@ -82,26 +81,17 @@ test.describe("360px 功能中心", () => {
     const links = main.locator("[data-tool-catalog]").getByRole("link")
     const visibleEntries = entries.filter(([key]) => !hiddenInCatalog.has(key))
     await expect(main.getByRole("heading", { name: "功能中心" })).toBeVisible()
-    await expect(pinnedLinks).toHaveCount(4)
+    await expect(pinnedLinks).toHaveCount(3)
     expect(await pinnedLinks.evaluateAll((els) => els.map((el) => el.getAttribute("href")))).toEqual([
-      "#/tools/ask", "#/tools/cards", "#/tools/bank", "#/tools/report",
+      "#/tools/ask", "#/tools/cards", "#/tools/bank",
     ])
-    await expect(links).toHaveCount(14)
+    await expect(links).toHaveCount(13)
     expect(await links.evaluateAll((els) => els.map((el) => el.getAttribute("href")).sort())).toEqual(
       visibleEntries.map(([key]) => `#/tools/${key}`).sort(),
     )
     await checkWidth(page)
     const search = main.getByRole("searchbox", { name: "搜索功能" })
-    await search.fill("月报")
     const searchLinks = main.getByRole("link")
-    await expect(searchLinks).toHaveCount(1)
-    await expect(searchLinks).toHaveAccessibleName("月度报告")
-    await search.press("Enter")
-    await expect(page).toHaveURL("/#/tools/report")
-    await expect(main.getByRole("heading", { name: "月度报告", level: 1, exact: true })).toBeVisible()
-    await expect(main.getByRole("link", { name: "年度统计" })).toHaveAttribute("href", "#/analytics?period=year")
-
-    await page.goto("/#/tools")
     await search.fill("借条")
     await expect(searchLinks).toHaveCount(1)
     await expect(searchLinks).toHaveAccessibleName("分期借贷")
@@ -112,7 +102,7 @@ test.describe("360px 功能中心", () => {
 
   for (const [key, name, ready, secondary] of entries) {
     test(`${name}能触达并返回，无整页横向溢出`, async ({ page, book }) => {
-      if (["history", "splits", "sharing", "report"].includes(key)) {
+      if (["history", "splits", "sharing"].includes(key)) {
         await create(page, "transactions", {
           type: "expense", amount_cents: 1234, occurred_on: book.today, account_id: book.account,
           category_id: book.category("购物"), remark: sample, tags: ["周末"],

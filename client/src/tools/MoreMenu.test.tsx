@@ -48,7 +48,7 @@ it("移动端 MoreMenu 在 /settings 高亮，且家庭成员仅保留预算与�
   const drawer = within(screen.getByRole("dialog", { name: "更多" }))
   expect(drawer.getByRole("link", { name: /预算/ })).toBeTruthy()
   expect(drawer.getByRole("link", { name: /设置外观/ })).toBeTruthy()
-  for (const label of ["物品药箱", "分期借贷", "月度报告", "功能中心"]) {
+  for (const label of ["物品药箱", "分期借贷", "功能中心"]) {
     expect(drawer.queryByRole("link", { name: new RegExp(label) })).toBeNull()
   }
 })

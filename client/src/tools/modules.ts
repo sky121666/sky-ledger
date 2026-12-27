@@ -2,7 +2,7 @@ import type { ComponentType } from "react"
 
 export type ToolSlot =
   | "Tool" | "SubscriptionNotice"
-  | "GoalsTool" | "AskTool" | "ReportTool"
+  | "GoalsTool" | "AskTool"
   | "FxTool" | "PortfolioTool" | "LiabilitiesTool" | "TemplatesTool" | "RecurringTool"
   | "CatalogTool" | "WebhooksTool" | "NotificationsTool"
 

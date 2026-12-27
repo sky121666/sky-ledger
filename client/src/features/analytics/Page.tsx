@@ -66,7 +66,7 @@ export function Analytics() {
           <AnalyticsRangeControls period={period} monthValue={monthValue}
             onPeriod={setPeriod} onMonth={value => update("month", value)} />
         )}
-        <ToolOverflowMenu items={["ask", "report"]} month={monthValue} />
+        <ToolOverflowMenu items={["ask"]} />
       </PageTopBar>
 
       {isMobile && (

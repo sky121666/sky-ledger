@@ -16,18 +16,9 @@ export function HubShortcut() {
   )
 }
 
-function toolLinks(items: readonly ToolKey[], month?: string) {
-  return selectTools(items).map((tool) => {
-    if (month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && tool.key === "report") {
-      return { ...tool, path: `${tool.path}?month=${month}` }
-    }
-    return tool
-  })
-}
-
-function useVisibleToolLinks(items: readonly ToolKey[], month?: string) {
+function useVisibleToolLinks(items: readonly ToolKey[]) {
   const aiEnabled = useApp().prefs.ai_enabled !== false
-  return toolLinks(items, month).filter((tool) => aiEnabled || !isAiTool(tool.key))
+  return selectTools(items).filter((tool) => aiEnabled || !isAiTool(tool.key))
 }
 
 export function RelatedTools({ title, items, month, annual }: {
@@ -37,7 +28,7 @@ export function RelatedTools({ title, items, month, annual }: {
   annual?: boolean
 }) {
   const origin = toolOrigin(useLocation())
-  const links = useVisibleToolLinks(items, month)
+  const links = useVisibleToolLinks(items)
   if (!links.length) return null
   return (
     <nav aria-label={title} className="mt-5 flex flex-wrap items-center gap-x-5 border-t border-[var(--edge)] pt-3 text-[13px] text-[var(--muted)]">
@@ -53,7 +44,7 @@ export function RelatedTools({ title, items, month, annual }: {
 }
 
 export function ToolShortcuts({ items, month }: { items: readonly ToolKey[]; month?: string }) {
-  const links = useVisibleToolLinks(items, month)
+  const links = useVisibleToolLinks(items)
   const routed = useInRouterContext()
   return routed && links.length ? <ShortcutRow links={links} /> : null
 }
@@ -64,7 +55,7 @@ export function ToolOverflowMenu({ items, month, label = "更多功能" }: {
   label?: string
 }) {
   const routed = useInRouterContext()
-  const links = useVisibleToolLinks(items, month)
+  const links = useVisibleToolLinks(items)
   if (!routed || !links.length) return null
   return (
     <DropdownMenu modal={false}>

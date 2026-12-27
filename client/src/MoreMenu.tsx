@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { CalendarRange, ChevronRight, Compass, FileChartPie, LayoutGrid, Moon, Package, Settings, Sun, Target } from "lucide-react"
+import { CalendarRange, ChevronRight, Compass, LayoutGrid, Moon, Package, Settings, Sun, Target } from "lucide-react"
 import type { CategoryTone } from "@/components/bento"
 import { InspectorDrawer } from "@/components/blocks"
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, SegmentedControl } from "@/components/ui"
@@ -13,11 +13,10 @@ import { useUpdateStatus } from "@/platform/updateChecker"
 const budget = { path: "/budgets", label: "预算", Icon: Target, tone: "emerald" as CategoryTone }
 const inventory = { path: "/inventory", label: "物品药箱", Icon: Package, tone: "amber" as CategoryTone }
 const liabilities = { path: "/liabilities", label: "分期借贷", Icon: CalendarRange, tone: "rose" as CategoryTone }
-const report = { path: "/tools/report", label: "月度报告", Icon: FileChartPie, tone: "blue" as CategoryTone }
 const tools = { path: "/tools", label: "功能中心", Icon: Compass }
 const settings = { path: "/settings", label: "设置外观", Icon: Settings }
-const gridItems = [budget, inventory, liabilities, report]
-const desktopSpecials = [inventory, liabilities, report]
+const gridItems = [budget, inventory, liabilities]
+const desktopSpecials = [inventory, liabilities]
 const desktopOthers = [tools]
 const modeLabels = { light: "浅色", dark: "深色", system: "跟随系统" } as const
 
@@ -78,7 +77,7 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
     <>
       {trigger}
       <InspectorDrawer title="更多" open={open} onClose={close}>
-        <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-2 shadow-[var(--shadow-card)]">
+        <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-card)] border border-[var(--edge)] bg-[var(--card)] p-2 shadow-[var(--shadow-card)]">
           {visibleGridItems.map(({ path, label, Icon, tone }) => {
             const current = matches({ path })
             return (

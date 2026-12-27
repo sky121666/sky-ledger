@@ -16,7 +16,7 @@ const account: Account = {
 it("只显示可用模块，支持多词、大小写和单结果回车直达，浏览列表不会预加载业务", async () => {
   mount()
   const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
-  expect(within(catalogEl).getAllByRole("link")).toHaveLength(12)
+  expect(within(catalogEl).getAllByRole("link")).toHaveLength(11)
   expect(screen.queryByText("小票商品识别")).toBeNull()
   const input = screen.getByRole("searchbox", { name: "搜索功能" })
   fireEvent.change(input, { target: { value: "商品识别" } })
@@ -87,9 +87,9 @@ it("归档、待同步、临时 ID 和不适用的交易类型不会生成无效
   expect(accountTools(account).map((tool) => tool.key)).toEqual(["cards"])
 })
 
-it("信用卡账户和预算月份有独立上下文，返回时保留所选账户", async () => {
-  mount("/accounts?account_id=1", <><AccountShortcuts account={account} /><ToolShortcuts items={["report"]} month="2026-12" /></>)
-  expect(screen.getByRole("link", { name: "月度报告" }).getAttribute("href")).toBe("/tools/report?month=2026-12")
+it("信用卡账户有独立上下文，返回时保留所选账户", async () => {
+  mount("/accounts?account_id=1", <><AccountShortcuts account={account} /><ToolShortcuts items={["ask"]} /></>)
+  expect(screen.getByRole("link", { name: "智能查账" }).getAttribute("href")).toBe("/tools/ask")
   fireEvent.click(screen.getByRole("link", { name: "信用卡账单" }))
   await screen.findByText("已打开 cards")
   expect(screen.getByTestId("path").textContent).toBe("/tools/cards?account=5")
@@ -100,22 +100,22 @@ it("信用卡账户和预算月份有独立上下文，返回时保留所选账�
   expect(screen.getByTestId("path").textContent).toBe("/accounts?account_id=5")
 })
 
-it("更多功能菜单按统计月份打开月度报告，返回时保留视图与月份", async () => {
+it("更多功能菜单打开智能查账，返回时保留视图与月份", async () => {
   const source = "/analytics?month=2025-11&view=tags"
-  mount(source, <ToolOverflowMenu items={["report"]} month="2025-11" />)
+  mount(source, <ToolOverflowMenu items={["ask"]} />)
   fireEvent.keyDown(screen.getByRole("button", { name: "更多功能" }), { key: "Enter" })
-  const report = await screen.findByRole("menuitem", { name: "月度报告" })
-  expect(report.getAttribute("href")).toBe("/tools/report?month=2025-11")
-  fireEvent.click(report)
-  await screen.findByText("已打开 report")
-  expect(screen.getByTestId("path").textContent).toBe("/tools/report?month=2025-11")
+  const ask = await screen.findByRole("menuitem", { name: "智能查账" })
+  expect(ask.getAttribute("href")).toBe("/tools/ask")
+  fireEvent.click(ask)
+  await screen.findByText("已打开 ask")
+  expect(screen.getByTestId("path").textContent).toBe("/tools/ask")
   fireEvent.click(screen.getByRole("link", { name: "返回统计" }))
   expect(screen.getByTestId("path").textContent).toBe(source)
 })
 
-it("按所选统计月份打开月度报告，预算提醒按需加载", async () => {
-  mount("/analytics?month=2025-11", <><ToolShortcuts items={["report"]} month="2025-11" /><PlanNotice /></>)
-  expect(screen.getByRole("link", { name: "月度报告" }).getAttribute("href")).toBe("/tools/report?month=2025-11")
+it("预算提醒按需加载", async () => {
+  mount("/analytics?month=2025-11", <><ToolShortcuts items={["ask"]} /><PlanNotice /></>)
+  expect(screen.getByRole("link", { name: "智能查账" }).getAttribute("href")).toBe("/tools/ask")
   await screen.findByText("订阅提醒")
 })
 
@@ -138,7 +138,6 @@ it.each([
   ["plans?tab=subscriptions", "recurring?tab=subscriptions"],
   ["subscriptions", "recurring?tab=subscriptions"],
   ["trash", "history?tab=trash"],
-  ["insights", "report"],
   ["assets?account=5", "fx?account=5"],
   ["assets?view=portfolio&account=5", "portfolio?account=5"],
 ])("旧地址 /tools/%s 重定向并打开 %s", async (from, to) => {
@@ -171,7 +170,7 @@ it("六组功能按目录顺序展示，工具无重复", () => {
   const groups = ["查账报表", "快捷记账", "借贷往来", "资产储蓄", "账目整理", "账本安全"]
   expect([...new Set(catalog.map(({ group }) => group))]).toEqual(groups)
   expect(groups.map((name) => catalog.filter(({ group }) => group === name).map(({ key }) => key))).toEqual([
-    ["ask", "bank", "report"],
+    ["ask", "bank"],
     ["templates", "recurring", "shopping", "webhooks"],
     ["cards", "liabilities", "sharing"],
     ["goals", "portfolio", "fx"],
@@ -185,5 +184,5 @@ it("六组功能按目录顺序展示，工具无重复", () => {
     tools.filter(({ key }) => !hubHidden.has(key)).map(({ path }) => path),
   )
   const pinnedLinks = within(screen.getByRole("region", { name: "常用功能" })).getAllByRole("link")
-  expect(pinnedLinks.map((link) => link.getAttribute("href"))).toEqual(["/tools/ask", "/tools/cards", "/tools/bank", "/tools/report"])
+  expect(pinnedLinks.map((link) => link.getAttribute("href"))).toEqual(["/tools/ask", "/tools/cards", "/tools/bank"])
 })

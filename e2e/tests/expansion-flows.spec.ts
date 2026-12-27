@@ -71,10 +71,7 @@ test("P2 → P4 一笔多分类部分退款，余额、分类预算、月度统�
     items: [{ category_id: food, amount_cents: 401, tx_count: 1 }, { category_id: goods, amount_cents: 267, tx_count: 1 }],
   }
   expect(await read(page, `analytics/categories?period=month&value=${month}&type=expense`)).toMatchObject(breakdown)
-  await page.getByRole("button", { name: "更多功能" }).click()
-  await page.getByRole("menuitem", { name: "月度报告" }).click()
-  await expect(page.getByRole("heading", { name: "月度报告", level: 1, exact: true })).toBeVisible()
-  await page.getByRole("link", { name: "年度统计" }).click()
+  await page.goto("/#/analytics?period=year")
   await expect(page).toHaveURL("/#/analytics?period=year")
   await expect(page.getByRole("main").getByText("2 笔", { exact: true })).toBeVisible()
   await expect(page.getByRole("main").getByText("−¥6.68", { exact: true }).first()).toBeVisible()

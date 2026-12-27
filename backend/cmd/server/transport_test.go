@@ -529,7 +529,7 @@ func TestPreferencesInventoryStyleAndWidgetsTransfer(t *testing.T) {
 	p := f.get("/auth/preferences")
 	eq(t, p["inventory_card_style"], "ambient")
 	eq(t, p["inventory_bg_opacity"], 20)
-	eq(t, p["pinned_tools"], []any{"ask", "cards", "bank", "report"})
+	eq(t, p["pinned_tools"], []any{"ask", "cards", "bank"})
 	eq(t, p["ai_enabled"], true)
 	eq(t, p["ai_auto_classify"], false)
 	eq(t, p["ai_auto_create_category"], false)

@@ -63,11 +63,11 @@ type passwordChange struct {
 	NewPassword     string `json:"new_password"`
 }
 
-var defaultPinnedTools = []string{"ask", "cards", "bank", "report"}
+var defaultPinnedTools = []string{"ask", "cards", "bank"}
 
 const validPinnedTools = "ask bank report templates recurring shopping cards liabilities sharing goals portfolio fx rules splits history books devices remote catalog webhooks notifications"
 
-const defaults = `{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20,"pinned_tools":["ask","cards","bank","report"],"ai_enabled":true,"ai_auto_classify":false,"ai_auto_create_category":false,"ai_auto_create_rules":false}`
+const defaults = `{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20,"pinned_tools":["ask","cards","bank"],"ai_enabled":true,"ai_auto_classify":false,"ai_auto_create_category":false,"ai_auto_create_rules":false}`
 
 // DefaultPreferences returns an independent copy for each new identity or book.
 func DefaultPreferences() Preferences {

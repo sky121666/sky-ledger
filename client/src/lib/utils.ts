@@ -19,7 +19,7 @@ export const defaultPreferences: Preferences = {
   bento_widgets: ["budget", "recent", "spending", "monthly_flow", "net_worth", "accounts"],
   inventory_card_style: "ambient",
   inventory_bg_opacity: 20,
-  pinned_tools: ["ask", "cards", "bank", "report"],
+  pinned_tools: ["ask", "cards", "bank"],
   ai_enabled: true,
   ai_auto_classify: false,
   ai_auto_create_category: false,

@@ -18,7 +18,7 @@ vi.mock("@/tools/modules", () => {
   }
 })
 
-function renderHub(pinned_tools: string[] = ["ask", "cards", "bank", "report"], overrides: Partial<typeof defaults> = {}) {
+function renderHub(pinned_tools: string[] = ["ask", "cards", "bank"], overrides: Partial<typeof defaults> = {}) {
   const update = vi.fn()
   const prefs = { ...defaults, ...overrides, pinned_tools }
   render(
@@ -50,9 +50,9 @@ it("常用功能与普通分类同时展示，普通分类中被固定的工具�
   const pinnedRegion = screen.getByRole("region", { name: "常用功能" })
   const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
   expect(within(pinnedRegion).getAllByRole("link").map((el) => el.getAttribute("href"))).toEqual([
-    "/tools/ask", "/tools/cards", "/tools/bank", "/tools/report",
+    "/tools/ask", "/tools/cards", "/tools/bank",
   ])
-  for (const name of ["智能查账", "信用卡账单", "导入账单", "月度报告"]) {
+  for (const name of ["智能查账", "信用卡账单", "导入账单"]) {
     const link = within(catalogEl).getByRole("link", { name })
     expect(link.getAttribute("data-pinned")).toBe("true")
     expect(link.querySelector('[data-pinned-indicator="true"]')).toBeTruthy()
@@ -83,16 +83,16 @@ it("编辑态可移除和添加常用功能，点击完成一次保存", () => {
   const pinnedRegion = screen.getByRole("region", { name: "常用功能" })
   const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
 
-  expect(within(pinnedRegion).getByText("4/8")).toBeTruthy()
-  fireEvent.click(within(pinnedRegion).getByRole("button", { name: "从常用移除 信用卡账单" }))
   expect(within(pinnedRegion).getByText("3/8")).toBeTruthy()
+  fireEvent.click(within(pinnedRegion).getByRole("button", { name: "从常用移除 信用卡账单" }))
+  expect(within(pinnedRegion).getByText("2/8")).toBeTruthy()
   fireEvent.click(within(catalogEl).getByRole("button", { name: "添加到常用 记账模板" }))
-  expect(within(pinnedRegion).getByText("4/8")).toBeTruthy()
+  expect(within(pinnedRegion).getByText("3/8")).toBeTruthy()
   expect(update).not.toHaveBeenCalled()
 
   fireEvent.click(screen.getByRole("button", { name: "完成" }))
   expect(update).toHaveBeenCalledTimes(1)
-  expect(update).toHaveBeenCalledWith({ pinned_tools: ["ask", "bank", "report", "templates"] })
+  expect(update).toHaveBeenCalledWith({ pinned_tools: ["ask", "bank", "templates"] })
 })
 
 it("编辑态点击取消放弃修改，不触发保存", () => {
@@ -101,12 +101,12 @@ it("编辑态点击取消放弃修改，不触发保存", () => {
   fireEvent.click(screen.getByRole("button", { name: "从常用移除 智能查账" }))
   fireEvent.click(screen.getByRole("button", { name: "取消" }))
   expect(update).not.toHaveBeenCalled()
-  expect(within(screen.getByRole("region", { name: "常用功能" })).getAllByRole("link")).toHaveLength(4)
+  expect(within(screen.getByRole("region", { name: "常用功能" })).getAllByRole("link")).toHaveLength(3)
 })
 
 it("最多固定 8 项常用功能并给出提示，也支持清空全部", () => {
   const toastSpy = vi.spyOn(toast, "success").mockImplementation(() => "")
-  const { update } = renderHub(["ask", "bank", "report", "templates", "recurring", "webhooks", "cards", "goals"])
+  const { update } = renderHub(["ask", "bank", "templates", "recurring", "webhooks", "cards", "goals", "fx"])
   fireEvent.click(screen.getByRole("button", { name: "编辑" }))
   fireEvent.click(screen.getByRole("button", { name: "添加到常用 报销与 AA 分摊" }))
   expect(toastSpy).toHaveBeenCalledWith("最多固定 8 项常用功能")
@@ -133,7 +133,7 @@ it("空常用状态显示引导文案，家庭成员不显示编辑按钮", () =
 })
 
 it("关闭 AI 后编辑常用功能会保留隐藏的已固定 AI 工具，且移动端为微信服务极简无框图标网格", () => {
-  const { update } = renderHub(["ask", "cards", "bank", "report"], { ai_enabled: false })
+  const { update } = renderHub(["ask", "cards", "bank"], { ai_enabled: false })
   const searchInput = screen.getByRole("searchbox", { name: "搜索功能" })
   expect(searchInput.classList.contains("rounded-full")).toBe(true)
 
@@ -171,5 +171,5 @@ it("关闭 AI 后编辑常用功能会保留隐藏的已固定 AI 工具，且�
   fireEvent.click(screen.getByRole("button", { name: "编辑" }))
   fireEvent.click(within(pinnedRegion).getByRole("button", { name: "从常用移除 信用卡账单" }))
   fireEvent.click(screen.getByRole("button", { name: "完成" }))
-  expect(update).toHaveBeenCalledWith({ pinned_tools: ["ask", "bank", "report"] })
+  expect(update).toHaveBeenCalledWith({ pinned_tools: ["ask", "bank"] })
 })
