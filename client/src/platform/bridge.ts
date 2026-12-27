@@ -3,7 +3,7 @@ import { clearPaymentScope, ledgerPlugin as plugin } from "./ledgerNative"
 import { createWidgetSync } from "./widgetBridge"
 import { hasLocalLedger } from "./desktopBridge"
 import { buildScope, deleteSnapshot, getSnapshot, putSnapshot, snapshotGeneration } from "./offlineStore"
-import { OfflineCacheMiss, shouldCacheGet } from "./offlineRoutes"
+import { isLocalGoRuntime, OfflineCacheMiss, shouldCacheGet } from "./offlineRoutes"
 import { normalizeServerUrl } from "./serverConnect"
 import {
   assertSession, forgetPrincipal, hasLocalCore, isBookMember, isMygoSameOrigin, legacyPrefix, mobile, native, principalId, server,
@@ -139,7 +139,7 @@ export async function api(path: string, method = "GET", data?: unknown, key?: st
       verifyPrincipal(json?.user?.id, json.book, true)
       if (native || isMygoSameOrigin()) setAuthToken(json.token)
       setActiveSyncUser(json.user.id)
-      if (!isBookMember()) {
+      if (!isBookMember() && !isLocalGoRuntime()) {
         const status = { authenticated: true, initialized: true, user: json.user }
         void putSnapshot(scopeForPath("auth/status"), "auth/status", status)
       }
@@ -154,7 +154,7 @@ export async function api(path: string, method = "GET", data?: unknown, key?: st
     if (getActiveSyncUser() > 0 && shouldCacheGet(path)) void putSnapshot(scopeForPath(path), path, json)
     return applySnapshotOverlay(path, json)
   } catch (err) {
-    if (!(err instanceof TypeError)) throw err
+    if (!(err instanceof TypeError) || isLocalGoRuntime()) throw err
     if (!shouldCacheGet(path)) throw new TypeError("当前处于离线状态或无法连接服务器")
     if (!outdated() && (!status || principalId())) {
       const cached = await getSnapshot(reqScope, path)
@@ -177,13 +177,14 @@ export async function record(data: object, user: number, key: string) {
   try {
     await api("transactions", "POST", data, key)
   } catch (error) {
-    if (!(error instanceof TypeError) || isBookMember()) throw error
+    if (!(error instanceof TypeError) || isBookMember() || isLocalGoRuntime()) throw error
     localStorage.setItem(prefix(user) + key, JSON.stringify(data))
     return "已离线保存，联网后同步"
   }
 }
 
 export async function flush(user: number) {
+  if (isLocalGoRuntime()) return
   const start = prefix(user)
   for (const id of Object.keys(localStorage).filter((k) => k.startsWith(start))) {
     const data = localStorage.getItem(id)

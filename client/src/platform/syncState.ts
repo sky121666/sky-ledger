@@ -4,6 +4,7 @@ import type { OutboxItem, OutboxPayload } from "@/types/api"
 import { assertSession, isBookMember, principalId, sessionVersion } from "./bookSession"
 import { isOffline, onNetworkStateChange, server } from "./bridge"
 import { buildScope, listOutbox, mutateOutbox, OfflineStorageError } from "./offlineStore"
+import { isLocalGoRuntime } from "./offlineRoutes"
 import { replaceLedger, writeLedger } from "./syncGate"
 import { clearSnapshots, refreshSnapshots } from "./syncSnapshots"
 
@@ -97,6 +98,7 @@ export function useSyncStatus(): SyncStatus {
 }
 
 export async function commitOutbox(user: number, change?: (items: OutboxItem[]) => OutboxItem[]): Promise<OutboxItem[]> {
+  if (isLocalGoRuntime()) return []
   const gen = syncStore.sessionGen
   const version = sessionVersion()
   const scope = buildScope(server(), user)
@@ -124,6 +126,7 @@ export async function commitOutbox(user: number, change?: (items: OutboxItem[]) 
 }
 
 export async function hydrateOutbox(user: number): Promise<OutboxItem[]> {
+  if (isLocalGoRuntime()) return []
   try {
     return await commitOutbox(user)
   } catch (error) {

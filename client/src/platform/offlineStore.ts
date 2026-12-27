@@ -1,4 +1,5 @@
 import { bookScope, currentBook, isBookMember, principalId, queuedBookId, sessionCurrent, sessionVersion } from "./bookSession"
+import { isLocalGoRuntime } from "./offlineRoutes"
 import type { OutboxItem } from "@/types/api"
 
 const DB_NAME = "sky_ledger_offline_v2"
@@ -107,12 +108,14 @@ export function buildScope(serverOrigin: string, userId: number | "auth"): strin
 
 // GET 快照允许仅在本次会话中复用，绝不能作为已保存离线操作的依据。
 export async function putSnapshot(scope: string, path: string, data: unknown): Promise<void> {
+  if (isLocalGoRuntime()) return
   const rec = { key: keyOf(scope, path), scope, path, data, updated_at: new Date().toISOString() }
   memorySnapshots.set(rec.key, rec)
   await request(SNAPSHOT_STORE, "readwrite", (store) => store.put(rec)).catch(() => undefined)
 }
 
 export async function getSnapshot<T = unknown>(scope: string, path: string): Promise<T | undefined> {
+  if (isLocalGoRuntime()) return undefined
   const generation = snapshotGeneration(scope)
   const k = keyOf(scope, path)
   const mem = memorySnapshots.get(k)
@@ -162,13 +165,14 @@ function asItems(rows: OutboxRecord[]): OutboxItem[] {
 }
 
 export async function listOutbox(scope: string): Promise<OutboxItem[]> {
+  if (isLocalGoRuntime()) return []
   const rows = await request<OutboxRecord[]>(OUTBOX_STORE, "readonly", (store) => store.index("scope").getAll(scope))
   return asItems(rows)
 }
 
 // 仅遍历去重后的索引键，不读取其他账本的交易、金额或冲突详情。
 export async function otherQueuedBooks(): Promise<string[]> {
-  if (!principalId() || isBookMember() || !sessionCurrent()) return []
+  if (isLocalGoRuntime() || !principalId() || isBookMember() || !sessionCurrent()) return []
   const version = sessionVersion()
   const ids = new Set<string>()
   const remember = (id?: string) => { if (id && id !== currentBook().id) ids.add(id) }
@@ -191,6 +195,7 @@ export async function otherQueuedBooks(): Promise<string[]> {
 // 同一对象仓库的读写事务由 IndexedDB 串行执行，包括其他标签页发起的写入。
 // 合并、替换操作 ID 和删除都基于事务内最新的队列，任一步失败则整体回滚。
 export function mutateOutbox(scope: string, change: (items: OutboxItem[]) => OutboxItem[]): Promise<OutboxItem[]> {
+  if (isLocalGoRuntime()) return Promise.resolve([])
   return transaction(OUTBOX_STORE, "readwrite", (store, result, abort) => {
     const read = store.index("scope").getAll(scope)
     read.onerror = () => abort(new OfflineStorageError(read.error))
@@ -216,10 +221,12 @@ export function mutateOutbox(scope: string, change: (items: OutboxItem[]) => Out
 }
 
 export async function putOutboxItem(scope: string, item: OutboxItem): Promise<void> {
+  if (isLocalGoRuntime()) return
   await request(OUTBOX_STORE, "readwrite", (store) => store.put({ ...item, key: keyOf(scope, item.op_id), scope }))
 }
 
 export async function deleteOutboxItem(scope: string, opId: string): Promise<void> {
+  if (isLocalGoRuntime()) return
   await request(OUTBOX_STORE, "readwrite", (store) => store.delete(keyOf(scope, opId)))
 }
 

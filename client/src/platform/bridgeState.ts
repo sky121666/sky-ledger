@@ -1,4 +1,5 @@
 import { buildScope } from "./offlineStore"
+import { isLocalGoRuntime } from "./offlineRoutes"
 import { server } from "./bookSession"
 
 let activeUserId = 0
@@ -19,16 +20,18 @@ export function setSnapshotOverlay(fn: ((path: string, data: unknown) => unknown
 }
 
 export function applySnapshotOverlay(path: string, data: unknown): unknown {
+  if (isLocalGoRuntime()) return data
   return snapshotOverlay ? snapshotOverlay(path, data) : data
 }
 
 export function isOffline(): boolean {
-  return offlineState
+  return isLocalGoRuntime() ? false : offlineState
 }
 
 export function setOfflineState(next: boolean): void {
-  if (offlineState === next) return
-  offlineState = next
+  const effective = isLocalGoRuntime() ? false : next
+  if (offlineState === effective) return
+  offlineState = effective
   networkListeners.forEach((fn) => fn())
 }
 

@@ -3,7 +3,7 @@ import type { OutboxItem, OutboxPayload, SyncOp, SyncOpResult, Transaction } fro
 import { isBookMember, sessionVersion } from "./bookSession"
 import { api, getActiveSyncUser, isOffline, server, setActiveSyncUser, setOfflineState, setSnapshotOverlay } from "./bridge"
 import { buildScope, OfflineStorageError } from "./offlineStore"
-import { isLocalLoopback, networkUnavailable, recoverMobileNetwork } from "./offlineRoutes"
+import { isLocalGoRuntime, isLocalLoopback, networkUnavailable, recoverMobileNetwork } from "./offlineRoutes"
 import { canForceConflict, coalesceCreate, coalesceDelete, coalesceUpdate, migrateLegacyLocalStorage, prepareUploads, reconcileUploads, retryReviewedConflict } from "./syncOutbox"
 import { isReplacingLedger, writeLedger } from "./syncGate"
 import { clearSnapshots, overlaySnapshot } from "./syncSnapshots"
@@ -18,7 +18,10 @@ export {
   useSyncStatus, withLedgerReplacement, type SyncFlushResult, type SyncStatus,
 }
 
+const LOCAL_GO_OUTBOX_GUARD = "本地核心模式由本地数据库直接处理，不写入前端离线队列"
+
 export async function enqueueOutboxCreate(user: number, clientKey: string, payload: OutboxPayload, meta?: OutboxItem["meta"]): Promise<string> {
+  if (isLocalGoRuntime()) throw Error(LOCAL_GO_OUTBOX_GUARD)
   const key = `${buildScope(server(), user)}::${clientKey}`
   const submitted = syncStore.unconfirmedCreates.get(key)
   try {
@@ -32,11 +35,13 @@ export async function enqueueOutboxCreate(user: number, clientKey: string, paylo
 }
 
 export async function enqueueOutboxUpdate(user: number, targetId: number, payload: OutboxPayload, baseUpdatedAt?: string, meta?: OutboxItem["meta"]): Promise<string> {
+  if (isLocalGoRuntime()) throw Error(LOCAL_GO_OUTBOX_GUARD)
   await commitOutbox(user, (items) => coalesceUpdate(items, targetId, payload, baseUpdatedAt, meta))
   return "修改已存本机，待同步"
 }
 
 export async function enqueueOutboxDelete(user: number, targetId: number, baseUpdatedAt?: string, prevTx?: Transaction): Promise<string> {
+  if (isLocalGoRuntime()) throw Error(LOCAL_GO_OUTBOX_GUARD)
   await commitOutbox(user, (items) => coalesceDelete(items, targetId, baseUpdatedAt, prevTx))
   return targetId < 0 ? "已取消待同步记录" : "删除操作已存本机，待同步"
 }
@@ -44,6 +49,10 @@ export async function enqueueOutboxDelete(user: number, targetId: number, baseUp
 export function saveTransactionOfflineAware(args: { user: number; editId?: number; baseUpdatedAt?: string; clientKey: string; body: OutboxPayload; meta?: OutboxItem["meta"] }): Promise<unknown> {
   return writeLedger(async () => {
     const { user, editId, baseUpdatedAt, clientKey, body, meta } = args
+    if (isLocalGoRuntime()) {
+      if (editId) return api(`transactions/${editId}`, "PUT", body, undefined, baseUpdatedAt ? { "If-Unmodified-Since": baseUpdatedAt } : undefined)
+      return api("transactions", "POST", body, clientKey)
+    }
     const key = `${buildScope(server(), user)}::${clientKey}`
     const gen = syncStore.sessionGen
     const saveLocal = () => editId ? enqueueOutboxUpdate(user, editId, body, baseUpdatedAt, meta) : enqueueOutboxCreate(user, clientKey, body, meta)
@@ -66,6 +75,10 @@ export function saveTransactionOfflineAware(args: { user: number; editId?: numbe
 
 export async function deleteTransactionOfflineAware(user: number, id: number, baseUpdatedAt?: string, prevTx?: Transaction): Promise<string> {
   return writeLedger(async () => {
+    if (isLocalGoRuntime()) {
+      await api(`transactions/${id}`, "DELETE", undefined, undefined, baseUpdatedAt ? { "If-Unmodified-Since": baseUpdatedAt } : undefined)
+      return "已删除"
+    }
     const gen = syncStore.sessionGen
     if (id < 0 || (!isLocalLoopback() && isOffline()) || syncStore.itemsCache.some((i) => i.transaction_id === id)) return enqueueOutboxDelete(user, id, baseUpdatedAt, prevTx)
     try {
@@ -79,6 +92,7 @@ export async function deleteTransactionOfflineAware(user: number, id: number, ba
 }
 
 export function flushOutbox(user: number, onApplied?: () => Promise<unknown> | void): Promise<SyncFlushResult> {
+  if (isLocalGoRuntime()) return Promise.resolve({ applied: 0, conflicts: 0, failed: false })
   if (isReplacingLedger()) return Promise.resolve({ applied: 0, conflicts: 0, failed: true, message: "正在替换账本，暂时无法同步" })
   if (syncStore.inFlight) return syncStore.inFlight
   const gen = syncStore.sessionGen, version = sessionVersion()
@@ -144,6 +158,10 @@ export async function resolveOutboxConflict(user: number, opId: string, action: 
 
 export function ensureSnapshotOverlay(): void {
   ensureNetworkListener()
+  if (isLocalGoRuntime()) {
+    setSnapshotOverlay(null)
+    return
+  }
   setSnapshotOverlay((path, raw) => overlaySnapshot(path, raw, syncStore.itemsCache, syncStore.activeClient))
 }
 
@@ -153,6 +171,19 @@ export function startSyncLoop(
   onApplied: () => Promise<unknown>,
   onAfterOnline?: () => Promise<unknown> | void,
 ): () => void {
+  if (isLocalGoRuntime()) {
+    ensureNetworkListener()
+    if (syncStore.activeUser > 0 && syncStore.activeUser !== user) clearSyncMemory()
+    syncStore.activeUser = user
+    syncStore.activeClient = queryClient
+    setActiveSyncUser(user)
+    setOfflineState(false)
+    clearSnapshots()
+    setSnapshotOverlay(null)
+    return () => {
+      if (syncStore.activeClient === queryClient) syncStore.activeClient = null
+    }
+  }
   ensureSnapshotOverlay()
   if (syncStore.activeUser > 0 && syncStore.activeUser !== user) clearSyncMemory()
   syncStore.activeUser = user

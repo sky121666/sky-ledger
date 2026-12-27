@@ -7,7 +7,7 @@ type Entry = OutboxItem & { upload?: { rev: number; operation: SyncOp }; replayC
 
 let seq = 0
 
-export function makeOpId(): string {
+function makeOpId(): string {
   return `op_${Date.now()}_${++seq}_${Math.random().toString(36).slice(2, 7)}`
 }
 

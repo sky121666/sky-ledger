@@ -44,9 +44,10 @@ func TestMyGoUnifiedConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	var cfg struct {
-		Identifier string   `json:"identifier"`
-		URLSchemes []string `json:"urlSchemes"`
-		MacOS      struct {
+		Identifier   string   `json:"identifier"`
+		FrontendDist string   `json:"frontendDist"`
+		URLSchemes   []string `json:"urlSchemes"`
+		MacOS        struct {
 			SigningIdentity string `json:"signingIdentity"`
 		} `json:"macos"`
 		IOS struct {
@@ -55,8 +56,9 @@ func TestMyGoUnifiedConfig(t *testing.T) {
 			Extensions           []any  `json:"extensions"`
 		} `json:"ios"`
 		Android struct {
-			Identifier string `json:"identifier"`
-			MinSdk     int    `json:"minSdk"`
+			Identifier        string `json:"identifier"`
+			MinSdk            int    `json:"minSdk"`
+			ExtractNativeLibs bool   `json:"extractNativeLibs"`
 		} `json:"android"`
 	}
 	if err := json.Unmarshal(raw, &cfg); err != nil {
@@ -80,8 +82,14 @@ func TestMyGoUnifiedConfig(t *testing.T) {
 	if cfg.Android.Identifier != "com.skyapp.skyledger" {
 		t.Errorf("android.identifier = %q, want com.skyapp.skyledger", cfg.Android.Identifier)
 	}
+	if cfg.FrontendDist != "" {
+		t.Errorf("frontendDist = %q, want empty (desktop/embed_frontend.go embeds webdist once)", cfg.FrontendDist)
+	}
 	if cfg.Android.MinSdk != 26 {
 		t.Errorf("android.minSdk = %d, want 26", cfg.Android.MinSdk)
+	}
+	if !cfg.Android.ExtractNativeLibs {
+		t.Error("android.extractNativeLibs = false, want true for compressed APK JNI libraries")
 	}
 }
 

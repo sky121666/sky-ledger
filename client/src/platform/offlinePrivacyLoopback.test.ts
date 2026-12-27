@@ -10,6 +10,7 @@ const state = vi.hoisted(() => ({
 }))
 vi.mock("./bookSession", () => ({
   server: () => state.server, apiOrigin: () => state.origin,
+  hasLocalCore: () => false,
   isBookMember: () => state.member, principalId: () => state.user,
   hasSessionMarker: () => true, sessionCurrent: () => true,
   bookScope: (host: string, user: number) => host + ":" + user,

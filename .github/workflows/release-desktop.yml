@@ -60,6 +60,7 @@ jobs:
       - name: Build desktop installer
         working-directory: desktop
         env:
+          GOFLAGS: "-tags=nomsgpack"
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATE_KEY }}
         run: go tool mygo build -platform ${{ matrix.target }} -skip-build-command
       - name: Verify the app inside the macOS disk image
@@ -148,6 +149,8 @@ jobs:
           cp -R client/dist/. desktop/webdist/
       - name: Build Android APK (arm64)
         working-directory: desktop
+        env:
+          GOFLAGS: "-tags=nomsgpack"
         run: go tool mygo build -platform android/arm64 -skip-build-command
       - name: Verify Android APK
         shell: bash

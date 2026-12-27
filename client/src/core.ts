@@ -2,7 +2,7 @@ import { createContext, useContext } from "react"
 import { onlineManager, QueryClient, useQuery, type QueryKey } from "@tanstack/react-query"
 import { toast } from "sonner"
 import { api } from "./platform/bridge"
-import { shouldCacheGet } from "./platform/offlineRoutes"
+import { isLocalGoRuntime, shouldCacheGet } from "./platform/offlineRoutes"
 import type { ListResponse, Preferences, Transaction } from "@/types/api"
 import { defaultPreferences } from "@/lib/utils"
 
@@ -27,6 +27,7 @@ if (typeof navigator !== "undefined" && navigator.onLine === false) onlineManage
 class LedgerQueryClient extends QueryClient {
   override getQueryDefaults(key: QueryKey) {
     const defaults = super.getQueryDefaults(key)
+    if (isLocalGoRuntime()) return { networkMode: "always" as const, ...defaults }
     const route = key[0] === "status" ? "auth/status" : key[0] === "preferences" ? "auth/preferences" : key[0]
     if (typeof route !== "string" || !shouldCacheGet(route)) return defaults
     return { networkMode: "offlineFirst" as const, refetchOnReconnect: "always" as const, ...defaults }

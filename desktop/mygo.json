@@ -10,7 +10,6 @@
   "devUrl": "http://127.0.0.1:5173",
   "devCommand": "pnpm --dir ../client dev --host 127.0.0.1 --port 5173 --strictPort",
   "buildCommand": "pnpm --dir ../client build && rm -rf webdist && mkdir -p webdist && touch webdist/.gitkeep && cp -R ../client/dist/. webdist/",
-  "frontendDist": "../client/dist",
   "urlSchemes": ["skyledger"],
   "updates": {
     "publicKey": "6Ph56HnDjwVBlLfCnVMS/gMB0ww+5bDRKsqyPCUt0DE=",
@@ -27,6 +26,7 @@
     "minSdk": 26,
     "cleartextLocalhost": true,
     "receiveSharedText": true,
-    "disableNavigationBarContrast": true
+    "disableNavigationBarContrast": true,
+    "extractNativeLibs": true
   }
 }
