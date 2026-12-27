@@ -138,6 +138,10 @@ func requireEmptyLedger(q db.Query) error {
 	}
 	tests := []string{"exists(select 1 from categories where is_default=0)"}
 	for _, table := range slices.Concat(clearOrder, db.BusinessTablesV8()) {
+		if table == "tags" {
+			tests = append(tests, "exists(select 1 from tags where name not in ('可报销','出差','聚餐','固定开支','大促囤货','冲动消费'))")
+			continue
+		}
 		tests = append(tests, "exists(select 1 from "+table+")")
 	}
 	var used bool

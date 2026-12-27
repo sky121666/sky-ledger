@@ -14,11 +14,12 @@ type point struct {
 }
 
 type category struct {
-	CategoryID  *int64  `json:"category_id"`
-	Name        string  `json:"name"`
-	Icon        string  `json:"icon"`
-	AmountCents int64   `json:"amount_cents"`
-	Percent     float64 `json:"percent"`
+	CategoryID    *int64  `json:"category_id"`
+	Name          string  `json:"name"`
+	Icon          string  `json:"icon"`
+	CategoryColor string  `json:"category_color,omitempty"`
+	AmountCents   int64   `json:"amount_cents"`
+	Percent       float64 `json:"percent"`
 }
 
 type recent struct {
@@ -30,6 +31,7 @@ type recent struct {
 	Remark        string `json:"remark"`
 	CategoryName  string `json:"category_name"`
 	CategoryIcon  string `json:"category_icon"`
+	CategoryColor string `json:"category_color,omitempty"`
 	AccountName   string `json:"account_name"`
 	ToAccountName string `json:"to_account_name"`
 }

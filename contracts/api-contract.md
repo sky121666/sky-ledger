@@ -183,10 +183,10 @@ Response `200`: `{ "ok": true, "token": "..." }`。递增 `epoch`，所有者原
     { "date": "2026-12-01", "expense_cents": 12000, "income_cents": 0 }
   ],
   "top_categories": [
-    { "category_id": 1, "name": "居住", "icon": "home", "amount_cents": 408640, "percent": 58.1 }
+    { "category_id": 1, "name": "居住", "icon": "home", "category_color": "indigo", "amount_cents": 408640, "percent": 58.1 }
   ],
   "recent_transactions": [
-    { "id": 1, "type": "expense", "amount_cents": 3600, "occurred_on": "2026-12-19", "remark": "小区停车费", "category_name": "交通", "category_icon": "car", "account_name": "现金", "to_account_name": "" }
+    { "id": 1, "type": "expense", "amount_cents": 3600, "occurred_on": "2026-12-19", "remark": "小区停车费", "category_name": "交通", "category_icon": "car", "category_color": "blue", "account_name": "现金", "to_account_name": "" }
   ],
   "net_worth": {
     "total_assets_cents": 6382580,
@@ -277,8 +277,8 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 ## 5. Ledger (Transactions, Templates, Recurring, CSV)
 - `Transaction.type` ∈ `expense | income | transfer`
 - `GET /api/v1/transactions?month=&start=&end=&type=&account_id=&category_id=&tag=&q=&min_amount_cents=&max_amount_cents=&page=1&page_size=30` -> `{ "items": Transaction[], "total": int64, "income_cents": int64, "expense_cents": int64, "page": int, "page_size": int }`（不传 `month`/`start`/`end` 即跨全历史检索；`category_id=0` 表示未分类，排除转账，普通交易匹配 `t.category_id IS NULL`，退款按原交易分类为空判断，与 `type=expense` 组合时包含这些退款并排除普通收入；`min_amount_cents`/`max_amount_cents` 为非负整数分且 `min <= max`）
-- `Transaction`: `{ id, type, amount_cents, account_id, account_name, to_account_id, to_account_name, category_id, category_name, category_icon, tags: string[], occurred_on, remark, client_key, external_source, external_ref, exclude_from_stats: bool, refund_of_id: int64|null, refunded_cents: int64, file_count: int, suspect_of_id: int64|null, created_at, updated_at }`
-- **统计与冲减不变量**：`exclude_from_stats: true` 仍真实变动账户余额，但不计入收支汇总、趋势、分类统计、预算与预算预警；`refund_of_id != null` 的交易必须为 `type: "income"` 且 `category_id: null`（保证 `t.type = k.type` 全局不变量），账户余额按入账增加（负债账户减欠款），不计入 `income_cents`，而是等额冲减净 `expense_cents` 与原支出分类统计/预算，查询自动继承原支出的 `category_name` / `category_icon`。
+- `Transaction`: `{ id, type, amount_cents, account_id, account_name, to_account_id, to_account_name, category_id, category_name, category_icon, category_color?, tags: string[], occurred_on, remark, client_key, external_source, external_ref, exclude_from_stats: bool, refund_of_id: int64|null, refunded_cents: int64, file_count: int, suspect_of_id: int64|null, created_at, updated_at }`
+- **统计与冲减不变量**：`exclude_from_stats: true` 仍真实变动账户余额，但不计入收支汇总、趋势、分类统计、预算与预算预警；`refund_of_id != null` 的交易必须为 `type: "income"` 且 `category_id: null`（保证 `t.type = k.type` 全局不变量），账户余额按入账增加（负债账户减欠款），不计入 `income_cents`，而是等额冲减净 `expense_cents` 与原支出分类统计/预算，查询自动继承原支出的 `category_name` / `category_icon` / `category_color`。
 - `POST /api/v1/transactions` -> `{ type, amount_cents, account_id, to_account_id?, category_id?, tags?, occurred_on, remark?, client_key?, external_source?, external_ref?, exclude_from_stats?, refund_of_id?, force_duplicate?, use_category_rules?: bool }`（支持 `Idempotency-Key`、`client_key`、`external_source` + `external_ref` 硬去重，以及 ±1 天同额/同账户/备注相似软查重标记 `suspect_of_id`；关联退款跳过软查重并校验剩余可退额）-> `201 Transaction`
 - `PUT /api/v1/transactions/:id` -> 支持 `base_updated_at`（请求体或查询参数）/ `If-Unmodified-Since` 乐观锁（过期返回 `409 Conflict`；同秒连续修改自动递增 `updated_at` 1 秒以保证 RFC3339 兼容且不丢冲突检测）；事务内回滚原账目影响并重算新账目影响，保留原有 `client_key` / `suspect_of_id`，`external_source` / `external_ref` 为空时保留原值、非空时更新 -> `200 Transaction`
 - `DELETE /api/v1/transactions/:id` -> 支持 `If-Unmodified-Since` / `?base_updated_at=` 乐观锁（过期返回 `409 Conflict`）；事务内回滚账户余额、写 `account_logs` 并清理关联 `requests` 幂等记录 -> `200 { "ok": true }`
@@ -424,7 +424,7 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `POST /api/v1/transactions/:id/sharing/reverse` 提交 `{ refund_id, confirmed: true }`，撤销指定回款并冲回余额。`POST /api/v1/transactions/:id/sharing/cancel` 提交 `{ confirmed: true }`，取消计划，保留已入账的普通关联退款。
 
 ## 6. Budgets
-- `GET /api/v1/budgets?month=YYYY-MM` -> `{ "month", "monthly": { "id", "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "month_progress_percent", "days_remaining", "daily_available_cents", "status" }, "categories": [{ "id", "category_id", "category_name", "category_icon", "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "status" }] }`
+- `GET /api/v1/budgets?month=YYYY-MM` -> `{ "month", "monthly": { "id", "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "month_progress_percent", "days_remaining", "daily_available_cents", "status" }, "categories": [{ "id", "category_id", "category_name", "category_icon", "category_color"?, "limit_cents", "spent_cents", "remaining_cents", "usage_percent", "status" }] }`
 - `PUT /api/v1/budgets/monthly` -> `{ "month": "YYYY-MM", "limit_cents": int64 }`
 - `PUT /api/v1/budgets/categories` -> `{ "month": "YYYY-MM", "category_id": int64, "limit_cents": int64 }`
 - `DELETE /api/v1/budgets/:id` -> `200 { "ok": true }`
@@ -465,14 +465,14 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 以下五个接口（`overview`、`categories`、`trend`、`net-worth-history`、`tags`）除下列自然月、自然年参数外，均支持 `period=custom&start=YYYY-MM-DD&end=YYYY-MM-DD`。起止日期必须合法，且 `start <= end`，含首尾最多 366 天，否则返回 `400`。自定义区间响应均包含 `period: "custom"` 和 `value: "<start>~<end>"`。`overview` 的 `prev_income_cents` 和 `prev_expense_cents` 取紧邻的前一个等长区间 `[start - spanDays, start - 1d]`。`trend` 和 `net-worth-history` 在 62 天以内（含）按日返回 `YYYY-MM-DD`，超过 62 天按月返回 `YYYY-MM`，首尾月仅统计区间内的变动。
 
 - `GET /api/v1/analytics/overview?period=month|year&value=YYYY-MM|YYYY` -> `{ "period", "value", "income_cents", "expense_cents", "balance_cents", "savings_rate_bps", "tx_count", "prev_income_cents", "prev_expense_cents" }`
-- `GET /api/v1/analytics/categories?period=month|year&value=...&type=expense|income` -> `{ "total_cents", "items": [{ "category_id", "name", "icon", "amount_cents", "percent", "tx_count" }] }`（跨月退款导致某支出分类净额为负时保留该分类项，`amount_cents < 0` 且 `percent: 0`，确保 `sum(items.amount_cents) == total_cents == overview.expense_cents`；正支出分类 `percent` 按正支出合计归一化）
+- `GET /api/v1/analytics/categories?period=month|year&value=...&type=expense|income` -> `{ "total_cents", "items": [{ "category_id", "name", "icon", "category_color"?, "amount_cents", "percent", "tx_count" }] }`（跨月退款导致某支出分类净额为负时保留该分类项，`amount_cents < 0` 且 `percent: 0`，确保 `sum(items.amount_cents) == total_cents == overview.expense_cents`；正支出分类 `percent` 按正支出合计归一化）
 - `GET /api/v1/analytics/trend?period=month|year&value=...` -> `{ "items": [{ "label": "2026-12-01" | "2026-01", "income_cents", "expense_cents", "balance_cents", "tx_count" }] }`
 - `GET /api/v1/analytics/net-worth-history?period=month|year&value=YYYY-MM|YYYY` -> `{ "period": "month"|"year"|"custom", "value": string, "start_net_cents": int64, "end_net_cents": int64, "change_cents": int64, "items": [{ "label": "YYYY-MM-DD"|"YYYY-MM", "assets_cents": int64, "liabilities_cents": int64, "net_assets_cents": int64 }] }`（基于未归档账户 `is_archived=0` 的 `initial_balance_cents` 与截至各统计点累计 `account_logs.delta_cents` 精确重建，不含无历史时间戳的借贷 `lendings` 余额；`exclude_from_stats: true` 真实影响账户余额故自然反映在净资产曲线中；负债账户余额为正向欠款，`net_assets_cents = assets_cents - liabilities_cents`）
 - `GET /api/v1/analytics/tags?period=month|year&value=YYYY-MM|YYYY&type=expense|income` -> `{ "total_cents": int64, "items": [{ "tag": string, "amount_cents": int64, "percent": float64, "tx_count": int64 }] }`（排除 `exclude_from_stats=1`；`type=income` 仅统计普通收入排除退款；`type=expense` 统计普通支出并按退款冲减，退款自身无标签时自动继承原支出标签，单笔交易内重复标签去重计数；跨月负净额标签保留且 `percent: 0`，正数标签 `percent` 按正额合计归一化）
 
 ### 单分类多月趋势
 
-`GET /api/v1/analytics/category-trend?category_id=<int>&type=expense|income&months=6|12&end_month=YYYY-MM` 返回 `{ category_id, name, icon, type, months, end_month, total_cents, avg_cents, items: [{ month, amount_cents, tx_count }] }`。
+`GET /api/v1/analytics/category-trend?category_id=<int>&type=expense|income&months=6|12&end_month=YYYY-MM` 返回 `{ category_id, name, icon, category_color?, type, months, end_month, total_cents, avg_cents, items: [{ month, amount_cents, tx_count }] }`。
 
 - `category_id` 必填，`0` 表示未分类（返回 `category_id: null`、`name: "未分类"`、`icon: ""`）。未知正整数 ID 返回 `404`。负数、缺少必填参数或格式、取值非法返回 `400`。
 - `type` 默认 `expense`，`months` 仅允许 6（默认）或 12，`end_month` 默认当月。含结束月，按自然月升序返回，空月金额和笔数补零。`avg_cents = total_cents / months` 按整数向零截断。

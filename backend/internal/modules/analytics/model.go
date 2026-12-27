@@ -34,12 +34,13 @@ type Point struct {
 }
 
 type Category struct {
-	CategoryID  *int64  `json:"category_id"`
-	Name        string  `json:"name"`
-	Icon        string  `json:"icon"`
-	AmountCents int64   `json:"amount_cents"`
-	Percent     float64 `json:"percent"`
-	TxCount     int64   `json:"tx_count"`
+	CategoryID    *int64  `json:"category_id"`
+	Name          string  `json:"name"`
+	Icon          string  `json:"icon"`
+	CategoryColor string  `json:"category_color,omitempty"`
+	AmountCents   int64   `json:"amount_cents"`
+	Percent       float64 `json:"percent"`
+	TxCount       int64   `json:"tx_count"`
 }
 
 type Breakdown struct {
@@ -54,10 +55,11 @@ type CategoryTrendPoint struct {
 }
 
 type CategoryTrendResult struct {
-	CategoryID *int64               `json:"category_id"`
-	Name       string               `json:"name"`
-	Icon       string               `json:"icon"`
-	Type       string               `json:"type"`
+	CategoryID    *int64               `json:"category_id"`
+	Name          string               `json:"name"`
+	Icon          string               `json:"icon"`
+	CategoryColor string               `json:"category_color,omitempty"`
+	Type          string               `json:"type"`
 	Months     int                  `json:"months"`
 	EndMonth   string               `json:"end_month"`
 	TotalCents int64                `json:"total_cents"`

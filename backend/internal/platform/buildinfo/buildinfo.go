@@ -5,7 +5,7 @@ import (
 	"strings"
 )
 
-const defaultVersion = "2.2.0"
+const defaultVersion = "2.4.0"
 
 // These variables are populated at build time via -ldflags -X.
 var (

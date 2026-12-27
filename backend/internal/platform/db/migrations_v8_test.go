@@ -119,6 +119,8 @@ func TestSQLiteV7UpgradeRollbackAndReopen(t *testing.T) {
 			(select name from schema_migrations where version=8)='ledger_extensions' and (select name from schema_migrations where version=9)='import_revision' and
 			(select name from schema_migrations where version=10)='sync_changelog_and_uids' and
 			(select name from schema_migrations where version=11)='sync_extended_domains' and
+			(select name from schema_migrations where version=12)='catalog_colors' and
+			(select name from schema_migrations where version=13)='ai_vision_provider_slot' and
 			(select details from import_batches where id=19)='[]' and
 			(select balance_cents from accounts where name='旧账户')=1850`).Scan(&ok)
 		d.Close()
@@ -199,10 +201,11 @@ func TestPostgresV8CatalogAndCleanupWhenConfigured(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ok bool
-	err = tx.QueryRow(`select (select version from ledger_schema_meta)=11 and
+	err = tx.QueryRow(`select (select version from ledger_schema_meta)=13 and
 		(select name from schema_migrations where version=8)='ledger_extensions' and (select name from schema_migrations where version=9)='import_revision' and
 		(select name from schema_migrations where version=10)='sync_changelog_and_uids' and (select name from schema_migrations where version=11)='sync_extended_domains' and
-		(select count(*) from schema_migrations)=11`).Scan(&ok)
+		(select name from schema_migrations where version=12)='catalog_colors' and (select name from schema_migrations where version=13)='ai_vision_provider_slot' and
+		(select count(*) from schema_migrations)=13`).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("migration history mismatch: %v / %v", ok, err)
 	}
@@ -257,10 +260,11 @@ func checkPostgresLegacyUpgrade(t *testing.T, tx *Tx) {
 			t.Fatal(err)
 		}
 		var ok bool
-		err := tx.QueryRow(`select (select version from ledger_schema_meta)=11
-			and (select count(*) from schema_migrations)=11
+		err := tx.QueryRow(`select (select version from ledger_schema_meta)=13
+			and (select count(*) from schema_migrations)=13
 			and (select name from schema_migrations where version=8)='ledger_extensions' and (select name from schema_migrations where version=9)='import_revision'
 			and (select name from schema_migrations where version=10)='sync_changelog_and_uids' and (select name from schema_migrations where version=11)='sync_extended_domains'
+			and (select name from schema_migrations where version=12)='catalog_colors' and (select name from schema_migrations where version=13)='ai_vision_provider_slot'
 			and (select id from import_batches)=37
 			and not exists(select 1 from transaction_history)`).Scan(&ok)
 		if err != nil || !ok {

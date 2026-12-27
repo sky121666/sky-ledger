@@ -47,6 +47,7 @@ type Transaction struct {
 	ToAccountName string `json:"to_account_name"`
 	CategoryName  string `json:"category_name"`
 	CategoryIcon  string `json:"category_icon"`
+	CategoryColor string `json:"category_color,omitempty"`
 	CreatedAt     string `json:"created_at"`
 	UpdatedAt     string `json:"updated_at"`
 }

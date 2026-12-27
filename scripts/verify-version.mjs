@@ -5,6 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const SEMVER_RE = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const UPDATE_GO_VERSION_RE = /\bcurrentVersion\s*=\s*"([^"]+)"/;
+const BUILDINFO_GO_VERSION_RE = /\bdefaultVersion\s*=\s*"([^"]+)"/;
 
 function readText(filePath) {
   return fs.readFileSync(filePath, 'utf8');
@@ -61,6 +62,20 @@ export function verifyVersions({ rootDir, tag = '' } = {}) {
       errors.push('desktop/update.go missing currentVersion declaration');
     } else if (actual !== expected) {
       errors.push(`desktop/update.go currentVersion (${actual}) != VERSION (${expected})`);
+    }
+  }
+
+  const buildInfoGoPath = path.join(rootDir, 'backend/internal/platform/buildinfo/buildinfo.go');
+  if (!fs.existsSync(buildInfoGoPath)) {
+    errors.push('Missing backend/internal/platform/buildinfo/buildinfo.go');
+  } else {
+    const match = readText(buildInfoGoPath).match(BUILDINFO_GO_VERSION_RE);
+    const actual = match ? match[1].trim() : '';
+    checked.push({ file: 'backend/internal/platform/buildinfo/buildinfo.go', version: actual });
+    if (!match) {
+      errors.push('backend/internal/platform/buildinfo/buildinfo.go missing defaultVersion declaration');
+    } else if (actual !== expected) {
+      errors.push(`backend/internal/platform/buildinfo/buildinfo.go defaultVersion (${actual}) != VERSION (${expected})`);
     }
   }
 

@@ -20,17 +20,19 @@ type Entry struct {
 	CategoryID    *int64
 	CategoryName  string
 	CategoryIcon  string
+	CategoryColor string
 	AmountCents   int64
 	RefundOfID    *int64
 }
 
 type CategorySummary struct {
-	Type         string
-	CategoryID   *int64
-	CategoryName string
-	CategoryIcon string
-	AmountCents  int64
-	TxCount      int64
+	Type          string
+	CategoryID    *int64
+	CategoryName  string
+	CategoryIcon  string
+	CategoryColor string
+	AmountCents   int64
+	TxCount       int64
 }
 
 // Aggregate all non-split rows directly in SQL; only split transactions and
@@ -41,6 +43,7 @@ const unsplitSummarySQL = `select
 	k.id category_id,
 	coalesce(k.name,'未分类') name,
 	coalesce(k.icon,'circle') icon,
+	coalesce(k.color,'') color,
 	coalesce(sum(case when t.refund_of_id is not null then -t.amount_cents else t.amount_cents end),0) amount_cents,
 	count(*) filter(where t.refund_of_id is null) tx_count
 from (
@@ -52,7 +55,7 @@ from (
 	  and not exists (select 1 from transaction_splits s where s.transaction_id=coalesce(t.refund_of_id,t.id))
 ) t
 left join categories k on k.id=t.resolved_category_id
-group by 1,2,3,4`
+group by 1,2,3,4,5`
 
 const splitCategoryRows = `with period_rows as (
 	select id,type,account_id,occurred_on,category_id,amount_cents,refund_of_id
@@ -66,7 +69,7 @@ const splitCategoryRows = `with period_rows as (
 	from transactions r where r.occurred_on<? and r.exclude_from_stats=0 and r.refund_of_id in (
 		select distinct p.refund_of_id from period_rows p where p.refund_of_id is not null)
 )
-select t.id,t.account_id,t.occurred_on,t.type,k.id,coalesce(k.name,'未分类'),coalesce(k.icon,'circle'),
+select t.id,t.account_id,t.occurred_on,t.type,k.id,coalesce(k.name,'未分类'),coalesce(k.icon,'circle'),coalesce(k.color,''),
 	coalesce(s.amount_cents,t.amount_cents),t.refund_of_id,t.amount_cents
 from relevant t
 left join transaction_splits s on s.transaction_id=coalesce(t.refund_of_id,t.id)
@@ -87,7 +90,7 @@ const categoryRows = `with period_rows as (
 		select p.refund_of_id from period_rows p where exists
 		(select 1 from transaction_splits s where s.transaction_id=p.refund_of_id))
 )
-select t.id,t.account_id,t.occurred_on,t.type,k.id,coalesce(k.name,'未分类'),coalesce(k.icon,'circle'),
+select t.id,t.account_id,t.occurred_on,t.type,k.id,coalesce(k.name,'未分类'),coalesce(k.icon,'circle'),coalesce(k.color,''),
 	coalesce(s.amount_cents,t.amount_cents),t.refund_of_id,t.amount_cents
 from relevant t
 left join transactions orig on orig.id=t.refund_of_id
@@ -117,7 +120,7 @@ func SummarizeCategories(q db.Query, start, end string) ([]CategorySummary, erro
 	defer rows.Close()
 	for rows.Next() {
 		var s CategorySummary
-		if err = rows.Scan(&s.Type, &s.CategoryID, &s.CategoryName, &s.CategoryIcon, &s.AmountCents, &s.TxCount); err != nil {
+		if err = rows.Scan(&s.Type, &s.CategoryID, &s.CategoryName, &s.CategoryIcon, &s.CategoryColor, &s.AmountCents, &s.TxCount); err != nil {
 			return nil, err
 		}
 		var cid int64
@@ -139,7 +142,7 @@ func SummarizeCategories(q db.Query, start, end string) ([]CategorySummary, erro
 		k := key{e.Type, cid}
 		cur, ok := byKey[k]
 		if !ok {
-			cur = &CategorySummary{Type: e.Type, CategoryID: e.CategoryID, CategoryName: e.CategoryName, CategoryIcon: e.CategoryIcon}
+			cur = &CategorySummary{Type: e.Type, CategoryID: e.CategoryID, CategoryName: e.CategoryName, CategoryIcon: e.CategoryIcon, CategoryColor: e.CategoryColor}
 			byKey[k] = cur
 		}
 		if e.RefundOfID == nil {
@@ -209,7 +212,7 @@ func walkQuery(q db.Query, query, start, end string, visit func(Entry) error) er
 	for rows.Next() {
 		var e Entry
 		var amount int64
-		err = rows.Scan(&e.TransactionID, &e.AccountID, &e.OccurredOn, &e.Type, &e.CategoryID, &e.CategoryName, &e.CategoryIcon, &e.AmountCents, &e.RefundOfID, &amount)
+		err = rows.Scan(&e.TransactionID, &e.AccountID, &e.OccurredOn, &e.Type, &e.CategoryID, &e.CategoryName, &e.CategoryIcon, &e.CategoryColor, &e.AmountCents, &e.RefundOfID, &amount)
 		if err != nil {
 			return err
 		}

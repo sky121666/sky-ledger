@@ -18,11 +18,11 @@ func CategoryTrend(q db.Query, categoryID int64, typ string, months int, endMont
 	endMonth = monthStart(endMonth)
 	result = CategoryTrendResult{Name: "未分类", Type: typ, Months: months, EndMonth: endMonth.Format("2006-01"), Items: make([]CategoryTrendPoint, months)}
 	if categoryID > 0 {
-		category, err := db.One[Category](q, "select id as category_id,name,icon from categories where id=?", categoryID)
+		category, err := db.One[Category](q, "select id as category_id,name,icon,coalesce(color,'') as category_color from categories where id=?", categoryID)
 		if err != nil {
 			return result, err
 		}
-		result.CategoryID, result.Name, result.Icon = category.CategoryID, category.Name, category.Icon
+		result.CategoryID, result.Name, result.Icon, result.CategoryColor = category.CategoryID, category.Name, category.Icon, category.CategoryColor
 	}
 	start := endMonth.AddDate(0, 1-months, 0)
 	end := endMonth.AddDate(0, 1, -1)

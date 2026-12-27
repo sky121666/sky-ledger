@@ -10,7 +10,7 @@ func monthly(q db.Query, v string) (Budget, error) {
 }
 
 func categories(q db.Query, v string) ([]Category, error) {
-	rows, err := db.Select[Category](q, `select b.id,b.limit_cents,b.category_id,k.name category_name,k.icon category_icon
+	rows, err := db.Select[Category](q, `select b.id,b.limit_cents,b.category_id,k.name category_name,k.icon category_icon,coalesce(k.color,'') category_color
 		from budgets b join categories k on k.id=b.category_id where b.month=? order by b.id`, v)
 	if err != nil || len(rows) == 0 {
 		return rows, err

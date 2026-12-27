@@ -11,7 +11,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
 )
@@ -69,17 +68,16 @@ func recognizeShopping(c *httpx.C) (any, error) {
 	}
 
 	// The consent dialog identifies a specific destination. Never follow a
-	// changed default or use a client-supplied URL to make a provider request.
-	rows, err := db.Select[Provider](c.Q, "select * from providers where is_default=1 order by id limit 1")
+	// changed provider or use a client-supplied URL to make a provider request.
+	p, found, err := selectProvider(c.Q, true)
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) == 0 || !rows[0].AllowDataUpload {
-		return nil, errs.Forbidden("请先配置默认视觉模型并授权上传数据")
+	if !found || !p.AllowDataUpload {
+		return nil, errs.Forbidden("请先配置视觉或默认模型并授权上传数据")
 	}
-	p := rows[0]
 	if p.ID != b.ProviderID || p.BaseURL != b.BaseURL || p.Model != b.Model {
-		return nil, errs.Conflict("默认服务商已变化，请刷新后重新确认")
+		return nil, errs.Conflict("视觉或默认服务商已变化，请刷新后重新确认")
 	}
 	if decryptProvider(c.Q, &p) != nil {
 		return nil, errs.BadRequest("无法读取服务商密钥，请重新配置")

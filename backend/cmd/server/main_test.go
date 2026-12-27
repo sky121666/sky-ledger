@@ -106,7 +106,7 @@ func TestInit(t *testing.T) {
 	}
 	f.token = ""
 	eq(t, f.get("/auth/profile")["username"], "Sky")
-	eq(t, len(rows(f.get("/categories"))), 11)
+	eq(t, len(rows(f.get("/categories"))), 24)
 	eq(t, rows(f.get("/categories"))[0].(object)["icon"], "utensils")
 	eq(t, f.get("/auth/preferences"), Decode(`{"theme":"stone","color_mode":"system","accent":"emerald","brand_mode":"both","brand_title":"sky账本","brand_icon":"bento","nav_mode":"top","rail_collapsed":false,"hide_amounts":false,"bento_widgets":["budget","recent","spending","monthly_flow","net_worth","accounts"],"inventory_card_style":"ambient","inventory_bg_opacity":20,"pinned_tools":["ask","cards","bank"],"ai_enabled":true,"ai_auto_classify":false,"ai_auto_create_category":false,"ai_auto_create_rules":false}`))
 	f.request("POST", "/auth/init", object{}, 409, "")
@@ -345,7 +345,7 @@ func TestProtectionAndLibraries(t *testing.T) {
 	allowParallel(t)
 	f := setup(t)
 	f.account("cash", 0)
-	f.create("/tags", object{"name": "餐"})
+	tag := f.create("/tags", object{"name": "餐"})
 	f.request("POST", "/tags", object{"name": "餐"}, 409, "")
 	b := tx("expense", 25, "2026-01-01")
 	b["tags"] = []string{"餐"}
@@ -358,7 +358,7 @@ func TestProtectionAndLibraries(t *testing.T) {
 		eq(t, rows(f.get(path))[0].(object)["name"], "午餐")
 		f.request("POST", path+"/1/"+v, object{}, 200, "")
 	}
-	f.request("DELETE", "/tags/1", nil, 409, "")
+	f.request("DELETE", "/tags/"+JSON(tag["id"]), nil, 409, "")
 	f.request("DELETE", "/categories/1", nil, 409, "")
 	f.request("POST", "/transactions/batch-delete", object{"ids": []int{1, 2}, "base_versions": transactionVersions(f)}, 200, "")
 	f.request("DELETE", "/accounts/1", nil, 409, "")

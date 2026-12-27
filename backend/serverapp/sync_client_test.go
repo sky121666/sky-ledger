@@ -213,12 +213,12 @@ func TestLocalSyncBidirectionalConvergenceAndConflictHistory(t *testing.T) {
 	localCat := decodeJSON[catalog.Category](t, local.do("POST", "categories", map[string]any{
 		"name": "精品咖啡", "type": "expense", "icon": "coffee",
 	}, 201))
-	local.do("POST", "tags", map[string]any{"name": "出差"}, 201)
+	local.do("POST", "tags", map[string]any{"name": "同步测试"}, 201)
 	local.do("PUT", "budgets/monthly", map[string]any{"month": "2026-12", "limit_cents": 500000}, 200)
 	local.do("POST", "transactions", map[string]any{
 		"type": "expense", "amount_cents": 3500, "account_id": localAccID,
 		"category_id": localCat.ID, "occurred_on": "2026-12-21", "remark": "本地手冲咖啡",
-		"tags": []string{"出差"},
+		"tags": []string{"同步测试"},
 	}, 201)
 	local.do("PUT", fmt.Sprintf("transactions/%d", localTx0ID), map[string]any{
 		"type": "expense", "amount_cents": 2600, "account_id": localAccID,

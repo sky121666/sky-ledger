@@ -53,6 +53,9 @@ func TestSystemUpdateRequiresAuth(t *testing.T) {
 }
 
 func TestSystemUpdateMockCacheAndForce(t *testing.T) {
+	origV := buildinfo.Version
+	buildinfo.Version = "2.2.0"
+	t.Cleanup(func() { buildinfo.Version = origV })
 	var hits atomic.Int32
 	var tag atomic.Value
 	tag.Store("v2.3.0")
@@ -241,6 +244,9 @@ func TestCompareSemver(t *testing.T) {
 }
 
 func TestSystemUpdateBetaChannelSelectionAndIsolatedCache(t *testing.T) {
+	origV := buildinfo.Version
+	buildinfo.Version = "2.2.0"
+	t.Cleanup(func() { buildinfo.Version = origV })
 	var stableHits, betaHits atomic.Int32
 	var betaList atomic.Value
 	betaList.Store([]map[string]any{

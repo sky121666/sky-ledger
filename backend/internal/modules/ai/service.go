@@ -77,11 +77,14 @@ func parseQuickAll(c *httpx.C, b quick, usedProvider *int64) (string, Draft, []D
 	}
 	if !found {
 		if image {
-			return fallback("未配置 AI 视觉或默认服务商，请前往「设置 → AI 设置」配置")
+			return fallback("未配置默认 AI 服务商或视觉模型，请前往「设置 → AI 设置」配置")
 		}
 		return fallback("未配置默认 AI 服务商，已使用本地解析")
 	}
 	if !r.AllowDataUpload {
+		if image {
+			return fallback("当前 AI 服务商未开启「允许上传数据」，已阻止发送小票图片并回退本地解析")
+		}
 		return fallback("当前 AI 服务商未开启「允许上传数据」，已回退本地解析")
 	}
 	if decryptProvider(c.Q, &r) != nil {

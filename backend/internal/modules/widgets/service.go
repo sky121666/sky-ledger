@@ -110,7 +110,7 @@ func snapshot(c *httpx.C, v string) (bundle, error) {
 		out.MonthTrend = append(out.MonthTrend, point{r.Label, r.Flow})
 	}
 	for _, r := range cats.Items {
-		out.TopCategories = append(out.TopCategories, category{r.CategoryID, r.Name, r.Icon, r.AmountCents, r.Percent})
+		out.TopCategories = append(out.TopCategories, category{CategoryID: r.CategoryID, Name: r.Name, Icon: r.Icon, CategoryColor: r.CategoryColor, AmountCents: r.AmountCents, Percent: r.Percent})
 	}
 	return out, nil
 }

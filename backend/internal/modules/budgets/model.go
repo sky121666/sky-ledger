@@ -11,9 +11,10 @@ type Budget struct {
 
 type Category struct {
 	Budget
-	CategoryID   int64  `json:"category_id"`
-	CategoryName string `json:"category_name"`
-	CategoryIcon string `json:"category_icon"`
+	CategoryID    int64  `json:"category_id"`
+	CategoryName  string `json:"category_name"`
+	CategoryIcon  string `json:"category_icon"`
+	CategoryColor string `json:"category_color,omitempty"`
 }
 
 type Progress struct {

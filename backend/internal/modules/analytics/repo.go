@@ -46,11 +46,12 @@ func filterCategorySummaries(entries []ledger.CategorySummary, typ string) []Cat
 			id = *entry.CategoryID
 		}
 		byID[id] = Category{
-			CategoryID:  entry.CategoryID,
-			Name:        entry.CategoryName,
-			Icon:        entry.CategoryIcon,
-			AmountCents: entry.AmountCents,
-			TxCount:     entry.TxCount,
+			CategoryID:    entry.CategoryID,
+			Name:          entry.CategoryName,
+			Icon:          entry.CategoryIcon,
+			CategoryColor: entry.CategoryColor,
+			AmountCents:   entry.AmountCents,
+			TxCount:       entry.TxCount,
 		}
 	}
 	ids := slices.Sorted(maps.Keys(byID))
