@@ -104,6 +104,7 @@ func TestSkyLedgerMobilePluginManifest(t *testing.T) {
 				Sources     []string `json:"sources"`
 				Class       string   `json:"class"`
 				Permissions []string `json:"permissions"`
+				Application []string `json:"application"`
 			} `json:"android"`
 		} `json:"mobile"`
 	}
@@ -123,10 +124,32 @@ func TestSkyLedgerMobilePluginManifest(t *testing.T) {
 	if !slices.Contains(manifest.Mobile.Android.Permissions, "REQUEST_INSTALL_PACKAGES") {
 		t.Errorf("android.permissions = %v, missing REQUEST_INSTALL_PACKAGES", manifest.Mobile.Android.Permissions)
 	}
+	joinedApp := ""
+	for _, frag := range manifest.Mobile.Android.Application {
+		joinedApp += frag
+	}
+	for _, want := range []string{
+		`android:name="dev.mygo.PaymentNotificationService"`,
+		`android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"`,
+		`android.service.notification.NotificationListenerService`,
+	} {
+		if !regexp.MustCompile(regexp.QuoteMeta(want)).MatchString(joinedApp) {
+			t.Errorf("android.application missing %q: %s", want, joinedApp)
+		}
+	}
 	for _, pat := range append(manifest.Mobile.IOS.Sources, manifest.Mobile.Android.Sources...) {
 		matches, err := filepath.Glob(filepath.Join(pluginDir, filepath.FromSlash(pat)))
 		if err != nil || len(matches) == 0 {
 			t.Errorf("source pattern %q matched no files (err=%v)", pat, err)
+		}
+	}
+	for _, wantFile := range []string{
+		"SkyLedgerMobilePlugin.kt",
+		"PaymentNotificationParser.kt",
+		"PaymentNotificationService.kt",
+	} {
+		if _, err := os.Stat(filepath.Join(pluginDir, "android", wantFile)); err != nil {
+			t.Errorf("missing android source %s: %v", wantFile, err)
 		}
 	}
 }

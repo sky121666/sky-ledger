@@ -1,8 +1,6 @@
 package dev.mygo
 
-import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Build
 import android.print.PrintAttributes
@@ -14,7 +12,6 @@ import android.webkit.WebView
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
-import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -25,19 +22,12 @@ import kotlin.math.ceil
 
 class SkyLedgerMobilePlugin : MyGoPlugin {
     companion object {
-        // Reuses the SharedPreferences schema of native/android PaymentNotificationService & Parser.
-        private const val PREFS_NAME = "ledger_pending_v2"
-        private const val KEY_ACTIVE_SCOPE = "active_scope"
-        private const val KEY_BOUND_AT = "bound_at"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val APK_UPDATE_DIR = "updates"
         private const val APK_UPDATE_FILE = "sky-ledger-update.apk"
         private const val MAX_APK_BYTES = 256L * 1024L * 1024L
-        private val VALID_CENTS = 1L..9_007_199_254_740_991L
         private val ALLOWED_EXTERNAL_SCHEMES = setOf("https", "http", "itms-apps", "itms-beta")
     }
-
-    private val lock = Any()
 
     override fun call(method: String, args: JSONObject, reply: PluginReply) {
         when (method) {
@@ -52,42 +42,17 @@ class SkyLedgerMobilePlugin : MyGoPlugin {
         }
     }
 
-    private fun pendingPrefs(): SharedPreferences =
-        PluginHost.context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-    private fun readValidQueue(store: SharedPreferences, scope: String): JSONArray {
-        val saved = JSONArray(store.getString("queue:$scope", "[]") ?: "[]")
-        val items = JSONArray()
-        for (i in 0 until saved.length()) {
-            val item = saved.optJSONObject(i) ?: continue
-            val cents = when (val value = item.opt("amount_cents")) {
-                is Int -> value.toLong()
-                is Long -> value
-                else -> continue
-            }
-            if (cents in VALID_CENTS) items.put(item)
-        }
-        return items
-    }
-
     private fun handleSetScope(args: JSONObject, reply: PluginReply) {
         if (!args.has("scope")) {
             reply.failure(PluginFailure("InvalidArgs", "missing scope"))
             return
         }
         val scope = args.optString("scope", "")
-        synchronized(lock) {
-            val store = pendingPrefs()
-            val edit = store.edit()
-            if (scope.isEmpty()) {
-                edit.remove(KEY_ACTIVE_SCOPE).remove(KEY_BOUND_AT)
-            } else if (scope != store.getString(KEY_ACTIVE_SCOPE, null)) {
-                edit.putString(KEY_ACTIVE_SCOPE, scope).putLong(KEY_BOUND_AT, System.currentTimeMillis())
-            }
-            if (!edit.commit()) {
-                reply.failure(PluginFailure("IOError", "failed to commit pending notification scope"))
-                return
-            }
+        try {
+            PendingPayments.bind(PendingPayments.prefs(PluginHost.context), scope)
+        } catch (_: IllegalStateException) {
+            reply.failure(PluginFailure("IOError", "failed to commit pending notification scope"))
+            return
         }
         reply.success(JSONObject().put("scope", scope))
     }
@@ -98,13 +63,11 @@ class SkyLedgerMobilePlugin : MyGoPlugin {
             reply.failure(PluginFailure("InvalidArgs", "missing scope"))
             return
         }
-        val items = synchronized(lock) {
-            val store = pendingPrefs()
-            if (scope != store.getString(KEY_ACTIVE_SCOPE, null)) {
-                reply.failure(PluginFailure("ScopeMismatch", "scope is not active"))
-                return
-            }
-            readValidQueue(store, scope)
+        val items = try {
+            PendingPayments.peek(PendingPayments.prefs(PluginHost.context), scope)
+        } catch (_: IllegalArgumentException) {
+            reply.failure(PluginFailure("ScopeMismatch", "scope is not active"))
+            return
         }
         reply.success(JSONObject().put("scope", scope).put("items", items))
     }
@@ -120,22 +83,14 @@ class SkyLedgerMobilePlugin : MyGoPlugin {
         for (i in 0 until hashesArr.length()) {
             hashes.add(hashesArr.optString(i, ""))
         }
-        synchronized(lock) {
-            val store = pendingPrefs()
-            if (scope != store.getString(KEY_ACTIVE_SCOPE, null)) {
-                reply.failure(PluginFailure("ScopeMismatch", "scope is not active"))
-                return
-            }
-            val items = readValidQueue(store, scope)
-            val keep = JSONArray()
-            for (i in 0 until items.length()) {
-                val item = items.getJSONObject(i)
-                if (item.optString("hash", "") !in hashes) keep.put(item)
-            }
-            if (keep.length() != items.length() && !store.edit().putString("queue:$scope", keep.toString()).commit()) {
-                reply.failure(PluginFailure("IOError", "failed to commit acknowledged notifications"))
-                return
-            }
+        try {
+            PendingPayments.ack(PendingPayments.prefs(PluginHost.context), scope, hashes)
+        } catch (_: IllegalArgumentException) {
+            reply.failure(PluginFailure("ScopeMismatch", "scope is not active"))
+            return
+        } catch (_: IllegalStateException) {
+            reply.failure(PluginFailure("IOError", "failed to commit acknowledged notifications"))
+            return
         }
         reply.success(null)
     }
