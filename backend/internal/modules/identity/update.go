@@ -3,12 +3,11 @@ package identity
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/url"
-	"strconv"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +19,8 @@ import (
 const (
 	defaultReleaseAPIURL  = "https://api.github.com/repos/sky121666/sky-ledger/releases/latest"
 	defaultReleasePageURL = "https://github.com/sky121666/sky-ledger/releases/latest"
+	updateChannelStable   = "stable"
+	updateChannelBeta     = "beta"
 	updateCacheTTL        = 6 * time.Hour
 	updateCheckTimeout    = 5 * time.Second
 	maxReleaseBodyBytes   = 1 << 20
@@ -28,25 +29,33 @@ const (
 
 // UpdateStatus describes the result of GET /api/v1/system/update.
 type UpdateStatus struct {
-	CurrentVersion string `json:"current_version"`
-	LatestVersion  string `json:"latest_version"`
-	HasUpdate      bool   `json:"has_update"`
-	ReleaseURL     string `json:"release_url"`
-	ReleaseNotes   string `json:"release_notes"`
-	CheckedAt      string `json:"checked_at"`
-	Enabled        bool   `json:"enabled"`
-	Error          string `json:"error,omitempty"`
+	CurrentVersion string         `json:"current_version"`
+	LatestVersion  string         `json:"latest_version"`
+	HasUpdate      bool           `json:"has_update"`
+	Channel        string         `json:"channel"`
+	ReleaseURL     string         `json:"release_url"`
+	ReleaseNotes   string         `json:"release_notes"`
+	PublishedAt    string         `json:"published_at,omitempty"`
+	Assets         *ReleaseAssets `json:"assets,omitempty"`
+	CheckedAt      string         `json:"checked_at"`
+	Enabled        bool           `json:"enabled"`
+	Error          string         `json:"error,omitempty"`
+}
+
+type updateCacheEntry struct {
+	status    UpdateStatus
+	expiresAt time.Time
 }
 
 type updateChecker struct {
-	enabled bool
-	apiURL  string
-	client  *http.Client
-	now     func() time.Time
+	enabled   bool
+	apiURL    string
+	mirrorURL string
+	client    *http.Client
+	now       func() time.Time
 
-	mu        sync.Mutex
-	cached    *UpdateStatus
-	expiresAt time.Time
+	mu    sync.Mutex
+	cache map[string]updateCacheEntry
 }
 
 func newUpdateChecker(opts Options) *updateChecker {
@@ -58,6 +67,10 @@ func newUpdateChecker(opts Options) *updateChecker {
 	if apiURL == "" {
 		apiURL = defaultReleaseAPIURL
 	}
+	mirrorRaw := strings.TrimSpace(opts.UpdateMirrorURL)
+	if mirrorRaw == "" {
+		mirrorRaw = os.Getenv("LEDGER_UPDATE_MIRROR_URL")
+	}
 	client := opts.HTTPClient
 	if client == nil {
 		client = &http.Client{Timeout: updateCheckTimeout}
@@ -67,28 +80,50 @@ func newUpdateChecker(opts Options) *updateChecker {
 		nowFn = time.Now
 	}
 	return &updateChecker{
-		enabled: enabled,
-		apiURL:  apiURL,
-		client:  client,
-		now:     nowFn,
+		enabled:   enabled,
+		apiURL:    apiURL,
+		mirrorURL: normalizeMirrorURL(mirrorRaw),
+		client:    client,
+		now:       nowFn,
+		cache:     make(map[string]updateCacheEntry),
 	}
 }
 
-func (u *updateChecker) Check(ctx context.Context, force bool) UpdateStatus {
+func normalizeUpdateChannel(raw string) string {
+	if strings.EqualFold(strings.TrimSpace(raw), updateChannelBeta) {
+		return updateChannelBeta
+	}
+	return updateChannelStable
+}
+
+func betaReleaseAPIURL(apiURL string) string {
+	trimmed := strings.TrimRight(strings.TrimSpace(apiURL), "/")
+	if strings.HasSuffix(trimmed, "/releases/latest") {
+		return strings.TrimSuffix(trimmed, "/releases/latest") + "/releases?per_page=10"
+	}
+	if strings.Contains(apiURL, "/releases/latest") {
+		return strings.Replace(apiURL, "/releases/latest", "/releases?per_page=10", 1)
+	}
+	return trimmed + "/releases?per_page=10"
+}
+
+func (u *updateChecker) Check(ctx context.Context, channel string, force bool) UpdateStatus {
+	ch := normalizeUpdateChannel(channel)
 	now := u.now().UTC()
 	current := buildinfo.Current().Version
 	if !u.enabled {
 		return UpdateStatus{
 			CurrentVersion: current,
 			HasUpdate:      false,
+			Channel:        ch,
 			CheckedAt:      now.Format(time.RFC3339),
 			Enabled:        false,
 		}
 	}
 	if !force {
 		u.mu.Lock()
-		if u.cached != nil && now.Before(u.expiresAt) {
-			hit := *u.cached
+		if entry, ok := u.cache[ch]; ok && now.Before(entry.expiresAt) {
+			hit := cloneUpdateStatus(entry.status)
 			hit.CurrentVersion = current
 			u.mu.Unlock()
 			return hit
@@ -96,28 +131,35 @@ func (u *updateChecker) Check(ctx context.Context, force bool) UpdateStatus {
 		u.mu.Unlock()
 	}
 
-	status := u.fetch(ctx, current, now)
+	status := u.fetch(ctx, ch, current, now)
 	if status.Error == "" {
 		u.mu.Lock()
-		copied := status
-		u.cached = &copied
-		u.expiresAt = now.Add(updateCacheTTL)
+		u.cache[ch] = updateCacheEntry{
+			status:    cloneUpdateStatus(status),
+			expiresAt: now.Add(updateCacheTTL),
+		}
 		u.mu.Unlock()
 	}
 	return status
 }
 
-func (u *updateChecker) fetch(ctx context.Context, current string, now time.Time) UpdateStatus {
+func (u *updateChecker) fetch(ctx context.Context, channel, current string, now time.Time) UpdateStatus {
 	out := UpdateStatus{
 		CurrentVersion: current,
 		HasUpdate:      false,
+		Channel:        channel,
 		CheckedAt:      now.Format(time.RFC3339),
 		Enabled:        true,
 	}
+	targetURL := u.apiURL
+	if channel == updateChannelBeta {
+		targetURL = betaReleaseAPIURL(u.apiURL)
+	}
+
 	reqCtx, cancel := context.WithTimeout(ctx, updateCheckTimeout)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, u.apiURL, nil)
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, targetURL, nil)
 	if err != nil {
 		out.Error = "更新源地址无效"
 		return out
@@ -137,26 +179,38 @@ func (u *updateChecker) fetch(ctx context.Context, current string, now time.Time
 		return out
 	}
 
-	var payload struct {
-		TagName string `json:"tag_name"`
-		HTMLURL string `json:"html_url"`
-		Body    string `json:"body"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxReleaseBodyBytes)).Decode(&payload); err != nil {
-		out.Error = "更新信息解析失败"
-		return out
+	var rel githubRelease
+	body := io.LimitReader(resp.Body, maxReleaseBodyBytes)
+	if channel == updateChannelBeta {
+		var list []githubRelease
+		if err := json.NewDecoder(body).Decode(&list); err != nil {
+			out.Error = "更新信息解析失败"
+			return out
+		}
+		best, ok := selectHighestRelease(list)
+		if !ok {
+			out.Error = "未找到有效版本号"
+			return out
+		}
+		rel = best
+	} else {
+		if err := json.NewDecoder(body).Decode(&rel); err != nil {
+			out.Error = "更新信息解析失败"
+			return out
+		}
 	}
 
-	latest := strings.TrimSpace(payload.TagName)
-	latest = strings.TrimPrefix(strings.TrimPrefix(latest, "v"), "V")
+	latest := normalizeVersionTag(rel.TagName)
 	if latest == "" {
 		out.Error = "未找到有效版本号"
 		return out
 	}
 
 	out.LatestVersion = latest
-	out.ReleaseURL = sanitizeReleaseURL(payload.HTMLURL)
-	out.ReleaseNotes = truncateRunes(strings.TrimSpace(payload.Body), maxReleaseNotesRunes)
+	out.ReleaseURL = sanitizeReleaseURL(rel.HTMLURL)
+	out.ReleaseNotes = truncateRunes(strings.TrimSpace(rel.Body), maxReleaseNotesRunes)
+	out.PublishedAt = strings.TrimSpace(rel.PublishedAt)
+	out.Assets = matchReleaseAssets(rel.Assets, u.mirrorURL)
 
 	cmp, err := compareSemver(latest, current)
 	if err != nil {
@@ -165,6 +219,11 @@ func (u *updateChecker) fetch(ctx context.Context, current string, now time.Time
 	}
 	out.HasUpdate = cmp > 0
 	return out
+}
+
+func normalizeVersionTag(raw string) string {
+	s := strings.TrimSpace(raw)
+	return strings.TrimPrefix(strings.TrimPrefix(s, "v"), "V")
 }
 
 func sanitizeReleaseURL(raw string) string {
@@ -182,102 +241,4 @@ func truncateRunes(s string, max int) string {
 	}
 	r := []rune(s)
 	return string(r[:max]) + "…"
-}
-
-type semver struct {
-	major, minor, patch uint64
-	pre                 []string
-}
-
-func parseSemver(raw string) (semver, error) {
-	s := strings.TrimSpace(raw)
-	if len(s) > 0 && (s[0] == 'v' || s[0] == 'V') {
-		s = s[1:]
-	}
-	if idx := strings.IndexByte(s, '+'); idx >= 0 {
-		s = s[:idx]
-	}
-	var pre []string
-	if idx := strings.IndexByte(s, '-'); idx >= 0 {
-		rest := s[idx+1:]
-		if rest == "" {
-			return semver{}, errors.New("empty prerelease")
-		}
-		pre = strings.Split(rest, ".")
-		s = s[:idx]
-	}
-	parts := strings.Split(s, ".")
-	if len(parts) != 3 {
-		return semver{}, errors.New("invalid semver")
-	}
-	major, err := strconv.ParseUint(parts[0], 10, 64)
-	if err != nil {
-		return semver{}, err
-	}
-	minor, err := strconv.ParseUint(parts[1], 10, 64)
-	if err != nil {
-		return semver{}, err
-	}
-	patch, err := strconv.ParseUint(parts[2], 10, 64)
-	if err != nil {
-		return semver{}, err
-	}
-	return semver{major: major, minor: minor, patch: patch, pre: pre}, nil
-}
-
-func compareSemver(aRaw, bRaw string) (int, error) {
-	a, err := parseSemver(aRaw)
-	if err != nil {
-		return 0, err
-	}
-	b, err := parseSemver(bRaw)
-	if err != nil {
-		return 0, err
-	}
-	if a.major != b.major {
-		return cmpUint(a.major, b.major), nil
-	}
-	if a.minor != b.minor {
-		return cmpUint(a.minor, b.minor), nil
-	}
-	if a.patch != b.patch {
-		return cmpUint(a.patch, b.patch), nil
-	}
-	if len(a.pre) == 0 && len(b.pre) == 0 {
-		return 0, nil
-	}
-	if len(a.pre) == 0 {
-		return 1, nil
-	}
-	if len(b.pre) == 0 {
-		return -1, nil
-	}
-	for i := 0; i < len(a.pre) && i < len(b.pre); i++ {
-		if a.pre[i] == b.pre[i] {
-			continue
-		}
-		an, aErr := strconv.ParseUint(a.pre[i], 10, 64)
-		bn, bErr := strconv.ParseUint(b.pre[i], 10, 64)
-		switch {
-		case aErr == nil && bErr == nil:
-			return cmpUint(an, bn), nil
-		case aErr == nil:
-			return -1, nil
-		case bErr == nil:
-			return 1, nil
-		default:
-			return strings.Compare(a.pre[i], b.pre[i]), nil
-		}
-	}
-	return cmpUint(uint64(len(a.pre)), uint64(len(b.pre))), nil
-}
-
-func cmpUint(a, b uint64) int {
-	if a < b {
-		return -1
-	}
-	if a > b {
-		return 1
-	}
-	return 0
 }

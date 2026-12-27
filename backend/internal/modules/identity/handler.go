@@ -21,6 +21,7 @@ type Options struct {
 	JWTSecretPersistent bool
 	UpdateCheckEnabled  *bool
 	ReleaseAPIURL       string
+	UpdateMirrorURL     string
 	HTTPClient          *http.Client
 	Now                 func() time.Time
 }
@@ -123,7 +124,8 @@ func Register(a httpx.API, k auth.Key, lim *auth.Limiter, opts ...Options) {
 	a.ReadOnly().Route("GET", "/system/update", func(c *httpx.C) (any, error) {
 		rawForce := strings.TrimSpace(c.Query("force"))
 		force := rawForce == "1" || strings.EqualFold(rawForce, "true")
-		return updater.Check(c.Request.Context(), force), nil
+		channel := normalizeUpdateChannel(c.Query("channel"))
+		return updater.Check(c.Request.Context(), channel, force), nil
 	})
 	a.Route("POST", "/auth/pairing-codes", func(c *httpx.C) (any, error) {
 		return createPairingCode(c, store)

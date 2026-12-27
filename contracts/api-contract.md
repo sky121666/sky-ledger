@@ -27,19 +27,48 @@
 `AuthStatus` 为 `{ initialized: bool, authenticated: bool, user: UserProfile|null, db_driver: "sqlite"|"postgres", encryption_enabled: bool, book?: Book, version?: string, schema_version?: int, jwt_secret_persistent?: bool, secure_transport?: bool }`。仅已登录的家庭成员返回 `book`，见下文「账本选择与家庭成员」。仅已认证所有者返回部署诊断字段：`version`（服务端版本号）、`schema_version`（当前主库结构版本）、`jwt_secret_persistent`（是否配置了持久化 `LEDGER_JWT_SECRET` 而非进程临时密钥）与 `secure_transport`（当前请求是否经直接 TLS 或受信任反代 `X-Forwarded-Proto: https` 到达）。已登录时 `authenticated=true`，`user` 为 `UserProfile = { id: int64, username: string, display_name: string, created_at: string }`。所有者每次登录建立独立的 30 天会话。V8 升级前签发的无会话令牌不能继续使用。令牌过期或撤销后，受保护接口返回 `401`。
 
 ### `GET /api/v1/system/update` (owner auth)
-查询参数：`?force=1`（或 `force=true`）可跳过 6 小时内存缓存立即重新检查。受环境变量 `LEDGER_UPDATE_CHECK_ENABLED`（默认 `true`）与 `LEDGER_RELEASE_API_URL`（默认 `https://api.github.com/repos/sky121666/sky-ledger/releases/latest`）控制。
+查询参数：
+- `?channel=stable|beta`（默认 `stable`）。`stable` 拉取 `/releases/latest`；`beta` 将 `LEDGER_RELEASE_API_URL` 中的 `/releases/latest` 替换为 `/releases?per_page=10`，跳过 `draft` 后按 SemVer（含预发布版本）选取最高版本。`stable` 与 `beta` 分别独立维护 6 小时内存缓存。
+- `?force=1`（或 `force=true`）可跳过当前通道的 6 小时内存缓存立即重新检查。
+
+受环境变量 `LEDGER_UPDATE_CHECK_ENABLED`（默认 `true`）、`LEDGER_RELEASE_API_URL`（默认 `https://api.github.com/repos/sky121666/sky-ledger/releases/latest`）与可选 `LEDGER_UPDATE_MIRROR_URL`（配置后自动为 GitHub 下载链接添加加速镜像前缀）控制。
 ```json
 {
   "current_version": "2.2.0",
   "latest_version": "2.3.0",
   "has_update": true,
+  "channel": "stable",
   "release_url": "https://github.com/sky121666/sky-ledger/releases/tag/v2.3.0",
   "release_notes": "...",
+  "published_at": "2026-12-27T01:30:00Z",
+  "assets": {
+    "android_apk": {
+      "name": "sky-ledger-2.3.0-arm64.apk",
+      "url": "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/sky-ledger-2.3.0-arm64.apk",
+      "size": 18432000,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "ios_ipa": {
+      "name": "sky-ledger-2.3.0.ipa",
+      "url": "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/sky-ledger-2.3.0.ipa",
+      "size": 21504000
+    },
+    "macos_dmg": {
+      "name": "sky-ledger-2.3.0-arm64.dmg",
+      "url": "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/sky-ledger-2.3.0-arm64.dmg",
+      "size": 31457280
+    },
+    "windows_exe": {
+      "name": "sky-ledger-2.3.0-setup.exe",
+      "url": "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/sky-ledger-2.3.0-setup.exe",
+      "size": 27262976
+    }
+  },
   "checked_at": "2026-12-27T02:00:00Z",
   "enabled": true
 }
 ```
-关闭更新检查时返回 `200` 且 `enabled: false, has_update: false`。上游网络或接口异常时降级返回 `200`，包含 `has_update: false` 与可选 `error: string`（不返回 `500`，且不缓存失败结果）。
+`assets` 为可选对象，按文件名后缀匹配并省略未命中的平台项：`android_apk` 优先匹配 `-arm64.apk` 否则首个 `.apk`；`ios_ipa` 匹配首个 `.ipa`；`macos_dmg` 匹配首个 `.dmg`；`windows_exe` 优先匹配 `setup.exe` 否则首个 `.exe`。每项包含 `{ name: string, url: string, size: int64, sha256?: string }`，其中 `sha256` 从 GitHub Release 资产 `digest`（`sha256:...` 前缀）提取。关闭更新检查时返回 `200` 且 `enabled: false, has_update: false`。上游网络或接口异常时降级返回 `200`，包含 `has_update: false` 与可选 `error: string`（不返回 `500`，且不缓存失败结果）。
 
 ### `POST /api/v1/auth/init` (public, only when `!initialized`)
 Request: `{ username: string, password: string, brand_title?: string, device_name?: string, platform?: string }`。密码至少 6 个字符且不超过 72 字节。品牌名称最多 24 个字符。
