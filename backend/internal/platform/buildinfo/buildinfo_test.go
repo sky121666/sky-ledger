@@ -7,8 +7,8 @@ import (
 
 func TestCurrentDefaults(t *testing.T) {
 	info := Current()
-	if info.Version != "2.4.0" {
-		t.Fatalf("default Version = %q, want 2.4.0", info.Version)
+	if info.Version != "2.4.1" {
+		t.Fatalf("default Version = %q, want 2.4.1", info.Version)
 	}
 	if info.Commit != "dev" {
 		t.Fatalf("default Commit = %q, want dev", info.Commit)
@@ -26,7 +26,7 @@ func TestCurrentFallbackAndOverride(t *testing.T) {
 
 	Version, Commit, BuildTime = "  ", "", " 2026-12-27T00:00:00Z "
 	info := Current()
-	if info.Version != "2.4.0" || info.Commit != "dev" || info.BuildTime != "2026-12-27T00:00:00Z" {
+	if info.Version != "2.4.1" || info.Commit != "dev" || info.BuildTime != "2026-12-27T00:00:00Z" {
 		t.Fatalf("unexpected fallback info: %+v", info)
 	}
 

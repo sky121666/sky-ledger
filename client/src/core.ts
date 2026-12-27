@@ -119,7 +119,7 @@ export function invalidateDomainQueries(hint?: string, cache = client) {
   }
   if (clean.startsWith("tags")) {
     return cache.invalidateQueries({
-      predicate: (q) => keyStarts(q.queryKey[0], ["tags", "analytics/tags"]),
+      predicate: (q) => keyStarts(q.queryKey[0], ["tags", "analytics/tags", "transactions"]),
     })
   }
   if (clean.startsWith("rules") && !clean.startsWith("rules/apply")) {

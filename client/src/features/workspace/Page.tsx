@@ -1,10 +1,12 @@
 import { Link } from "react-router-dom"
 import { useState, type ReactNode } from "react"
+import { Landmark, StickyNote, Tags } from "lucide-react"
 import { BentoCard, BentoGrid, BentoSkeleton, WorkspaceSyncNotice } from "@/components/bento"
 import { Button, EmptyState, ResponsiveModal, MonthPicker, useDelayedFlag } from "@/components/ui"
 import { monthISO, useApp } from "@/core"
 import type { PendingPaymentsProps } from "@/features/ledger"
 import { WidgetLayoutList, WIDGET_TITLES } from "@/features/widgetLayout"
+import { isBookMember } from "@/platform/bookSession"
 import type { WidgetId, WidgetsBundle } from "@/types/api"
 import { getWidgetHref, getWidgetSpan, useWorkspaceBundle } from "./api"
 import { Layout } from "./LayoutDrawer"
@@ -80,7 +82,27 @@ export function Workspace(_props: { payments?: PendingPaymentsProps } = {}) {
       {data && <WorkspaceSyncNotice updatedAt={data.updated_at} />}
       <div className={data ? "mb-3 grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-stretch lg:gap-4" : "mb-3"}>
         <div className={data ? "min-w-0 lg:order-2 lg:col-span-5 lg:flex" : "min-w-0"}>
-          <WorkspaceQuickBar embedded={Boolean(data)} />
+          <WorkspaceQuickBar
+            embedded={Boolean(data)}
+            footer={Boolean(data) && !isBookMember() ? (
+              <div className="hidden lg:grid lg:grid-cols-3 lg:gap-2 lg:border-t lg:border-[var(--edge)]/70 lg:pt-3">
+                {[
+                  { to: "/tools/bank", label: "导入账单", Icon: Landmark },
+                  { to: "/tools/catalog", label: "分类归类", Icon: Tags },
+                  { to: "/tools/templates", label: "记账模板", Icon: StickyNote },
+                ].map(({ to, label, Icon }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    className="inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--edge)] bg-[var(--bg)]/55 px-2.5 py-2 text-xs font-medium text-[var(--ink-secondary)] no-underline transition-colors hover:border-[var(--edge-strong)] hover:bg-[var(--slot)] hover:text-[var(--ink)]"
+                  >
+                    <Icon size={13.5} strokeWidth={1.75} aria-hidden />
+                    <span className="truncate">{label}</span>
+                  </Link>
+                ))}
+              </div>
+            ) : undefined}
+          />
         </div>
         {data && (
           <div className={`min-w-0 lg:order-1 lg:col-span-7 lg:flex ${transition}`} inert={switching}>

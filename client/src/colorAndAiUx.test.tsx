@@ -11,6 +11,7 @@ import { CommandPaletteGroups } from "./components/bento/CommandPaletteGroups"
 import { categoryTint } from "./components/bento/chartPalette"
 import * as bookSession from "./platform/bookSession"
 import { AccountLogs } from "./features/accounts/AccountLogs"
+import { TagAnalyticsCard } from "./features/analytics/TagAnalyticsCard"
 import { CategoryBudgetGrid } from "./features/budgets/CategoryBudgetGrid"
 import { LedgerRow } from "./features/ledger/LedgerRow"
 import { TagChipPicker } from "./features/ledger/QuickEntryInputs"
@@ -154,4 +155,16 @@ it("AiProviderModal 默认关闭允许发送账单内容并展示单行说明文
   const toggle = screen.getByRole("switch", { name: "允许发送账单内容" })
   expect(toggle.getAttribute("aria-checked")).toBe("false")
   expect(screen.getByText("开启后 AI 才能分析你输入的账单文本或截图")).toBeTruthy()
+})
+
+it("TagAnalyticsCard 渲染自定义标签颜色圆点与进度条", () => {
+  client.setQueryData(["tags"], { items: [{ id: 1, name: "出差", color: "#0ea5e9" }] })
+  client.setQueryData(["analytics/tags?period=month&value=2026-12&type=expense"], {
+    total_cents: 5000,
+    items: [{ tag: "出差", amount_cents: 5000, percent: 100, tx_count: 2 }],
+  })
+  wrap(<TagAnalyticsCard period="month" monthValue="2026-12" />)
+  const link = screen.getByText("#出差").closest("a")!
+  expect(link.querySelector("circle")?.getAttribute("fill")).toBe("#0ea5e9")
+  expect(link.querySelector<HTMLElement>("[style]")?.style.backgroundColor).toBe("rgb(14, 165, 233)")
 })
