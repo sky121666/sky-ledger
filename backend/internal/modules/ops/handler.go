@@ -184,6 +184,7 @@ func Register(a httpx.API) {
 	a.WithLimit(archiveLimit).Route("POST", "/backup/restore", restore)
 	a.Route("POST", "/backup/seed-demo", seedDemo)
 	a.Route("POST", "/backup/clear-data", clearData)
+	registerSnapshots(a)
 	for _, register := range remoteRoutes {
 		register(a)
 	}

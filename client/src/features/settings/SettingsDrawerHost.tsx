@@ -13,6 +13,7 @@ import type { SettingsSection } from "./AppearanceBentoCard"
 import { BrandIconPicker } from "./BrandIconPicker"
 import { DataBackupCard } from "./DataBackupCard"
 import { InventoryStyleCard } from "./InventoryStyleCard"
+import { SnapshotTimeMachineCard } from "./SnapshotTimeMachineCard"
 import { ThemeStudioPanel } from "./ThemeStudioPanel"
 
 const SECTION_TITLES: Record<SettingsSection, string> = {
@@ -99,7 +100,12 @@ export function SettingsDrawerHost({ section, onClose }: { section: SettingsSect
 
         {effective === "ai-provider" && <AiProviderCard inlineModal />}
         {effective === "ai-auto" && <AiAutomationCard />}
-        {effective === "backup" && <DataBackupCard />}
+        {effective === "backup" && (
+          <>
+            <DataBackupCard />
+            <SnapshotTimeMachineCard />
+          </>
+        )}
         {effective === "account" && <AccountSecurityCard section="account" />}
         {effective === "server" && <AccountSecurityCard section="server" />}
         {effective === "about" && <AboutUpdateCard />}

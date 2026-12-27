@@ -563,6 +563,15 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - `POST /api/v1/backup/remote/preview` 提交 `{ revision, name }`，下载后校验摘要、认证解密、核对账本和格式，返回 `{ file: RemoteFile, book_id, counts: Record<string, int>, token, expires_at }`。仅保留当前配置最新预览，有效 10 分钟。
 - `POST /api/v1/backup/remote/restore` 提交 `{ revision, name, token, confirm: true }`，须为发起预览的会话。重新下载核验，同事务消费令牌和恢复，返回 `{ counts: Record<string, int> }`。配置或本地数据变化、预览失效、重放返回 `409`。文件损坏、跨账本或缺少确认返回 `400`。远端文件不存在返回 `404`，超限 `413`，连接失败 `502`，请求超时 `504`。
 
+### 本地 SQLite 快照（时光机）
+
+所有接口仅限所有者会话并禁止缓存。快照文件通过 `VACUUM INTO` 原子生成于 `<dataDir>/snapshots/snap-<timestamp>-<reason>.db`（多账本隔离在 `<dataDir>/snapshots/<book_id>/`），自动保留最近 10 份并清理更早快照。
+
+- `GET /api/v1/ops/snapshots` -> SQLite 返回 `200 { supported: true, items: SnapshotItem[] }`（按时间倒序），PostgreSQL 返回 `200 { supported: false, items: [] }`。`SnapshotItem = { id: string, reason: string, size_bytes: int64, created_at: string }`。
+- `POST /api/v1/ops/snapshots` -> 可选请求体 `{ reason?: string }`（默认 `"manual"`，自动规范为小写字母/数字/连字符/下划线，最长 32 字符）。SQLite 返回 `201 SnapshotItem`；PostgreSQL 返回 `501`。
+- `POST /api/v1/ops/snapshots/:id/restore` -> 校验快照完整性后，先自动创建一份 `pre-restore` 安全快照，再在单事务内恢复业务与配置数据（保留 `users` 与 `auth_sessions` 确保当前会话不中断），返回 `200 { ok: true, restored: SnapshotItem, safety_snapshot: SnapshotItem }`。快照不存在返回 `404`，标识无效或文件损坏返回 `400`，PostgreSQL 返回 `501`。
+- `DELETE /api/v1/ops/snapshots/:id` -> 删除指定快照文件，返回 `200 { ok: true }`。不存在返回 `404`，标识无效返回 `400`，PostgreSQL 返回 `501`。
+
 ## 12. Notifications (多通道消息通知)
 - 支持通道 `type` ∈ `wecom | dingtalk | feishu | email | wechat_mp | bark | webhook | telegram`；订阅事件 `events` ⊆ `budget_alert | inventory_expiry | liability_due | daily_summary`；`schedule_hour` ∈ `-1`（关闭自动推送）或 `0..23`。
 - `NotificationChannel`: `{ "id", "type", "name", "enabled", "events": string[], "schedule_hour": int, "config": object, "has_secret": bool, "secret_preview": string, "last_status": ""|"sent"|"failed", "last_error": string, "last_sent_at": string, "created_at", "updated_at" }`。
