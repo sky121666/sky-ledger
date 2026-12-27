@@ -80,7 +80,7 @@ export function SharingPage() {
       : !valid ? <Card role="alert">支出编号无效，请返回列表选择支出。</Card>
         : query.isError ? <Card className="items-start gap-2" role="alert">{query.error.message}
           <Button onClick={() => query.refetch()}>重新加载</Button></Card>
-          : !data ? <BentoSkeleton />
+          : !data ? <BentoSkeleton compact />
             : data.transaction.id !== id || data.transaction.type !== "expense" ? <Card role="alert">请选择一笔普通支出</Card>
               : <Workspace key={`${id}:${data.transaction.updated_at}:${data.transaction.refunded_cents}`}
                 detail={data} refresh={() => query.refetch()} />}

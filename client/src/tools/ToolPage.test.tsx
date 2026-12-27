@@ -186,3 +186,21 @@ it("六组功能按目录顺序展示，工具无重复", () => {
   const pinnedLinks = within(screen.getByRole("region", { name: "常用功能" })).getAllByRole("link")
   expect(pinnedLinks.map((link) => link.getAttribute("href"))).toEqual(["/tools/ask", "/tools/cards", "/tools/bank"])
 })
+
+it("磁贴悬停预加载且二次进入同一工具 0ms 同步渲染不重新加载", async () => {
+  const load = vi.mocked(tools.find(({ key }) => key === "bank")!.load)
+  mount()
+  const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
+  const bankLink = within(catalogEl).getByRole("link", { name: "导入账单" })
+  fireEvent.pointerEnter(bankLink)
+  expect(load).toHaveBeenCalledTimes(1)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  fireEvent.click(bankLink)
+  expect(screen.getByText("已打开 bank")).toBeTruthy()
+  expect(screen.queryByRole("status", { name: "正在加载导入账单" })).toBeNull()
+  fireEvent.click(screen.getByRole("link", { name: "功能中心" }))
+  await screen.findByRole("heading", { name: "功能中心" })
+  fireEvent.click(within(document.querySelector("[data-tool-catalog]") as HTMLElement).getByRole("link", { name: "导入账单" }))
+  expect(screen.getByText("已打开 bank")).toBeTruthy()
+  expect(load).toHaveBeenCalledTimes(1)
+})

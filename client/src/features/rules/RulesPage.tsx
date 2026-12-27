@@ -94,7 +94,7 @@ export function RulesPage() {
             <CardTitle>自动分类</CardTitle>
             <span className="text-xs text-[var(--muted)]">已启用 {active} / {items.length}</span>
           </CardHeader>
-          {rules.isPending ? <BentoSkeleton />
+          {rules.isPending ? <BentoSkeleton compact />
             : !items.length && !rules.error ? <EmptyState title="还没有规则" description="例如，把商户名称含「咖啡」的支出自动归到饮品。" />
             : <ul className="mt-2 grid min-w-0 gap-1">
               {items.map((rule) => (

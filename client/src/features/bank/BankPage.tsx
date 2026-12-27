@@ -20,7 +20,7 @@ function BankHistory({ accounts, saved, onSaved }: { accounts: Account[], saved?
   const query = id ? info : list
   return <Card className="gap-3">
     <CardTitle>对账记录</CardTitle>
-    {query.isLoading && <BentoSkeleton />}
+    {query.isLoading && <BentoSkeleton compact />}
     {query.error && <div role="alert">{query.error.message} <Button size="sm" onClick={() => void query.refetch()}>重试</Button></div>}
     {!!id && <Button variant="ghost" onClick={() => setId(0)}>全部记录</Button>}
     {!id && list.data && <>
@@ -62,7 +62,7 @@ export function BankPage() {
     </PageTopBar>
     {history ? <BankHistory accounts={accounts} saved={saved} onSaved={setSaved} /> : <>
       <div hidden={!!plan}>
-        {query.isLoading && <BentoSkeleton />}
+        {query.isLoading && <BentoSkeleton compact />}
         {query.error && <div role="alert">{query.error.message} <Button onClick={() => void query.refetch()}>重试</Button></div>}
         {query.data && !accounts.length && <Card>请先创建一个可用账户，再导入银行账单。</Card>}
         {!!accounts.length && <BankImport key={initial} accounts={accounts} initial={initial} onPlan={setPlan} />}

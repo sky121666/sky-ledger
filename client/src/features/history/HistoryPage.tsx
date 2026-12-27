@@ -71,7 +71,7 @@ function Versions({ id, back }: { id: number; back: () => void }) {
   }>
     {!id && <p className="mb-3 text-[13px] text-[var(--muted)]">已删除的交易保留 30 天。恢复关联退款前，请先恢复原支出。</p>}
     {error && <div className="mb-3 text-sm text-[var(--danger)]" role="alert">{error}</div>}
-    {query.isLoading && <BentoSkeleton />}
+    {query.isLoading && <BentoSkeleton compact />}
     {query.error ? <div role="alert">{query.error.message} <Button size="sm" onClick={() => void query.refetch()}>重试</Button></div>
       : data && <>
         {data.current && <div className="mb-4 grid gap-1 rounded-xl bg-[var(--slot)] p-3">

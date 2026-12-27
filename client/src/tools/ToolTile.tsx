@@ -5,6 +5,7 @@ import type { CategoryTone } from "@/components/bento"
 import { hapticTap } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
 import { searchTarget, type ToolEntry } from "./catalog"
+import { prefetchTool } from "./ToolSlotView"
 
 const GROUP_TONES: Record<string, CategoryTone> = {
   "查账报表": "blue",
@@ -131,6 +132,8 @@ export function ToolTile({
       aria-label={label}
       aria-describedby={hintId}
       data-pinned={pinned ? "true" : undefined}
+      onPointerEnter={() => prefetchTool(item)}
+      onFocus={() => prefetchTool(item)}
       onClick={() => hapticTap("light")}
       className={tileClass}
     >
@@ -143,6 +146,8 @@ export function SearchToolRow({ item, query }: { item: ToolEntry; query: string 
   const { Icon, key, label, hint } = item
   return (
     <Link to={searchTarget(item, query)} aria-label={label} aria-describedby={`hint-${key}`}
+      onPointerEnter={() => prefetchTool(item)}
+      onFocus={() => prefetchTool(item)}
       onClick={() => hapticTap("light")}
       className="flex items-center gap-3 rounded-[var(--radius-slot)] px-3 py-2.5 no-underline outline-none transition-colors [@media(hover:hover)]:hover:bg-[var(--slot)] active:bg-[var(--slot)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]">
       <span

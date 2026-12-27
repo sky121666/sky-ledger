@@ -32,11 +32,11 @@ function useAssetAccount(rates?: ReturnType<typeof useAssets<Rates>>, managingRa
   const failure = queries.find((q) => q.isError)
   function loadingState() {
     if (failure) return <EmptyState kind="failed" title="资产记录加载失败" description={failure.error?.message} action={<Button onClick={refresh}>重新加载</Button>} />
-    if (!accounts.data || (rates && !rates.data)) return <BentoSkeleton />
+    if (!accounts.data || (rates && !rates.data)) return <BentoSkeleton compact />
     if (managingRates) return null
     if (!items.length) return <EmptyState title="需要一个账户" action={<Link to="/accounts" className={buttonVariants({ variant: "primary", className: "no-underline" })}>去添加账户</Link>} />
     if (!account) return <EmptyState title="该账户不存在或已归档" description="请选择可用账户。" />
-    if (!book.data || book.data.account_id !== account.id) return <BentoSkeleton />
+    if (!book.data || book.data.account_id !== account.id) return <BentoSkeleton compact />
     return null
   }
   const toolbar = (

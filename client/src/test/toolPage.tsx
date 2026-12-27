@@ -7,6 +7,7 @@ import { ConfirmProvider, TipProvider } from "@/components/ui"
 import { AppContext, client, defaults } from "@/core"
 import type { Transaction } from "@/types/api"
 import { ToolPage } from "@/tools/ToolPage"
+import { resetToolSlotCache } from "@/tools/ToolSlotView"
 
 vi.mock("@/tools/modules", () => {
   const page = (key: string) => () => <h1>已打开 {key}</h1>
@@ -84,6 +85,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  resetToolSlotCache()
   client.clear()
   vi.restoreAllMocks()
   vi.clearAllMocks()

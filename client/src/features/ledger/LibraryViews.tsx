@@ -43,7 +43,7 @@ export function RecurringTool() {
   )
   if (tab === "subscriptions") {
     return (
-      <Suspense fallback={<BentoSkeleton />}>
+      <Suspense fallback={<BentoSkeleton compact />}>
         <LazySubscriptions title="周期与订阅" tabs={tabs} />
       </Suspense>
     )

@@ -327,3 +327,20 @@
     clip-path: inset(50%);
   }
 }
+
+@keyframes tool-view-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.tool-view-enter {
+  animation: tool-view-fade 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tool-view-enter {
+    animation: none;
+  }
+}

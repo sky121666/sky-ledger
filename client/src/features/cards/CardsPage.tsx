@@ -39,7 +39,7 @@ export function CardsPage({ RepaymentEditor }: RepaymentProps) {
         )}
       </PageTopBar>
       {accounts.isError ? <LoadError message={accounts.error.message} retry={() => void accounts.refetch()} />
-        : accounts.isPending ? <BentoSkeleton />
+        : accounts.isPending ? <BentoSkeleton compact />
         : !cards.length ? (
           <EmptyState title="还没有可用的信用卡" description="在账户中新增信用账户，填写初始欠款和信用额度后，即可设置账单。"
             action={<Link className={buttonVariants({ variant: "primary" })} to="/accounts">前往账户</Link>} />
@@ -109,7 +109,7 @@ function CardView({ account, source, refreshAccounts, RepaymentEditor }: Repayme
         </p>
       )}
       {unsafe && <p role="alert" className="mt-3 text-sm text-[var(--warn)]">金额或版本超出安全范围，请先核对原始账本。当前无法修改设置或预填还款。</p>}
-      {query.isError ? <LoadError message={query.error.message} retry={refresh} /> : !bill ? <BentoSkeleton /> : (
+      {query.isError ? <LoadError message={query.error.message} retry={refresh} /> : !bill ? <BentoSkeleton compact /> : (
         <BentoGrid>
           <StatementSummary bill={bill} account={account} source={source} historical={historical} RepaymentEditor={RepaymentEditor}
             blocked={unsafe || sync.offline || pending || query.isFetching} />
