@@ -19,7 +19,7 @@ import (
 	"github.com/egoist/mygo"
 )
 
-var currentVersion = "2.2.2"
+var currentVersion = "2.3.0"
 
 const (
 	defaultReleaseAPIURL  = "https://api.github.com/repos/sky121666/sky-ledger/releases/latest"
