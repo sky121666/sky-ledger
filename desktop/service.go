@@ -14,15 +14,59 @@ import (
 )
 
 type desktopService struct {
-	mu             sync.Mutex
-	win            *mygo.Window
-	dataDir        string
-	tray           *mygo.Tray
-	summary        *mygo.MenuItem
-	updateItem     *mygo.MenuItem
-	updateEndpoint string
-	httpClient     *http.Client
-	checkingUpdate atomic.Bool
+	mu               sync.Mutex
+	win              *mygo.Window
+	dataDir          string
+	tray             *mygo.Tray
+	summary          *mygo.MenuItem
+	updateItem       *mygo.MenuItem
+	updateEndpoint   string
+	updateChannel    string
+	httpClient       *http.Client
+	updater          updateRunner
+	emitProgress     func(UpdateProgress)
+	rolledBackOnce   sync.Once
+	rolledBack       string
+	checkingUpdate   atomic.Bool
+	installingUpdate atomic.Bool
+}
+
+func (s *desktopService) updaterBackend() updateRunner {
+	s.mu.Lock()
+	u := s.updater
+	s.mu.Unlock()
+	if u != nil {
+		return u
+	}
+	return mygoUpdaterRunner{}
+}
+
+func (s *desktopService) publishUpdateProgress(p UpdateProgress) {
+	s.mu.Lock()
+	fn := s.emitProgress
+	s.mu.Unlock()
+	if fn != nil {
+		fn(p)
+		return
+	}
+	broadcastUpdateProgress(p)
+}
+
+func (s *desktopService) rolledBackVersion() string {
+	s.rolledBackOnce.Do(func() {
+		s.rolledBack = s.updaterBackend().RolledBack()
+	})
+	return s.rolledBack
+}
+
+// SetUpdateChannel switches between "stable" and "beta" update channels.
+func (s *desktopService) SetUpdateChannel(channel string) string {
+	norm := normalizeUpdateChannel(channel)
+	s.mu.Lock()
+	s.updateChannel = norm
+	s.mu.Unlock()
+	s.updaterBackend().SetPrereleases(norm == updateChannelBeta)
+	return norm
 }
 
 // CheckUpdate queries GitHub Releases for a newer version of sky账本.
@@ -30,8 +74,77 @@ func (s *desktopService) CheckUpdate() (UpdateInfo, error) {
 	s.mu.Lock()
 	endpoint := s.updateEndpoint
 	client := s.httpClient
+	channel := normalizeUpdateChannel(s.updateChannel)
 	s.mu.Unlock()
-	return checkUpdate(context.Background(), endpoint, currentVersion, client)
+	info, err := checkUpdateForChannel(context.Background(), endpoint, currentVersion, channel, client)
+	if err != nil {
+		return UpdateInfo{}, err
+	}
+	info.Channel = channel
+	info.CanAutoUpdate = s.updaterBackend().Enabled()
+	info.RolledBack = s.rolledBackVersion()
+	return info, nil
+}
+
+// InstallUpdate installs a signed update via mygo.Updater when enabled,
+// broadcasting progress on "ledger:update-progress" and relaunching on success.
+// For unsigned/local dev builds it returns { status: "manual", url }.
+func (s *desktopService) InstallUpdate() (InstallUpdateResult, error) {
+	if !s.installingUpdate.CompareAndSwap(false, true) {
+		return InstallUpdateResult{}, errors.New("update installation already in progress")
+	}
+	defer s.installingUpdate.Store(false)
+
+	runner := s.updaterBackend()
+	if !runner.Enabled() {
+		releaseURL := defaultReleasePageURL
+		if info, err := s.CheckUpdate(); err == nil && info.URL != "" {
+			releaseURL = info.URL
+		}
+		return InstallUpdateResult{
+			Status: "manual",
+			URL:    releaseURL,
+		}, nil
+	}
+
+	ctx := context.Background()
+	s.publishUpdateProgress(UpdateProgress{Stage: "checking", Percent: 0})
+	up, err := runner.Check(ctx)
+	if err != nil {
+		s.publishUpdateProgress(UpdateProgress{Stage: "error", Error: err.Error()})
+		return InstallUpdateResult{}, err
+	}
+	if up == nil {
+		s.publishUpdateProgress(UpdateProgress{Stage: "up_to_date", Percent: 100})
+		return InstallUpdateResult{Status: "up_to_date"}, nil
+	}
+
+	s.publishUpdateProgress(UpdateProgress{Stage: "downloading", Percent: 0})
+	var lastPct float64 = -1
+	err = up.Install(ctx, func(downloaded, total int64) {
+		pct := calcProgressPercent(downloaded, total)
+		if total > 0 && downloaded < total && lastPct >= 0 && pct-lastPct < 1 {
+			return
+		}
+		lastPct = pct
+		s.publishUpdateProgress(UpdateProgress{
+			Stage:      "downloading",
+			Percent:    pct,
+			Downloaded: downloaded,
+			Total:      total,
+		})
+	})
+	if err != nil {
+		s.publishUpdateProgress(UpdateProgress{Stage: "error", Error: err.Error()})
+		return InstallUpdateResult{}, err
+	}
+
+	s.publishUpdateProgress(UpdateProgress{Stage: "relaunching", Percent: 100})
+	runner.Relaunch()
+	return InstallUpdateResult{
+		Status:  "relaunching",
+		Version: up.Version(),
+	}, nil
 }
 
 func (s *desktopService) setUpdateMenuState(label string, enabled bool) {
@@ -82,13 +195,17 @@ func (s *desktopService) promptUpdateCheck() {
 		return
 	}
 	s.setUpdateMenuState(fmt.Sprintf("发现新版本 %s", info.Latest), true)
+	primaryLabel := "前往下载"
+	if info.CanAutoUpdate {
+		primaryLabel = "立即更新"
+	}
 	res, dlgErr := mygo.Dialog.Message(mygo.MessageOptions{
 		Parent:        win,
 		Type:          mygo.MessageInfo,
 		Title:         "发现新版本",
 		Message:       fmt.Sprintf("sky账本 %s 已发布（当前版本 %s）", info.Latest, info.Current),
 		Detail:        formatReleaseNotes(info.Notes),
-		Buttons:       []string{"前往下载", "稍后再说"},
+		Buttons:       []string{primaryLabel, "稍后再说"},
 		DefaultButton: 0,
 		CancelButton:  1,
 	})
@@ -97,6 +214,14 @@ func (s *desktopService) promptUpdateCheck() {
 		return
 	}
 	if res.Button == 0 {
+		if info.CanAutoUpdate {
+			go func() {
+				if _, instErr := s.InstallUpdate(); instErr != nil {
+					log.Print("install update: ", instErr)
+				}
+			}()
+			return
+		}
 		if openErr := mygo.Shell.OpenExternal(info.URL); openErr != nil {
 			log.Print("open release url: ", openErr)
 		}

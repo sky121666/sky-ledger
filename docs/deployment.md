@@ -183,3 +183,22 @@ docker compose run --rm \
 - `POST /api/v1/backup/restore`（请求体上限 128 MiB）在单个事务内替换当前账本的业务数据，保留登录身份。兼容旧版缺少 `images`、`notification_channels`、`duplicate_ignore_rules`、`data.import_batches` 或 V8 扩展表的备份。**缺失的批次与扩展表会清空本地对应数据**，恢复后核对 `counts.import_batches` 及各扩展表行数。账本 ID 不符、未知表、表数组为 `null` 或批次快照格式非法会返回 `400` 并回滚。
 - 同机恢复按 `(id, base_url)` 回填已有 AI 服务商密钥，仅在通知通道 `(id, type)` 相同且目标、收件人、账号、协议和私网策略等一致时复用本地凭据。备份携带非空通知凭据，或试图改变已有凭据的发送目标时，恢复会失败并回滚。换机后须重新配置缺失的密钥。
 - 示例账本在客户端本地只读展示。旧版 `POST /api/v1/backup/seed-demo` 仅能向空账本写入演示数据，已有业务数据返回 `409`。「清空账务」调用独立的 `POST /api/v1/backup/clear-data`，会清除当前账本的业务数据、导入批次和 V8 业务扩展表，保留用户、成员授权、会话、偏好、AI 服务商和收支分类。
+
+## 7. 客户端自动更新与 CI 签名发布
+
+- **本地无密钥构建**：仓库内 [desktop/mygo.json](../desktop/mygo.json) 默认不内置签名私钥，本地执行 `go tool mygo build` 无需额外密钥即可完成构建；未签名的开发版在调用桌面端 `Desktop.InstallUpdate()` 时会自动降级返回 `{ status: "manual", url }`，引导打开 Release 下载页。
+- **CI 启用 `mygo.Updater` 签名更新**：
+  1. 在可信环境执行 `cd desktop && go tool mygo keygen` 生成 Ed25519 公私钥对（`mygo-update.pub` / `mygo-update.key`）。
+  2. 将私钥全文存入 GitHub Actions Secret `MYGO_UPDATE_KEY`（构建时映射给 MyGo 读取的 `MYGO_UPDATER_PRIVATE_KEY` 环境变量）。
+  3. 在正式发布构建配置 `updates` 字段：
+     ```json
+     "updates": {
+       "github": "sky121666/sky-ledger",
+       "publicKey": "<mygo-update.pub 内容>"
+     }
+     ```
+  4. 签名后的桌面端在首次窗口加载完成时调用 `mygo.Updater.ConfirmStart()` 激活自动回滚保护；若新版本首次启动异常退出，下次启动会自动回退到上一版本并在检查更新结果中通过 `rolled_back` 提示。
+- **多端发布产物与通道**：
+  - 推送 `v*` 标签会触发 `.github/workflows/release-desktop.yml`，并行构建 `darwin/arm64`（`.dmg`）、`windows/amd64`（`-setup.exe`）与 `android/arm64`（`-arm64.apk`），生成 `SHA256SUMS.txt` 并创建公开正式 Release（含 `-` 后缀的标签自动标记为 `--prerelease` 供 `beta` 通道消费）。
+  - Android 端通过内置插件 `skyledger_mobile` 声明 `REQUEST_INSTALL_PACKAGES` 权限，支持在应用内下载 APK、校验可选 SHA-256 并经 `FileProvider` 拉起系统安装器。
+  - 国内网络环境可按需配置 `LEDGER_UPDATE_MIRROR_URL` 为 GitHub Release 下载链接附加镜像前缀。

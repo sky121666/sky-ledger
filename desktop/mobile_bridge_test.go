@@ -101,8 +101,9 @@ func TestSkyLedgerMobilePluginManifest(t *testing.T) {
 				Entitlements map[string]any `json:"entitlements"`
 			} `json:"ios"`
 			Android struct {
-				Sources []string `json:"sources"`
-				Class   string   `json:"class"`
+				Sources     []string `json:"sources"`
+				Class       string   `json:"class"`
+				Permissions []string `json:"permissions"`
 			} `json:"android"`
 		} `json:"mobile"`
 	}
@@ -118,6 +119,9 @@ func TestSkyLedgerMobilePluginManifest(t *testing.T) {
 	}
 	if !validName.MatchString(manifest.Mobile.Android.Class) {
 		t.Errorf("invalid android.class %q", manifest.Mobile.Android.Class)
+	}
+	if !slices.Contains(manifest.Mobile.Android.Permissions, "REQUEST_INSTALL_PACKAGES") {
+		t.Errorf("android.permissions = %v, missing REQUEST_INSTALL_PACKAGES", manifest.Mobile.Android.Permissions)
 	}
 	for _, pat := range append(manifest.Mobile.IOS.Sources, manifest.Mobile.Android.Sources...) {
 		matches, err := filepath.Glob(filepath.Join(pluginDir, filepath.FromSlash(pat)))
@@ -154,6 +158,18 @@ func TestMobileBridgeDesktopFallback(t *testing.T) {
 	if err := bridge.AckPendingNotifications(ctx, "u1", []string{"h1"}); !errors.Is(err, ErrMobileUnsupported) {
 		t.Errorf("AckPendingNotifications err = %v, want ErrUnsupported", err)
 	}
+	if _, err := bridge.InstallApk(ctx, "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/app.apk", ""); !errors.Is(err, ErrMobileUnsupported) {
+		t.Errorf("InstallApk err = %v, want ErrUnsupported", err)
+	}
+	if err := bridge.OpenExternalUrl(ctx, "https://github.com/sky121666/sky-ledger/releases/latest"); !errors.Is(err, ErrMobileUnsupported) {
+		t.Errorf("OpenExternalUrl err = %v, want ErrUnsupported", err)
+	}
+	if _, err := bridge.InstallApk(ctx, "javascript:alert(1)", ""); err == nil || errors.Is(err, ErrMobileUnsupported) {
+		t.Errorf("InstallApk invalid url err = %v, want validation error", err)
+	}
+	if err := bridge.OpenExternalUrl(ctx, "file:///etc/passwd"); err == nil || errors.Is(err, ErrMobileUnsupported) {
+		t.Errorf("OpenExternalUrl invalid scheme err = %v, want validation error", err)
+	}
 }
 
 func TestMobileBridgeDelegation(t *testing.T) {
@@ -163,6 +179,8 @@ func TestMobileBridgeDelegation(t *testing.T) {
 			"printPage":                `{"status":"presented"}`,
 			"peekPendingNotifications": `{"scope":"u1","items":[{"hash":"abc","amount_cents":1280,"merchant":"Cafe","source":"com.tencent.mm","created_at":"2026-12-26T00:00:00Z"}]}`,
 			"safeArea":                 `{"top":44,"right":0,"bottom":34,"left":0}`,
+			"installApk":               `{"status":"installer_launched"}`,
+			"openExternalUrl":          `{"opened":true}`,
 		},
 	}
 	bridge := newMobileBridge(stub)
@@ -193,8 +211,15 @@ func TestMobileBridgeDelegation(t *testing.T) {
 	if err != nil || insets.Top != 44 || insets.Bottom != 34 {
 		t.Fatalf("SafeArea = %+v, %v", insets, err)
 	}
-	if len(stub.calls) != 7 {
-		t.Errorf("expected 7 plugin calls, got %d", len(stub.calls))
+	installRes, err := bridge.InstallApk(ctx, "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/app.apk", "ABCDEF")
+	if err != nil || installRes.Status != "installer_launched" {
+		t.Fatalf("InstallApk = %+v, %v", installRes, err)
+	}
+	if err := bridge.OpenExternalUrl(ctx, "itms-apps://apps.apple.com/app/id123456"); err != nil {
+		t.Fatalf("OpenExternalUrl = %v", err)
+	}
+	if len(stub.calls) != 9 {
+		t.Errorf("expected 9 plugin calls, got %d", len(stub.calls))
 	}
 }
 

@@ -65,3 +65,13 @@ func (b *MobileBridge) SafeArea(ctx context.Context) (skyledgermobile.SafeAreaIn
 	}
 	return insets, err
 }
+
+// InstallApk downloads and launches the Android system package installer for an APK.
+func (b *MobileBridge) InstallApk(ctx context.Context, apkURL, sha256 string) (skyledgermobile.InstallApkResult, error) {
+	return b.client.InstallApk(ctx, apkURL, sha256)
+}
+
+// OpenExternalUrl opens an allowed external URL (https / itms-apps / itms-beta) on mobile.
+func (b *MobileBridge) OpenExternalUrl(ctx context.Context, rawURL string) error {
+	return b.client.OpenExternalUrl(ctx, rawURL)
+}

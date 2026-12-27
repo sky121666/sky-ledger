@@ -11,7 +11,8 @@
     },
     "android": {
       "sources": ["android/*.kt"],
-      "class": "SkyLedgerMobilePlugin"
+      "class": "SkyLedgerMobilePlugin",
+      "permissions": ["REQUEST_INSTALL_PACKAGES"]
     }
   }
 }

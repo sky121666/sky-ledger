@@ -162,10 +162,14 @@ func run() error {
 		svc.mu.Unlock()
 		win.Page().OnDidFinishLoad(func() {
 			openMu.Lock()
+			firstLoad := !loaded
 			loaded = true
 			mode := pending
 			pending = ""
 			openMu.Unlock()
+			if firstLoad {
+				mygo.Updater.ConfirmStart()
+			}
 			if mode != "" {
 				open(mode)
 			}

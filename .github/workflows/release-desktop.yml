@@ -46,6 +46,14 @@ jobs:
       - run: npm install -g pnpm@12.29.0
       - run: pnpm --dir client install --frozen-lockfile
       - run: pnpm --dir client build
+      - name: Sync embedded frontend dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf desktop/webdist
+          mkdir -p desktop/webdist
+          touch desktop/webdist/.gitkeep
+          cp -R client/dist/. desktop/webdist/
       - name: Verify desktop unit tests
         working-directory: desktop
         run: go vet ./... && go test ./...
@@ -83,9 +91,80 @@ jobs:
             desktop/dist/${{ matrix.artifact }}/*.dmg
             desktop/dist/${{ matrix.artifact }}/*-setup.exe
 
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            backend/go.sum
+            desktop/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK platform and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Verify version and tag consistency
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test scripts/verify-version.test.mjs
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            node scripts/verify-version.mjs --tag "${GITHUB_REF_NAME}"
+          else
+            node scripts/verify-version.mjs
+          fi
+      - run: npm install -g pnpm@12.29.0
+      - run: pnpm --dir client install --frozen-lockfile
+      - run: pnpm --dir client build
+      - name: Sync embedded frontend dist
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf desktop/webdist
+          mkdir -p desktop/webdist
+          touch desktop/webdist/.gitkeep
+          cp -R client/dist/. desktop/webdist/
+      - name: Build Android APK (arm64)
+        working-directory: desktop
+        run: go tool mygo build -platform android/arm64 -skip-build-command
+      - name: Verify Android APK
+        shell: bash
+        working-directory: desktop/dist/android
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(sky-ledger-*.apk)
+          test ${#apks[@]} -ge 1
+          apk="${apks[0]}"
+          test -s "$apk"
+          if [[ "$apk" != *-arm64.apk ]]; then
+            mv "$apk" "${apk%.apk}-arm64.apk"
+          fi
+          test -s ./*-arm64.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sky-ledger-android-arm64
+          if-no-files-found: error
+          path: desktop/dist/android/*-arm64.apk
+
   release:
     if: github.ref_type == 'tag'
-    needs: desktop
+    needs:
+      - desktop
+      - android
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -94,15 +173,27 @@ jobs:
         with:
           pattern: sky-ledger-*
           merge-multiple: true
-      - name: Upload installers to draft release
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(./*.dmg ./*-setup.exe ./*.apk)
+          test ${#files[@]} -ge 1
+          sha256sum "${files[@]}" | sed 's| \./| |' | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish formal release and upload installers
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --verify-tag --draft --title "$TAG" --generate-notes
+          prerelease_flag=()
+          if [[ "$TAG" == *-* ]]; then
+            prerelease_flag=(--prerelease)
           fi
-          test "$(gh release view "$TAG" --json isDraft --jq .isDraft)" = true
-          gh release upload "$TAG" ./*.dmg ./*-setup.exe --clobber
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag "${prerelease_flag[@]}" --title "$TAG" --generate-notes
+          fi
+          gh release upload "$TAG" ./*.dmg ./*-setup.exe ./*.apk SHA256SUMS.txt --clobber

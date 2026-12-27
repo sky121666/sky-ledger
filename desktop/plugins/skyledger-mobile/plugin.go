@@ -8,7 +8,10 @@ package skyledgermobile
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/url"
 	"runtime"
+	"strings"
 
 	"github.com/egoist/mygo"
 )
@@ -41,6 +44,11 @@ type SafeAreaInsets struct {
 	Right  int `json:"right"`
 	Bottom int `json:"bottom"`
 	Left   int `json:"left"`
+}
+
+// InstallApkResult describes the outcome of the Android in-app APK installer call.
+type InstallApkResult struct {
+	Status string `json:"status"`
 }
 
 // Caller abstracts mygo.Native(PluginID).Call so callers and tests can inject a stub.
@@ -138,4 +146,36 @@ func (c *Client) SafeArea(ctx context.Context) (SafeAreaInsets, error) {
 		return SafeAreaInsets{}, err
 	}
 	return res, nil
+}
+
+// InstallApk downloads an APK on Android, verifies optional sha256, and launches the system installer.
+func (c *Client) InstallApk(ctx context.Context, apkURL, sha256 string) (InstallApkResult, error) {
+	trimmedURL := strings.TrimSpace(apkURL)
+	parsed, err := url.Parse(trimmedURL)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Host == "" {
+		return InstallApkResult{}, fmt.Errorf("invalid apk url: %q", apkURL)
+	}
+	args := map[string]string{
+		"url":    trimmedURL,
+		"sha256": strings.ToLower(strings.TrimSpace(sha256)),
+	}
+	var res InstallApkResult
+	if err := c.invoke(ctx, "installApk", args, &res); err != nil {
+		return InstallApkResult{}, err
+	}
+	return res, nil
+}
+
+// OpenExternalUrl opens an external URL (https, http, itms-apps, or itms-beta) on mobile.
+func (c *Client) OpenExternalUrl(ctx context.Context, rawURL string) error {
+	trimmedURL := strings.TrimSpace(rawURL)
+	parsed, err := url.Parse(trimmedURL)
+	scheme := ""
+	if parsed != nil {
+		scheme = strings.ToLower(parsed.Scheme)
+	}
+	if err != nil || parsed.Host == "" || (scheme != "https" && scheme != "http" && scheme != "itms-apps" && scheme != "itms-beta") {
+		return fmt.Errorf("unsupported external url: %q", rawURL)
+	}
+	return c.invoke(ctx, "openExternalUrl", map[string]string{"url": trimmedURL}, nil)
 }

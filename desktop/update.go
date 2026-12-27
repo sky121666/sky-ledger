@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -13,6 +15,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/egoist/mygo"
 )
 
 var currentVersion = "2.2.0"
@@ -20,18 +24,103 @@ var currentVersion = "2.2.0"
 const (
 	defaultReleaseAPIURL  = "https://api.github.com/repos/sky121666/sky-ledger/releases/latest"
 	defaultReleasePageURL = "https://github.com/sky121666/sky-ledger/releases/latest"
+	updateChannelStable   = "stable"
+	updateChannelBeta     = "beta"
 	updateCheckTimeout    = 5 * time.Second
 	maxReleaseBodyBytes   = 1 << 20
 	maxReleaseNotesRunes  = 500
 )
 
+// ReleaseAsset describes a platform-matched downloadable release artifact.
+type ReleaseAsset struct {
+	Name   string `json:"name"`
+	URL    string `json:"url"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256,omitempty"`
+}
+
+// ReleaseAssets groups downloadable artifacts by platform.
+type ReleaseAssets struct {
+	AndroidAPK *ReleaseAsset `json:"android_apk,omitempty"`
+	IOSIPA     *ReleaseAsset `json:"ios_ipa,omitempty"`
+	MacOSDMG   *ReleaseAsset `json:"macos_dmg,omitempty"`
+	WindowsEXE *ReleaseAsset `json:"windows_exe,omitempty"`
+}
+
 // UpdateInfo describes the latest release check result exposed to the frontend.
 type UpdateInfo struct {
-	Current   string `json:"current"`
-	Latest    string `json:"latest"`
-	HasUpdate bool   `json:"has_update"`
-	URL       string `json:"url"`
-	Notes     string `json:"notes"`
+	Current       string         `json:"current"`
+	Latest        string         `json:"latest"`
+	HasUpdate     bool           `json:"has_update"`
+	URL           string         `json:"url"`
+	Notes         string         `json:"notes"`
+	PublishedAt   string         `json:"published_at,omitempty"`
+	Channel       string         `json:"channel"`
+	CanAutoUpdate bool           `json:"can_auto_update"`
+	RolledBack    string         `json:"rolled_back,omitempty"`
+	Assets        *ReleaseAssets `json:"assets,omitempty"`
+}
+
+// UpdateProgress is broadcast on "ledger:update-progress" while installing an update.
+type UpdateProgress struct {
+	Stage      string  `json:"stage"`
+	Percent    float64 `json:"percent"`
+	Downloaded int64   `json:"downloaded"`
+	Total      int64   `json:"total"`
+	Error      string  `json:"error,omitempty"`
+}
+
+// InstallUpdateResult describes the outcome of Desktop.InstallUpdate().
+type InstallUpdateResult struct {
+	Status  string `json:"status"`
+	Version string `json:"version,omitempty"`
+	URL     string `json:"url,omitempty"`
+}
+
+var updateProgressEvent = mygo.NewEvent[UpdateProgress]("ledger:update-progress")
+
+func broadcastUpdateProgress(p UpdateProgress) {
+	if err := updateProgressEvent.Broadcast(p); err != nil {
+		log.Printf("ledger:update-progress (%s): %v", p.Stage, err)
+	}
+}
+
+type pendingUpdateHandle interface {
+	Version() string
+	Install(ctx context.Context, progress func(downloaded, total int64)) error
+}
+
+type updateRunner interface {
+	Enabled() bool
+	RolledBack() string
+	SetPrereleases(on bool)
+	Check(ctx context.Context) (pendingUpdateHandle, error)
+	Relaunch()
+}
+
+type mygoPendingUpdate struct {
+	up *mygo.Update
+}
+
+func (u *mygoPendingUpdate) Version() string { return u.up.Version }
+
+func (u *mygoPendingUpdate) Install(ctx context.Context, progress func(downloaded, total int64)) error {
+	return u.up.Install(ctx, progress)
+}
+
+type mygoUpdaterRunner struct{}
+
+func (mygoUpdaterRunner) Enabled() bool          { return mygo.Updater.Enabled() }
+func (mygoUpdaterRunner) RolledBack() string     { return mygo.Updater.RolledBack() }
+func (mygoUpdaterRunner) SetPrereleases(on bool) { mygo.Updater.SetPrereleases(on) }
+func (mygoUpdaterRunner) Relaunch()              { mygo.App.Relaunch() }
+
+func (mygoUpdaterRunner) Check(ctx context.Context) (pendingUpdateHandle, error) {
+	up, err := mygo.Updater.Check(ctx)
+	if err != nil || up == nil {
+		return nil, err
+	}
+	return &mygoPendingUpdate{up: up}, nil
 }
 
 type semver struct {
@@ -39,6 +128,13 @@ type semver struct {
 	minor      uint64
 	patch      uint64
 	prerelease []string
+}
+
+func normalizeUpdateChannel(channel string) string {
+	if strings.EqualFold(strings.TrimSpace(channel), updateChannelBeta) {
+		return updateChannelBeta
+	}
+	return updateChannelStable
 }
 
 func isASCIIAlphaNumOrHyphen(c byte) bool {
@@ -226,6 +322,30 @@ func sanitizeReleaseURL(raw string) string {
 	return trimmed
 }
 
+func sanitizeAssetURL(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	u, err := url.Parse(trimmed)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return ""
+	}
+	return applyMirrorURL(trimmed)
+}
+
+func applyMirrorURL(raw string) string {
+	mirror := strings.TrimSpace(os.Getenv("LEDGER_UPDATE_MIRROR_URL"))
+	if mirror == "" {
+		return raw
+	}
+	u, err := url.Parse(mirror)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+		return raw
+	}
+	if !strings.HasPrefix(raw, "https://github.com/") && !strings.HasPrefix(raw, "https://objects.githubusercontent.com/") {
+		return raw
+	}
+	return strings.TrimRight(mirror, "/") + "/" + raw
+}
+
 func formatReleaseNotes(notes string) string {
 	trimmed := strings.TrimSpace(notes)
 	if utf8.RuneCountInString(trimmed) <= maxReleaseNotesRunes {
@@ -235,17 +355,146 @@ func formatReleaseNotes(notes string) string {
 	return string(runes[:maxReleaseNotesRunes]) + "…"
 }
 
-func resolveReleaseAPIURL(endpoint string) string {
-	if trimmed := strings.TrimSpace(endpoint); trimmed != "" {
-		return trimmed
+func resolveReleaseAPIURL(endpoint, channel string) string {
+	base := strings.TrimSpace(endpoint)
+	if base == "" {
+		if envURL := strings.TrimSpace(os.Getenv("LEDGER_RELEASE_API_URL")); envURL != "" {
+			base = envURL
+		} else {
+			base = defaultReleaseAPIURL
+		}
 	}
-	if envURL := strings.TrimSpace(os.Getenv("LEDGER_RELEASE_API_URL")); envURL != "" {
-		return envURL
+	if normalizeUpdateChannel(channel) == updateChannelBeta && strings.HasSuffix(base, "/releases/latest") {
+		return strings.TrimSuffix(base, "/releases/latest") + "/releases?per_page=10"
 	}
-	return defaultReleaseAPIURL
+	return base
+}
+
+type githubReleaseAsset struct {
+	Name               string `json:"name"`
+	BrowserDownloadURL string `json:"browser_download_url"`
+	Size               int64  `json:"size"`
+	Digest             string `json:"digest"`
+}
+
+type githubReleasePayload struct {
+	TagName     string               `json:"tag_name"`
+	HTMLURL     string               `json:"html_url"`
+	Body        string               `json:"body"`
+	PublishedAt string               `json:"published_at"`
+	Draft       bool                 `json:"draft"`
+	Prerelease  bool                 `json:"prerelease"`
+	Assets      []githubReleaseAsset `json:"assets"`
+}
+
+func extractSHA256Digest(digest string) string {
+	trimmed := strings.TrimSpace(digest)
+	if len(trimmed) > 7 && strings.EqualFold(trimmed[:7], "sha256:") {
+		return strings.ToLower(strings.TrimSpace(trimmed[7:]))
+	}
+	return ""
+}
+
+func matchReleaseAssets(raw []githubReleaseAsset) *ReleaseAssets {
+	var assets ReleaseAssets
+	var fallbackAPK, fallbackEXE *ReleaseAsset
+	for _, item := range raw {
+		name := strings.TrimSpace(item.Name)
+		dlURL := sanitizeAssetURL(item.BrowserDownloadURL)
+		if name == "" || dlURL == "" {
+			continue
+		}
+		asset := &ReleaseAsset{
+			Name:   name,
+			URL:    dlURL,
+			Size:   item.Size,
+			SHA256: extractSHA256Digest(item.Digest),
+		}
+		lower := strings.ToLower(name)
+		switch {
+		case strings.HasSuffix(lower, "-arm64.apk"):
+			if assets.AndroidAPK == nil {
+				assets.AndroidAPK = asset
+			}
+		case strings.HasSuffix(lower, ".apk"):
+			if fallbackAPK == nil {
+				fallbackAPK = asset
+			}
+		case strings.HasSuffix(lower, ".ipa"):
+			if assets.IOSIPA == nil {
+				assets.IOSIPA = asset
+			}
+		case strings.HasSuffix(lower, ".dmg"):
+			if assets.MacOSDMG == nil {
+				assets.MacOSDMG = asset
+			}
+		case strings.HasSuffix(lower, "setup.exe"):
+			if assets.WindowsEXE == nil {
+				assets.WindowsEXE = asset
+			}
+		case strings.HasSuffix(lower, ".exe"):
+			if fallbackEXE == nil {
+				fallbackEXE = asset
+			}
+		}
+	}
+	if assets.AndroidAPK == nil {
+		assets.AndroidAPK = fallbackAPK
+	}
+	if assets.WindowsEXE == nil {
+		assets.WindowsEXE = fallbackEXE
+	}
+	if assets.AndroidAPK == nil && assets.IOSIPA == nil && assets.MacOSDMG == nil && assets.WindowsEXE == nil {
+		return nil
+	}
+	return &assets
+}
+
+func selectReleasePayload(body []byte, channel string) (githubReleasePayload, error) {
+	trimmed := strings.TrimSpace(string(body))
+	if strings.HasPrefix(trimmed, "[") {
+		var list []githubReleasePayload
+		if err := json.Unmarshal(body, &list); err != nil {
+			return githubReleasePayload{}, fmt.Errorf("parse releases list json: %w", err)
+		}
+		var best githubReleasePayload
+		var bestVer semver
+		found := false
+		allowPre := normalizeUpdateChannel(channel) == updateChannelBeta
+		for _, item := range list {
+			if item.Draft {
+				continue
+			}
+			if !allowPre && item.Prerelease {
+				continue
+			}
+			v, err := parseSemver(item.TagName)
+			if err != nil {
+				continue
+			}
+			if !found || compareSemver(bestVer, v) < 0 {
+				best = item
+				bestVer = v
+				found = true
+			}
+		}
+		if !found {
+			return githubReleasePayload{}, errors.New("no matching release found")
+		}
+		return best, nil
+	}
+	var payload githubReleasePayload
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return githubReleasePayload{}, fmt.Errorf("parse latest release json: %w", err)
+	}
+	return payload, nil
 }
 
 func checkUpdate(ctx context.Context, endpoint, current string, client *http.Client) (UpdateInfo, error) {
+	return checkUpdateForChannel(ctx, endpoint, current, updateChannelStable, client)
+}
+
+func checkUpdateForChannel(ctx context.Context, endpoint, current, channel string, client *http.Client) (UpdateInfo, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -254,7 +503,8 @@ func checkUpdate(ctx context.Context, endpoint, current string, client *http.Cli
 	if client == nil {
 		client = &http.Client{Timeout: updateCheckTimeout}
 	}
-	endpoint = resolveReleaseAPIURL(endpoint)
+	normChannel := normalizeUpdateChannel(channel)
+	endpoint = resolveReleaseAPIURL(endpoint, normChannel)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return UpdateInfo{}, fmt.Errorf("build release check request: %w", err)
@@ -279,13 +529,9 @@ func checkUpdate(ctx context.Context, endpoint, current string, client *http.Cli
 	if len(body) > maxReleaseBodyBytes {
 		return UpdateInfo{}, errors.New("release check response exceeds size limit")
 	}
-	var payload struct {
-		TagName string `json:"tag_name"`
-		HTMLURL string `json:"html_url"`
-		Body    string `json:"body"`
-	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return UpdateInfo{}, fmt.Errorf("parse latest release json: %w", err)
+	payload, err := selectReleasePayload(body, normChannel)
+	if err != nil {
+		return UpdateInfo{}, err
 	}
 	latest := strings.TrimSpace(payload.TagName)
 	if latest == "" {
@@ -296,10 +542,27 @@ func checkUpdate(ctx context.Context, endpoint, current string, client *http.Cli
 		return UpdateInfo{}, err
 	}
 	return UpdateInfo{
-		Current:   cur,
-		Latest:    latest,
-		HasUpdate: cmp < 0,
-		URL:       sanitizeReleaseURL(payload.HTMLURL),
-		Notes:     strings.TrimSpace(payload.Body),
+		Current:     cur,
+		Latest:      latest,
+		HasUpdate:   cmp < 0,
+		URL:         sanitizeReleaseURL(payload.HTMLURL),
+		Notes:       strings.TrimSpace(payload.Body),
+		PublishedAt: strings.TrimSpace(payload.PublishedAt),
+		Channel:     normChannel,
+		Assets:      matchReleaseAssets(payload.Assets),
 	}, nil
+}
+
+func calcProgressPercent(downloaded, total int64) float64 {
+	if total <= 0 {
+		return 0
+	}
+	pct := float64(downloaded) * 100 / float64(total)
+	if pct < 0 {
+		return 0
+	}
+	if pct > 100 {
+		return 100
+	}
+	return math.Round(pct*10) / 10
 }

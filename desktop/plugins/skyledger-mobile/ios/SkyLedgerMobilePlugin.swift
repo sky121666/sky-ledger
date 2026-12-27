@@ -61,6 +61,25 @@ final class SkyLedgerMobilePlugin: MyGoPlugin {
                 ]))
             }
 
+        case "openExternalUrl":
+            let raw = (args["url"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard let url = URL(string: raw),
+                  let scheme = url.scheme?.lowercased(),
+                  ["https", "itms-apps", "itms-beta"].contains(scheme),
+                  let host = url.host, !host.isEmpty else {
+                reply(.failure(PluginFailure("InvalidArgs", "unsupported external url scheme")))
+                return
+            }
+            DispatchQueue.main.async {
+                UIApplication.shared.open(url, options: [:]) { opened in
+                    if opened {
+                        reply(.success(["opened": true]))
+                    } else {
+                        reply(.failure(PluginFailure("OpenFailed", "failed to open url")))
+                    }
+                }
+            }
+
         default:
             reply(.failure(PluginFailure("NoMethod", method)))
         }

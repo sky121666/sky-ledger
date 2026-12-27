@@ -1,16 +1,26 @@
 package dev.mygo
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
+import android.net.Uri
+import android.os.Build
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
 import kotlin.math.ceil
 
 class SkyLedgerMobilePlugin : MyGoPlugin {
@@ -19,7 +29,12 @@ class SkyLedgerMobilePlugin : MyGoPlugin {
         private const val PREFS_NAME = "ledger_pending_v2"
         private const val KEY_ACTIVE_SCOPE = "active_scope"
         private const val KEY_BOUND_AT = "bound_at"
+        private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
+        private const val APK_UPDATE_DIR = "updates"
+        private const val APK_UPDATE_FILE = "sky-ledger-update.apk"
+        private const val MAX_APK_BYTES = 256L * 1024L * 1024L
         private val VALID_CENTS = 1L..9_007_199_254_740_991L
+        private val ALLOWED_EXTERNAL_SCHEMES = setOf("https", "http", "itms-apps", "itms-beta")
     }
 
     private val lock = Any()
@@ -31,6 +46,8 @@ class SkyLedgerMobilePlugin : MyGoPlugin {
             "ackPendingNotifications" -> handleAck(args, reply)
             "safeArea" -> handleSafeArea(reply)
             "printPage" -> handlePrintPage(args, reply)
+            "installApk" -> handleInstallApk(args, reply)
+            "openExternalUrl" -> handleOpenExternalUrl(args, reply)
             else -> reply.failure(PluginFailure("NoMethod", method))
         }
     }
@@ -169,6 +186,132 @@ class SkyLedgerMobilePlugin : MyGoPlugin {
         val adapter = webView.createPrintDocumentAdapter(name)
         val job = manager.print(name, adapter, PrintAttributes.Builder().build())
         reply.success(JSONObject().put("status", if (job.isCancelled) "cancelled" else "presented"))
+    }
+
+    private fun handleInstallApk(args: JSONObject, reply: PluginReply) {
+        val rawUrl = args.optString("url", "").trim()
+        val expectedSha256 = args.optString("sha256", "").trim().lowercase()
+        val parsedUri = Uri.parse(rawUrl)
+        val scheme = parsedUri.scheme?.lowercase()
+        if (rawUrl.isEmpty() || (scheme != "https" && scheme != "http") || parsedUri.host.isNullOrEmpty()) {
+            reply.failure(PluginFailure("InvalidArgs", "valid http(s) APK url is required"))
+            return
+        }
+        if (expectedSha256.isNotEmpty() && !expectedSha256.matches(Regex("^[0-9a-f]{64}$"))) {
+            reply.failure(PluginFailure("InvalidArgs", "sha256 must be a 64-character hex digest"))
+            return
+        }
+
+        val context = PluginHost.context
+        Thread {
+            var tempFile: File? = null
+            try {
+                val updatesDir = File(context.cacheDir, APK_UPDATE_DIR)
+                if (!updatesDir.exists() && !updatesDir.mkdirs()) {
+                    reply.failure(PluginFailure("IOError", "failed to create updates cache directory"))
+                    return@Thread
+                }
+                val apkFile = File(updatesDir, APK_UPDATE_FILE)
+                tempFile = File(updatesDir, "$APK_UPDATE_FILE.part")
+
+                val actualSha256 = downloadApk(rawUrl, tempFile)
+                if (expectedSha256.isNotEmpty() && actualSha256 != expectedSha256) {
+                    tempFile.delete()
+                    reply.failure(PluginFailure("IntegrityError", "APK SHA-256 mismatch"))
+                    return@Thread
+                }
+                if (apkFile.exists()) {
+                    apkFile.delete()
+                }
+                if (!tempFile.renameTo(apkFile)) {
+                    tempFile.copyTo(apkFile, overwrite = true)
+                    tempFile.delete()
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !context.packageManager.canRequestPackageInstalls()
+                ) {
+                    val settingsIntent = Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}")
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    (PluginHost.activity ?: context).startActivity(settingsIntent)
+                    reply.success(JSONObject().put("status", "permission_required"))
+                    return@Thread
+                }
+
+                val apkUri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.mygo.files",
+                    apkFile
+                )
+                val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(apkUri, APK_MIME_TYPE)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                (PluginHost.activity ?: context).startActivity(installIntent)
+                reply.success(JSONObject().put("status", "installer_launched"))
+            } catch (e: Exception) {
+                tempFile?.delete()
+                reply.failure(PluginFailure("InstallFailed", e.message ?: e.javaClass.simpleName))
+            }
+        }.start()
+    }
+
+    private fun downloadApk(rawUrl: String, destination: File): String {
+        val conn = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = true
+            connectTimeout = 15_000
+            readTimeout = 60_000
+            setRequestProperty("Accept", "application/octet-stream")
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                throw IllegalStateException("APK download failed with HTTP $code")
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+            var totalBytes = 0L
+            conn.inputStream.use { input ->
+                FileOutputStream(destination).use { output ->
+                    val buf = ByteArray(16 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n <= 0) break
+                        totalBytes += n
+                        if (totalBytes > MAX_APK_BYTES) {
+                            throw IllegalStateException("APK exceeds maximum allowed size")
+                        }
+                        digest.update(buf, 0, n)
+                        output.write(buf, 0, n)
+                    }
+                    output.flush()
+                }
+            }
+            if (totalBytes == 0L) {
+                throw IllegalStateException("downloaded APK is empty")
+            }
+            return digest.digest().joinToString("") { "%02x".format(it) }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun handleOpenExternalUrl(args: JSONObject, reply: PluginReply) {
+        val rawUrl = args.optString("url", "").trim()
+        val uri = Uri.parse(rawUrl)
+        val scheme = uri.scheme?.lowercase()
+        if (rawUrl.isEmpty() || scheme == null || scheme !in ALLOWED_EXTERNAL_SCHEMES || uri.host.isNullOrEmpty()) {
+            reply.failure(PluginFailure("InvalidArgs", "unsupported external url scheme"))
+            return
+        }
+        try {
+            val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            (PluginHost.activity ?: PluginHost.context).startActivity(intent)
+            reply.success(JSONObject().put("opened", true))
+        } catch (e: Exception) {
+            reply.failure(PluginFailure("OpenFailed", e.message ?: e.javaClass.simpleName))
+        }
     }
 
     private fun findWebView(view: View): WebView? {

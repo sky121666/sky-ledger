@@ -270,3 +270,215 @@ func TestCheckUpdateEnvOverride(t *testing.T) {
 		t.Fatalf("unexpected UpdateInfo: %+v", info)
 	}
 }
+
+type fakePendingUpdate struct {
+	version    string
+	installErr error
+	steps      [][2]int64
+}
+
+func (f *fakePendingUpdate) Version() string { return f.version }
+
+func (f *fakePendingUpdate) Install(_ context.Context, progress func(downloaded, total int64)) error {
+	for _, s := range f.steps {
+		if progress != nil {
+			progress(s[0], s[1])
+		}
+	}
+	return f.installErr
+}
+
+type fakeUpdaterRunner struct {
+	enabled      bool
+	rolledBack   string
+	prereleases  bool
+	checkUpdate  pendingUpdateHandle
+	checkErr     error
+	relaunchCnt  int
+	rolledCalls  int
+}
+
+func (f *fakeUpdaterRunner) Enabled() bool { return f.enabled }
+func (f *fakeUpdaterRunner) RolledBack() string {
+	f.rolledCalls++
+	if f.rolledCalls == 1 {
+		return f.rolledBack
+	}
+	return ""
+}
+func (f *fakeUpdaterRunner) SetPrereleases(on bool) { f.prereleases = on }
+func (f *fakeUpdaterRunner) Check(context.Context) (pendingUpdateHandle, error) {
+	return f.checkUpdate, f.checkErr
+}
+func (f *fakeUpdaterRunner) Relaunch() { f.relaunchCnt++ }
+
+func TestCheckUpdateAssetsAndMetadata(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"tag_name":     "v2.3.0",
+			"html_url":     "https://github.com/sky121666/sky-ledger/releases/tag/v2.3.0",
+			"body":         "Release notes",
+			"published_at": "2026-12-27T00:00:00Z",
+			"assets": []map[string]any{
+				{
+					"name":                 "sky-ledger-2.3.0.apk",
+					"browser_download_url": "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/sky-ledger-2.3.0.apk",
+					"size":                 1000,
+				},
+				{
+					"name":                 "sky-ledger-2.3.0-arm64.apk",
+					"browser_download_url": "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/sky-ledger-2.3.0-arm64.apk",
+					"size":                 2048,
+					"digest":               "sha256:ABCDEF0123456789",
+				},
+				{
+					"name":                 "sky-ledger-2.3.0.ipa",
+					"browser_download_url": "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/sky-ledger-2.3.0.ipa",
+					"size":                 3072,
+				},
+				{
+					"name":                 "sky-ledger-2.3.0-arm64.dmg",
+					"browser_download_url": "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/sky-ledger-2.3.0-arm64.dmg",
+					"size":                 4096,
+					"digest":               "sha256:112233",
+				},
+				{
+					"name":                 "sky-ledger-2.3.0-amd64-setup.exe",
+					"browser_download_url": "https://github.com/sky121666/sky-ledger/releases/download/v2.3.0/sky-ledger-2.3.0-amd64-setup.exe",
+					"size":                 5120,
+				},
+			},
+		})
+	}))
+	defer srv.Close()
+
+	runner := &fakeUpdaterRunner{enabled: true, rolledBack: "2.2.9"}
+	svc := &desktopService{
+		updateEndpoint: srv.URL,
+		httpClient:     srv.Client(),
+		updater:        runner,
+	}
+	info, err := svc.CheckUpdate()
+	if err != nil {
+		t.Fatalf("CheckUpdate() error: %v", err)
+	}
+	if !info.CanAutoUpdate || info.Channel != "stable" || info.RolledBack != "2.2.9" || info.PublishedAt != "2026-12-27T00:00:00Z" {
+		t.Fatalf("unexpected metadata: %+v", info)
+	}
+	if info.Assets == nil || info.Assets.AndroidAPK == nil || info.Assets.IOSIPA == nil || info.Assets.MacOSDMG == nil || info.Assets.WindowsEXE == nil {
+		t.Fatalf("missing expected assets: %+v", info.Assets)
+	}
+	if info.Assets.AndroidAPK.Name != "sky-ledger-2.3.0-arm64.apk" || info.Assets.AndroidAPK.SHA256 != "abcdef0123456789" {
+		t.Errorf("unexpected AndroidAPK asset: %+v", info.Assets.AndroidAPK)
+	}
+	if info.Assets.MacOSDMG.SHA256 != "112233" || info.Assets.WindowsEXE.Name != "sky-ledger-2.3.0-amd64-setup.exe" {
+		t.Errorf("unexpected desktop assets: dmg=%+v exe=%+v", info.Assets.MacOSDMG, info.Assets.WindowsEXE)
+	}
+	// Second CheckUpdate should retain cached RolledBack version even though mygo.Updater.RolledBack() is once-only.
+	info2, err := svc.CheckUpdate()
+	if err != nil || info2.RolledBack != "2.2.9" {
+		t.Errorf("second CheckUpdate rolled_back = %q (err=%v), want 2.2.9", info2.RolledBack, err)
+	}
+}
+
+func TestSetUpdateChannelBeta(t *testing.T) {
+	var requestedPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestedPath = r.URL.RequestURI()
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode([]map[string]any{
+			{"tag_name": "v2.4.0-beta.2", "draft": true, "prerelease": true, "html_url": "https://example.com/draft"},
+			{"tag_name": "v2.3.0-beta.1", "draft": false, "prerelease": true, "html_url": "https://example.com/beta1"},
+			{"tag_name": "v2.3.0-beta.3", "draft": false, "prerelease": true, "html_url": "https://example.com/beta3"},
+			{"tag_name": "v2.2.0", "draft": false, "prerelease": false, "html_url": "https://example.com/stable"},
+		})
+	}))
+	defer srv.Close()
+
+	runner := &fakeUpdaterRunner{}
+	svc := &desktopService{
+		updateEndpoint: srv.URL + "/releases/latest",
+		httpClient:     srv.Client(),
+		updater:        runner,
+	}
+	if got := svc.SetUpdateChannel("beta"); got != "beta" {
+		t.Fatalf("SetUpdateChannel(beta) = %q, want beta", got)
+	}
+	if !runner.prereleases {
+		t.Error("expected mygo.Updater.SetPrereleases(true)")
+	}
+	info, err := svc.CheckUpdate()
+	if err != nil {
+		t.Fatalf("CheckUpdate() beta error: %v", err)
+	}
+	if requestedPath != "/releases?per_page=10" {
+		t.Errorf("requested path = %q, want /releases?per_page=10", requestedPath)
+	}
+	if info.Latest != "v2.3.0-beta.3" || !info.HasUpdate || info.Channel != "beta" {
+		t.Errorf("unexpected beta UpdateInfo: %+v", info)
+	}
+	if got := svc.SetUpdateChannel("unknown"); got != "stable" || runner.prereleases {
+		t.Errorf("SetUpdateChannel(unknown) = %q, prereleases=%v; want stable, false", got, runner.prereleases)
+	}
+}
+
+func TestInstallUpdateManualFallback(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"tag_name": "v2.3.0",
+			"html_url": "https://github.com/sky121666/sky-ledger/releases/tag/v2.3.0",
+		})
+	}))
+	defer srv.Close()
+
+	svc := &desktopService{
+		updateEndpoint: srv.URL,
+		httpClient:     srv.Client(),
+		updater:        &fakeUpdaterRunner{enabled: false},
+	}
+	res, err := svc.InstallUpdate()
+	if err != nil {
+		t.Fatalf("InstallUpdate() error: %v", err)
+	}
+	if res.Status != "manual" || res.URL != "https://github.com/sky121666/sky-ledger/releases/tag/v2.3.0" {
+		t.Errorf("unexpected manual result: %+v", res)
+	}
+}
+
+func TestInstallUpdateAutoFlow(t *testing.T) {
+	var events []UpdateProgress
+	runner := &fakeUpdaterRunner{
+		enabled: true,
+		checkUpdate: &fakePendingUpdate{
+			version: "2.3.0",
+			steps:   [][2]int64{{50, 100}, {100, 100}},
+		},
+	}
+	svc := &desktopService{
+		updater: runner,
+		emitProgress: func(p UpdateProgress) {
+			events = append(events, p)
+		},
+	}
+	res, err := svc.InstallUpdate()
+	if err != nil {
+		t.Fatalf("InstallUpdate() error: %v", err)
+	}
+	if res.Status != "relaunching" || res.Version != "2.3.0" {
+		t.Errorf("unexpected result: %+v", res)
+	}
+	if runner.relaunchCnt != 1 {
+		t.Errorf("relaunch count = %d, want 1", runner.relaunchCnt)
+	}
+	if len(events) < 4 {
+		t.Fatalf("expected >=4 progress events, got %+v", events)
+	}
+	if events[0].Stage != "checking" || events[len(events)-1].Stage != "relaunching" {
+		t.Errorf("unexpected progress stages: %+v", events)
+	}
+	if updateProgressEvent.Name() != "ledger:update-progress" {
+		t.Errorf("updateProgressEvent.Name() = %q, want ledger:update-progress", updateProgressEvent.Name())
+	}
+}
