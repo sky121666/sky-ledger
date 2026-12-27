@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"sky-ledger/internal/platform/crypto"
@@ -98,7 +99,7 @@ func openSQLite(path string) (*DB, error) {
 	if err = os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, err
 	}
-	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String() + "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-2000)"
+	uri := sqliteFileURI(path, "_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=synchronous(NORMAL)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-2000)")
 	rw, err := sql.Open("sqlite", uri+"&_pragma=journal_mode(WAL)&_txlock=immediate")
 	if err != nil {
 		return nil, err
@@ -129,7 +130,7 @@ func OpenSQLiteReadOnly(path string) (*DB, error) {
 	if err != nil {
 		return nil, err
 	}
-	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}).String() + "?mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=cache_size(-2000)"
+	uri := sqliteFileURI(abs, "mode=ro&_pragma=query_only(1)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)&_pragma=cache_size(-2000)")
 	ro, err := sql.Open("sqlite", uri)
 	if err != nil {
 		return nil, err
@@ -142,6 +143,14 @@ func OpenSQLiteReadOnly(path string) (*DB, error) {
 		return nil, err
 	}
 	return &DB{RO: &Conn{DB: ro, driver: DriverSQLite}, driver: DriverSQLite}, nil
+}
+
+func sqliteFileURI(absPath, query string) string {
+	slashed := strings.ReplaceAll(filepath.ToSlash(absPath), "\\", "/")
+	if !strings.HasPrefix(slashed, "/") {
+		slashed = "/" + slashed
+	}
+	return (&url.URL{Scheme: "file", Path: slashed, RawQuery: query}).String()
 }
 
 func ensureProviderColumn(tx *Tx, name, definition string) error {

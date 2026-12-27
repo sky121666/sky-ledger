@@ -12,6 +12,9 @@ const cli = createRequire(new URL("../client/package.json", import.meta.url)).re
 const plist = createRequire(cli)("plist")
 const xcode = createRequire(cli)("xcode")
 const native = fileURLToPath(new URL("../native", import.meta.url))
+const expectedVersion = fs.readFileSync(new URL("../VERSION", import.meta.url), "utf8").trim()
+const [vMajor, vMinor, vPatch] = expectedVersion.split(".").map(Number)
+const expectedBuild = vMajor * 10000 + vMinor * 100 + vPatch
 const group = "group.com.skyapp.skyledger"
 const groupsKey = "com.apple.security.application-groups"
 const value = (setting) => String(setting).replaceAll('"', "")
@@ -77,8 +80,8 @@ test("Capacitor template produces a single embedded, dependent WidgetKit target 
   for (const target of targets) {
     assert.deepEqual(configs(target).map((config) => config.name), ["Debug", "Release"])
     for (const { buildSettings: settings } of configs(target)) {
-      assert.equal(settings.MARKETING_VERSION, "2.2.0")
-      assert.equal(settings.CURRENT_PROJECT_VERSION, 20200)
+      assert.equal(settings.MARKETING_VERSION, expectedVersion)
+      assert.equal(settings.CURRENT_PROJECT_VERSION, expectedBuild)
       const isWidget = target === widget
       const isShare = target === share
       assert.equal(settings.IPHONEOS_DEPLOYMENT_TARGET, isWidget ? "17.0" : "16.0")
@@ -184,8 +187,8 @@ test("upgrades older VERSION values in existing iOS projects while keeping exten
   const updated = f.project()
   for (const target of updated.targets) {
     for (const { buildSettings } of updated.configs(target)) {
-      assert.equal(buildSettings.MARKETING_VERSION, "2.2.0")
-      assert.equal(buildSettings.CURRENT_PROJECT_VERSION, 20200)
+      assert.equal(buildSettings.MARKETING_VERSION, expectedVersion)
+      assert.equal(buildSettings.CURRENT_PROJECT_VERSION, expectedBuild)
     }
   }
 })

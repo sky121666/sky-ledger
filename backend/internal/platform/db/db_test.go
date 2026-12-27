@@ -318,3 +318,20 @@ func TestSQLiteV6PreservesExistingImportKeys(t *testing.T) {
 		t.Fatalf("v6 upgrade lost data: ok=%v err=%v", ok, err)
 	}
 }
+
+func TestSQLiteFileURI(t *testing.T) {
+	cases := []struct {
+		path  string
+		query string
+		want  string
+	}{
+		{"/tmp/ledger.db", "_pragma=foreign_keys(1)", "file:///tmp/ledger.db?_pragma=foreign_keys(1)"},
+		{`C:\Users\runner\AppData\ledger.db`, "mode=ro", "file:///C:/Users/runner/AppData/ledger.db?mode=ro"},
+		{"C:/Users/test/my ledger.db", "mode=ro", "file:///C:/Users/test/my%20ledger.db?mode=ro"},
+	}
+	for _, tc := range cases {
+		if got := sqliteFileURI(tc.path, tc.query); got != tc.want {
+			t.Fatalf("sqliteFileURI(%q, %q) = %q, want %q", tc.path, tc.query, got, tc.want)
+		}
+	}
+}
