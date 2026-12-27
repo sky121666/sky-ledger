@@ -51,7 +51,9 @@ export function MonthlyBudgetCard({
             />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[12.5px] font-medium text-[var(--muted)]">{over ? "已超支" : "剩余可用"}</span>
+                {!(over && statusMeta.label === "已超支") && (
+                  <span className="text-[12.5px] font-medium text-[var(--muted)]">{over ? "已超支" : "剩余可用"}</span>
+                )}
                 <Badge tone={statusMeta.tone}>{statusMeta.label}</Badge>
               </div>
               <MoneyText

@@ -32,6 +32,7 @@ export function AccountOverviewCanvas({ accounts, netWorth, onSelectAccount }: {
 }) {
   const hidden = useApp().prefs.hide_amounts
   const active = accounts.filter(a => !a.is_archived)
+  const hasLendings = (netWorth?.lending_receivable_cents ?? 0) > 0 || (netWorth?.lending_payable_cents ?? 0) > 0
   const groups = [
     { title: "资产", rows: active.filter(a => !isLiabilityType(a.type)) },
     { title: "负债", rows: active.filter(a => isLiabilityType(a.type)) },
@@ -66,11 +67,14 @@ export function AccountOverviewCanvas({ accounts, netWorth, onSelectAccount }: {
       </header>
 
       <div className="border-t border-[var(--edge)] pt-5">
-        <AccountNetWorthTrend />
+        <AccountNetWorthTrend excludeLendingsNote={hasLendings} />
       </div>
 
       <section aria-label="资产构成">
-        <h3 className="mb-3 text-sm font-semibold">资产构成</h3>
+        <div className="mb-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <h3 className="text-sm font-semibold">资产构成</h3>
+          {hasLendings && <span className="text-[11.5px] text-[var(--muted)]">不含往来借条</span>}
+        </div>
         <SegmentedBar segments={hidden ? [] : segments} heightClass="h-4" showLegend onSelect={key => onSelectAccount(Number(key))} />
       </section>
 

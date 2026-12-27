@@ -82,6 +82,18 @@ it("总预算卡在 <1024px 改为单列，右侧 3 指标等重且手机端保�
   expect(screen.getByText("剩 15 天")).toBeTruthy()
 })
 
+it("总预算超支时仅展示一次已超支徽章，避免与左侧状态文案重复", () => {
+  render(
+    <AppContext.Provider value={{ user: 1, prefs: defaults, update: vi.fn(), quick: vi.fn() }}>
+      <MonthlyBudgetCard
+        monthly={{ ...sampleMonthly, spent_cents: 650000, remaining_cents: -150000, usage_percent: 130, status: "over" }}
+        onEdit={vi.fn()}
+      />
+    </AppContext.Provider>,
+  )
+  expect(screen.getAllByText("已超支")).toHaveLength(1)
+})
+
 it("分类预算空态降级为次级按钮，虚线补位卡按平板 2 列与桌面 3 列断点显隐", () => {
   const wrap = (items: CategoryBudget[]) => (
     <MemoryRouter>

@@ -99,27 +99,29 @@ export function InventoryItemCard({ item, open }: { item: InventoryItem; open: (
             </div>
           )}
 
-          {item.batches && item.batches.length > 0 && (
-            <div className="mt-2.5 rounded-[var(--radius-slot)] bg-[var(--slot)]/80 px-2.5 py-1">
-              <BatchList item={item} edit={(batch) => open({ mode: "编辑批次", batch })} />
-            </div>
-          )}
+          <div className="mt-auto flex flex-col gap-3 pt-2.5">
+            {item.batches && item.batches.length > 0 && (
+              <div className="rounded-[var(--radius-slot)] bg-[var(--slot)]/80 px-2.5 py-1">
+                <BatchList item={item} edit={(batch) => open({ mode: "编辑批次", batch })} />
+              </div>
+            )}
 
-          <div className="mt-auto flex flex-wrap gap-1.5 pt-3">
-            <Button variant="secondary" size="sm" onClick={() => open({ mode: "补货", item })}>
-              补货
-            </Button>
-            {showStatus && (
-              <Button variant="soft" size="sm" onClick={() => save(items + "/" + item.id + "/snooze", { hours: 24 })}>
-                <Clock size={14} />
-                24h 稍后
+            <div className="flex flex-wrap gap-1.5">
+              <Button variant="secondary" size="sm" onClick={() => open({ mode: "补货", item })}>
+                补货
               </Button>
-            )}
-            {!item.needs_restock && (
-              <Button variant="ghost" size="sm" onClick={() => markRestock(item)}>
-                待买
-              </Button>
-            )}
+              {showStatus && (
+                <Button variant="soft" size="sm" onClick={() => save(items + "/" + item.id + "/snooze", { hours: 24 })}>
+                  <Clock size={14} />
+                  24h 稍后
+                </Button>
+              )}
+              {!item.needs_restock && (
+                <Button variant="ghost" size="sm" onClick={() => markRestock(item)}>
+                  待买
+                </Button>
+              )}
+            </div>
           </div>
         </div>
       </BentoCard>

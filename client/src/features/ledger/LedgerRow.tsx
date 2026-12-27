@@ -130,10 +130,10 @@ export function LedgerRow({
                   {tint ? (
                     <span style={tint} className="inline-flex max-w-full items-center gap-1 rounded-full border px-1.5 py-0 text-[11px] font-medium leading-4">
                       <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: tint.color }} />
-                      <span className="truncate">#{tag}</span>
+                      <span className="truncate [text-autospace:no-autospace]">#{tag}</span>
                     </span>
                   ) : (
-                    <span>#{tag}</span>
+                    <span className="[text-autospace:no-autospace]">#{tag}</span>
                   )}
                 </span>
               )

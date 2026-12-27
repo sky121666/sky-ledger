@@ -133,7 +133,7 @@ it("趋势图从空态恢复后绘制网格、正均值线和掩码刻度", () =
   const view = render(wrap(<TrendBentoCard rows={rows} />))
   expect(screen.getByText("日均").textContent).toContain("¥10.00")
   fireEvent.click(screen.getByText("柱图"))
-  expect(screen.getByText("日均支").textContent).toContain("¥10.00")
+  expect(screen.getByText("日均支出").textContent).toContain("¥10.00")
   view.rerender(wrap(<><SmoothAreaChart /><RoundedBarChart /></>))
   view.rerender(wrap(<><SmoothAreaChart rows={rows} /><RoundedBarChart rows={rows} /></>, true))
   expect(view.container.querySelectorAll(".sky-chart-grid-horizontal")).toHaveLength(2)

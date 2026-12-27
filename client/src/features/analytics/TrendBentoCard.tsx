@@ -46,7 +46,7 @@ export function TrendBentoCard({
   const average = !hovered && meanCents > 0 && (
     <span className="inline-flex items-center gap-1.5 text-[11.5px] tabular-nums text-[var(--muted)]">
       <span aria-hidden className="w-3 border-t border-dashed border-current opacity-80" />
-      {mode === "bar" ? `${avgPrefix}支` : avgPrefix}{" "}
+      {mode === "bar" ? `${avgPrefix}支出` : avgPrefix}{" "}
       <MoneyText
         value={meanIsIncome ? meanCents : -meanCents}
         signed={meanIsIncome}

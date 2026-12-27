@@ -17,9 +17,11 @@ const compactSeg = "p-0.5 [&>button]:min-h-7 [&>button]:px-2.5 [&>button]:text-x
 export function AccountNetWorthTrend({
   defaultPeriod = "month",
   monthValue = monthISO(),
+  excludeLendingsNote = false,
 }: {
   defaultPeriod?: "month" | "year"
   monthValue?: string
+  excludeLendingsNote?: boolean
 }) {
   const [period, setPeriod] = useState<"month" | "year">(defaultPeriod)
   const [metric, setMetric] = useState<keyof typeof metrics>("net_assets_cents")
@@ -57,7 +59,10 @@ export function AccountNetWorthTrend({
   return (
     <section aria-label="净资产走势" className="min-w-0">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">净资产走势</h3>
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <h3 className="text-sm font-semibold">净资产走势</h3>
+          {excludeLendingsNote && <span className="text-[11.5px] text-[var(--muted)]">不含往来借条</span>}
+        </div>
         <SegmentedControl
           value={period}
           onChange={(next) => {
