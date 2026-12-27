@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
-import { cleanup, render, screen } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { ArcGauge, RoundedBarChart, SmoothAreaChart } from "@/components/bento"
@@ -121,4 +121,22 @@ it("统计页摘要行平板 3 卡等宽，分类构成桌面显计数且手机�
   ))
   expect(screen.getByText("8 项")).toBeTruthy()
   expect(screen.queryByText(/共 8 个分类/)).toBeNull()
+})
+
+it("WorkspaceOverview 展示本月可支配胶囊，点击展开一行构成公式", () => {
+  const bundle = {
+    month: "2026-12", month_balance_cents: 220000, month_income_cents: 500000, month_expense_cents: 280000,
+    today_expense_cents: 0, tx_count: 3, updated_at: "2026-12-10T00:00:00Z", sparkline_7d: [],
+    accounts_preview: [
+      { id: 1, name: "现金", type: "cash", icon: "banknote", balance_cents: 300000, is_liability: false },
+      { id: 2, name: "信用卡", type: "credit", icon: "credit-card", balance_cents: 50000, is_liability: true },
+    ],
+    alerts: { expiring_soon_count: 0, expired_count: 0, restock_count: 0, upcoming_bills_count: 1, upcoming_bills_cents: 80000 },
+  } as unknown as WidgetsBundle
+  render(wrap(<WorkspaceOverview data={bundle} current />))
+  const pill = screen.getByRole("button", { name: /可支配/ })
+  expect(pill.textContent).toContain("2,200.00")
+  expect(pill.getAttribute("title")).toBe("活期 ¥3,000.00 - 本月待还 ¥800.00 - 固定订阅 ¥0.00")
+  fireEvent.click(pill)
+  expect(screen.getByText("活期 ¥3,000.00 - 本月待还 ¥800.00 - 固定订阅 ¥0.00")).toBeTruthy()
 })

@@ -111,7 +111,7 @@ it("一键仅保存无风险项，跳过归档与借贷账户，复用幂等键"
   await waitFor(() => expect(result.current.readyCount).toBe(3))
   const ids = result.current.cleanReadyIds
   render(<AiInboxPanel user={12} onReview={vi.fn()} />)
-  fireEvent.click(screen.getByText("一键入账 2 笔无风险草稿"))
+  fireEvent.click(screen.getByText("一键全部确认"))
   await waitFor(() => expect(result.current.readyCount).toBe(1))
   expect(api).toHaveBeenCalledTimes(3)
   expect(save.mock.calls.map(([args]) => args.clientKey)).toEqual(ids)

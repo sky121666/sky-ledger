@@ -4,6 +4,8 @@ import { ChevronRight } from "lucide-react"
 import { MoneyText } from "@/components/bento"
 import { SegmentedControl } from "@/components/ui"
 import { todayISO, useApp } from "@/core"
+import { deriveSafeToSpendFromBundle, formatSafeToSpendFormula } from "@/features/ledger"
+import { formatMoney } from "@/lib/utils"
 import type { WidgetsBundle } from "@/types/api"
 
 type HeroMode = "balance" | "expense" | "income" | "today"
@@ -26,8 +28,11 @@ function pctChange(curr: number, prev?: number): number | null {
 
 export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; current: boolean }) {
   const [savedMode, setSavedMode] = useState<HeroMode>(readHeroMode)
+  const [showSafeDetail, setShowSafeDetail] = useState(false)
   const mode: HeroMode = !current && savedMode === "today" ? "balance" : savedMode
   const hidden = useApp().prefs.hide_amounts
+  const safeToSpend = current ? deriveSafeToSpendFromBundle(data) : null
+  const safeFormula = safeToSpend ? formatSafeToSpendFormula(safeToSpend, formatMoney, hidden) : ""
 
   const changeMode = (next: HeroMode) => {
     setSavedMode(next)
@@ -104,6 +109,26 @@ export function WorkspaceOverview({ data, current }: { data: WidgetsBundle; curr
             <span className="shrink-0 text-[11.5px] font-medium tabular-nums text-[var(--muted)]">
               {overSpent ? "入不敷出" : `储蓄率 ${savingsPct.toFixed(1)}%`}
             </span>
+          </div>
+        )}
+        {safeToSpend && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <button
+              type="button"
+              aria-expanded={showSafeDetail}
+              title={safeFormula}
+              onClick={() => setShowSafeDetail((v) => !v)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--edge)] bg-[var(--slot)]/60 px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--muted)] transition-colors hover:bg-[var(--slot)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            >
+              <span>可支配</span>
+              <MoneyText
+                value={safeToSpend.safeCents}
+                className={`text-[11.5px] font-semibold tabular-nums ${safeToSpend.safeCents < 0 ? "text-[var(--danger)]" : "text-[var(--ink)]"}`}
+              />
+            </button>
+            {showSafeDetail && (
+              <span className="text-[11px] tabular-nums text-[var(--muted)]">{safeFormula}</span>
+            )}
           </div>
         )}
       </div>
