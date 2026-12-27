@@ -60,6 +60,9 @@ func TestCompareVersions(t *testing.T) {
 }
 
 func TestCheckUpdateStates(t *testing.T) {
+	orig := currentVersion
+	currentVersion = "2.2.0"
+	t.Cleanup(func() { currentVersion = orig })
 	cases := []struct {
 		name      string
 		tag       string
@@ -383,6 +386,9 @@ func TestCheckUpdateAssetsAndMetadata(t *testing.T) {
 }
 
 func TestSetUpdateChannelBeta(t *testing.T) {
+	orig := currentVersion
+	currentVersion = "2.2.0"
+	t.Cleanup(func() { currentVersion = orig })
 	var requestedPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requestedPath = r.URL.RequestURI()
@@ -424,6 +430,9 @@ func TestSetUpdateChannelBeta(t *testing.T) {
 }
 
 func TestInstallUpdateManualFallback(t *testing.T) {
+	orig := currentVersion
+	currentVersion = "2.2.0"
+	t.Cleanup(func() { currentVersion = orig })
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]string{
