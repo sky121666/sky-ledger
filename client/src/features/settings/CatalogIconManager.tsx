@@ -3,7 +3,7 @@ import { Pencil, Plus, Sparkles } from "lucide-react"
 import { client, notify, save, useApiList } from "@/core"
 import { api } from "@/platform/bridge"
 import type { Category, Tag } from "@/types/api"
-import { BentoCard, ColorPicker, EntityIcon, IconPicker } from "@/components/bento"
+import { BentoCard, ColorPicker, EntityIcon, IconPicker, resolveIconColor, resolveTagColors } from "@/components/bento"
 import { Button, EmptyState, Field, Input, ResponsiveModal, SegmentedControl } from "@/components/ui"
 import { useDeleteEntry } from "./api"
 
@@ -102,6 +102,32 @@ export function CatalogIconManager({ mode }: { mode?: "categories" | "tags" } = 
             </Button>
           }
         />
+      ) : tags ? (
+        <div className="flex flex-wrap gap-2.5 pt-1">
+          {rows.map((row) => {
+            const dotColor = resolveIconColor("tag", row.name, row.color)
+            const tint = resolveTagColors(row.color)
+            return (
+              <button
+                key={row.id}
+                type="button"
+                aria-label={"编辑" + row.name}
+                onClick={() => open(row)}
+                style={tint ? { backgroundColor: tint.backgroundColor, borderColor: tint.borderColor } : undefined}
+                className="group inline-flex min-h-[38px] cursor-pointer items-center gap-2 rounded-full border border-[var(--edge)] bg-[var(--slot)]/65 px-3.5 py-1.5 text-left [@media(hover:hover)]:hover:border-[var(--edge-strong)] [@media(hover:hover)]:hover:bg-[var(--slot)] motion-safe:active:scale-[0.97] transition-[border-color,background-color,scale] duration-150"
+              >
+                <span
+                  aria-hidden
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: dotColor }}
+                />
+                <span className="text-[13px] font-medium text-[var(--muted)]">#</span>
+                <span className="text-[13.5px] font-medium text-[var(--ink)]">{row.name}</span>
+                <Pencil size={12} className="ml-0.5 shrink-0 text-[var(--muted)] opacity-0 transition-opacity group-hover:opacity-80 max-md:opacity-55" />
+              </button>
+            )
+          })}
+        </div>
       ) : (
         <div className="grid grid-cols-4 gap-2.5 max-lg:grid-cols-3 max-md:grid-cols-2">
           {rows.map((row) => (
