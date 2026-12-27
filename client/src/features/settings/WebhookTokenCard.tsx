@@ -1,13 +1,16 @@
 import { useState, type FormEvent } from "react"
-import { Plus } from "lucide-react"
+import { CloudOff, Copy, Plus, Smartphone } from "lucide-react"
 import { notify, useApiList } from "@/core"
 import type { Account, WebhookTokenCreated } from "@/types/api"
 import { ShortcutGuide } from "./ShortcutGuide"
 import { BentoCard } from "@/components/bento"
-import { Button, Field, Input, Select, useConfirm } from "@/components/ui"
+import { Badge, Button, Field, Input, Select, useConfirm } from "@/components/ui"
 import {
+  copyText,
   createWebhookToken,
   deleteWebhookToken,
+  isLocalOnlyWebhookMode,
+  LOCAL_QUICK_ADD_URL,
   patchWebhookToken,
   useWebhookTokens,
   webhookBookId,
@@ -15,7 +18,49 @@ import {
 } from "./webhookApi"
 import { WebhookCreatedBanner, WebhookTokenList } from "./WebhookTokenList"
 
+function WebhookLocalOnlyCard() {
+  return (
+    <div className="grid gap-3">
+      <BentoCard
+        title="本机离线快捷指令"
+        action={<Badge tone="accent">立即可用</Badge>}
+      >
+        <p className="text-[13px] leading-relaxed text-[var(--ink-secondary)]">
+          当前为本机离线模式，无需连接服务器即可用 URL Scheme 直接唤起「记一笔」弹窗，配合 iOS 快捷指令或轻点背面使用：
+        </p>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--slot)] px-3 py-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <Smartphone aria-hidden size={15} strokeWidth={1.75} className="shrink-0 text-[var(--accent-ink)]" />
+            <code className="truncate font-mono text-[12.5px] text-[var(--ink)]">{LOCAL_QUICK_ADD_URL}</code>
+          </div>
+          <Button size="sm" variant="primary" onClick={() => void copyText(LOCAL_QUICK_ADD_URL, "本机快捷指令地址")}>
+            <Copy size={13} />
+            <span>一键复制</span>
+          </Button>
+        </div>
+      </BentoCard>
+
+      <BentoCard
+        title="云端自动记账 Webhook"
+        action={<Badge tone="neutral">需连接服务器</Badge>}
+      >
+        <div className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[var(--muted)]">
+          <CloudOff aria-hidden size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+          <p>
+            外部 HTTPS Webhook（后台静默入账与截屏 AI 识图）需要先在「设置」中连接自建服务器，连接后再生成外部调用地址与 Token。
+          </p>
+        </div>
+      </BentoCard>
+    </div>
+  )
+}
+
 export function WebhookTokenCard() {
+  if (isLocalOnlyWebhookMode()) return <WebhookLocalOnlyCard />
+  return <CloudWebhookTokenCard />
+}
+
+function CloudWebhookTokenCard() {
   const bookId = webhookBookId()
   const tokens = useWebhookTokens()
   const accounts = useApiList<Account>("accounts")

@@ -112,21 +112,31 @@ export function Subscriptions({ title = "订阅管理", tabs }: { title?: string
       {tabs}
       {query.error || !query.data ? <LoadState query={query} /> : (() => {
         const { items, today } = query.data
-        const { sorted, annual, monthly, count } = subscriptionSummary(items)
+        const { sorted, annual, monthly, count, upcomingThisMonth } = subscriptionSummary(items, today)
         return (
           <BentoGrid>
             <BentoCard span={7} title="我的订阅">
               {!items.length && <EmptyState icon={CalendarDays} title="还没有续费提醒" description="手动添加订阅，或核对历史账单中识别出的规律扣款。" />}
-              {count > 0 && <div className="mb-1 grid grid-cols-2 gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 break-all">
-                <div>
-                  <p className="mb-1 text-xs text-[var(--muted)]">折合月均</p>
-                  <MoneyText value={monthly} big className="text-xl" />
+              {count > 0 && (
+                <div
+                  role="region"
+                  aria-label="订阅支出概览"
+                  className="mb-1 grid grid-cols-3 gap-3 rounded-[var(--radius-slot)] bg-[var(--slot)] p-3 break-all max-sm:grid-cols-2"
+                >
+                  <div>
+                    <p className="mb-1 text-xs text-[var(--muted)]">折合月均</p>
+                    <MoneyText value={monthly} big className="text-xl" />
+                  </div>
+                  <div>
+                    <p className="mb-1 text-xs text-[var(--muted)]">折合年付</p>
+                    <MoneyText value={annual} big className="text-xl" />
+                  </div>
+                  <div className="flex flex-col justify-center gap-1 border-l border-[var(--edge)] pl-3 text-xs text-[var(--ink-secondary)] max-sm:col-span-2 max-sm:flex-row max-sm:justify-start max-sm:gap-3 max-sm:border-t max-sm:border-l-0 max-sm:pt-2 max-sm:pl-0">
+                    <span>活跃订阅 <strong className="font-semibold tabular-nums text-[var(--ink)]">{count}</strong> 项</span>
+                    <span>本月待续费 <strong className="font-semibold tabular-nums text-[var(--ink)]">{upcomingThisMonth}</strong> 笔</span>
+                  </div>
                 </div>
-                <div>
-                  <p className="mb-1 text-xs text-[var(--muted)]">折合年付</p>
-                  <MoneyText value={annual} big className="text-xl" />
-                </div>
-              </div>}
+              )}
               {sorted.map((sub) => <SubscriptionRow key={sub.id} sub={sub} today={today} edit={() => edit({ source: sub })} />)}
             </BentoCard>
             <BentoCard span={5} title="可能的订阅"><Suggestions edit={edit} /></BentoCard>

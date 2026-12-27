@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query"
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { MemoryRouter } from "react-router-dom"
 import { afterEach, expect, it, vi } from "vitest"
 import { ConfirmProvider } from "@/components/ui"
 import { client, decimal } from "@/core"
 import type { InstallmentPlan, LendingItem } from "@/types/api"
 import { Liabilities } from "./Page"
-import { LendingsTool } from "./LiabilityViews"
+import { LendingsTool, LiabilitiesTool } from "./LiabilityViews"
 
 afterEach(() => {
   cleanup()
@@ -104,4 +105,22 @@ it("已结清借条显示已全额收回与本金，隐藏待收回与到期日"
   expect(screen.getByText("已结清")).toBeTruthy()
   expect(screen.queryByText("待收回")).toBeNull()
   expect(screen.queryByText("2026-08-01 到期")).toBeNull()
+})
+
+it("往来借条页签展示与报销 AA 分摊的边界提示链接", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
+  vi.stubGlobal("fetch", vi.fn(async () => Response.json({ items: [] })))
+  client.setQueryData(["liabilities/lendings"], { items: [] })
+  client.setQueryData(["liabilities/overview"], { active_plans_count: 0, total_remaining_debt_cents: 0, receivable_cents: 0, payable_cents: 0 })
+  render(
+    <MemoryRouter initialEntries={["/liabilities?tab=lendings"]}>
+      <QueryClientProvider client={client}>
+        <ConfirmProvider>
+          <LiabilitiesTool />
+        </ConfirmProvider>
+      </QueryClientProvider>
+    </MemoryRouter>,
+  )
+  expect(screen.getByRole("link", { name: "报销与 AA 分摊" }).getAttribute("href")).toBe("/tools/sharing")
 })

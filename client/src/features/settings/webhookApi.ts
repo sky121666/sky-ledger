@@ -1,9 +1,14 @@
 import { invalidateDomainQueries, notify, useApiList } from "@/core"
 import { currentBook } from "@/platform/bookSession"
-import { api, server } from "@/platform/bridge"
+import { api, hasLocalCore, server } from "@/platform/bridge"
 import type { WebhookToken, WebhookTokenCreated } from "@/types/api"
 
 export const WEBHOOK_TOKENS_PATH = "webhooks/tokens"
+export const LOCAL_QUICK_ADD_URL = "skyledger://quick-add"
+
+export function isLocalOnlyWebhookMode(): boolean {
+  return hasLocalCore() && !server()
+}
 
 export function useWebhookTokens() {
   return useApiList<WebhookToken>(WEBHOOK_TOKENS_PATH)
@@ -30,6 +35,7 @@ export async function deleteWebhookToken(id: number) {
 }
 
 export function webhookEndpoint(): string {
+  if (isLocalOnlyWebhookMode()) return ""
   const base = server() || (typeof window !== "undefined" ? window.location.origin : "https://your-ledger.example.com")
   return `${base.replace(/\/$/, "")}/api/v1/webhooks/quick-record`
 }

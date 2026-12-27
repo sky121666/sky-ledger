@@ -4,8 +4,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, it, vi } from "vitest"
 import { client } from "@/core"
 import * as session from "@/platform/bookSession"
+import * as bridge from "@/platform/bridge"
 import { WebhookTokenCard } from "./WebhookTokenCard"
-import { buildCurlSnippet, buildShortcutConfig } from "./webhookApi"
+import { buildCurlSnippet, buildShortcutConfig, webhookEndpoint } from "./webhookApi"
 
 const book = { id: "ab".repeat(16), kind: "work", role: "owner", name: "工作账本" } as const
 const header = `X-Book-ID: ${book.id}`
@@ -70,4 +71,24 @@ it("创建卡片显示与请求相同的账本头，复制调用模板不会带�
   expect(template).toContain(header)
   expect(template).not.toContain(token)
   expect(template).toContain("Bearer sky_wh_YOUR_TOKEN")
+})
+
+it("本机离线模式不展示无效 mygo 地址，展示 skyledger://quick-add 与云端提示", async () => {
+  vi.spyOn(bridge, "hasLocalCore").mockReturnValue(true)
+  vi.spyOn(bridge, "server").mockReturnValue("")
+  const writeText = vi.fn(async (_text: string) => {})
+  vi.stubGlobal("navigator", { clipboard: { writeText } })
+
+  expect(webhookEndpoint()).toBe("")
+  render(<QueryClientProvider client={client}><WebhookTokenCard /></QueryClientProvider>)
+
+  expect(screen.getByText("本机离线快捷指令")).toBeTruthy()
+  expect(screen.getByText("skyledger://quick-add")).toBeTruthy()
+  expect(screen.getByText("云端自动记账 Webhook")).toBeTruthy()
+  expect(screen.queryByText(/webhooks\/quick-record/)).toBeNull()
+  expect(screen.queryByText(/mygo/i)).toBeNull()
+  expect(screen.queryByRole("button", { name: "生成 Token" })).toBeNull()
+
+  fireEvent.click(screen.getByRole("button", { name: "一键复制" }))
+  expect(writeText).toHaveBeenCalledWith("skyledger://quick-add")
 })

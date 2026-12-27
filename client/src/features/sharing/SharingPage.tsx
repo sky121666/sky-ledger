@@ -1,6 +1,6 @@
 import { useApp } from "@/core"
 import { useState } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { ArrowLeft, RefreshCw } from "lucide-react"
 import { BentoSkeleton, MoneyText, PageTopBar } from "@/components/bento"
 import { Button, Card, CardTitle } from "@/components/ui"
@@ -68,6 +68,14 @@ export function SharingPage() {
     <PageTopBar title="报销与 AA 分摊">
       {raw !== null && <Button variant="soft" onClick={() => setParams({})}><ArrowLeft size={15} />返回支出列表</Button>}
     </PageTopBar>
+    {raw === null && (
+      <p className="mb-3 text-xs leading-relaxed text-[var(--muted)]">
+        用于消费关联的垫付与多人分账；纯借钱/还钱请前往{" "}
+        <Link to="/liabilities?tab=lendings" className="font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline">
+          分期借贷 → 往来借条
+        </Link>
+      </p>
+    )}
     {raw === null ? <SharingLists />
       : !valid ? <Card role="alert">支出编号无效，请返回列表选择支出。</Card>
         : query.isError ? <Card className="items-start gap-2" role="alert">{query.error.message}

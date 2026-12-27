@@ -4,6 +4,7 @@ import { Plus } from "lucide-react"
 import { BentoCard, BentoSkeleton, PageTopBar } from "@/components/bento"
 import { Button, SegmentedControl } from "@/components/ui"
 import { LibraryManager } from "./LibraryManager"
+import { RecurringSummaryBar } from "./RecurringSummaryBar"
 
 const LazySubscriptions = lazy(() => import("@/features/plans").then((m) => ({ default: m.SubscriptionsTool })))
 const RECURRING_TABS = { recurring: "周期记账", subscriptions: "订阅管理" } as const
@@ -54,6 +55,7 @@ export function RecurringTool() {
       </Button>
     </PageTopBar>
     {tabs}
+    <RecurringSummaryBar />
     <BentoCard>
       <LibraryManager mode="recurring" creating={creating} setCreating={setCreating} />
     </BentoCard>

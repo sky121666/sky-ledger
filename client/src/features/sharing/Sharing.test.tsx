@@ -75,6 +75,7 @@ const fill = (name: string, value: string) => fireEvent.change(screen.getByLabel
 
 it("无参数选择支出，三人均分不提交浮点金额，计划与实收分开", async () => {
   const { writes } = mount()
+  expect(screen.getByRole("link", { name: "分期借贷 → 往来借条" }).getAttribute("href")).toBe("/liabilities?tab=lendings")
   fireEvent.click(await screen.findByText("三人聚餐"))
   await screen.findByText("新建计划")
   click("AA 均分")

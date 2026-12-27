@@ -72,6 +72,14 @@ function LiabilityView({ tab }: { tab: Tab }) {
           {plans ? "新增分期" : "新增借贷"}
         </Button>
       </PageTopBar>
+      {!plans && routed && (
+        <p className="mb-3 text-xs leading-relaxed text-[var(--muted)]">
+          用于纯借钱/还钱的往来借条；消费关联的垫付或多人分账请前往{" "}
+          <Link to="/tools/sharing" className="font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline">
+            报销与 AA 分摊
+          </Link>
+        </p>
+      )}
       <BentoGrid>
         <LiabilityHero tab={tab} />
         {plans ? <PlanGrid open={open} /> : <LendingGrid open={open} />}
@@ -120,6 +128,14 @@ export function LiabilitiesTool() {
       <div className="mb-4">
         <SegmentedControl value={tab} onChange={setTab} items={LIABILITY_TABS} />
       </div>
+      {!plans && (
+        <p className="mb-3 text-xs leading-relaxed text-[var(--muted)]">
+          用于纯借钱/还钱的往来借条；消费关联的垫付或多人分账请前往{" "}
+          <Link to="/tools/sharing" className="font-medium text-[var(--accent-ink)] underline-offset-2 hover:underline">
+            报销与 AA 分摊
+          </Link>
+        </p>
+      )}
       <BentoGrid>
         <LiabilityHero tab={tab} />
         {plans ? <PlanGrid open={open} /> : <LendingGrid open={open} />}
