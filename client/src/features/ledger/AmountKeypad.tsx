@@ -118,14 +118,14 @@ export function AmountKeypad({
           )
         })}
         {hasOp ? (
-          <button type="button" aria-label="计算结果" disabled={busy}
+          <button key="eval" type="button" aria-label="计算结果" disabled={busy}
             onPointerDown={preventFocus} onMouseDown={preventFocus}
-            onClick={() => press("=")}
+            onClick={(e) => { e.preventDefault(); press("=") }}
             className={cn(baseKey, "btn-primary-key text-[20px]")}>
             =
           </button>
         ) : (
-          <button type="submit" form={formId} disabled={busy || blocked || emptyNext}
+          <button key="submit" type="submit" form={formId} disabled={busy || blocked || emptyNext}
             onPointerDown={preventFocus} onMouseDown={preventFocus}
             onClick={() => hapticTap("medium")} aria-busy={submitting || undefined}
             className={cn(baseKey, "btn-primary-key text-[14.5px]")}>

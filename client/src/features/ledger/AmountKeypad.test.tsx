@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
+import { useState } from "react"
 import { expect, it, vi } from "vitest"
-import { fireEvent, screen, waitFor, within } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import * as haptics from "@/lib/haptics"
 import { button, mount, writes } from "@/test/quickEntry"
+import { AmountKeypad } from "./AmountKeypad"
 
 function setViewport(mobile: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -133,4 +135,24 @@ it("算式求值小于等于零时给出内联提示而非静默写入负数，�
   expect(await screen.findByText("金额超出上限")).toBeTruthy()
   expect(close).not.toHaveBeenCalled()
   expect(writes()).toHaveLength(0)
+})
+
+it("点击计算结果求值 12+3 时替换按钮而非复用 DOM 节点，不触发外层表单提交", () => {
+  const onSubmit = vi.fn((e: React.FormEvent) => e.preventDefault())
+  function Harness() {
+    const [value, setValue] = useState("12+3")
+    return (
+      <form id="calc-form" onSubmit={onSubmit}>
+        <output aria-label="当前金额">{value}</output>
+        <AmountKeypad value={value} onChange={setValue} busy={false} blocked={false} emptyNext={false} submitting={false} formId="calc-form" />
+      </form>
+    )
+  }
+  render(<Harness />)
+  const evalBtn = screen.getByRole("button", { name: "计算结果" })
+  fireEvent.click(evalBtn)
+  expect(screen.getByLabelText("当前金额").textContent).toBe("15")
+  const submitBtn = screen.getByRole("button", { name: "保存" })
+  expect(submitBtn).not.toBe(evalBtn)
+  expect(onSubmit).not.toHaveBeenCalled()
 })
