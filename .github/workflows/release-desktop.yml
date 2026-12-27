@@ -59,6 +59,8 @@ jobs:
         run: go vet ./... && go test ./...
       - name: Build desktop installer
         working-directory: desktop
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATE_KEY }}
         run: go tool mygo build -platform ${{ matrix.target }} -skip-build-command
       - name: Verify the app inside the macOS disk image
         if: runner.os == 'macOS'
@@ -90,6 +92,9 @@ jobs:
           path: |
             desktop/dist/${{ matrix.artifact }}/*.dmg
             desktop/dist/${{ matrix.artifact }}/*-setup.exe
+            desktop/dist/${{ matrix.artifact }}/update-*.json
+            desktop/dist/${{ matrix.artifact }}/*.tar.gz
+            desktop/dist/${{ matrix.artifact }}/*.zip
 
   android:
     runs-on: ubuntu-latest
@@ -189,6 +194,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          shopt -s nullglob
           prerelease_flag=()
           if [[ "$TAG" == *-* ]]; then
             prerelease_flag=(--prerelease)
@@ -196,4 +202,5 @@ jobs:
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --verify-tag "${prerelease_flag[@]}" --title "$TAG" --generate-notes
           fi
-          gh release upload "$TAG" ./*.dmg ./*-setup.exe ./*.apk SHA256SUMS.txt --clobber
+          assets=(./*.dmg ./*-setup.exe ./*.apk ./update-*.json ./*.tar.gz ./*.zip SHA256SUMS.txt)
+          gh release upload "$TAG" "${assets[@]}" --clobber
