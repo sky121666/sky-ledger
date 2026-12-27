@@ -18,6 +18,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   delete window.mygo
+  delete window.__SKY_LOCAL_API__
 })
 
 function renderCard(statusPayload: Record<string, unknown>, extraFetch?: (url: string) => Response | Promise<Response>) {
@@ -172,4 +173,36 @@ it("设置页点击关于与更新可打开关于抽屉并显示当前版本徽�
   fireEvent.click(screen.getByRole("button", { name: /关于与更新/ }))
   expect(await screen.findByRole("dialog", { name: "关于与更新" })).toBeTruthy()
   await waitFor(() => expect(screen.getByText("版本与平台")).toBeTruthy())
+})
+
+it("本机零端口同源模式显示「本机同源」而非非 HTTPS 警告，远端 HTTP 部署保留警告", async () => {
+  window.mygo = { platform: "android", call: vi.fn(), on: vi.fn(() => () => undefined) }
+  window.__SKY_LOCAL_API__ = "http://127.0.0.1:0"
+  renderCard({
+    initialized: true,
+    authenticated: true,
+    user: { id: 1, username: "sky", display_name: "Sky", created_at: "2026-01-01" },
+    version: "2.2.0",
+    schema_version: 11,
+    secure_transport: false,
+  })
+  expect(await screen.findByText("本机同源")).toBeTruthy()
+  expect(screen.getByText("本机零端口同源运行，无需配置 HTTPS")).toBeTruthy()
+  expect(screen.queryByText("非 HTTPS")).toBeNull()
+  expect(screen.queryByText(/生产环境建议通过反向代理启用 HTTPS/)).toBeNull()
+
+  cleanup()
+  delete window.mygo
+  delete window.__SKY_LOCAL_API__
+  renderCard({
+    initialized: true,
+    authenticated: true,
+    user: { id: 1, username: "sky", display_name: "Sky", created_at: "2026-01-01" },
+    version: "2.2.0",
+    schema_version: 11,
+    secure_transport: false,
+  })
+  expect(await screen.findByText("非 HTTPS")).toBeTruthy()
+  expect(screen.getByText("生产环境建议通过反向代理启用 HTTPS")).toBeTruthy()
+  expect(screen.queryByText("本机同源")).toBeNull()
 })

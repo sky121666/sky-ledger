@@ -3,7 +3,7 @@ import { Button } from "@/components/ui"
 import { cn } from "@/lib/utils"
 import type { Account, Category, TxType } from "@/types/api"
 
-const feedback = "border border-transparent motion-safe:active:scale-[0.96] data-[highlighted=true]:bg-[var(--accent)]/25 motion-reduce:transition-none"
+const feedback = "border border-transparent motion-safe:transition-colors data-[highlighted=true]:bg-[var(--accent)]/25 motion-reduce:transition-none"
 
 export function CategoryIconGrid({
   categories,
@@ -20,7 +20,7 @@ export function CategoryIconGrid({
   return (
     <div role="group" aria-label="分类" className="min-w-0">
       {/* 两行各 68px（图标 32、间距 4、文字 20、内边距 10、边框 2），另留 6px 行距和上下各 1px 留白。 */}
-      <div className="grid max-h-36 min-w-0 auto-rows-[4.25rem] grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain p-px md:max-h-none md:auto-rows-auto md:overflow-visible">
+      <div className="grid max-h-36 min-w-0 auto-rows-[4.25rem] grid-cols-4 gap-1.5 overflow-y-auto overscroll-contain bg-[var(--card)] p-px md:max-h-none md:auto-rows-auto md:overflow-visible">
         {categories.map((cat) => {
           const active = selectedId === cat.id
           return (
@@ -77,7 +77,7 @@ export function AccountChips({
           <span className="sr-only">{label} · {accounts.find((item) => item.id === selectedId)?.name || "请选择"}</span>
         </span>
       )}
-      <div data-vaul-no-drag className="flex gap-1.5 overflow-x-auto overscroll-contain pb-0.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible md:pb-0">
+      <div data-vaul-no-drag className="flex gap-1.5 overflow-x-auto overscroll-contain bg-[var(--card)] pb-0.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible md:pb-0">
         {accounts.map((acc) => {
           const active = selectedId === acc.id
           return (

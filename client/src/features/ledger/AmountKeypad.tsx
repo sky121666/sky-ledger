@@ -15,9 +15,9 @@ const LABELS: Partial<Record<AmountKey, string>> = {
 }
 const preventFocus = (e: SyntheticEvent) => e.preventDefault()
 const baseKey =
-  "flex h-11 items-center justify-center rounded-[var(--radius-slot)] font-semibold tabular-nums outline-none select-none motion-safe:transition-[background-color,transform] motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:pointer-events-none disabled:opacity-45"
+  "flex h-11 items-center justify-center rounded-[var(--radius-slot)] font-semibold tabular-nums outline-none select-none motion-safe:transition-colors focus-visible:ring-2 focus-visible:ring-[var(--accent)] disabled:pointer-events-none disabled:opacity-45"
 const utilBtn =
-  "inline-flex h-8 items-center gap-1 rounded-[var(--radius-chip)] px-2.5 text-xs font-medium motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45"
+  "inline-flex h-8 items-center gap-1 rounded-[var(--radius-chip)] px-2.5 text-xs font-medium motion-safe:transition-colors active:opacity-80 disabled:pointer-events-none disabled:opacity-45"
 
 export function AmountKeypad({
   value, onChange, busy, blocked, emptyNext, submitting, formId, onContinue, onDelete, onCollapse,
@@ -57,7 +57,7 @@ export function AmountKeypad({
   }
 
   return (
-    <div role="group" aria-label="数字键盘" data-vaul-no-drag className="grid gap-1.5 select-none">
+    <div role="group" aria-label="数字键盘" data-vaul-no-drag className="grid gap-1.5 bg-[var(--card)] select-none">
       {error && (
         <p role="alert" className="m-0 rounded-[var(--radius-slot)] bg-[var(--danger-soft)] px-2.5 py-1 text-xs font-medium text-[var(--danger)]">
           {error}

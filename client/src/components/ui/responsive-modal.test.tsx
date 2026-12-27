@@ -155,6 +155,9 @@ it("移动端抽屉移除遮罩动画冲突并具备满宽防边缘溢漏样式�
   expect(drawer.className).toContain("right-0")
   expect(drawer.className).toContain("max-w-none")
   expect(drawer.className).toContain("overflow-x-clip")
+  expect(drawer.className).toContain("isolate")
+  expect(drawer.className).toContain("bg-[var(--card)]")
+  expect(drawer.querySelector(".overflow-y-auto")?.className).toContain("bg-[var(--card)]")
 
   act(() => amount.focus())
   resize(498, 142)

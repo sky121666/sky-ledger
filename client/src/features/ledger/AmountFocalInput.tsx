@@ -38,7 +38,7 @@ export function AmountFocalInput({
           input.focus({ preventScroll: true })
         }
       } : undefined}
-      className="min-w-0 rounded-[var(--radius-card)] bg-[var(--slot)]/55 px-3.5 py-2.5 ring-1 ring-transparent focus-within:bg-[var(--slot)]/85 focus-within:ring-[var(--edge-strong)] data-[keypad-active=true]:bg-[var(--slot)]/85 data-[keypad-active=true]:ring-[var(--edge-strong)] data-[highlighted=true]:bg-[var(--accent-soft)] motion-safe:transition-colors"
+      className="min-w-0 rounded-[var(--radius-card)] bg-[var(--slot)] px-3.5 py-2.5 ring-1 ring-transparent focus-within:ring-[var(--edge-strong)] data-[keypad-active=true]:ring-[var(--edge-strong)] data-[highlighted=true]:bg-[var(--accent-soft)] motion-safe:transition-colors"
       data-highlighted={highlighted}
       data-keypad-active={customKeypad && keypadActive ? "true" : undefined}
     >

@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { AlertTriangle, CheckCircle2, ExternalLink, RefreshCw } from "lucide-react"
 import { BentoCard, CleanRow } from "@/components/bento"
 import { Badge, Button } from "@/components/ui"
-import { api } from "@/platform/bridge"
+import { api, hasLocalCore, server } from "@/platform/bridge"
 import { checkDesktopUpdate, mygoPlatform, type DesktopUpdateInfo } from "@/platform/desktopBridge"
 import { getPlatformKind, platform } from "@/platform/platformBridge"
 import { APP_VERSION, isVersionMismatch } from "@/platform/version"
@@ -71,6 +71,7 @@ export function AboutUpdateCard() {
   const serverVersion = status?.version || health?.version
   const schemaVersion = status?.schema_version ?? health?.schema_version
   const mismatch = isVersionMismatch(APP_VERSION, serverVersion)
+  const localOnly = hasLocalCore() && !server()
   const secureTransport =
     typeof status?.secure_transport === "boolean"
       ? status.secure_transport
@@ -200,9 +201,9 @@ export function AboutUpdateCard() {
           <CleanRow
             className="border-t border-[var(--edge)]"
             title="HTTPS 传输"
-            sub={!secureTransport ? "生产环境建议通过反向代理启用 HTTPS" : undefined}
+            sub={localOnly ? "本机零端口同源运行，无需配置 HTTPS" : !secureTransport ? "生产环境建议通过反向代理启用 HTTPS" : undefined}
           >
-            <CheckBadge ok={secureTransport} yes="安全传输" no="非 HTTPS" />
+            {localOnly ? <Badge tone="accent">本机同源</Badge> : <CheckBadge ok={secureTransport} yes="安全传输" no="非 HTTPS" />}
           </CleanRow>
         </div>
       </BentoCard>

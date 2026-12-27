@@ -126,7 +126,7 @@ function QuickForm({
           <Link to="/accounts" onClick={close} className="text-[13.5px] font-medium text-[var(--accent-ink)]">前往添加账户</Link>
         </div>
       ) : (
-        <div inert={busy} key={idempotencyKey} className="grid min-w-0 gap-3">
+        <div inert={busy} key={idempotencyKey} className="grid min-w-0 gap-3 bg-[var(--card)]">
           <QuickEntryRefundBanner refundSource={refundSource} editingExpense={review.expense} onStartRefund={onStartRefund} />
           <form
             id={formId}

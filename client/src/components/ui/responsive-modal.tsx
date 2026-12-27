@@ -61,19 +61,19 @@ export function ResponsiveModal({
             }}
             style={drawerStyle}
             className={cn(
-              "fixed left-0 right-0 bottom-0 z-50 flex max-h-[92dvh] w-full max-w-none flex-col overflow-x-clip rounded-t-[var(--radius-modal)] border-t border-[var(--edge)] bg-[var(--card)] shadow-[-1px_0_0_var(--card),1px_0_0_var(--card),var(--shadow-pop)] outline-none",
+              "fixed left-0 right-0 bottom-0 z-50 isolate flex max-h-[92dvh] w-full max-w-none flex-col overflow-x-clip rounded-t-[var(--radius-modal)] border-t border-[var(--edge)] bg-[var(--card)] shadow-[-1px_0_0_var(--card),1px_0_0_var(--card),var(--shadow-pop)] outline-none",
               "after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-24! after:bg-[var(--card)]!",
               !footer && "pb-[calc(18px+var(--safe-bottom))]",
             )}
           >
-            <div className="mx-auto mt-2.5 mb-1 h-1 w-9 rounded-full bg-[var(--edge-strong)]" />
-            <div className="flex items-center justify-between px-5 py-2.5">
+            <div className="mx-auto mt-2.5 mb-1 h-1 w-9 shrink-0 rounded-full bg-[var(--edge-strong)]" />
+            <div className="flex shrink-0 items-center justify-between bg-[var(--card)] px-5 py-2.5">
               <Drawer.Title className="m-0 text-[15.5px] font-semibold text-[var(--ink)]">{title}</Drawer.Title>
               <Button variant="icon" size="icon-sm" aria-label="关闭" onClick={onClose}>
                 <X size={16} />
               </Button>
             </div>
-            <div ref={bodyRef} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1", footer ? "pb-3" : "pb-2")}>{children}</div>
+            <div ref={bodyRef} className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[var(--card)] px-5 pt-1", footer ? "pb-3" : "pb-2")}>{children}</div>
             {footer && (
               <div className="shrink-0 bg-[var(--card)] px-5 pt-2.5 pb-[calc(12px+var(--safe-bottom))]">
                 {footer}
