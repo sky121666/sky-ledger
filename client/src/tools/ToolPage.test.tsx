@@ -123,6 +123,8 @@ it.each([
   ["订阅", "/tools/recurring?tab=subscriptions", "recurring"],
   ["储蓄目标", "/tools/goals", "goals"],
   ["回收站", "/tools/history?tab=trash", "history"],
+  ["FX", "/tools/portfolio", "portfolio"],
+  ["汇率", "/tools/portfolio", "portfolio"],
 ])("搜索%s后回车直达 %s", async (query, target, key) => {
   mount()
   const input = screen.getByRole("searchbox")
@@ -140,6 +142,8 @@ it.each([
   ["trash", "history?tab=trash"],
   ["assets?account=5", "portfolio?account=5"],
   ["assets?view=portfolio&account=5", "portfolio?account=5"],
+  ["fx", "portfolio"],
+  ["fx?account=5", "portfolio?account=5"],
 ])("旧地址 /tools/%s 重定向并打开 %s", async (from, to) => {
   mount("/tools/" + from)
   await screen.findByText("已打开 " + to.split("?")[0])

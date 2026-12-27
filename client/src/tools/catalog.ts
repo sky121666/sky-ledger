@@ -7,7 +7,7 @@ import { modules, type ToolSlot } from "./modules"
 
 export const catalog = [
   { key: "ask", feature: "insights", slot: "AskTool", group: "查账报表", label: "智能查账", hint: "直接打字问花销，马上出结果", aliases: "AI 自然语言查账 问账本 消费查询", Icon: MessageCircleQuestion },
-  { key: "bank", group: "查账报表", label: "导入账单", hint: "导入微信/支付宝/银行账单，自动核对", aliases: "银行卡 银行导入 银行对账 账单导入 CSV XLSX Excel 智能对账", Icon: Landmark },
+  { key: "bank", group: "查账报表", label: "导入账单", hint: "导入微信/支付宝/银行账单对账", aliases: "银行卡 银行导入 银行对账 账单导入 CSV XLSX Excel 智能对账", Icon: Landmark },
 
   { key: "templates", feature: "ledger", slot: "TemplatesTool", group: "快捷记账", label: "记账模板", hint: "保存常花项目，点一下直接记账", aliases: "模板 常用消费 快捷记账", Icon: StickyNote },
   { key: "recurring", feature: "ledger", slot: "RecurringTool", group: "快捷记账", label: "周期与订阅", hint: "自动记房租水电，提醒会员续费", aliases: "周期记账 定期记账 自动记账 固定收支 周期规则 订阅管理 自动续费 会员 周期扣费 订阅提醒", Icon: Repeat },
@@ -19,9 +19,9 @@ export const catalog = [
   { key: "sharing", group: "借贷往来", label: "报销与 AA 分摊", hint: "记录垫付和多人 AA，追踪谁还没转钱", aliases: "多人 分账 共同消费 AA制", Icon: Users },
 
   { key: "goals", feature: "plans", slot: "GoalsTool", group: "资产储蓄", label: "储蓄目标", hint: "定存钱目标，看攒了多少", aliases: "存钱 攒钱 目标进度 储蓄计划", Icon: PiggyBank },
-  { key: "portfolio", feature: "assets", slot: "PortfolioTool", group: "资产储蓄", label: "投资持仓", hint: "记股票基金买入卖出，看盈亏", aliases: "投资 组合 理财 股票 基金 持仓 资产", Icon: ChartPie },
+  { key: "portfolio", feature: "assets", slot: "PortfolioTool", group: "资产储蓄", label: "投资持仓", hint: "记股票基金买入卖出，看盈亏", aliases: "投资 组合 理财 股票 基金 持仓 资产 FX 外币 汇率", Icon: ChartPie },
 
-  { key: "catalog", feature: "settings", slot: "CatalogTool", group: "账目整理", label: "分类与归类", hint: "管理分类、图标配色、标签与自动归类规则", aliases: "分类 标签 图标 颜色 配色 支出分类 收入分类 商户 规则 自动归类", Icon: Tags },
+  { key: "catalog", feature: "settings", slot: "CatalogTool", group: "账目整理", label: "分类与归类", hint: "分类、图标配色、标签与归类规则", aliases: "分类 标签 图标 颜色 配色 支出分类 收入分类 商户 规则 自动归类", Icon: Tags },
   { key: "rules", group: "账目整理", label: "商户分类规则", hint: "记住常用商家，下次自动选分类", aliases: "商家 自动分类 匹配 重复提醒", Icon: ListFilter },
   { key: "splits", group: "账目整理", label: "一笔多分类", hint: "一笔花销拆到多个分类里记", aliases: "拆账 分类拆分", Icon: Split },
   { key: "history", group: "账目整理", label: "历史与回收", hint: "找回 30 天内删掉的账，或撤销误改", aliases: "修改历史 历史版本 回滚 审计 变更记录 撤销 回收站 删除 找回 恢复 误删", Icon: History },

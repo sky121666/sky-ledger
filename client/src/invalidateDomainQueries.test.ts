@@ -40,3 +40,19 @@ it("订阅与预算变更会刷新月报和订阅缓存", async () => {
   await invalidateDomainQueries("budgets")
   for (const key of affected) expect(client.getQueryState([key])?.isInvalidated).toBe(true)
 })
+
+it("分类变更刷新明细、账户流水、汇总、分析与预算缓存，保留无关缓存", async () => {
+  const affected = [
+    "categories?type=expense",
+    "transactions?month=2026-12",
+    "accounts/logs?account_id=1",
+    "widgets/bundle?month=2026-12",
+    "analytics/categories?month=2026-12",
+    "budgets?month=2026-12",
+  ]
+  const untouched = ["status", "preferences", "devices", "inventory"]
+  for (const key of [...affected, ...untouched]) client.setQueryData([key], {})
+  await invalidateDomainQueries("categories/3")
+  for (const key of affected) expect(client.getQueryState([key])?.isInvalidated).toBe(true)
+  for (const key of untouched) expect(client.getQueryState([key])?.isInvalidated).toBe(false)
+})

@@ -67,10 +67,10 @@ export function IconPicker({
         placeholder="搜图标，如 奶茶、宠物、高铁、房租"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="mb-2 h-9 text-[13px]"
+        className="mb-2 h-9 shrink-0 text-[13px]"
       />
       {!q.trim() && (
-        <div className="mb-2 flex flex-wrap gap-1" role="tablist" aria-label="图标分组">
+        <div className="mb-2 flex shrink-0 flex-wrap gap-1" role="tablist" aria-label="图标分组">
           {(["全部", ...ICON_GROUPS] as const).map((g) => (
             <button
               key={g}
@@ -90,7 +90,7 @@ export function IconPicker({
           ))}
         </div>
       )}
-      <div className="grid max-h-[224px] grid-cols-6 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
+      <div className="grid min-h-0 flex-1 max-h-[224px] grid-cols-6 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
         {items.map(({ name, label, Icon }) => {
           const active = value === name
           return (
@@ -153,7 +153,13 @@ export function IconPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent side="bottom" align="start" onOpenAutoFocus={(e) => e.preventDefault()} className="w-[316px] p-3">
+      <PopoverContent
+        side="bottom"
+        align="start"
+        collisionPadding={16}
+        onOpenAutoFocus={(e) => e.preventDefault()}
+        className="flex w-[316px] max-h-[min(360px,var(--radix-popover-content-available-height))] flex-col overflow-hidden p-3"
+      >
         {body}
       </PopoverContent>
     </Popover>

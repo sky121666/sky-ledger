@@ -112,9 +112,10 @@ export function invalidateDomainQueries(hint?: string, cache = client) {
     })
   }
   if (clean.startsWith("categories")) {
-    return cache.invalidateQueries({
-      predicate: (q) => keyStarts(q.queryKey[0], ["categories", "widgets/", "analytics/", "budgets"]),
-    })
+    const predicate = (q: { queryKey: readonly unknown[] }) =>
+      keyStarts(q.queryKey[0], ["categories", "transactions", "accounts/logs", "widgets/", "analytics/", "budgets"])
+    void cache.cancelQueries({ type: "inactive", fetchStatus: "fetching", predicate })
+    return cache.invalidateQueries({ predicate })
   }
   if (clean.startsWith("tags")) {
     return cache.invalidateQueries({

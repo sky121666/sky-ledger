@@ -29,13 +29,13 @@ export function CatalogWorkbench() {
   }
 
   return (
-    <div className="grid min-w-0 gap-4">
+    <div className="flex w-full min-w-0 flex-col gap-4">
       <PageTopBar title="分类与归类">
         <SegmentedControl
           value={active}
           items={tabs}
           onChange={switchTab}
-          className="[&>button]:max-sm:px-2.5 [&>button]:max-sm:text-[12.5px]"
+          className="flex-nowrap whitespace-nowrap [&>button]:max-sm:px-2.5 [&>button]:max-sm:text-[12.5px]"
         />
       </PageTopBar>
       {active === "rules" ? (

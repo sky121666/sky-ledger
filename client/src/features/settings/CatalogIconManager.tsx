@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react"
 import { Pencil, Plus, Sparkles } from "lucide-react"
-import { client, notify, save, useApiList } from "@/core"
+import { invalidateDomainQueries, notify, save, useApiList } from "@/core"
 import { api } from "@/platform/bridge"
 import type { Category, Tag } from "@/types/api"
 import { BentoCard, ColorPicker, EntityIcon, IconPicker, resolveIconColor, resolveTagColors } from "@/components/bento"
@@ -35,7 +35,7 @@ export function CatalogIconManager({ mode }: { mode?: "categories" | "tags" } = 
     setSeeding(true)
     try {
       const res = await api("categories/seed-defaults", "POST") as { added_categories?: number; added_tags?: number }
-      await client.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("categories") || String(q.queryKey[0]).startsWith("tags") })
+      await Promise.all([invalidateDomainQueries("categories"), invalidateDomainQueries("tags")])
       const addedCats = res.added_categories ?? 0
       const addedTags = res.added_tags ?? 0
       if (addedCats === 0 && addedTags === 0) notify("常用分类与标签已齐全")

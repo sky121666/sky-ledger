@@ -17,9 +17,23 @@ export function ColorPicker({
   const normalized = value.trim().toLowerCase()
   const matched = COLOR_SWATCHES.find((s) => s.id === normalized || s.hex === normalized)
   const dotHex = matched?.hex ?? (/^#[0-9a-f]{6}$/.test(normalized) ? normalized : undefined)
+  const [hexDraft, setHexDraft] = useState(dotHex ?? "")
+
+  function handleOpenChange(next: boolean) {
+    if (next) setHexDraft(dotHex ?? "")
+    setOpen(next)
+  }
+
+  function applyHex(raw: string): string | null {
+    const clean = raw.trim().toLowerCase()
+    const candidate = clean.startsWith("#") ? clean : `#${clean}`
+    if (!/^#[0-9a-f]{6}$/.test(candidate)) return null
+    onChange(candidate)
+    return candidate
+  }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -68,16 +82,47 @@ export function ColorPicker({
             )
           })}
         </div>
-        <label className="mt-2.5 flex cursor-pointer items-center justify-between rounded-lg border border-[var(--edge)] bg-[var(--slot)] px-2.5 py-1.5 text-[12px] text-[var(--ink-secondary)] hover:border-[var(--edge-strong)]">
-          <span>自定义色值</span>
+        <div className="mt-2.5 flex items-center gap-2 rounded-lg border border-[var(--edge)] bg-[var(--slot)] px-2.5 py-1.5 text-[12px] text-[var(--ink-secondary)] focus-within:border-[var(--accent)] hover:border-[var(--edge-strong)]">
+          <input
+            type="text"
+            aria-label="十六进制色值"
+            placeholder="#2563eb"
+            maxLength={7}
+            spellCheck={false}
+            value={hexDraft}
+            onChange={(e) => {
+              const raw = e.target.value
+              setHexDraft(raw)
+              applyHex(raw)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault()
+                const applied = applyHex(hexDraft)
+                if (applied) {
+                  setHexDraft(applied)
+                  setOpen(false)
+                }
+              }
+            }}
+            onBlur={() => {
+              const applied = applyHex(hexDraft)
+              setHexDraft(applied ?? dotHex ?? "")
+            }}
+            className="min-w-0 flex-1 bg-transparent font-mono text-[12px] text-[var(--ink)] uppercase outline-none placeholder:text-[var(--muted)] placeholder:normal-case"
+          />
           <input
             type="color"
             aria-label="自定义颜色"
             value={dotHex ?? "#2563eb"}
-            onChange={(e) => onChange(e.target.value.toLowerCase())}
-            className="h-5 w-7 cursor-pointer border-0 bg-transparent p-0"
+            onChange={(e) => {
+              const next = e.target.value.toLowerCase()
+              setHexDraft(next)
+              onChange(next)
+            }}
+            className="h-5 w-7 shrink-0 cursor-pointer border-0 bg-transparent p-0"
           />
-        </label>
+        </div>
       </PopoverContent>
     </Popover>
   )
