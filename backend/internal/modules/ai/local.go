@@ -189,7 +189,7 @@ func matchUserCategoryRules(q db.Query, s, typ string, cats []catOption) (*int64
 	if typ == "transfer" || strings.TrimSpace(s) == "" {
 		return nil, ""
 	}
-	rules, err := db.Select[localCategoryRule](q, "select pattern,mode,type,category_id from category_rules where enabled=1 and type=? order by priority asc,id asc", typ)
+	rules, err := db.Select[localCategoryRule](q, "select pattern,mode,type,category_id from category_rules where enabled=1 and type=? order by priority desc,id asc", typ)
 	if err != nil || len(rules) == 0 {
 		return nil, ""
 	}
