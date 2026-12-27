@@ -9,7 +9,6 @@ import { isLiabilityType } from "./api"
 const links = [
   ["/tools/installments", "分期计划"],
   ["/tools/lendings", "往来借条"],
-  ["/tools/fx", "外币与汇率"],
   ["/tools/portfolio", "投资持仓"],
   ["/tools/cards", "信用卡账单"],
 ]

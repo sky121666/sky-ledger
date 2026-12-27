@@ -40,10 +40,9 @@ function legacyRedirect(key: string, search: string): string | null {
   if (key === "trash") return "/tools/history?tab=trash"
   if (key === "files") return "/ledger"
   if (key === "assets") {
-    const target = p.get("view") === "portfolio" ? "/tools/portfolio" : "/tools/fx"
     const accounts = new URLSearchParams()
     for (const id of p.getAll("account")) accounts.append("account", id)
-    return accounts.size ? `${target}?${accounts}` : target
+    return accounts.size ? `/tools/portfolio?${accounts}` : "/tools/portfolio"
   }
   return null
 }

@@ -138,7 +138,7 @@ it.each([
   ["plans?tab=subscriptions", "recurring?tab=subscriptions"],
   ["subscriptions", "recurring?tab=subscriptions"],
   ["trash", "history?tab=trash"],
-  ["assets?account=5", "fx?account=5"],
+  ["assets?account=5", "portfolio?account=5"],
   ["assets?view=portfolio&account=5", "portfolio?account=5"],
 ])("旧地址 /tools/%s 重定向并打开 %s", async (from, to) => {
   mount("/tools/" + from)
@@ -173,13 +173,13 @@ it("六组功能按目录顺序展示，工具无重复", () => {
     ["ask", "bank"],
     ["templates", "recurring", "shopping", "webhooks"],
     ["cards", "liabilities", "sharing"],
-    ["goals", "portfolio", "fx"],
+    ["goals", "portfolio"],
     ["catalog", "rules", "splits", "history"],
     ["books", "devices", "remote", "notifications"],
   ])
   mount()
   const catalogEl = document.querySelector("[data-tool-catalog]") as HTMLElement
-  const hubHidden = new Set(["liabilities", "splits", "shopping", "books", "devices", "remote", "notifications", "fx"])
+  const hubHidden = new Set(["liabilities", "splits", "shopping", "books", "devices", "remote", "notifications"])
   expect(within(catalogEl).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(
     tools.filter(({ key }) => !hubHidden.has(key)).map(({ path }) => path),
   )

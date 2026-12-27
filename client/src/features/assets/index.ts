@@ -1,1 +1,1 @@
-export { FxPage as FxTool, PortfolioPage as PortfolioTool } from "./AssetPage"
+export { PortfolioPage as PortfolioTool } from "./AssetPage"

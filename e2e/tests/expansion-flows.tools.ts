@@ -24,7 +24,6 @@ const entries: [string, string, (main: Locator) => Locator, [string, (main: Loca
   ["sharing", "报销与 AA 分摊", (m) => m.getByRole("button").filter({ hasText: sample })],
   ["goals", "储蓄目标", (m) => m.getByRole("button", { name: "新建目标" })],
   ["portfolio", "投资持仓", (m) => m.getByRole("button", { name: "记录交易" })],
-  ["fx", "外币与汇率", (m) => m.getByRole("button", { name: "添加汇率" })],
   ["catalog", "分类与标签", (m) => m.getByRole("button", { name: "新增", exact: true })],
   ["rules", "商户分类规则", (m) => m.getByRole("button", { name: "新建规则" })],
   ["splits", "一笔多分类", (m) => m.getByText(sample)],
@@ -71,7 +70,7 @@ async function checkWidth(page: Page) {
 test.describe("360px 功能中心", () => {
   test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
 
-  test("从顶栏打开功能中心（13 项网格入口），搜索直达借条页签", async ({ page, book }) => {
+  test("从顶栏打开功能中心（12 项网格入口），搜索直达借条页签", async ({ page, book }) => {
     void book
     await page.goto("/#/ledger")
     await page.getByRole("button", { name: "更多" }).tap()
@@ -85,7 +84,7 @@ test.describe("360px 功能中心", () => {
     expect(await pinnedLinks.evaluateAll((els) => els.map((el) => el.getAttribute("href")))).toEqual([
       "#/tools/ask", "#/tools/cards", "#/tools/bank",
     ])
-    await expect(links).toHaveCount(13)
+    await expect(links).toHaveCount(12)
     expect(await links.evaluateAll((els) => els.map((el) => el.getAttribute("href")).sort())).toEqual(
       visibleEntries.map(([key]) => `#/tools/${key}`).sort(),
     )

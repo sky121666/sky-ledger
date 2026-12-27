@@ -21,7 +21,7 @@ vi.mock("@/tools/modules", () => {
     },
     "insights/index": { AskTool: page("ask") },
     "history/index": { Tool: page("history") },
-    "assets/index": { FxTool: page("fx"), PortfolioTool: page("portfolio") },
+    "assets/index": { PortfolioTool: page("portfolio") },
     "bank/index": { Tool: page("bank") },
     "cards/index": { Tool: () => <><h1>已打开 cards</h1><SwitchCard /></> },
     "splits/index": { Tool: page("splits") },

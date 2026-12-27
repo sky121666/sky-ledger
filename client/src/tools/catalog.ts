@@ -1,6 +1,6 @@
 import {
   Bell, BookOpen, CalendarRange, ChartPie, CloudUpload,
-  Coins, CreditCard, History, KeyRound, Landmark, ListFilter, MessageCircleQuestion,
+  CreditCard, History, KeyRound, Landmark, ListFilter, MessageCircleQuestion,
   MonitorSmartphone, PiggyBank, Repeat, ScanLine, Split, StickyNote, Tags, Users,
 } from "lucide-react"
 import { modules, type ToolSlot } from "./modules"
@@ -20,7 +20,6 @@ export const catalog = [
 
   { key: "goals", feature: "plans", slot: "GoalsTool", group: "资产储蓄", label: "储蓄目标", hint: "定存钱目标，看攒了多少", aliases: "存钱 攒钱 目标进度 储蓄计划", Icon: PiggyBank },
   { key: "portfolio", feature: "assets", slot: "PortfolioTool", group: "资产储蓄", label: "投资持仓", hint: "记股票基金买入卖出，看盈亏", aliases: "投资 组合 理财 股票 基金 持仓 资产", Icon: ChartPie },
-  { key: "fx", feature: "assets", slot: "FxTool", group: "资产储蓄", label: "外币与汇率", hint: "记外币花销，查换算汇率", aliases: "外币 汇兑 汇率 多币种", Icon: Coins },
 
   { key: "catalog", feature: "settings", slot: "CatalogTool", group: "账目整理", label: "分类与标签", hint: "管理收支分类、图标和标签", aliases: "分类 标签 图标 支出分类 收入分类", Icon: Tags },
   { key: "rules", group: "账目整理", label: "商户分类规则", hint: "记住常用商家，下次自动选分类", aliases: "商家 自动分类 匹配 重复提醒", Icon: ListFilter },

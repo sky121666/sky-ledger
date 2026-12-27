@@ -27,7 +27,6 @@ const SHORT_LABELS: Partial<Record<ToolEntry["key"], string>> = {
   catalog: "分类标签",
   rules: "分类规则",
   sharing: "报销分摊",
-  fx: "外币汇率",
   books: "账本成员",
   notifications: "消息通知",
 }
