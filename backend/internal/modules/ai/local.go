@@ -178,6 +178,50 @@ func matchLocalAccount(s string, accs []accOption) (*int64, string) {
 	return nil, ""
 }
 
+type localCategoryRule struct {
+	Pattern    string `db:"pattern"`
+	Mode       string `db:"mode"`
+	Type       string `db:"type"`
+	CategoryID int64  `db:"category_id"`
+}
+
+func matchUserCategoryRules(q db.Query, s, typ string, cats []catOption) (*int64, string) {
+	if typ == "transfer" || strings.TrimSpace(s) == "" {
+		return nil, ""
+	}
+	rules, err := db.Select[localCategoryRule](q, "select pattern,mode,type,category_id from category_rules where enabled=1 and type=? order by priority asc,id asc", typ)
+	if err != nil || len(rules) == 0 {
+		return nil, ""
+	}
+	lower := strings.ToLower(strings.TrimSpace(s))
+	catName := make(map[int64]string, len(cats))
+	for _, cat := range cats {
+		catName[cat.ID] = cat.Name
+	}
+	for _, r := range rules {
+		pat := strings.ToLower(strings.TrimSpace(r.Pattern))
+		if pat == "" {
+			continue
+		}
+		matched := false
+		switch r.Mode {
+		case "exact":
+			matched = lower == pat
+		case "starts_with":
+			matched = strings.HasPrefix(lower, pat)
+		default:
+			matched = strings.Contains(lower, pat)
+		}
+		if matched {
+			if name, ok := catName[r.CategoryID]; ok {
+				id := r.CategoryID
+				return &id, name
+			}
+		}
+	}
+	return nil, ""
+}
+
 func Local(c *httpx.C, s string) (Draft, error) {
 	typ := parseLocalType(s)
 	date, _ := parseLocalDate(c, s)
@@ -186,7 +230,12 @@ func Local(c *httpx.C, s string) (Draft, error) {
 	if e != nil {
 		return draft, e
 	}
-	draft.SuggestedCategoryID, draft.SuggestedCategoryName = matchLocalCategory(s, typ, cats)
+	if id, name := matchUserCategoryRules(c.Q, s, typ, cats); id != nil {
+		draft.SuggestedCategoryID, draft.SuggestedCategoryName = id, name
+		draft.Confidence = 0.85
+	} else {
+		draft.SuggestedCategoryID, draft.SuggestedCategoryName = matchLocalCategory(s, typ, cats)
+	}
 	acc, e := db.Select[accOption](c.Q, "select id,name,type from accounts where is_archived=0 order by length(name) desc")
 	if e != nil {
 		return draft, e

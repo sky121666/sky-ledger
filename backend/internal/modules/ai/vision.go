@@ -113,7 +113,7 @@ func buildQuickPrompt(today, text string, hasImage bool, cats []catOption, accs 
 	}
 	return prompt + `每笔字段：type（消费 expense、入账 income、转账 transfer），amount_cents（整数分）或 amount_yuan（纯十进制元，最多两位小数），金额未知填 0。
 occurred_on（交易日期 YYYY-MM-DD），remark（简短商户/平台与核心商品摘要，如美团 · 咖啡）。
-category_id 从同类型分类白名单选，转账填 null。
+category_id 优先从同类型分类白名单选；若白名单中确实无合适分类，category_id 填 null，并在 suggested_category_name 填 2–4 字简洁中文分类名（转账时 category_id 填 null 且不填 suggested_category_name）。
 account_id 匹配规则（重要）：
 1. 美团、饿了么、淘宝、京东、拼多多、抖音等属于消费平台/商户，只写入 remark，不是扣款账户。
 2. 支付宝、微信支付、云闪付、Apple Pay 常作中转支付通道：

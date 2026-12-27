@@ -66,6 +66,7 @@ type Provider struct {
 	Model           string `json:"model"`
 	APIKey          string `json:"-" db:"api_key"`
 	IsDefault       bool   `json:"is_default"`
+	IsVision        bool   `json:"is_vision"`
 	AllowDataUpload bool   `json:"allow_data_upload"`
 	AllowPrivateIP  bool   `json:"allow_private_ip"`
 	HasKey          bool   `json:"has_api_key"`

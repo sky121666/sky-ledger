@@ -23,6 +23,7 @@ export function AiProviderModal({ editor, close, onConfigured, inline = false }:
 }) {
   const [name, setName] = useState(editor.name ?? "")
   const [primary, setPrimary] = useState(editor.is_default ?? false)
+  const [vision, setVision] = useState(editor.is_vision ?? false)
   const [allowDataUpload, setAllowDataUpload] = useState(editor.allow_data_upload ?? false)
   const [allowPrivateIP, setAllowPrivateIP] = useState(editor.allow_private_ip ?? false)
   const [baseURL, setBaseURL] = useState(editor.base_url ?? "")
@@ -47,6 +48,7 @@ export function AiProviderModal({ editor, close, onConfigured, inline = false }:
     const body = {
       ...Object.fromEntries(new FormData(e.currentTarget)),
       is_default: primary,
+      is_vision: vision,
       allow_data_upload: allowDataUpload,
       allow_private_ip: allowPrivateIP,
     }
@@ -81,8 +83,11 @@ export function AiProviderModal({ editor, close, onConfigured, inline = false }:
         <Field label={editor.id ? "密钥（留空保留）" : "密钥"}>
           <Input name="api_key" type="password" autoComplete="new-password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
         </Field>
-        <CleanRow title="默认服务商">
+        <CleanRow title="默认服务商" sub="用于文本记账、查账与归类">
           <Switch aria-label="默认服务商" checked={primary} onCheckedChange={setPrimary} />
+        </CleanRow>
+        <CleanRow title="视觉模型（可选）" sub="用于支付截图与拍包装识别，未设时复用默认服务商">
+          <Switch aria-label="视觉模型" checked={vision} onCheckedChange={setVision} />
         </CleanRow>
         <CleanRow title="允许发送账单内容">
           <Switch aria-label="允许发送账单内容" checked={allowDataUpload} onCheckedChange={setAllowDataUpload} />

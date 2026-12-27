@@ -8,7 +8,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"sky-ledger/internal/platform/db"
 	"sky-ledger/internal/platform/errs"
 	"sky-ledger/internal/platform/httpx"
 )
@@ -51,14 +50,13 @@ func recognizeInventoryItem(c *httpx.C) (any, error) {
 	if img.ImageBase64 == "" {
 		return nil, errs.BadRequest("请选择物品包装图片")
 	}
-	rows, err := db.Select[Provider](c.Q, "select * from providers where is_default=1 order by id limit 1")
+	p, found, err := selectProvider(c.Q, true)
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) == 0 || !rows[0].AllowDataUpload {
-		return nil, errs.Forbidden("请先在设置中配置默认 AI 视觉模型并开启数据上传授权")
+	if !found || !p.AllowDataUpload {
+		return nil, errs.Forbidden("请先在设置中配置 AI 视觉模型（或默认模型）并开启数据上传授权")
 	}
-	p := rows[0]
 	if decryptProvider(c.Q, &p) != nil {
 		return nil, errs.BadRequest("无法读取服务商密钥，请重新配置")
 	}

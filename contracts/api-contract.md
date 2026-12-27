@@ -512,8 +512,8 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 ## 10. AI Quick Entry (支持外部 OpenAI 兼容 API + 本地智能中文兜底)
 
 当当前账本 `ai_enabled=false` 时：`/ai/quick-entry` 仅走本地正则（绝不外发）、`/ai/report-summary` 仅返回本地规则简评（绝不外发）、`/ai/classify-categories` 返回 `available: false`、`/ai/insight-intent` 忽略 `use_ai` 仅本地解析、`/ai/analyze-rules`、`/ai/shopping`、`/ai/inventory-item` 与 `/ai/budget-plan` 返回 `403`。
-- `GET /api/v1/ai/providers` -> `{ "items": AIProvider[] }`（绝不回传明文 `api_key`，仅返回 `has_api_key: bool`、`api_key_preview: "sk-***1234"`，以及 `allow_data_upload`、`allow_private_ip`）
-- `POST /api/v1/ai/providers` -> `{ name, base_url, model, api_key, is_default, allow_data_upload, allow_private_ip }`。新服务商默认不发送账单内容，也不允许访问本机或内网地址。
+- `GET /api/v1/ai/providers` -> `{ "items": AIProvider[] }`（绝不回传明文 `api_key`，仅返回 `has_api_key: bool`、`api_key_preview: "sk-***1234"`，以及 `is_default`、`is_vision`、`allow_data_upload`、`allow_private_ip`）
+- `POST /api/v1/ai/providers` -> `{ name, base_url, model, api_key, is_default, is_vision?, allow_data_upload, allow_private_ip }`。新服务商默认不发送账单内容，也不允许访问本机或内网地址；设置 `is_vision: true` 后，图片识别（支付截图、物品包装）优先使用该视觉模型，未设时自动复用默认服务商。
 - `PUT /api/v1/ai/providers/:id`（`api_key` 为空字符串表示保留原密钥）
 - `POST /api/v1/ai/providers/discover` -> `{ base_url, api_key?, provider_id?, kind?: "chat"|"all", allow_private_ip? }`，从兼容服务商的 `GET {base_url}/models` 获取 `{ "models": [{ "id": string, "name"?: string }] }`。`kind` 默认是 `chat`，兼容 Magpie 的服务商可用 `all` 查看全部类型。编辑已有服务商时，`api_key` 留空会复用已保存密钥，地址改变时不会复用旧密钥。
 - `DELETE /api/v1/ai/providers/:id`

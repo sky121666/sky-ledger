@@ -59,9 +59,6 @@ func parseQuickAll(c *httpx.C, b quick, usedProvider *int64) (string, Draft, []D
 	}
 	image := b.ImageBase64 != ""
 	fallback := func(msg string) (string, Draft, []Draft, string, error) {
-		if !image {
-			msg = ""
-		}
 		return "local", d, localDrafts, msg, nil
 	}
 	enabled, err := isAIEnabled(c.Q)
@@ -69,18 +66,23 @@ func parseQuickAll(c *httpx.C, b quick, usedProvider *int64) (string, Draft, []D
 		return "local", d, localDrafts, "", err
 	}
 	if !enabled {
-		return fallback("AI 功能已关闭")
+		if image {
+			return fallback("AI 功能已关闭")
+		}
+		return fallback("")
 	}
-	rows, err := db.Select[Provider](c.Q, "select * from providers where is_default=1 order by id limit 1")
+	r, found, err := selectProvider(c.Q, image)
 	if err != nil {
 		return "local", d, localDrafts, "", err
 	}
-	if len(rows) == 0 {
-		return fallback("未配置默认 AI 服务商，请先前往「设置 → AI 设置」配置支持视觉的模型")
+	if !found {
+		if image {
+			return fallback("未配置 AI 视觉或默认服务商，请前往「设置 → AI 设置」配置")
+		}
+		return fallback("未配置默认 AI 服务商，已使用本地解析")
 	}
-	r := rows[0]
 	if !r.AllowDataUpload {
-		return fallback("当前 AI 服务商未开启「允许上传数据」，已阻止发送小票图片")
+		return fallback("当前 AI 服务商未开启「允许上传数据」，已回退本地解析")
 	}
 	if decryptProvider(c.Q, &r) != nil {
 		return fallback("无法读取 AI 服务商密钥，请重新配置")

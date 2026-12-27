@@ -77,6 +77,7 @@ export function AiProviderCard({ onConfigured, inlineModal = false }: { onConfig
               <span className="inline-flex items-center gap-2">
                 <span>{row.name}</span>
                 {row.is_default && <Badge tone="accent">默认</Badge>}
+                {row.is_vision && <Badge tone="neutral">视觉</Badge>}
               </span>
             }
             sub={[row.model, row.api_key_preview, row.allow_data_upload ? "允许发送账单" : "仅本地解析"].filter(Boolean).join(" · ")}
