@@ -60,7 +60,7 @@ it("常用功能与普通分类同时展示，普通分类中被固定的工具�
   const unpinnedLink = within(catalogEl).getByRole("link", { name: "记账模板" })
   expect(unpinnedLink.getAttribute("data-pinned")).toBeNull()
   expect(unpinnedLink.querySelector('[data-pinned-indicator="true"]')).toBeNull()
-  expect(within(screen.getByRole("region", { name: "账目整理" })).getByRole("link", { name: "分类与标签" })).toBeTruthy()
+  expect(within(screen.getByRole("region", { name: "账目整理" })).getByRole("link", { name: "分类与归类" })).toBeTruthy()
   expect(within(screen.getByRole("region", { name: "快捷记账" })).getByRole("link", { name: "快捷指令 Webhook" })).toBeTruthy()
   const pinnedGrid = within(pinnedRegion).getAllByRole("link")[0].parentElement as HTMLElement
   expect(pinnedGrid.classList.contains("grid-cols-2")).toBe(true)

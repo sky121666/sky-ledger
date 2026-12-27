@@ -1,27 +1,50 @@
 import { useState, type FormEvent } from "react"
-import { Pencil, Plus } from "lucide-react"
-import { save, useApiList } from "@/core"
+import { Pencil, Plus, Sparkles } from "lucide-react"
+import { client, notify, save, useApiList } from "@/core"
+import { api } from "@/platform/bridge"
 import type { Category, Tag } from "@/types/api"
-import { BentoCard, EntityIcon, IconPicker } from "@/components/bento"
+import { BentoCard, ColorPicker, EntityIcon, IconPicker } from "@/components/bento"
 import { Button, EmptyState, Field, Input, ResponsiveModal, SegmentedControl } from "@/components/ui"
 import { useDeleteEntry } from "./api"
 
-const tabs = { expense: "支出分类", income: "收入分类", tags: "标签" }
+const catTabs = { expense: "支出分类", income: "收入分类" }
+const allTabs = { expense: "支出分类", income: "收入分类", tags: "标签" }
 
-export function CatalogIconManager() {
-  const [tab, setTab] = useState<keyof typeof tabs>("expense")
-  const [editor, show] = useState<Partial<Category>>()
+export function CatalogIconManager({ mode }: { mode?: "categories" | "tags" } = {}) {
+  const [tab, setTab] = useState<keyof typeof allTabs>(mode === "tags" ? "tags" : "expense")
+  const [editor, show] = useState<Partial<Category & Tag>>()
   const [icon, setIcon] = useState("tag")
-  const tags = tab === "tags"
+  const [color, setColor] = useState("")
+  const [seeding, setSeeding] = useState(false)
+  const activeTab: keyof typeof allTabs = mode === "tags" ? "tags" : mode === "categories" && tab === "tags" ? "expense" : tab
+  const tags = activeTab === "tags"
   const path = tags ? "tags" : "categories"
-  const rows = useApiList<Category | Tag>(tags ? path : path + "?type=" + tab)
+  const rows = useApiList<Category | Tag>(tags ? path : path + "?type=" + activeTab)
   const [saving, setSaving] = useState(false)
   const remove = useDeleteEntry()
   const close = () => show(undefined)
 
   function open(row?: Category | Tag) {
     setIcon(row && "icon" in row ? row.icon : "tag")
+    setColor(row?.color ?? "")
     show(row ?? {})
+  }
+
+  async function seedDefaults() {
+    if (seeding) return
+    setSeeding(true)
+    try {
+      const res = await api("categories/seed-defaults", "POST") as { added_categories?: number; added_tags?: number }
+      await client.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("categories") || String(q.queryKey[0]).startsWith("tags") })
+      const addedCats = res.added_categories ?? 0
+      const addedTags = res.added_tags ?? 0
+      if (addedCats === 0 && addedTags === 0) notify("常用分类与标签已齐全")
+      else notify(`已补全 ${addedCats} 个常用分类、${addedTags} 个场景标签`)
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "补全失败")
+    } finally {
+      setSeeding(false)
+    }
   }
 
   const target = path + (editor?.id ? "/" + editor.id : "")
@@ -30,21 +53,42 @@ export function CatalogIconManager() {
     e.preventDefault()
     const name = String(new FormData(e.currentTarget).get("name")).trim()
     const sortOrder = editor?.id ? (editor.sort_order ?? 0) : rows.length
-    const body = tags ? { name } : { name, icon, sort_order: sortOrder, type: editor?.id ? undefined : tab }
+    const body = tags
+      ? { name, color }
+      : { name, icon, color, sort_order: sortOrder, type: editor?.id ? undefined : activeTab }
     if (saving) return
     setSaving(true)
     void save(target, body, editor?.id ? "PUT" : "POST", close).finally(() => setSaving(false))
   }
 
+  const headerTitle = mode === "tags" ? (
+    <span className="text-[14px] font-semibold text-[var(--ink)]">场景标签</span>
+  ) : mode === "categories" ? (
+    <SegmentedControl
+      value={activeTab === "income" ? "income" : "expense"}
+      items={catTabs}
+      onChange={(v) => setTab(v)}
+      className="[&>button]:max-sm:px-2.5 [&>button]:max-sm:text-[12.5px]"
+    />
+  ) : (
+    <SegmentedControl value={activeTab} items={allTabs} onChange={setTab} className="[&>button]:max-sm:px-2.5 [&>button]:max-sm:text-[12.5px]" />
+  )
+
   return (
     <BentoCard
       span={12}
-      title={<SegmentedControl value={tab} items={tabs} onChange={setTab} className="[&>button]:max-sm:px-2.5 [&>button]:max-sm:text-[12.5px]" />}
+      title={headerTitle}
       action={
-        <Button variant="primary" size="sm" onClick={() => open()}>
-          <Plus size={14} />
-          新增
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button variant="soft" size="sm" loading={seeding} onClick={() => void seedDefaults()}>
+            <Sparkles size={13} />
+            补全常用
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => open()}>
+            <Plus size={14} />
+            新增
+          </Button>
+        </div>
       }
     >
       {rows.length === 0 ? (
@@ -68,7 +112,7 @@ export function CatalogIconManager() {
               onClick={() => open(row)}
               className="group flex min-h-[58px] cursor-pointer items-center gap-2.5 rounded-2xl border border-[var(--edge)] bg-[var(--slot)]/55 px-3 py-2 text-left [@media(hover:hover)]:hover:border-[var(--edge-strong)] [@media(hover:hover)]:hover:bg-[var(--slot)] motion-safe:active:scale-[0.98] transition-[border-color,background-color,scale] duration-150"
             >
-              <EntityIcon name={"icon" in row ? row.icon : "tag"} size="sm" className="bg-[var(--card)]" />
+              <EntityIcon name={"icon" in row ? row.icon : "tag"} color={row.color} size="sm" className="bg-[var(--card)]" />
               <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-[var(--ink)]">{row.name}</span>
               <Pencil size={13} className="shrink-0 text-[var(--muted)] opacity-45 transition-opacity group-hover:opacity-100" />
             </button>
@@ -82,11 +126,18 @@ export function CatalogIconManager() {
             <Field label="名称">
               <Input required name="name" defaultValue={editor.name} />
             </Field>
-            {!tags && (
-              <Field label="图标">
-                <IconPicker value={icon} onChange={setIcon} />
+            <div className="flex items-end gap-2.5">
+              {!tags && (
+                <div className="min-w-0 flex-1">
+                  <Field label="图标">
+                    <IconPicker value={icon} color={color} onChange={setIcon} />
+                  </Field>
+                </div>
+              )}
+              <Field label="颜色">
+                <ColorPicker value={color} onChange={setColor} />
               </Field>
-            )}
+            </div>
             <div className="mt-1 flex items-center justify-between gap-2 pt-1">
               <div>
                 {editor.id && (

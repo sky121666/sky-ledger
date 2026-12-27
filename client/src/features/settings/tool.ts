@@ -1,16 +1,11 @@
 import { createElement, Fragment } from "react"
 import { PageTopBar } from "@/components/bento"
-import { CatalogIconManager } from "./CatalogIconManager"
+import { CatalogWorkbench } from "./CatalogWorkbench"
 import { NotificationCenterCard } from "./NotificationCenterCard"
 import { WebhookTokenCard } from "./WebhookTokenCard"
 
 export function CatalogTool() {
-  return createElement(
-    Fragment,
-    null,
-    createElement(PageTopBar, { title: "分类与标签" }),
-    createElement(CatalogIconManager),
-  )
+  return createElement(CatalogWorkbench)
 }
 
 export function WebhooksTool() {

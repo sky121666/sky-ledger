@@ -49,8 +49,9 @@ func TestSeedAndListCategories(t *testing.T) {
 	all := req("/api/v1/categories", 200)["items"].([]any)
 	exp := req("/api/v1/categories?type=expense", 200)["items"].([]any)
 	inc := req("/api/v1/categories?type=income", 200)["items"].([]any)
-	if len(all) != 11 || len(exp) != 8 || len(inc) != 3 {
-		t.Fatalf("unexpected seed counts: all=%d exp=%d inc=%d", len(all), len(exp), len(inc))
+	tags := req("/api/v1/tags", 200)["items"].([]any)
+	if len(all) != len(defaultCategories) || len(exp) != 18 || len(inc) != 6 || len(tags) != len(defaultTags) {
+		t.Fatalf("unexpected seed counts: all=%d exp=%d inc=%d tags=%d", len(all), len(exp), len(inc), len(tags))
 	}
 	req("/api/v1/categories?type=transfer", 400)
 }
@@ -72,17 +73,18 @@ func TestCategoriesAndTagsCRUDAndLinkedDelete(t *testing.T) {
 	do(http.MethodPost, "/api/v1/categories", `{"name":"","type":"expense"}`, 400)
 	do(http.MethodPost, "/api/v1/categories", `{"name":"测试","type":"invalid"}`, 400)
 
-	// Create, update, delete category.
+	// Create, update, delete category (including color validation).
+	do(http.MethodPost, "/api/v1/categories", `{"name":"坏色","type":"expense","color":"not-a-color"}`, 400)
 	var cat Category
-	if err := json.Unmarshal(do(http.MethodPost, "/api/v1/categories", `{"name":"宠物","type":"expense","icon":"paw-print","sort_order":9}`, 201), &cat); err != nil {
+	if err := json.Unmarshal(do(http.MethodPost, "/api/v1/categories", `{"name":"宠物","type":"expense","icon":"paw-print","color":"#e11d48","sort_order":9}`, 201), &cat); err != nil {
 		t.Fatal(err)
 	}
-	if cat.ID <= 0 || cat.Name != "宠物" || cat.Type != "expense" {
+	if cat.ID <= 0 || cat.Name != "宠物" || cat.Type != "expense" || cat.Color != "#e11d48" {
 		t.Fatalf("unexpected category: %+v", cat)
 	}
 	var updated Category
-	_ = json.Unmarshal(do(http.MethodPut, "/api/v1/categories/"+strconv.FormatInt(cat.ID, 10), `{"name":"毛孩子","sort_order":2}`, 200), &updated)
-	if updated.Name != "毛孩子" || updated.SortOrder != 2 {
+	_ = json.Unmarshal(do(http.MethodPut, "/api/v1/categories/"+strconv.FormatInt(cat.ID, 10), `{"name":"毛孩子","color":"amber","sort_order":2}`, 200), &updated)
+	if updated.Name != "毛孩子" || updated.SortOrder != 2 || updated.Color != "amber" {
 		t.Fatalf("unexpected updated category: %+v", updated)
 	}
 	do(http.MethodDelete, "/api/v1/categories/"+strconv.FormatInt(cat.ID, 10), "", 200)
@@ -91,8 +93,11 @@ func TestCategoriesAndTagsCRUDAndLinkedDelete(t *testing.T) {
 	// Tag validation & linked-transaction delete protection.
 	do(http.MethodPost, "/api/v1/tags", `{"name":"   "}`, 400)
 	var tag1, tag2 Tag
-	_ = json.Unmarshal(do(http.MethodPost, "/api/v1/tags", `{"name":"出差"}`, 201), &tag1)
+	_ = json.Unmarshal(do(http.MethodPost, "/api/v1/tags", `{"name":"出差","color":"blue"}`, 201), &tag1)
 	_ = json.Unmarshal(do(http.MethodPost, "/api/v1/tags", `{"name":"闲置"}`, 201), &tag2)
+	if tag1.Color != "blue" {
+		t.Fatalf("expected tag color blue, got %+v", tag1)
+	}
 
 	accID, err := db.Insert(d.RW, "insert into accounts(name,type,initial_balance_cents,balance_cents) values('现金','cash',10000,10000)")
 	if err != nil {

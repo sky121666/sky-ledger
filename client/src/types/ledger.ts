@@ -6,6 +6,7 @@ export interface Category {
   name: string
   type: CategoryType
   icon: string
+  color?: string
   sort_order: number
   is_default: boolean
 }
@@ -13,6 +14,7 @@ export interface Category {
 export interface Tag {
   id: number
   name: string
+  color?: string
 }
 
 export interface Transaction {

@@ -266,12 +266,13 @@ Capacitor 插件 `LedgerWidget` 的以下方法均返回 Promise，系统调用�
 - 兑换和买卖用转账记录结算净额，再用 `adjustment_cents` 调整估值差额。账户余额已含估值，净值不再叠加持仓市值。关联交易禁止删除、变更金额、类型、账户、日期或改为退款。
 
 ## 4. Catalog (Categories & Tags)
-- `GET /api/v1/categories?type=expense|income` -> `{ "items": Category[] }` (`{ id, name, type, icon, sort_order, is_default }`)
-- `POST /api/v1/categories` -> `{ name, type, icon, sort_order? }` -> `201 Category`
-- `PUT /api/v1/categories/:id` -> `{ name, icon, sort_order }` -> `200 Category`
+- `GET /api/v1/categories?type=expense|income` -> `{ "items": Category[] }` (`{ id, name, type, icon, color, sort_order, is_default }`)
+- `POST /api/v1/categories` -> `{ name, type, icon, color?, sort_order? }` -> `201 Category`（`color` 允许空串、10 种语义色板名 `rose|amber|orange|emerald|teal|cyan|blue|indigo|purple|stone` 或 `#rrggbb`）
+- `PUT /api/v1/categories/:id` -> `{ name, icon, color?, sort_order }` -> `200 Category`
 - `DELETE /api/v1/categories/:id` -> `200 { "ok": true }`（有关联交易时返回 `409`）
-- `GET /api/v1/tags` -> `{ "items": Tag[] }` (`{ id, name }`)
-- `POST /api/v1/tags` / `PUT /api/v1/tags/:id` / `DELETE /api/v1/tags/:id`
+- `POST /api/v1/categories/seed-defaults` -> `200 { added_categories: int, added_tags: int }`（按名称增量补全缺失的常用默认分类与场景标签，不覆盖已有条目）
+- `GET /api/v1/tags` -> `{ "items": Tag[] }` (`{ id, name, color }`)
+- `POST /api/v1/tags`（`{ name, color? }`）/ `PUT /api/v1/tags/:id` / `DELETE /api/v1/tags/:id`
 
 ## 5. Ledger (Transactions, Templates, Recurring, CSV)
 - `Transaction.type` ∈ `expense | income | transfer`

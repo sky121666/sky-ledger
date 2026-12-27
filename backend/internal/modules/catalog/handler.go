@@ -7,6 +7,16 @@ import (
 )
 
 func Register(a httpx.API) {
+	a.Route("POST", "/categories/seed-defaults", func(c *httpx.C) (any, error) {
+		addedCats, addedTags, err := seedMissingDefaults(c.Q)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]int{
+			"added_categories": addedCats,
+			"added_tags":       addedTags,
+		}, nil
+	})
 	for _, t := range []string{"categories", "tags"} {
 		a.Route("GET", "/"+t, func(c *httpx.C) (any, error) {
 			if t == "tags" {

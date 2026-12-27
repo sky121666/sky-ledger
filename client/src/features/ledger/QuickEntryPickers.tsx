@@ -41,6 +41,7 @@ export function CategoryIconGrid({
             >
               <EntityIcon
                 name={cat.icon}
+                color={cat.color}
                 hint={!cat.icon || cat.icon === "tag" ? cat.name : undefined}
                 size="sm"
                 className={cn(active && "ring-1 ring-[var(--accent)]/30")}

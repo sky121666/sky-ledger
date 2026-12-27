@@ -58,7 +58,7 @@ func UpsertSync(c *httpx.C, t string, id int64, clientKey string, b httpx.Patch)
 			return nil, "", 0, err
 		}
 	}
-	fields := "name"
+	fields := "name color"
 	if t == "categories" {
 		fields += " icon sort_order"
 		if id == 0 {
@@ -67,6 +67,19 @@ func UpsertSync(c *httpx.C, t string, id int64, clientKey string, b httpx.Patch)
 				return nil, "", 0, errs.Invalid()
 			}
 			fields += " type"
+		}
+	}
+	if b["color"] != nil {
+		var color string
+		if b.Decode("color", &color) != nil {
+			return nil, "", 0, errs.Invalid()
+		}
+		norm, ok := normalizeColor(color)
+		if !ok {
+			return nil, "", 0, errs.Invalid()
+		}
+		if err := b.Set("color", norm); err != nil {
+			return nil, "", 0, err
 		}
 	}
 	if id == 0 && clientKey != "" {
@@ -149,4 +162,23 @@ func DeleteSync(c *httpx.C, t string, id int64, clientKey string) (bool, string,
 		return false, "", 0, err
 	}
 	return true, uid, id, nil
+}
+
+func normalizeColor(raw string) (string, bool) {
+	s := strings.ToLower(strings.TrimSpace(raw))
+	if s == "" {
+		return "", true
+	}
+	if httpx.In(s, "rose amber orange emerald teal cyan blue indigo purple stone") {
+		return s, true
+	}
+	if len(s) == 7 && s[0] == '#' {
+		for _, ch := range s[1:] {
+			if !((ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f')) {
+				return "", false
+			}
+		}
+		return s, true
+	}
+	return "", false
 }

@@ -4,15 +4,17 @@ import { ChevronsUpDown, Pencil, X } from "lucide-react"
 import { useIsMobile } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
 import { Button, Popover, PopoverContent, PopoverTrigger, Input } from "@/components/ui"
-import { ICON_CATALOG, resolveIcon } from "./EntityIcon"
+import { ICON_CATALOG, ICON_GROUPS, resolveIcon, resolveIconBg, resolveIconColor, searchIconCatalog, type IconGroup } from "./EntityIcon"
 
 export function IconPicker({
   value,
+  color,
   onChange,
   compact = false,
   ariaLabel = "选择图标",
 }: {
   value: string
+  color?: string
   onChange: (name: string) => void
   compact?: boolean
   ariaLabel?: string
@@ -20,17 +22,18 @@ export function IconPicker({
   const mobile = useIsMobile()
   const [open, setOpen] = useState(false)
   const [q, setQ] = useState("")
+  const [group, setGroup] = useState<IconGroup | "全部">("全部")
   const ActiveIcon = resolveIcon(value)
   const activeMeta = ICON_CATALOG.find((i) => i.name === value)
-  const items = q.trim()
-    ? ICON_CATALOG.filter((i) => i.label.includes(q.trim()) || i.name.includes(q.trim().toLowerCase()))
-    : ICON_CATALOG
+  const items = searchIconCatalog(q, q.trim() ? "全部" : group)
+  const tintStyle = color ? { color: resolveIconColor(value, undefined, color), backgroundColor: resolveIconBg(value, undefined, color) } : undefined
 
   const trigger = (
     <button
       type="button"
       aria-label={ariaLabel}
       title={compact ? activeMeta?.label || "选择图标" : undefined}
+      style={compact ? tintStyle : undefined}
       className={cn(
         "inline-flex cursor-pointer items-center rounded-xl border border-[var(--edge)] bg-[var(--slot)] text-[13.5px] font-medium text-[var(--ink)] transition-colors outline-none hover:border-[var(--edge-strong)] focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent-soft)]",
         compact ? "relative h-10 w-10 shrink-0 justify-center max-md:h-11 max-md:w-11" : "h-10 w-full justify-between gap-2.5 px-3 max-md:h-11",
@@ -38,15 +41,18 @@ export function IconPicker({
     >
       {compact ? (
         <>
-          <ActiveIcon size={17} />
+          <ActiveIcon size={17} strokeWidth={1.75} />
           <span className="pointer-events-none absolute -right-1 -bottom-1 grid h-4 w-4 place-items-center rounded-full border border-[var(--edge-strong)] bg-[var(--card)] text-[var(--muted)]">
             <Pencil size={8} strokeWidth={2} />
           </span>
         </>
       ) : (
         <>
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--card)] shadow-[var(--shadow-key)]">
-            <ActiveIcon size={14} />
+          <span
+            style={tintStyle}
+            className="inline-flex h-6 w-6 items-center justify-center rounded-lg bg-[var(--card)] shadow-[var(--shadow-key)]"
+          >
+            <ActiveIcon size={14} strokeWidth={1.75} />
           </span>
           <span className="truncate">{activeMeta?.label || value || "选择图标"}</span>
           <ChevronsUpDown size={14} className="ml-auto shrink-0 text-[var(--muted)]" />
@@ -58,12 +64,33 @@ export function IconPicker({
     <>
       <Input
         aria-label="搜索图标"
-        placeholder="搜索图标"
+        placeholder="搜图标，如 奶茶、宠物、高铁、房租"
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        className="mb-2.5 h-9 text-[13px]"
+        className="mb-2 h-9 text-[13px]"
       />
-      <div className="grid max-h-[212px] grid-cols-6 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
+      {!q.trim() && (
+        <div className="mb-2 flex flex-wrap gap-1" role="tablist" aria-label="图标分组">
+          {(["全部", ...ICON_GROUPS] as const).map((g) => (
+            <button
+              key={g}
+              type="button"
+              role="tab"
+              aria-selected={group === g}
+              onClick={() => setGroup(g)}
+              className={cn(
+                "cursor-pointer rounded-full px-2 py-0.5 text-[11.5px] font-medium transition-colors",
+                group === g
+                  ? "bg-[var(--ink)] text-[var(--card)]"
+                  : "bg-[var(--slot)] text-[var(--muted)] hover:text-[var(--ink)]",
+              )}
+            >
+              {g}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="grid max-h-[224px] grid-cols-6 gap-1.5 overflow-y-auto overscroll-contain pr-0.5">
         {items.map(({ name, label, Icon }) => {
           const active = value === name
           return (
@@ -83,10 +110,13 @@ export function IconPicker({
                   : "bg-[var(--slot)]/70 text-[var(--ink-secondary)] hover:bg-[var(--slot-hover)] hover:text-[var(--ink)]",
               )}
             >
-              <Icon size={17} />
+              <Icon size={17} strokeWidth={1.75} />
             </button>
           )
         })}
+        {!items.length && (
+          <div className="col-span-6 py-6 text-center text-[12px] text-[var(--muted)]">没有匹配的图标</div>
+        )}
       </div>
     </>
   )
@@ -123,7 +153,7 @@ export function IconPicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent side="bottom" align="start" onOpenAutoFocus={(e) => e.preventDefault()} className="w-[292px] p-3">
+      <PopoverContent side="bottom" align="start" onOpenAutoFocus={(e) => e.preventDefault()} className="w-[316px] p-3">
         {body}
       </PopoverContent>
     </Popover>

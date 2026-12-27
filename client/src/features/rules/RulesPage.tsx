@@ -12,7 +12,7 @@ import { DuplicateIgnoreRulesCard } from "./DuplicateIgnoreRulesCard"
 import { RuleEditor } from "./RuleEditor"
 import { RulePreview } from "./RulePreview"
 
-export function RulesPage() {
+export function RulesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const [params, setParams] = useSearchParams()
   const raw = params.get("tx")
   const tx = raw && /^[1-9]\d*$/.test(raw) && Number.isSafeInteger(Number(raw)) ? Number(raw) : 0
@@ -79,10 +79,17 @@ export function RulesPage() {
 
   return (
     <div className="grid min-w-0 gap-4">
-      <PageTopBar title="商户分类规则">
-        {!member && aiEnabled && <Button variant="soft" disabled={!ready} onClick={() => setAiOpen(true)}><Sparkles size={15} />AI 分析归类</Button>}
-        <Button variant="primary" disabled={!ready} onClick={() => open("new")}><Plus size={16} />新建规则</Button>
-      </PageTopBar>
+      {embedded ? (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!member && aiEnabled && <Button variant="soft" size="sm" disabled={!ready} onClick={() => setAiOpen(true)}><Sparkles size={14} />AI 分析归类</Button>}
+          <Button variant="primary" size="sm" disabled={!ready} onClick={() => open("new")}><Plus size={15} />新建规则</Button>
+        </div>
+      ) : (
+        <PageTopBar title="商户分类规则">
+          {!member && aiEnabled && <Button variant="soft" disabled={!ready} onClick={() => setAiOpen(true)}><Sparkles size={15} />AI 分析归类</Button>}
+          <Button variant="primary" disabled={!ready} onClick={() => open("new")}><Plus size={16} />新建规则</Button>
+        </PageTopBar>
+      )}
       {(rules.error || categories.error) && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-[var(--danger)]">
         {rules.error?.message || categories.error?.message}
         <Button variant="soft" onClick={() => { void rules.refetch(); void categories.refetch() }}>重试</Button>

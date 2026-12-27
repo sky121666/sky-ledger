@@ -108,7 +108,7 @@ func TestSyncStatusPullAndFiveEntityWriteHooks(t *testing.T) {
 	cat := decode[catalog.Category](t, w)
 
 	// 3. Tag create
-	w = h.do("POST", "/api/v1/tags", map[string]any{"name": "出差"})
+	w = h.do("POST", "/api/v1/tags", map[string]any{"name": "同步测试"})
 	if w.Code != 201 {
 		t.Fatalf("create tag=%d %s", w.Code, w.Body.String())
 	}

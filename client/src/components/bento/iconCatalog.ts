@@ -1,102 +1,36 @@
-import {
-  ArrowLeftRight,
-  Banknote,
-  BookOpen,
-  Briefcase,
-  Bus,
-  Car,
-  Coffee,
-  Coins,
-  CreditCard,
-  Dumbbell,
-  Film,
-  Fuel,
-  Gamepad2,
-  Gift,
-  GraduationCap,
-  Heart,
-  House,
-  Landmark,
-  Music,
-  Package,
-  PawPrint,
-  Phone,
-  Pill,
-  Plane,
-  Shirt,
-  ShoppingBag,
-  ShoppingCart,
-  Smartphone,
-  Sparkles,
-  Stethoscope,
-  Tag,
-  TrendingUp,
-  Tv,
-  Utensils,
-  Wallet,
-  Wifi,
-  Zap,
-} from "lucide-react"
+import { Tag } from "lucide-react"
+import { ICON_CATALOG, ICON_GROUPS, type IconEntry, type IconGroup } from "./iconCatalogData"
 
-export const ICON_CATALOG: Array<{ name: string; label: string; Icon: typeof Tag }> = [
-  { name: "utensils", label: "餐饮", Icon: Utensils },
-  { name: "coffee", label: "咖啡", Icon: Coffee },
-  { name: "shopping-bag", label: "购物", Icon: ShoppingBag },
-  { name: "shopping-cart", label: "超市", Icon: ShoppingCart },
-  { name: "car", label: "交通", Icon: Car },
-  { name: "bus", label: "公交", Icon: Bus },
-  { name: "fuel", label: "加油", Icon: Fuel },
-  { name: "plane", label: "旅行", Icon: Plane },
-  { name: "home", label: "居住", Icon: House },
-  { name: "zap", label: "水电", Icon: Zap },
-  { name: "wifi", label: "宽带", Icon: Wifi },
-  { name: "phone", label: "话费", Icon: Phone },
-  { name: "smartphone", label: "数码", Icon: Smartphone },
-  { name: "shirt", label: "服饰", Icon: Shirt },
-  { name: "stethoscope", label: "医疗", Icon: Stethoscope },
-  { name: "pill", label: "药箱", Icon: Pill },
-  { name: "heart", label: "健康", Icon: Heart },
-  { name: "dumbbell", label: "运动", Icon: Dumbbell },
-  { name: "gamepad-2", label: "娱乐", Icon: Gamepad2 },
-  { name: "film", label: "电影", Icon: Film },
-  { name: "music", label: "音乐", Icon: Music },
-  { name: "book-open", label: "书籍", Icon: BookOpen },
-  { name: "graduation-cap", label: "教育", Icon: GraduationCap },
-  { name: "paw-print", label: "宠物", Icon: PawPrint },
-  { name: "package", label: "快递", Icon: Package },
-  { name: "tv", label: "订阅", Icon: Tv },
-  { name: "sparkles", label: "精选", Icon: Sparkles },
-  { name: "gift", label: "礼金", Icon: Gift },
-  { name: "briefcase", label: "工资", Icon: Briefcase },
-  { name: "trending-up", label: "理财", Icon: TrendingUp },
-  { name: "wallet", label: "钱包", Icon: Wallet },
-  { name: "banknote", label: "现金", Icon: Banknote },
-  { name: "landmark", label: "银行", Icon: Landmark },
-  { name: "credit-card", label: "信用", Icon: CreditCard },
-  { name: "coins", label: "资产", Icon: Coins },
-  { name: "transfer", label: "转账", Icon: ArrowLeftRight },
-  { name: "tag", label: "其他", Icon: Tag },
+export { ICON_CATALOG, ICON_GROUPS, type IconEntry, type IconGroup }
+
+export interface ColorSwatch {
+  id: string
+  label: string
+  hex: string
+}
+
+export const COLOR_SWATCHES: readonly ColorSwatch[] = [
+  { id: "orange", label: "暖橙", hex: "#ea580c" },
+  { id: "amber", label: "琥珀", hex: "#d97706" },
+  { id: "rose", label: "玫红", hex: "#e11d48" },
+  { id: "purple", label: "紫罗兰", hex: "#7c3aed" },
+  { id: "indigo", label: "靛蓝", hex: "#4f46e5" },
+  { id: "blue", label: "晴蓝", hex: "#2563eb" },
+  { id: "cyan", label: "青蓝", hex: "#0891b2" },
+  { id: "teal", label: "松石", hex: "#0d9488" },
+  { id: "emerald", label: "翡翠", hex: "#059669" },
+  { id: "stone", label: "石墨", hex: "#57534e" },
 ]
 
+const swatchHex = Object.fromEntries(COLOR_SWATCHES.map((s) => [s.id, s.hex]))
 const iconMap = Object.fromEntries(ICON_CATALOG.map((item) => [item.name, item.Icon]))
 
 const aliases: Record<string, string> = {
-  "🍜": "utensils",
-  "🍔": "utensils",
-  "🍽": "utensils",
-  "🚗": "car",
-  "🛍": "shopping-bag",
-  "🛒": "shopping-cart",
-  "🏠": "home",
-  "💊": "pill",
-  "☕": "coffee",
-  "🎁": "gift",
-  "💰": "coins",
-  "💳": "credit-card",
-  "💵": "banknote",
-  "🏦": "landmark",
-  "🎮": "gamepad-2",
-  "💼": "briefcase",
+  "🍜": "utensils", "🍔": "utensils", "🍽": "utensils",
+  "🚗": "car", "🛍": "shopping-bag", "🛒": "shopping-cart",
+  "🏠": "home", "💊": "pill", "☕": "coffee", "🎁": "gift",
+  "💰": "coins", "💳": "credit-card", "💵": "banknote",
+  "🏦": "landmark", "🎮": "gamepad-2", "💼": "briefcase",
 }
 
 export type CategoryTone = "amber" | "blue" | "indigo" | "ochre" | "rose" | "purple" | "emerald" | "neutral"
@@ -111,44 +45,28 @@ const HINT_TONES: ReadonlyArray<readonly [RegExp, CategoryTone]> = [
   [/房租|房贷|水电|燃气|宽带|话费|物业|居住|数码/, "indigo"],
 ]
 
-const CATEGORY_TONES: Record<string, CategoryTone> = {
-  utensils: "amber",
-  coffee: "amber",
-  car: "blue",
-  bus: "blue",
-  fuel: "blue",
-  plane: "blue",
-  home: "indigo",
-  zap: "indigo",
-  wifi: "indigo",
-  phone: "indigo",
-  smartphone: "indigo",
-  "shopping-bag": "ochre",
-  "shopping-cart": "ochre",
-  shirt: "ochre",
-  "paw-print": "ochre",
-  package: "ochre",
-  gift: "ochre",
-  stethoscope: "rose",
-  pill: "rose",
-  heart: "rose",
-  dumbbell: "rose",
-  "gamepad-2": "purple",
-  film: "purple",
-  music: "purple",
-  "book-open": "purple",
-  "graduation-cap": "purple",
-  tv: "purple",
-  sparkles: "indigo",
-  briefcase: "emerald",
-  "trending-up": "emerald",
-  wallet: "emerald",
-  banknote: "amber",
-  landmark: "indigo",
-  coins: "amber",
-  "credit-card": "purple",
-  transfer: "blue",
-  tag: "neutral",
+const GROUP_DEFAULT_TONE: Record<IconGroup, CategoryTone> = {
+  "饮食": "amber",
+  "出行": "blue",
+  "购物": "ochre",
+  "居家": "indigo",
+  "数码": "indigo",
+  "健康": "rose",
+  "文教": "purple",
+  "金融社交": "emerald",
+}
+
+const iconToneMap: Record<string, CategoryTone> = Object.fromEntries(
+  ICON_CATALOG.map((item) => [item.name, item.name === "tag" ? "neutral" : GROUP_DEFAULT_TONE[item.group]]),
+)
+
+function resolveExplicitHex(color?: string): string | undefined {
+  if (!color) return undefined
+  const s = color.trim().toLowerCase()
+  if (!s) return undefined
+  if (swatchHex[s]) return swatchHex[s]
+  if (/^#[0-9a-f]{6}$/.test(s)) return s
+  return undefined
 }
 
 function resolveHintTone(hint?: string): CategoryTone | undefined {
@@ -160,22 +78,49 @@ function resolveTone(name = "", hint?: string): CategoryTone {
   const fromHint = resolveHintTone(hint)
   if (fromHint) return fromHint
   const clean = name.replace(/\ufe0f/g, "")
-  return CATEGORY_TONES[aliases[clean] || clean] || "neutral"
+  return iconToneMap[aliases[clean] || clean] || "neutral"
 }
 
 export function resolveSemanticColor(hint?: string, fallbackTone: CategoryTone = "neutral") {
   return `var(--tone-${resolveHintTone(hint) ?? fallbackTone})`
 }
 
-export function resolveIconColor(name?: string, hint?: string) {
+export function resolveIconColor(name?: string, hint?: string, color?: string) {
+  const hex = resolveExplicitHex(color)
+  if (hex) return hex
   return `var(--tone-${resolveTone(name, hint)})`
 }
 
-export function resolveIconBg(name?: string, hint?: string) {
+export function resolveIconBg(name?: string, hint?: string, color?: string) {
+  const hex = resolveExplicitHex(color)
+  if (hex) return `color-mix(in srgb, ${hex} 14%, transparent)`
   return `var(--tone-${resolveTone(name, hint)}-bg)`
+}
+
+export function resolveTagColors(color?: string) {
+  const hex = resolveExplicitHex(color)
+  if (!hex) return undefined
+  return {
+    color: hex,
+    backgroundColor: `color-mix(in srgb, ${hex} 12%, transparent)`,
+    borderColor: `color-mix(in srgb, ${hex} 28%, transparent)`,
+  }
 }
 
 export function resolveIcon(name = "") {
   const clean = name.replace(/\ufe0f/g, "")
   return iconMap[aliases[clean] || clean] || Tag
+}
+
+export function searchIconCatalog(query: string, group?: IconGroup | "全部"): IconEntry[] {
+  const q = query.trim().toLowerCase()
+  return ICON_CATALOG.filter((item) => {
+    if (group && group !== "全部" && item.group !== group) return false
+    if (!q) return true
+    return (
+      item.label.toLowerCase().includes(q) ||
+      item.name.toLowerCase().includes(q) ||
+      (item.keywords?.toLowerCase().includes(q) ?? false)
+    )
+  })
 }
