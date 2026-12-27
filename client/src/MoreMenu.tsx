@@ -8,6 +8,7 @@ import { useApp } from "@/core"
 import { hapticTap } from "@/lib/haptics"
 import { cn } from "@/lib/utils"
 import { isBookMember } from "@/platform/bookSession"
+import { useUpdateStatus } from "@/platform/updateChecker"
 
 const budget = { path: "/budgets", label: "预算", Icon: Target, tone: "emerald" as CategoryTone }
 const inventory = { path: "/inventory", label: "物品药箱", Icon: Package, tone: "amber" as CategoryTone }
@@ -23,6 +24,7 @@ const modeLabels = { light: "浅色", dark: "深色", system: "跟随系统" } a
 export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean }) {
   const { pathname } = useLocation()
   const { prefs, update } = useApp()
+  const { hasVisibleUpdate } = useUpdateStatus()
   const [open, setOpen] = useState(false)
   const member = isBookMember()
   const close = () => setOpen(false)
@@ -40,9 +42,10 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
   const trigger = (
     <Button variant="icon" size="icon-sm" aria-label="更多"
       {...(isMobile && { "aria-haspopup": "dialog", "aria-expanded": open, onClick: () => { hapticTap("light"); setOpen(true) } })}
-      className={cn("h-8 w-8 rounded-[var(--radius-chip)] max-md:h-10 max-md:w-10",
+      className={cn("relative h-8 w-8 rounded-[var(--radius-chip)] max-md:h-10 max-md:w-10",
         active && "bg-[var(--accent-soft)] text-[var(--accent-ink)]")}>
       <LayoutGrid size={isMobile ? 18 : 16} strokeWidth={1.75} />
+      {isMobile && hasVisibleUpdate && <span aria-label="有新版本" className="absolute top-2 right-2 size-1.5 rounded-full bg-[var(--accent)]" />}
     </Button>
   )
 
@@ -108,6 +111,7 @@ export function MoreMenu({ isMobile, dark }: { isMobile: boolean; dark?: boolean
           <Link to={settings.path} onClick={tapLink} className={rowCls}>
             <Settings size={18} strokeWidth={1.75} className="shrink-0 text-[var(--ink-secondary)]" />
             <span>{settings.label}</span>
+            {hasVisibleUpdate && <span aria-label="有新版本" className="size-1.5 rounded-full bg-[var(--accent)]" />}
             <span aria-hidden className="ml-auto flex shrink-0 items-center gap-1 text-[12.5px] font-normal text-[var(--muted)]">
               {modeLabels[prefs.color_mode]}
               <ChevronRight size={15} strokeWidth={1.75} />

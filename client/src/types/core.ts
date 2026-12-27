@@ -66,6 +66,22 @@ export interface AuthSession {
   user: UserProfile
 }
 
+export type UpdateChannel = "stable" | "beta"
+
+export interface UpdateAsset {
+  name: string
+  url: string
+  size?: number
+  sha256?: string
+}
+
+export interface UpdateAssets {
+  android_apk?: UpdateAsset
+  ios_ipa?: UpdateAsset
+  macos_dmg?: UpdateAsset
+  windows_exe?: UpdateAsset
+}
+
 export interface SystemUpdateStatus {
   current_version: string
   latest_version: string
@@ -75,6 +91,11 @@ export interface SystemUpdateStatus {
   checked_at: string
   enabled: boolean
   error?: string
+  channel?: UpdateChannel
+  published_at?: string
+  can_auto_update?: boolean
+  rolled_back?: boolean
+  assets?: UpdateAssets
 }
 
 export type AccountType = "cash" | "bank" | "credit" | "wallet" | "investment" | "loan" | "other"

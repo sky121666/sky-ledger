@@ -6,6 +6,7 @@ import { Badge, HelpTip, Switch } from "@/components/ui"
 import { run, useApiList, useApp } from "@/core"
 import { api, mobile, unlock } from "@/platform/bridge"
 import { isBookMember } from "@/platform/bookSession"
+import { useUpdateStatus } from "@/platform/updateChecker"
 import { APP_VERSION } from "@/platform/version"
 import type { AIProvider, AuthStatus } from "@/types/api"
 import type { SettingsSection } from "./AppearanceBentoCard"
@@ -21,6 +22,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
   const member = isBookMember()
   const aiEnabled = prefs.ai_enabled !== false
   const { data: status } = useQuery<AuthStatus>({ queryKey: ["status"], queryFn: () => api("auth/status") as Promise<AuthStatus> })
+  const { hasVisibleUpdate } = useUpdateStatus({ authenticated: status?.authenticated })
   const { data: localSync } = useLocalSyncStatus()
   const aiProviders = useApiList<AIProvider>(aiEnabled ? providers : "")
   const [bio, setBio] = useState(() => localStorage.bio === "on")
@@ -206,6 +208,7 @@ export function SettingsSummaryColumn({ onOpen }: { onOpen: (section: SettingsSe
             <span className="truncate text-[13.5px] font-medium text-[var(--ink)]">关于与更新</span>
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
+            {hasVisibleUpdate && <Badge tone="accent" className="gap-1"><span className="size-1.5 rounded-full bg-current" aria-hidden />有新版本</Badge>}
             <Badge tone="neutral" className="tabular-nums">v{APP_VERSION}</Badge>
             <ChevronRight size={15} aria-hidden className="text-[var(--muted)]" />
           </span>

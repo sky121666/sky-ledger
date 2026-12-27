@@ -9,6 +9,7 @@ import { useApp } from "@/core"
 import { useIsMobile, useIsRailViewport } from "@/lib/useScrollFold"
 import { cn } from "@/lib/utils"
 import { mobile, native } from "@/platform/bookSession"
+import { useUpdateStatus } from "@/platform/updateChecker"
 import { RailSidebar } from "./RailSidebar"
 import { MobileDock } from "./MobileDock"
 import { MoreMenu } from "./MoreMenu"
@@ -23,6 +24,7 @@ export function Navigation({
 }) {
   const { prefs, update, quick } = useApp()
   const { pathname } = useLocation()
+  const { hasVisibleUpdate } = useUpdateStatus()
   const isMobile = useIsMobile()
   const isRail = useIsRailViewport() && prefs.nav_mode === "rail"
   const overlay = native && !mobile && navigator.userAgent.includes("Macintosh")
@@ -85,9 +87,10 @@ export function Navigation({
                 to="/settings"
                 aria-label="设置与外观"
                 aria-current={pathname === "/settings" ? "page" : undefined}
-                className={cn(buttonVariants({ variant: "icon", size: "icon-sm" }), "sky-desktop-only h-8 w-8 rounded-[var(--radius-chip)] no-underline", pathname === "/settings" && "bg-[var(--slot)] text-[var(--ink)] ring-1 ring-inset ring-[var(--edge)]")}
+                className={cn(buttonVariants({ variant: "icon", size: "icon-sm" }), "sky-desktop-only relative h-8 w-8 rounded-[var(--radius-chip)] no-underline", pathname === "/settings" && "bg-[var(--slot)] text-[var(--ink)] ring-1 ring-inset ring-[var(--edge)]")}
               >
                 <Settings size={16} />
+                {hasVisibleUpdate && <span aria-label="有新版本" className="absolute top-1.5 right-1.5 size-1.5 rounded-full bg-[var(--accent)]" />}
               </Link>
             </Tip>
           </div>

@@ -28,6 +28,7 @@ import { Button, ThinScrollArea, Tip } from "@/components/ui"
 import { useApp } from "@/core"
 import { cn } from "@/lib/utils"
 import { isBookMember } from "@/platform/bookSession"
+import { useUpdateStatus } from "@/platform/updateChecker"
 
 const OVERVIEW_GROUP = {
   title: "账务总览",
@@ -64,6 +65,7 @@ function isRailLinkActive(path: string, pathname: string) {
 export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; overlay?: boolean; onOpenCommand?: () => void }) {
   const { prefs, update, quick } = useApp()
   const { pathname } = useLocation()
+  const { hasVisibleUpdate } = useUpdateStatus()
   const member = isBookMember()
   const groups = member ? [OVERVIEW_GROUP, SYSTEM_GROUP] : [OVERVIEW_GROUP, TOOLS_GROUP, SYSTEM_GROUP]
   const collapsed = Boolean(prefs.rail_collapsed)
@@ -167,6 +169,9 @@ export function RailSidebar({ dark, overlay, onOpenCommand }: { dark: boolean; o
                   >
                     <Icon size={16} className={cn("relative z-[1]", !isActive && "text-[var(--muted)]")} />
                     {!collapsed && <span className="relative z-[1] truncate">{label}</span>}
+                    {path === "/settings" && hasVisibleUpdate && (
+                      <span aria-label="有新版本" className={cn("size-1.5 rounded-full bg-[var(--accent)]", collapsed ? "absolute top-2 right-2" : "relative z-[1] ml-auto shrink-0")} />
+                    )}
                   </Link>
                 )
                 return collapsed ? <Tip key={path} label={label} side="right">{link}</Tip> : link
