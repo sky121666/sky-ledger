@@ -3,14 +3,11 @@ import { create, test } from "./expansion-flows.fixture"
 
 // 独立于运行时动态目录。漏打包任何一个模块，仍应枚举并明确报出缺失的入口。
 const sample = "周末采购明细"
+const hiddenInCatalog = new Set(["liabilities", "splits", "shopping", "books", "devices", "remote", "notifications"])
 const entries: [string, string, (main: Locator) => Locator, [string, (main: Locator) => Locator]?][] = [
   ["ask", "智能查账", (m) => m.getByLabel("查账问题")],
   ["bank", "导入账单", (m) => m.getByRole("combobox", { name: "对账账户" }).filter({ hasText: "日用卡" })],
-  [
-    "report", "财务报告",
-    (m) => m.getByText(/1 笔交易 · 0 笔退款/),
-    ["年度报告", (m) => m.getByRole("table", { name: "支出分类" }).getByRole("cell", { name: "12.34" })],
-  ],
+  ["report", "月度报告", (m) => m.getByText(/1 笔交易 · 0 笔退款/)],
   ["templates", "记账模板", (m) => m.getByRole("button", { name: "新建模板" })],
   [
     "recurring", "周期与订阅",
@@ -21,7 +18,7 @@ const entries: [string, string, (main: Locator) => Locator, [string, (main: Loca
   ["webhooks", "快捷指令 Webhook", (m) => m.getByRole("button", { name: "生成 Token" })],
   ["cards", "信用卡账单", (m) => m.getByRole("button", { name: "账单设置" })],
   [
-    "liabilities", "分期与借条",
+    "liabilities", "分期借贷",
     (m) => m.locator("header").getByRole("button", { name: "新增分期" }),
     ["往来借条", (m) => m.locator("header").getByRole("button", { name: "新增借贷" })],
   ],
@@ -34,8 +31,8 @@ const entries: [string, string, (main: Locator) => Locator, [string, (main: Loca
   ["splits", "一笔多分类", (m) => m.getByText(sample)],
   [
     "history", "历史与回收",
-    (m) => m.getByRole("button").filter({ hasText: sample }),
-    ["回收站", (m) => m.getByText("回收站为空", { exact: true })],
+    (m) => m.getByText("回收站为空", { exact: true }),
+    ["修改历史", (m) => m.getByRole("button").filter({ hasText: sample })],
   ],
   ["books", "账本与成员", (m) => m.getByRole("textbox", { name: "账本名称" })],
   ["devices", "登录设备", (m) => m.getByRole("list", { name: "登录会话" }).getByText("当前设备")],
@@ -44,7 +41,7 @@ const entries: [string, string, (main: Locator) => Locator, [string, (main: Loca
 ]
 
 const pageTitles: Record<string, string> = {
-  sharing: "报销、垫付与 AA 分摊", books: "账本与家庭",
+  books: "账本与家庭",
 }
 
 async function checkWidth(page: Page) {
@@ -75,31 +72,42 @@ async function checkWidth(page: Page) {
 test.describe("360px 功能中心", () => {
   test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
 
-  test("从顶栏打开全部 21 个入口，搜索 PDF 直达年度报告页签", async ({ page, book }) => {
+  test("从顶栏打开功能中心（14 项网格入口），搜索直达月报与借条页签", async ({ page, book }) => {
+    void book
     await page.goto("/#/ledger")
     await page.getByRole("button", { name: "更多" }).tap()
     await page.getByRole("dialog", { name: "更多" }).getByRole("link", { name: /功能中心/ }).tap()
     const main = page.getByRole("main")
     const pinnedLinks = main.getByRole("region", { name: "常用功能" }).getByRole("link")
     const links = main.locator("[data-tool-catalog]").getByRole("link")
+    const visibleEntries = entries.filter(([key]) => !hiddenInCatalog.has(key))
     await expect(main.getByRole("heading", { name: "功能中心" })).toBeVisible()
     await expect(pinnedLinks).toHaveCount(4)
     expect(await pinnedLinks.evaluateAll((els) => els.map((el) => el.getAttribute("href")))).toEqual([
       "#/tools/ask", "#/tools/cards", "#/tools/bank", "#/tools/report",
     ])
-    await expect(links).toHaveCount(21)
+    await expect(links).toHaveCount(14)
     expect(await links.evaluateAll((els) => els.map((el) => el.getAttribute("href")).sort())).toEqual(
-      entries.map(([key]) => `#/tools/${key}`).sort(),
+      visibleEntries.map(([key]) => `#/tools/${key}`).sort(),
     )
     await checkWidth(page)
     const search = main.getByRole("searchbox", { name: "搜索功能" })
-    await search.fill("PDF")
+    await search.fill("月报")
     const searchLinks = main.getByRole("link")
     await expect(searchLinks).toHaveCount(1)
-    await expect(searchLinks).toHaveAccessibleName("财务报告")
+    await expect(searchLinks).toHaveAccessibleName("月度报告")
     await search.press("Enter")
-    await expect(main.getByTestId("yearly-report")).toHaveAttribute("data-year", book.year)
-    await expect(main.getByText("本年暂无计入统计的收支")).toBeVisible()
+    await expect(page).toHaveURL("/#/tools/report")
+    await expect(main.getByRole("heading", { name: "月度报告", level: 1, exact: true })).toBeVisible()
+    await expect(main.getByRole("link", { name: "年度统计" })).toHaveAttribute("href", "#/analytics?period=year")
+
+    await page.goto("/#/tools")
+    await search.fill("借条")
+    await expect(searchLinks).toHaveCount(1)
+    await expect(searchLinks).toHaveAccessibleName("分期借贷")
+    await search.press("Enter")
+    await expect(page).toHaveURL("/#/liabilities?tab=lendings")
+    await expect(main.getByRole("heading", { name: "分期借贷", level: 1, exact: true })).toBeVisible()
   })
 
   for (const [key, name, ready, secondary] of entries) {
@@ -115,10 +123,18 @@ test.describe("360px 功能中心", () => {
       }
       await page.goto("/#/tools")
       const main = page.getByRole("main")
-      const link = main.locator("[data-tool-catalog]").getByRole("link", { name, exact: true })
-      await expect(link).toHaveAttribute("href", `#/tools/${key}`)
+      const hidden = hiddenInCatalog.has(key)
+      const expectedUrl = key === "liabilities" ? "/#/liabilities" : `/#/tools/${key}`
+      let link: Locator
+      if (hidden) {
+        await main.getByRole("searchbox", { name: "搜索功能" }).fill(key === "liabilities" ? "分期" : name)
+        link = main.getByRole("link", { name, exact: true })
+      } else {
+        link = main.locator("[data-tool-catalog]").getByRole("link", { name, exact: true })
+      }
+      await expect(link).toHaveAttribute("href", `#${expectedUrl.slice(2)}`)
       await link.tap()
-      await expect(page).toHaveURL(`/#/tools/${key}`)
+      await expect(page).toHaveURL(expectedUrl)
       await expect(main.getByRole("heading", { name: pageTitles[key] ?? name, level: 1, exact: true })).toBeVisible()
       const content = ready(main)
       await expect(content).toBeVisible()
@@ -136,9 +152,11 @@ test.describe("360px 功能中心", () => {
         await expect(secondaryReady(main)).toBeVisible()
         await checkWidth(page)
       }
-      await main.getByRole("navigation", { name: "功能导航" }).getByRole("link", { name: "功能中心" }).tap()
-      await expect(page).toHaveURL("/#/tools")
-      await expect(link).toBeVisible()
+      if (key !== "liabilities") {
+        await main.getByRole("navigation", { name: "功能导航" }).getByRole("link", { name: "功能中心" }).tap()
+        await expect(page).toHaveURL("/#/tools")
+        await expect(main.locator("[data-tool-catalog]")).toBeVisible()
+      }
     })
   }
 })

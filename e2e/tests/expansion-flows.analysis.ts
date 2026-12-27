@@ -5,8 +5,7 @@ test("P3 手填小票校验一分差额，按折后分类拆账，只入库勾�
   const { account, category } = book
   await page.goto("/#/inventory")
   await expect(page.getByText("还没有录入物品")).toBeVisible()
-  await page.getByRole("button", { name: "更多功能" }).click()
-  await page.getByRole("menuitem", { name: "小票商品识别" }).click()
+  await page.getByRole("link", { name: "小票识别" }).click()
   const main = page.getByRole("main")
   await main.getByLabel("商户（可选）").fill("巷口杂货铺")
   await main.getByLabel("商品名 1").fill("燕麦奶")
@@ -94,7 +93,7 @@ test("P3 跨年拆分退款按到账月冲减，月报与本地查账按分类�
   await put(page, "budgets/categories", { month, category_id: goods, limit_cents: 300 })
   await page.goto("/#/analytics")
   await page.getByRole("button", { name: "更多功能" }).click()
-  await page.getByRole("menuitem", { name: "财务报告" }).click()
+  await page.getByRole("menuitem", { name: "月度报告" }).click()
   const report = page.locator("section").filter({ has: page.getByRole("heading", { name: "自动月报" }) })
   await expect(report).toContainText("1 笔交易 · 1 笔退款")
   await expect(report).toContainText("本月总预算还剩 ¥1.77")
@@ -112,7 +111,10 @@ test("P3 跨年拆分退款按到账月冲减，月报与本地查账按分类�
   await page.getByRole("button", { name: "更多功能" }).click()
   await page.getByRole("menuitem", { name: "智能查账" }).click()
   const ask = page.locator("section").filter({ has: page.getByRole("heading", { name: "问账本" }) })
-  await expect(ask.getByRole("switch", { name: "本次使用 AI 解析" })).not.toBeChecked()
+  const aiSwitch = ask.getByRole("switch", { name: "AI 语义解析" })
+  await expect(aiSwitch).toBeChecked()
+  await aiSwitch.click()
+  await expect(aiSwitch).not.toBeChecked()
   await ask.getByLabel("查账问题").fill("本月购物花了多少钱？")
   const [intent, answer] = await Promise.all([
     page.waitForResponse("**/api/v1/ai/insight-intent"),

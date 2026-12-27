@@ -52,7 +52,16 @@ function accountRow(page: Page, name: string) {
 
 async function openTool(page: Page, label: string) {
   await page.goto("/#/tools")
-  await page.getByRole("main").locator("[data-tool-catalog]").getByRole("link", { name: label, exact: true }).click()
+  const main = page.getByRole("main")
+  const catalog = main.locator("[data-tool-catalog]")
+  await catalog.waitFor()
+  const direct = catalog.getByRole("link", { name: label, exact: true })
+  if (await direct.count()) {
+    await direct.click()
+    return
+  }
+  await main.getByRole("searchbox", { name: "搜索功能" }).fill(label)
+  await main.getByRole("link", { name: label, exact: true }).click()
 }
 
 test("登录设备 · 手机登录并同步后，电脑远程退出该会话，旧 Cookie 和令牌都失效", async ({ page, phone, request }) => {
@@ -141,10 +150,9 @@ test("信用卡 · 账单日后消费单列，部分还款同步更新最低额�
   await expect(metric("总欠款")).toHaveText("¥108.10")
   await expect(metric("可用额度")).toHaveText("¥191.90")
   await page.getByRole("link", { name: "核对账户与信用额度" }).click()
-  const detail = page.getByRole("dialog", { name: "旅行信用卡" })
+  const detail = page.getByRole("main").locator("section").filter({ has: page.getByRole("heading", { name: "旅行信用卡", level: 2 }) })
   await expect(detail).toContainText("可用额度")
   await expect(detail).toContainText("¥191.90")
-  await detail.getByRole("button", { name: "关闭" }).click()
   await expect(accountRow(page, "旅行信用卡")).toContainText("−¥108.10")
   await expect(accountRow(page, bank.name)).toContainText("¥95.75")
   expect(await read(page, "transactions")).toMatchObject({
@@ -405,7 +413,7 @@ function csv(...lines: string[]) {
 
 async function previewBank(page: Page, file: string | ReturnType<typeof csv>, closing: string, status = 200) {
   await page.getByLabel("选择银行账单", { exact: true }).setInputFiles(file)
-  await page.getByLabel(/银行期末余额（元）|期末欠款（元/).fill(closing)
+  await page.getByLabel(/银行期末余额（元|期末欠款（元/).fill(closing)
   const [preview] = await Promise.all([
     page.waitForResponse("**/api/v1/bank/preview"),
     page.getByRole("button", { name: "开始核对" }).click(),

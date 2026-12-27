@@ -72,16 +72,16 @@ test("P2 → P4 一笔多分类部分退款，余额、分类预算、月度统�
   }
   expect(await read(page, `analytics/categories?period=month&value=${month}&type=expense`)).toMatchObject(breakdown)
   await page.getByRole("button", { name: "更多功能" }).click()
-  await page.getByRole("menuitem", { name: "财务报告" }).click()
-  await page.getByRole("button", { name: "年度报告", exact: true }).click()
-  const report = page.getByTestId("yearly-report")
-  await expect(report).toHaveAttribute("data-year", year)
-  await expect(report.getByText("收支 1 笔 · 退款 1 笔")).toBeVisible()
-  const monthRow = report.getByTestId("yearly-months").locator("tbody tr").nth(Number(month.slice(5)) - 1)
-  await expect(monthRow.getByRole("cell")).toHaveText(["0.00", "6.68", "−6.68"])
-  const expenses = report.getByRole("table", { name: "支出分类" })
-  await expect(expenses.getByRole("rowheader")).toHaveText(["餐饮", "购物"])
-  await expect(expenses.locator("tbody td:last-child")).toHaveText(["4.01", "2.67"])
+  await page.getByRole("menuitem", { name: "月度报告" }).click()
+  await expect(page.getByRole("heading", { name: "月度报告", level: 1, exact: true })).toBeVisible()
+  await page.getByRole("link", { name: "年度统计" }).click()
+  await expect(page).toHaveURL("/#/analytics?period=year")
+  await expect(page.getByRole("main").getByText("2 笔", { exact: true })).toBeVisible()
+  await expect(page.getByRole("main").getByText("−¥6.68", { exact: true }).first()).toBeVisible()
+  for (const [name, amount] of [["餐饮", "¥4.01"], ["购物", "¥2.67"]]) {
+    const rank = page.getByRole("main").getByRole("button").filter({ has: page.getByText(name, { exact: true }) })
+    await expect(rank.getByText(amount, { exact: true })).toBeVisible()
+  }
   const annual = await read(page, `analytics/yearly?year=${year}`)
   const totals = { income_cents: 0, expense_cents: 668, balance_cents: -668, tx_count: 1, refund_count: 1 }
   expect(annual.current).toMatchObject({ year, ...totals })
@@ -129,7 +129,7 @@ test("P2 商户规则补齐历史分类，微信预检和入账一致，重导�
   ].join("\n")
   await page.getByRole("link", { name: "返回明细" }).click()
   await page.getByRole("button", { name: "工具", exact: true }).click()
-  await page.getByRole("menuitem", { name: "导入 / 导出 CSV" }).click()
+  await page.getByRole("menuitem", { name: "导入微信 / 支付宝 / CSV" }).click()
   const dialog = page.getByRole("dialog")
   const upload = () => dialog.locator('input[type="file"][accept*="csv"]').setInputFiles({
     name: "wechat.csv", mimeType: "text/csv", buffer: Buffer.from(csv),
@@ -171,9 +171,10 @@ test("P2 商户规则补齐历史分类，微信预检和入账一致，重导�
   await checkBalance(page, account, 8771)
 })
 
-test("P4 年报切换空年清除旧数据，隐藏金额禁止导出，打印仅保留年度报告并生成 PDF", async ({ page, book }, info) => {
+test("P4 旧年报入口自动跳转年度统计，切换空年清除旧数据，隐藏金额屏蔽数字", async ({ page, book }) => {
   const { account, category, year } = book
   const reportYear = String(Number(year) - 1)
+  const emptyYear = String(Number(reportYear) - 1)
   for (const [type, name, amount, date] of [
     ["income", "工资", 20501, "01-01"], ["expense", "交通", 3527, "12-31"],
   ] as const) {
@@ -182,48 +183,27 @@ test("P4 年报切换空年清除旧数据，隐藏金额禁止导出，打印�
     })
   }
   await page.goto(`/#/tools/yearly?year=${reportYear}`)
-  const report = page.getByTestId("yearly-report")
-  const rows = report.getByTestId("yearly-months").locator("tbody tr")
-  const print = page.getByRole("button", { name: "导出 PDF", exact: true })
-  await expect(report).toHaveAttribute("data-year", reportYear)
-  await expect(report.getByText("¥169.74", { exact: true })).toBeVisible()
-  await page.getByRole("button", { name: "上一年" }).click()
-  await expect(report).toHaveAttribute("data-year", String(Number(reportYear) - 1))
-  await expect(report.getByText("本年暂无计入统计的收支")).toBeVisible()
-  await expect(report).not.toContainText(/工资|交通|205\.01|35\.27|169\.74/)
-  await expect(rows.getByRole("cell")).toHaveText(Array(36).fill("0.00"))
-  await page.getByRole("button", { name: "下一年" }).click()
-  await expect(report).toHaveAttribute("data-year", reportYear)
-  await expect(print).toBeEnabled()
-  await page.getByRole("button", { name: "隐藏金额" }).click()
-  await expect(print).toBeDisabled()
-  await expect(report).not.toContainText(/205\.01|35\.27|169\.74/)
-  await page.getByRole("button", { name: "显示金额" }).click()
-  await expect(print).toBeEnabled()
+  await expect(page).toHaveURL("/#/analytics?period=year")
+  const main = page.getByRole("main")
+  const yearSelect = main.getByRole("combobox", { name: "选择年份" })
+  await yearSelect.click()
+  await page.getByRole("option", { name: `${reportYear} 年`, exact: true }).click()
+  await expect(main.getByText("¥169.74", { exact: true })).toBeVisible()
+  await expect(main.getByText("+¥205.01", { exact: true })).toBeVisible()
+  await expect(main.getByText("−¥35.27", { exact: true })).toBeVisible()
+  await expect(main.getByRole("button").filter({ has: page.getByText("交通", { exact: true }) })).toContainText("¥35.27")
 
-  // 仅替换系统打印对话框。另用 Chromium 的打印引擎输出当前页面，保留产物供排版复核。
-  const calls = await page.evaluateHandle(() => {
-    const printed: string[] = []
-    window.print = () => { printed.push(document.querySelector<HTMLElement>('[data-testid="yearly-report"]')?.dataset.year ?? "") }
-    return printed
-  })
-  await print.click()
-  expect(await calls.jsonValue()).toEqual([reportYear])
-  await page.emulateMedia({ media: "print" })
-  await expect(page.getByRole("navigation")).toHaveCount(0)
-  await expect(print).toBeHidden()
-  await expect(report.getByRole("heading", { name: `${reportYear} 年度报告` })).toBeVisible()
-  await expect(rows).toHaveCount(12)
-  await expect(rows.first().getByRole("cell")).toHaveText(["205.01", "0.00", "205.01"])
-  await expect(rows.last().getByRole("cell")).toHaveText(["0.00", "35.27", "−35.27"])
-  await expect(report.getByRole("table", { name: "支出分类" }).getByRole("rowheader", { name: "交通" })).toBeVisible()
-  await expect(report.getByRole("table", { name: "收入分类" }).getByRole("rowheader", { name: "工资" })).toBeVisible()
-  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true })
-  await info.attach(`年度报告-${reportYear}.pdf`, { body: pdf, contentType: "application/pdf" })
-  const raw = pdf.toString("latin1")
-  expect(raw).toMatch(/^%PDF-/)
-  expect(raw).toMatch(/\/Type\s*\/Page\b/)
-  expect(raw.match(/\/Type\s*\/Page\b/g), "当前两笔交易的年报和脚注应在同一页").toHaveLength(1)
-  expect(raw).toContain("/Contents")
-  expect(raw).toMatch(/%%EOF\s*$/)
+  await yearSelect.click()
+  await page.getByRole("option", { name: `${emptyYear} 年`, exact: true }).click()
+  await expect(main.getByText("0 笔", { exact: true })).toBeVisible()
+  await expect(main).not.toContainText(/工资|交通|205\.01|35\.27|169\.74/)
+
+  await yearSelect.click()
+  await page.getByRole("option", { name: `${reportYear} 年`, exact: true }).click()
+  await expect(main.getByText("¥169.74", { exact: true })).toBeVisible()
+
+  await page.getByRole("button", { name: "隐藏金额" }).click()
+  await expect(main).not.toContainText(/205\.01|35\.27|169\.74/)
+  await page.getByRole("button", { name: "显示金额" }).click()
+  await expect(main.getByText("¥169.74", { exact: true })).toBeVisible()
 })

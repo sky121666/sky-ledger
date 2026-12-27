@@ -227,19 +227,25 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
       await mobile.goto(`${baseUrl}/#/ledger`)
       const form = mobile.getByRole("dialog", { name: "记一笔", exact: true })
       const amount = form.getByLabel("金额（元）")
-      await test.step("从手机主导航打开记账，金额框不抢焦点", async () => {
+      await test.step("从手机主导航打开记账，金额框使用自定义键盘且不抢焦点", async () => {
         await mobile.getByRole("navigation", { name: "主导航" }).getByRole("button", { name: "记一笔", exact: true }).click()
         await expect(form).toBeVisible()
-        await expect(amount).toHaveAttribute("inputmode", "decimal")
+        await expect(amount).toHaveAttribute("inputmode", "none")
         await expect(amount).not.toBeFocused()
+        await expect(form.getByRole("group", { name: "数字键盘" })).toBeVisible()
         await expect(form.getByRole("group", { name: "付款账户" }).getByRole("button", { name: "招行储蓄卡", pressed: true })).toBeVisible()
         await expect(form.getByRole("group", { name: "分类" }).getByRole("button", { pressed: true })).toHaveCount(1)
       })
-      await test.step("输入算式，展开备注后关闭记账抽屉", async () => {
-        await amount.fill("12")
-        await form.getByRole("button", { name: "输入算式" }).click()
-        await form.getByRole("button", { name: "插入加号" }).click()
-        await expect(amount).toHaveValue("12+")
+      await test.step("通过数字键盘输入并计算算式，收起键盘后展开备注并关闭抽屉", async () => {
+        const keypad = form.getByRole("group", { name: "数字键盘" })
+        await keypad.getByRole("button", { name: "1", exact: true }).click()
+        await keypad.getByRole("button", { name: "2", exact: true }).click()
+        await keypad.getByRole("button", { name: "加", exact: true }).click()
+        await keypad.getByRole("button", { name: "3", exact: true }).click()
+        await expect(amount).toHaveValue("12+3")
+        await keypad.getByRole("button", { name: "计算结果", exact: true }).click()
+        await expect(amount).toHaveValue("15")
+        await keypad.getByRole("button", { name: "收起键盘", exact: true }).click()
         await form.getByRole("button", { name: /更多设置/, expanded: false }).click()
         await expect(form.getByLabel("备注", { exact: true })).toBeVisible()
         await form.getByRole("button", { name: "关闭", exact: true }).click()
@@ -293,7 +299,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     )
     await page.goto(`${baseUrl}/#/ledger`)
     await page.getByRole("button", { name: "工具" }).click()
-    await page.getByRole("menuitem", { name: "导入 / 导出 CSV" }).click()
+    await page.getByRole("menuitem", { name: "导入微信 / 支付宝 / CSV" }).click()
     const dialog = page.getByRole("dialog", { name: "导入与导出" })
     await expect(dialog).toBeVisible()
     await dialog.locator('input[type="file"][accept*="csv"]').setInputFiles(csvPath)
@@ -357,7 +363,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     await expect(form.getByText("山姆会员店 · 牛肉卷")).toBeVisible()
     await expect(form.getByText("¥45.80")).toBeVisible()
     await expect(form.getByText(`餐饮 · ${todayLocalISO()}`)).toBeVisible()
-    await expect(form.getByText("#小票识别")).toBeVisible()
+    await expect(form.getByText("#小票识别").first()).toBeVisible()
 
     await form.getByRole("button", { name: "回填" }).click()
     await expect(form.getByLabel("金额（元）")).toHaveValue("45.80")
@@ -670,8 +676,8 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
     // 批量编辑追加标签
     await page.getByRole("button", { name: "工具" }).click()
     await page.getByRole("menuitem", { name: "批量选择" }).click()
-    for (const row of [origRow, exclRow]) {
-      await row.hover()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    for (const row of [exclRow, origRow]) {
       const checkbox = row.getByRole("checkbox", { name: /选择交易/ })
       await checkbox.click()
       await expect(checkbox).toBeChecked()
@@ -705,7 +711,7 @@ test.describe.serial("sky账本 V2 核心端到端流程", () => {
   test("8c. 账户净资产总览走势、统计内嵌标签分析与明细日历", async () => {
     await page.goto(`${baseUrl}/#/accounts`)
     await page.getByRole("button", { name: /净资产/ }).click()
-    const overview = page.getByRole("dialog", { name: "资产构成与总览" })
+    const overview = page.getByRole("main")
     await expect(overview.getByRole("heading", { name: "净资产走势" })).toBeVisible()
     for (const name of ["总资产", "总负债", "净资产"]) {
       const metric = overview.getByRole("button", { name, exact: true })
